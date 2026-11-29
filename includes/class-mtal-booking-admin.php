@@ -257,7 +257,7 @@ final class MTAL_Booking_Admin {
 				$financial_html = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
 					$financial = MTAL_Booking_Refunds::get_summary( $order );
-					$financial_html .= '<br><small>پرداخت‌شده: ' . wc_price( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>مانده پس از بازپرداخت واقعی: ' . wc_price( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
 					$financial_html .= '<br><small>استرداد داخلی: ' . wc_price( $financial['internal'], array( 'currency' => $order->get_currency() ) ) . '</small>';
 					$financial_html .= '<br><small>مانده قابل ثبت: ' . wc_price( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
 				}
