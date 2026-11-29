@@ -727,6 +727,7 @@ MTAL_Suite_Registry::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-reviews.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-admin.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-booking-refunds.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-my-account-bookings.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-account-bookings.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-my-account-suites.php';
