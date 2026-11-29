@@ -174,6 +174,34 @@ final class MTAL_My_Account_Bookings {
 		return $title ? $title : 'سوئیت #' . absint( $suite_id );
 	}
 
+	/**
+	 * Whether a booking can be cancelled by its assigned manager.
+	 */
+	private static function is_order_cancellable( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return false;
+		}
+		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
+		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+			return false;
+		}
+		$total = (float) $order->get_total();
+		$refunded = (float) $order->get_total_refunded();
+		$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+		return ! ( $total > 0 && (float) wc_format_decimal( $refunded, $decimals ) >= (float) wc_format_decimal( $total, $decimals ) );
+	}
+
+	private static function render_cancellation_form( $order_id, $class_name, $label ) {
+		echo '<form method="post" class="mtal-account-booking-cancel-form" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_my_account_booking_cancel">';
+		echo '<input type="hidden" name="order_id" value="' . esc_attr( absint( $order_id ) ) . '">';
+		echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_my_account_booking_cancel_' . absint( $order_id ) ) ) . '">';
+		echo '<label class="screen-reader-text" for="mtal-booking-cancel-reason-' . esc_attr( absint( $order_id ) ) . '">دلیل لغو (اختیاری)</label>';
+		echo '<input type="text" id="mtal-booking-cancel-reason-' . esc_attr( absint( $order_id ) ) . '" name="cancel_reason" maxlength="500" placeholder="دلیل لغو (اختیاری)">';
+		echo '<button type="submit" class="' . esc_attr( $class_name ) . '" onclick="return confirm(\'این رزرو لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">' . esc_html( $label ) . '</button>';
+		echo '</form>';
+	}
+
 	private static function render_decision_form( $order_id, $decision, $label, $class_name ) {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_my_account_booking_decision">';
@@ -225,6 +253,11 @@ final class MTAL_My_Account_Bookings {
 			'decision_saved'        => 'تصمیم مدیر ثبت شد.',
 			'mtal_booking_expired'  => 'مهلت درخواست به پایان رسیده و تاریخ‌ها آزاد شدند.',
 			'mtal_booking_not_pending' => 'این درخواست دیگر در انتظار تصمیم مدیر نیست.',
+			'booking_cancelled' => 'رزرو لغو شد و تاریخ‌ها آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
+			'mtal_booking_fully_refunded' => 'این سفارش کاملاً مسترد شده و قابل لغو مجدد نیست.',
+			'mtal_booking_not_cancellable' => 'این رزرو در وضعیت فعلی قابل لغو نیست یا قبلاً لغو شده است.',
+			'mtal_booking_transition_busy' => 'رزرو هم‌زمان در حال تغییر است؛ لطفاً دوباره تلاش کنید.',
+			'mtal_booking_forbidden' => 'شما به مدیریت این سوئیت دسترسی ندارید.',
 		);
 		if ( isset( $notice_messages[ $notice ] ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $notice_messages[ $notice ] ) . '</p>';
@@ -275,6 +308,7 @@ final class MTAL_My_Account_Bookings {
 				$status_label = wc_get_order_status_name( $order_status );
 				$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
 				$is_actionable = 'mtal-pending' === $order_status && $expires > time();
+				$is_cancellable = self::is_order_cancellable( $order );
 				$template_id = 'mtal-booking-details-' . absint( $order_id );
 
 				echo '<article class="mtal-account-booking-row"><div class="mtal-account-booking-row__fields">';
@@ -288,6 +322,9 @@ final class MTAL_My_Account_Bookings {
 				if ( $is_actionable ) {
 					self::render_decision_form( $order_id, 'approve', 'تأیید', 'mtal-account-booking-row__approve' );
 					self::render_decision_form( $order_id, 'reject', 'رد', 'mtal-account-booking-row__reject' );
+				}
+				if ( $is_cancellable ) {
+					self::render_cancellation_form( $order_id, 'mtal-account-booking-row__cancel', 'لغو رزرو' );
 				}
 				echo '<button type="button" class="mtal-account-booking-row__details" onclick="document.getElementById(\'' . esc_attr( $template_id ) . '\').showModal();">جزئیات</button></div></article>';
 
@@ -318,6 +355,11 @@ final class MTAL_My_Account_Bookings {
 					echo '</div>';
 				} elseif ( 'mtal-pending' === $order_status ) {
 					echo '<p class="mtal-account-booking__notice">مهلت این درخواست به پایان رسیده است و امکان تصمیم‌گیری ندارد.</p>';
+				}
+				if ( $is_cancellable ) {
+					echo '<div class="mtal-account-booking-modal__actions">';
+					self::render_cancellation_form( $order_id, 'mtal-account-booking-modal__cancel', 'لغو رزرو' );
+					echo '</div>';
 				}
 				echo '</dialog>';
 				$booking_dialogs .= ob_get_clean();
