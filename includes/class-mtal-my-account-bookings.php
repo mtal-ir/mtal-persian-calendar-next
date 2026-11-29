@@ -313,6 +313,44 @@ final class MTAL_My_Account_Bookings {
 		echo '</form></details>';
 	}
 
+	private static function render_edit_payment_status( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+		$delta_id = absint( $order->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) );
+		if ( ! $delta_id ) {
+			return;
+		}
+		$delta = wc_get_order( $delta_id );
+		if ( ! $delta || absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) ) !== $order->get_id() ) {
+			return;
+		}
+		$expires = absint( $delta->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
+		echo '<section class="mtal-booking-edit-payment-status"><h4>وضعیت درخواست تغییر رزرو</h4>';
+		if ( 'yes' === $delta->get_meta( '_mtal_booking_edit_delta_committed' ) ) {
+			echo '<p>پرداخت مابه‌التفاوت دریافت و تغییرات رزرو نهایی شد.</p>';
+		} elseif ( 'yes' === $delta->get_meta( '_mtal_booking_edit_delta_late_payment' ) ) {
+			echo '<p><strong>نیازمند بررسی مدیر:</strong> پرداخت مابه‌التفاوت پس از پایان مهلت دریافت شده است؛ رزرو قبلی خودکار تغییر نکرده است.</p>';
+		} elseif ( 'yes' === $delta->get_meta( '_mtal_booking_edit_delta_failed' ) ) {
+			echo '<p>پرداخت ناموفق شد و تاریخ‌های موقت آزاد شدند؛ رزرو قبلی حفظ شده است.</p>';
+		} elseif ( 'yes' === $delta->get_meta( '_mtal_booking_edit_delta_cancelled' ) ) {
+			echo '<p>درخواست تغییر رزرو لغو شد و لینک پرداخت باطل است.</p>';
+		} elseif ( 'yes' === $delta->get_meta( '_mtal_booking_edit_delta_expired' ) || ( $expires && $expires <= time() ) ) {
+			echo '<p>مهلت پرداخت پایان یافت؛ رزرو قبلی بدون تغییر حفظ شد.</p>';
+		} elseif ( in_array( $delta->get_status(), array( 'mtal-delta-pay', 'pending' ), true ) ) {
+			echo '<p><strong>در انتظار پرداخت مابه‌التفاوت</strong></p>';
+			echo '<p>سفارش پرداخت: #' . esc_html( $delta->get_order_number() ) . '</p>';
+			echo '<p>مبلغ: ' . wp_kses_post( wc_price( $delta->get_total(), array( 'currency' => $delta->get_currency() ) ) ) . '</p>';
+			if ( $expires ) {
+				echo '<p>زمان باقی‌مانده: ' . esc_html( human_time_diff( time(), $expires ) ) . '</p>';
+			}
+			echo '<p>لینک پرداخت برای مشتری ایمیل شده و در جزئیات رزرو او نمایش داده می‌شود.</p>';
+		} elseif ( $delta->is_paid() ) {
+			echo '<p>پرداخت دریافت شده و نهایی‌سازی تغییر رزرو در حال انجام است.</p>';
+		}
+		echo '</section>';
+	}
+
 	private static function render_edit_credit_section( $order ) {
 		if ( ! $order instanceof WC_Order ) {
 			return;
@@ -527,6 +565,7 @@ final class MTAL_My_Account_Bookings {
 				}
 				echo '</tbody></table></div>';
 				self::render_edit_form( $order );
+				self::render_edit_payment_status( $order );
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
 					MTAL_Booking_Refunds::render_order_section( $order, false );
 				}
