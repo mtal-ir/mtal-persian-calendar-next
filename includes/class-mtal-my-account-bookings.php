@@ -189,6 +189,11 @@ final class MTAL_My_Account_Bookings {
 		return '<span class="mtal-account-booking__status mtal-account-booking__status--' . esc_attr( $status_class ) . '">' . esc_html( $label ) . '</span>';
 	}
 
+	private static function get_current_booking_total( $order ) {
+		$total = $order instanceof WC_Order ? $order->get_meta( '_mtal_booking_total' ) : null;
+		return is_numeric( $total ) && (float) $total >= 0 ? (float) $total : ( $order instanceof WC_Order ? (float) $order->get_total() : 0 );
+	}
+
 	private static function get_suite_name( $suite_id ) {
 		if ( class_exists( 'MTAL_Suite_Registry' ) ) {
 			$display = MTAL_Suite_Registry::get_display_data( $suite_id );
@@ -488,7 +493,7 @@ final class MTAL_My_Account_Bookings {
 				self::render_field( 'نام مشتری', esc_html( $name ) );
 				self::render_field( 'نام سوئیت', esc_html( $suite_name ) );
 				self::render_field( 'تاریخ اقامت', esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) );
-				self::render_field( 'مبلغ', wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) );
+				self::render_field( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
 				self::render_field( 'وضعیت', self::render_status_badge( $order_status, $status_label ) );
 				echo '</div><div class="mtal-account-booking-row__actions">';
 				if ( $is_actionable ) {
@@ -512,7 +517,8 @@ final class MTAL_My_Account_Bookings {
 				self::render_table_row( 'تاریخ ورود', esc_html( $check_in ? $check_in : '—' ) );
 				self::render_table_row( 'تاریخ خروج', esc_html( $check_out ? $check_out : '—' ) );
 				self::render_table_row( 'تعداد مسافران', $guests ? esc_html( $guests . ' نفر' ) : '—' );
-				self::render_table_row( 'مبلغ سفارش', wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) );
+				self::render_table_row( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
+				self::render_table_row( 'مبلغ سفارش اصلی', wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) );
 				self::render_table_row( 'وضعیت سفارش', self::render_status_badge( $order_status, $status_label ) );
 				self::render_table_row( 'تاریخ ثبت', $order->get_date_created() ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $order->get_date_created()->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $order->get_date_created() ) ) : '—' );
 				self::render_table_row( 'مهلت درخواست', $expires ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $expires ) )->setTimezone( wp_timezone() ) ) : wp_date( 'Y-m-d H:i:s', $expires, wp_timezone() ) ) : '—' );
