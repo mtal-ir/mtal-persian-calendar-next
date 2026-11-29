@@ -588,7 +588,7 @@ final class MTAL_Booking_Workflow {
 	public static function prevent_expired_payment( $needs_payment, $order, $valid_statuses ) {
 		if ( $order && $order->get_meta( '_mtal_booking_edit_delta_for' ) ) {
 			$delta_expires = absint( $order->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
-			if ( 'yes' === $order->get_meta( '_mtal_booking_edit_delta_expired' ) || ! $delta_expires || $delta_expires <= time() ) {
+			if ( 'yes' === $order->get_meta( '_mtal_booking_edit_delta_expired' ) || 'yes' === $order->get_meta( '_mtal_booking_edit_delta_failed' ) || 'yes' === $order->get_meta( '_mtal_booking_edit_delta_cancelled' ) || ! $delta_expires || $delta_expires <= time() ) {
 				return false;
 			}
 		}
