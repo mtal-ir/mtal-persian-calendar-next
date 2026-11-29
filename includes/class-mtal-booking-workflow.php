@@ -14,6 +14,7 @@ final class MTAL_Booking_Workflow {
 		add_action( 'init', array( __CLASS__, 'register_order_statuses' ) );
 		add_action( 'plugins_loaded', array( __CLASS__, 'maybe_upgrade' ), 5 );
 		add_filter( 'woocommerce_order_needs_payment', array( __CLASS__, 'prevent_expired_payment' ), 10, 3 );
+		add_filter( 'woocommerce_valid_order_statuses_for_payment', array( __CLASS__, 'add_delta_payment_status' ), 10, 2 );
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_hpos_order_actions' ) );
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_booking_details_panel' ), 5 );
 		add_filter( 'wc_order_statuses', array( __CLASS__, 'add_order_statuses' ) );
@@ -577,7 +578,20 @@ final class MTAL_Booking_Workflow {
 		echo '<a class="button" href="' . esc_url( add_query_arg( array( 'decision' => 'reject', '_wpnonce' => $nonce ), $base ) ) . '">رد و آزادسازی تاریخ‌ها</a></p>';
 	}
 
+	public static function add_delta_payment_status( $statuses, $order ) {
+		if ( $order instanceof WC_Order && $order->get_meta( '_mtal_booking_edit_delta_for' ) && 'mtal-delta-pending' === $order->get_status() ) {
+			$statuses[] = 'mtal-delta-pending';
+		}
+		return array_values( array_unique( $statuses ) );
+	}
+
 	public static function prevent_expired_payment( $needs_payment, $order, $valid_statuses ) {
+		if ( $order && $order->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+			$delta_expires = absint( $order->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
+			if ( 'yes' === $order->get_meta( '_mtal_booking_edit_delta_expired' ) || ! $delta_expires || $delta_expires <= time() ) {
+				return false;
+			}
+		}
 		if ( $order && $order->get_meta( '_mtal_booking_suite_id' ) ) {
 			if ( $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
 				return false;
