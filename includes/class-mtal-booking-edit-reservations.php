@@ -676,7 +676,14 @@ final class MTAL_Booking_Edit_Reservations {
 				$order->update_meta_data( '_mtal_booking_edit_pending_delta_order_id', $delta_order->get_id() );
 				$order->update_meta_data( '_mtal_booking_edit_pending_since', time() );
 				$order->add_order_note( 'درخواست ویرایش رزرو ثبت شد. پرداخت مابه‌التفاوت در سفارش جداگانه #' . $delta_order->get_order_number() . ' در انتظار انجام است؛ رزرو قبلی تا پرداخت محفوظ می‌ماند.' );
-				$order->save();
+				$saved_parent_id = $order->save();
+				if ( absint( $saved_parent_id ) !== absint( $order_id ) ) {
+					$delta_order->update_meta_data( '_mtal_booking_edit_delta_cancelled', 'yes' );
+					$delta_order->add_order_note( 'ثبت ارتباط درخواست تغییر با رزرو اصلی ناموفق بود؛ لینک پرداخت باطل شد.' );
+					$delta_order->update_status( 'cancelled', 'ثبت ارتباط سفارش مابه‌التفاوت با رزرو اصلی ناموفق بود.' );
+					self::release_temporary_holds( $temporary_id );
+					self::redirect_after_save_with_locks( $order_id, 'parent_update_failed', $locks );
+				}
 				wp_schedule_single_event( $expires_at, 'mtal_booking_edit_expire_delta_order', array( $delta_order->get_id() ) );
 				self::send_delta_invoice( $delta_order );
 				self::redirect_after_save_with_locks( $order_id, 'delta_pending', $locks );
