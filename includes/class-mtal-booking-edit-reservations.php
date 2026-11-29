@@ -17,6 +17,7 @@ final class MTAL_Booking_Edit_Reservations {
 		add_action( 'admin_post_mtal_booking_edit_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_pending_edit' ), 20, 1 );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'handle_delta_failed_payment' ), 20, 1 );
+		add_action( 'mtal_booking_edit_retry_failed_delta', array( __CLASS__, 'handle_delta_failed_payment' ), 10, 1 );
 		add_action( 'woocommerce_before_pay_action', array( __CLASS__, 'guard_booking_payment_attempt' ), 1, 1 );
 		add_filter( 'woocommerce_email_subject_customer_invoice', array( __CLASS__, 'filter_delta_invoice_subject' ), 10, 2 );
 		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'render_delta_email_notice' ), 10, 4 );
@@ -827,15 +828,35 @@ final class MTAL_Booking_Edit_Reservations {
 		if ( ! $delta || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) || $delta->is_paid() ) {
 			return;
 		}
-		$delta->update_meta_data( '_mtal_booking_edit_delta_failed', 'yes' );
-		$delta->add_order_note( 'پرداخت مابه‌التفاوت ناموفق شد؛ تاریخ‌های موقت آزاد و رزرو قبلی حفظ شد.' );
-		$delta->save();
-		self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
 		$parent_id = absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) );
 		$parent = wc_get_order( $parent_id );
-		if ( $parent && absint( $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) ) === $delta->get_id() ) {
-			$parent->delete_meta_data( '_mtal_booking_edit_pending' );
-			$parent->save();
+		if ( ! $parent ) {
+			self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
+			return;
+		}
+		$target = $delta->get_meta( '_mtal_booking_edit_target', true );
+		$suite_ids = array( absint( $parent->get_meta( '_mtal_booking_suite_id' ) ), is_array( $target ) && isset( $target['suite_id'] ) ? absint( $target['suite_id'] ) : 0 );
+		$locks = self::acquire_locks( $parent_id, $suite_ids );
+		if ( is_wp_error( $locks ) ) {
+			wp_schedule_single_event( time() + 15, 'mtal_booking_edit_retry_failed_delta', array( absint( $order_id ) ) );
+			return;
+		}
+		try {
+			$delta = wc_get_order( absint( $order_id ) );
+			$parent = wc_get_order( $parent_id );
+			if ( ! $delta || ! $parent || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) || $delta->is_paid() || 'failed' !== $delta->get_status() ) {
+				return;
+			}
+			$delta->update_meta_data( '_mtal_booking_edit_delta_failed', 'yes' );
+			$delta->add_order_note( 'پرداخت مابه‌التفاوت ناموفق شد؛ تاریخ‌های موقت آزاد و رزرو قبلی حفظ شد.' );
+			$delta->save();
+			self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
+			if ( absint( $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) ) === $delta->get_id() ) {
+				$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+				$parent->save();
+			}
+		} finally {
+			self::release_locks( $locks );
 		}
 	}
 
