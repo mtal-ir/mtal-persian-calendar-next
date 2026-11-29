@@ -369,8 +369,18 @@ final class MTAL_Booking_Edit_Reservations {
 		}
 
 		$table = MTAL_Booking_Workflow::table_name();
-		$wpdb->query( 'START TRANSACTION' );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE suite_id = %d AND expires_at > 0 AND expires_at <= %d", $suite_id, time() ) );
+		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+		if ( 'InnoDB' !== $engine ) {
+			return new WP_Error( 'mtal_edit_holds_not_transactional', 'جدول تقویم از تراکنش امن پشتیبانی نمی‌کند؛ هیچ تاریخی نگهداری نشد.' );
+		}
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return new WP_Error( 'mtal_edit_hold_transaction_start_failed', 'شروع تراکنش نگهداری موقت تاریخ‌ها ممکن نشد.' );
+		}
+		$expired_deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE suite_id = %d AND expires_at > 0 AND expires_at <= %d", $suite_id, time() ) );
+		if ( false === $expired_deleted ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'mtal_edit_expired_hold_cleanup_failed', 'پاک‌سازی نگهداری‌های منقضی‌شده انجام نشد.' );
+		}
 
 		foreach ( $new_dates as $date ) {
 			$inserted = $wpdb->query(
@@ -388,7 +398,10 @@ final class MTAL_Booking_Edit_Reservations {
 			}
 		}
 
-		$wpdb->query( 'COMMIT' );
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'mtal_edit_hold_transaction_commit_failed', 'ثبت نگهداری موقت تاریخ‌ها انجام نشد.' );
+		}
 		if ( function_exists( 'wp_schedule_single_event' ) ) {
 			wp_schedule_single_event( $expires_at, self::EXPIRE_HOOK, array( $temporary_id ) );
 		}
