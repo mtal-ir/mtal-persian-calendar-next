@@ -183,9 +183,17 @@ final class MTAL_My_Account_Suites {
 
 		echo '<section class="mtal-account-suites" dir="rtl">';
 		echo '<header class="mtal-account-suites__header"><div><h2>مدیریت سوئیت‌ها</h2><p>مشاهده سوئیت‌های مستقل و دسترسی به تنظیمات آن‌ها</p></div>';
-		echo '<a class="mtal-account-suites__add" href="' . esc_url( self::get_suite_add_url() ) . '">افزودن سوئیت جدید</a></header>';
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<a class="mtal-account-suites__add" href="' . esc_url( self::get_suite_add_url() ) . '">افزودن سوئیت جدید</a>';
+		} else {
+			echo '<span>برای ایجاد سوئیت جدید با مدیر کل سایت تماس بگیرید.</span>';
+		}
+		echo '</header>';
 
 		$add_requested = isset( $_GET['mtal_suite_action'] ) && 'add' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
+		if ( $add_requested && ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'ایجاد سوئیت جدید فقط توسط مدیر کل سایت امکان‌پذیر است.', '', array( 'response' => 403 ) );
+		}
 		$edit_requested = isset( $_GET['mtal_suite_action'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
 		if ( $edit_requested ) {
 			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
