@@ -1087,27 +1087,37 @@ final class MTAL_Booking_Edit_Reservations {
 				self::release_temporary_holds( $temp_id );
 				return;
 			}
-			$committed = self::commit_temporary_holds( $temp_id, $parent_id, $old_suite_id, $old_dates, absint( $target['suite_id'] ), $new_dates, 0 );
+			$committed = self::commit_temporary_holds(
+				$temp_id,
+				$parent_id,
+				$old_suite_id,
+				$old_dates,
+				absint( $target['suite_id'] ),
+				$new_dates,
+				0,
+				function() use ( $parent, $delta, $target ) {
+					$parent->update_meta_data( '_mtal_booking_suite_id', absint( $target['suite_id'] ) );
+					$parent->update_meta_data( '_mtal_booking_check_in', sanitize_text_field( $target['check_in'] ) );
+					$parent->update_meta_data( '_mtal_booking_check_out', sanitize_text_field( $target['check_out'] ) );
+					$parent->update_meta_data( '_mtal_booking_guests', absint( $target['guests'] ) );
+					$parent->update_meta_data( '_mtal_booking_total', (float) $target['new_total'] );
+					if ( isset( $target['credit_entries'] ) && is_array( $target['credit_entries'] ) ) {
+						$parent->update_meta_data( '_mtal_booking_edit_credit_entries', $target['credit_entries'] );
+					}
+					$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+					$parent->add_order_note( 'پرداخت مابه‌التفاوت سفارش #' . $delta->get_order_number() . ' موفق بود؛ تغییرات رزرو قطعی شد.' );
+					$parent->save();
+					$delta->update_meta_data( '_mtal_booking_edit_delta_committed', 'yes' );
+					$delta->add_order_note( 'تغییرات رزرو اصلی #' . $parent->get_order_number() . ' پس از پرداخت با موفقیت نهایی شد.' );
+					$delta->save();
+					return true;
+				}
+			);
 			if ( is_wp_error( $committed ) ) {
 				self::mark_delta_late_payment( $delta, $committed->get_error_message() );
 				self::release_temporary_holds( $temp_id );
 				return;
 			}
-
-			$parent->update_meta_data( '_mtal_booking_suite_id', absint( $target['suite_id'] ) );
-			$parent->update_meta_data( '_mtal_booking_check_in', sanitize_text_field( $target['check_in'] ) );
-			$parent->update_meta_data( '_mtal_booking_check_out', sanitize_text_field( $target['check_out'] ) );
-			$parent->update_meta_data( '_mtal_booking_guests', absint( $target['guests'] ) );
-			$parent->update_meta_data( '_mtal_booking_total', (float) $target['new_total'] );
-			if ( isset( $target['credit_entries'] ) && is_array( $target['credit_entries'] ) ) {
-				$parent->update_meta_data( '_mtal_booking_edit_credit_entries', $target['credit_entries'] );
-			}
-			$parent->delete_meta_data( '_mtal_booking_edit_pending' );
-			$parent->add_order_note( 'پرداخت مابه‌التفاوت سفارش #' . $delta->get_order_number() . ' موفق بود؛ تغییرات رزرو قطعی شد.' );
-			$parent->save();
-			$delta->update_meta_data( '_mtal_booking_edit_delta_committed', 'yes' );
-			$delta->add_order_note( 'تغییرات رزرو اصلی #' . $parent->get_order_number() . ' پس از پرداخت با موفقیت نهایی شد.' );
-			$delta->save();
 		} finally {
 			self::release_locks( $locks );
 		}
