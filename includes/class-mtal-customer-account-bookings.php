@@ -162,6 +162,11 @@ final class MTAL_Customer_Account_Bookings {
 		return esc_html( wc_get_order_status_name( $order->get_status() ) );
 	}
 
+	private static function get_current_booking_total( $order ) {
+		$total = $order instanceof WC_Order ? $order->get_meta( '_mtal_booking_total' ) : null;
+		return is_numeric( $total ) && (float) $total >= 0 ? (float) $total : ( $order instanceof WC_Order ? (float) $order->get_total() : 0 );
+	}
+
 	/**
 	 * Show a pending reservation-edit payment only to the owner of the
 	 * original booking, after verifying the linked delta order.
@@ -333,7 +338,7 @@ final class MTAL_Customer_Account_Bookings {
 		self::render_row( 'تاریخ ورود', $check_in ? esc_html( $check_in ) : '—' );
 		self::render_row( 'تاریخ خروج', $check_out ? esc_html( $check_out ) : '—' );
 		self::render_row( 'تعداد مسافران', $guests ? esc_html( number_format_i18n( $guests ) . ' نفر' ) : '—' );
-		self::render_row( 'مبلغ کل', wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) );
+		self::render_row( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
 		self::render_row( 'تاریخ ثبت درخواست', $created ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) : '—' );
 		if ( $order->get_customer_note() ) {
 			self::render_row( 'یادداشت ثبت‌شده', esc_html( $order->get_customer_note() ) );
@@ -422,7 +427,7 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ ورود</span><span class="mtal-customer-booking-card__value">' . ( $check_in ? esc_html( self::format_booking_date_with_weekday( $check_in ) ) : '—' ) . '</span></div>';
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ خروج</span><span class="mtal-customer-booking-card__value">' . ( $check_out ? esc_html( self::format_booking_date_with_weekday( $check_out ) ) : '—' ) . '</span></div>';
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span></div>';
-			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">مبلغ کل</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) ) . '</span></div>';
+			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">مبلغ کل</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) . '</span></div>';
 			echo '</div>';
 
 			echo '<div class="mtal-customer-booking-card__footer"><a class="woocommerce-button button" href="' . esc_url( $detail_url ) . '">مشاهده جزئیات رزرو</a></div>';
