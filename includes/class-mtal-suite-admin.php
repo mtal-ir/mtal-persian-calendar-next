@@ -99,6 +99,9 @@ JS
 			wp_die( 'درخواست معتبر نیست.', '', array( 'response' => 400 ) );
 		}
 		check_admin_referer( 'mtal_suite_hidden_' . $suite_id . '_' . $mode );
+		if ( ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			wp_die( 'شما اجازه مدیریت این سوئیت را ندارید.', '', array( 'response' => 403 ) );
+		}
 		if ( 'hide' === $mode ) {
 			if ( ! MTAL_Suite_Registry::can_hide( $suite_id ) ) {
 				wp_die( 'فقط سوئیت بدون اتصال به نوشته منبع قابل پنهان‌کردن است.', '', array( 'response' => 409 ) );
@@ -158,7 +161,7 @@ JS
 		if ( $suite_id && ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
 			wp_die( esc_html__( 'شناسه سوئیت معتبر نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 404 ) );
 		}
-		if ( $suite_id && ! current_user_can( 'edit_post', $suite_id ) ) {
+		if ( $suite_id && ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 			wp_die( esc_html__( 'شما اجازه ویرایش این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		if ( ! $suite_id && ! current_user_can( 'publish_posts' ) && 'publish' === $status ) {
@@ -272,7 +275,7 @@ JS
 		if ( $suite_id && ( ! $suite || MTAL_Suite_Registry::POST_TYPE !== $suite->post_type ) ) {
 			wp_die( esc_html__( 'شناسه سوئیت معتبر نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 404 ) );
 		}
-		if ( $suite_id && ! current_user_can( 'edit_post', $suite_id ) ) {
+		if ( $suite_id && ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 			wp_die( esc_html__( 'شما اجازه ویرایش این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 
@@ -431,7 +434,7 @@ JS
 	/** Render the suite calendar within the WooCommerce account endpoint. */
 	public static function render_account_calendar( $suite_id, $return_url ) {
 		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings()
-			|| ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! current_user_can( 'edit_post', $suite_id ) ) {
+			|| ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 			wp_die( esc_html__( 'شما اجازه مدیریت تقویم این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		self::render_calendar_content( $suite_id, $return_url, false );
@@ -444,6 +447,9 @@ JS
 		$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
 		if ( ! $suite_id || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
 			wp_die( esc_html__( 'شناسه سوئیت معتبر نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 404 ) );
+		}
+		if ( ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			wp_die( 'شما اجازه مدیریت تقویم این سوئیت را ندارید.', '', array( 'response' => 403 ) );
 		}
 		self::render_calendar_content( $suite_id, admin_url( 'admin.php?page=' . self::PAGE_SLUG ) );
 	}
@@ -604,8 +610,14 @@ JS
 			'posts_per_page' => 20, 'paged' => $paged, 'orderby' => 'date', 'order' => 'DESC', 'no_found_rows' => false,
 		);
 		$suite_query_args['meta_query'] = array( 'relation' => 'OR', array( 'key' => MTAL_Suite_Registry::META_HIDDEN, 'compare' => 'NOT EXISTS' ), array( 'key' => MTAL_Suite_Registry::META_HIDDEN, 'value' => '1', 'compare' => '!=' ) );
+		$hidden_query_args = array( 'post_type' => MTAL_Suite_Registry::POST_TYPE, 'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ), 'posts_per_page' => -1, 'meta_key' => MTAL_Suite_Registry::META_HIDDEN, 'meta_value' => '1', 'orderby' => 'date', 'order' => 'DESC' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$assigned_suite_ids = MTAL_Suite_Registry::get_assigned_suite_ids();
+			$suite_query_args['post__in'] = $assigned_suite_ids ? $assigned_suite_ids : array( 0 );
+			$hidden_query_args['post__in'] = $assigned_suite_ids ? $assigned_suite_ids : array( 0 );
+		}
 		$suites_query = new WP_Query( $suite_query_args );
-		$hidden_query = new WP_Query( array( 'post_type' => MTAL_Suite_Registry::POST_TYPE, 'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ), 'posts_per_page' => -1, 'meta_key' => MTAL_Suite_Registry::META_HIDDEN, 'meta_value' => '1', 'orderby' => 'date', 'order' => 'DESC' ) );
+		$hidden_query = new WP_Query( $hidden_query_args );
 
 		echo '<div class="wrap">';
 		echo '<h1>مدیریت سوئیت‌ها</h1>';
