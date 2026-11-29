@@ -193,16 +193,19 @@ final class MTAL_My_Account_Bookings {
 
 	private static function render_cancellation_form( $order_id, $class_name, $label ) {
 		$reason_id = 'mtal-booking-cancel-reason-' . absint( $order_id ) . '-' . sanitize_html_class( $class_name );
+		echo '<details class="mtal-account-booking-cancel">';
+		echo '<summary class="' . esc_attr( $class_name ) . '">' . esc_html( $label ) . '</summary>';
 		echo '<form method="post" class="mtal-account-booking-cancel-form" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_my_account_booking_cancel">';
 		echo '<input type="hidden" name="order_id" value="' . esc_attr( absint( $order_id ) ) . '">';
 		echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_my_account_booking_cancel_' . absint( $order_id ) ) ) . '">';
 		echo '<label class="screen-reader-text" for="' . esc_attr( $reason_id ) . '">دلیل لغو (اختیاری)</label>';
 		echo '<input type="text" id="' . esc_attr( $reason_id ) . '" name="cancel_reason" maxlength="500" placeholder="دلیل لغو (اختیاری)">';
-		echo '<button type="submit" class="' . esc_attr( $class_name ) . '" onclick="return confirm(\'این رزرو لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">' . esc_html( $label ) . '</button>';
-		echo '</form>';
+		echo '<div class="mtal-account-booking-cancel-form__actions">';
+		echo '<button type="submit" class="mtal-account-booking-cancel-form__confirm" onclick="return confirm(\'این رزرو لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">تأیید لغو</button>';
+		echo '<button type="button" class="mtal-account-booking-cancel-form__dismiss" onclick="this.closest(\'details\').open = false;">انصراف</button>';
+		echo '</div></form></details>';
 	}
-
 	private static function render_decision_form( $order_id, $decision, $label, $class_name ) {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_my_account_booking_decision">';
