@@ -667,7 +667,7 @@ final class MTAL_Booking_Edit_Reservations {
 			'new_total' => $new_total,
 		) );
 		$delta_order->save();
-		$delta_order->update_status( 'mtal-delta-pending', 'در انتظار پرداخت مابه‌التفاوت تغییر رزرو #' . $booking_order->get_order_number() . '؛ مهلت پرداخت ۳۰ دقیقه است.' );
+		$delta_order->update_status( 'mtal-delta-pay', 'در انتظار پرداخت مابه‌التفاوت تغییر رزرو #' . $booking_order->get_order_number() . '؛ مهلت پرداخت ۳۰ دقیقه است.' );
 		$delta_order->add_order_note( 'برای قطعی‌شدن تغییر رزرو، سوئیت و تاریخ‌های جدید به‌صورت موقت تا پایان مهلت پرداخت نگه داشته شده‌اند.' );
 		return $delta_order;
 	}
@@ -760,7 +760,7 @@ final class MTAL_Booking_Edit_Reservations {
 			$delta = wc_get_order( absint( $delta_order_id ) );
 			$parent = wc_get_order( $parent_id );
 			$expires = absint( $delta ? $delta->get_meta( '_mtal_booking_edit_delta_expires_at' ) : 0 );
-			if ( ! $delta || ! $parent || $delta->is_paid() || 'mtal-delta-pending' !== $delta->get_status() || $expires > time() ) {
+			if ( ! $delta || ! $parent || $delta->is_paid() || 'mtal-delta-pay' !== $delta->get_status() || $expires > time() ) {
 				if ( $expires > time() ) {
 					wp_schedule_single_event( $expires, 'mtal_booking_edit_expire_delta_order', array( $delta_order_id ) );
 				}
