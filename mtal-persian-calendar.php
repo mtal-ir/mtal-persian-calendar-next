@@ -644,7 +644,8 @@ final class MTAL_Persian_Calendar {
 		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
 		$is_mtal_suite = $post_id && class_exists( 'MTAL_Suite_Registry' ) && MTAL_Suite_Registry::is_suite( $post_id );
 		$can_manage_suite = $is_mtal_suite && class_exists( 'MTAL_Booking_Admin' ) && MTAL_Booking_Admin::current_user_can_manage_bookings( $post_id );
-		$can_edit_legacy_post = $post_id && ! $is_mtal_suite && current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $post_id );
+		$is_accommodation_manager = class_exists( 'MTAL_Accommodation_Manager_Role' ) && MTAL_Accommodation_Manager_Role::is_role_user();
+		$can_edit_legacy_post = $post_id && ! $is_mtal_suite && current_user_can( 'edit_posts' ) && current_user_can( 'edit_post', $post_id ) && ( current_user_can( 'manage_options' ) || ! $is_accommodation_manager );
 		if ( ! $can_manage_suite && ! $can_edit_legacy_post ) {
 			wp_send_json_error( array( 'message' => 'شناسه سوئیت نامعتبر یا بدون مجوز است.' ), 403 );
 		}

@@ -17,7 +17,7 @@ final class MTAL_Booking_Admin {
 	}
 
 	/**
-	 * Administrators and WooCommerce managers may manage bookings.
+	 * Administrators and assigned accommodation managers may manage bookings.
 	 */
 	public static function current_user_can_manage_bookings( $suite_id = 0 ) {
 		if ( current_user_can( 'manage_options' ) ) {
@@ -82,14 +82,17 @@ final class MTAL_Booking_Admin {
 			return;
 		}
 		$suite_ids = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids( $user->ID ) : array();
-		$query->set( 'meta_query', array(
-			array(
-				'key'     => '_mtal_booking_suite_id',
-				'value'   => empty( $suite_ids ) ? array( 0 ) : array_map( 'absint', $suite_ids ),
-				'compare' => 'IN',
-				'type'    => 'NUMERIC',
-			),
-		) );
+		$meta_query = $query->get( 'meta_query' );
+		if ( ! is_array( $meta_query ) ) {
+			$meta_query = array();
+		}
+		$meta_query[] = array(
+			'key'     => '_mtal_booking_suite_id',
+			'value'   => empty( $suite_ids ) ? array( 0 ) : array_map( 'absint', $suite_ids ),
+			'compare' => 'IN',
+			'type'    => 'NUMERIC',
+		);
+		$query->set( 'meta_query', $meta_query );
 	}
 
 	/**
