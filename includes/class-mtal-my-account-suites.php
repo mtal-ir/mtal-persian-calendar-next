@@ -99,6 +99,10 @@ final class MTAL_My_Account_Suites {
 		$args['meta_query'] = $hidden
 			? array( array( 'key' => MTAL_Suite_Registry::META_HIDDEN, 'value' => '1' ) )
 			: array( 'relation' => 'OR', array( 'key' => MTAL_Suite_Registry::META_HIDDEN, 'compare' => 'NOT EXISTS' ), array( 'key' => MTAL_Suite_Registry::META_HIDDEN, 'value' => '1', 'compare' => '!=' ) );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$assigned_suite_ids = MTAL_Suite_Registry::get_assigned_suite_ids();
+			$args['post__in'] = $assigned_suite_ids ? $assigned_suite_ids : array( 0 );
+		}
 		return new WP_Query( $args );
 	}
 
@@ -168,7 +172,7 @@ final class MTAL_My_Account_Suites {
 		$calendar_requested = isset( $_GET['mtal_suite_action'] ) && 'calendar' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
 		if ( $calendar_requested ) {
 			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
-			if ( ! $suite_id || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! current_user_can( 'edit_post', $suite_id ) ) {
+			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 				wp_die( 'شناسه سوئیت معتبر نیست یا اجازه مدیریت تقویم آن را ندارید.', '', array( 'response' => 403 ) );
 			}
 			echo '<section class="mtal-account-suites" dir="rtl"><header class="mtal-account-suites__header"><div><h2>مدیریت تقویم</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div><a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
@@ -185,7 +189,7 @@ final class MTAL_My_Account_Suites {
 		$edit_requested = isset( $_GET['mtal_suite_action'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
 		if ( $edit_requested ) {
 			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
-			if ( ! $suite_id || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! current_user_can( 'edit_post', $suite_id ) ) {
+			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 				wp_die( 'شناسه سوئیت معتبر نیست یا اجازه ویرایش آن را ندارید.', '', array( 'response' => 403 ) );
 			}
 			MTAL_Suite_Admin::render_account_form( $suite_id, $account_url );
