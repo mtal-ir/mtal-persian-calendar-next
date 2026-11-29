@@ -986,6 +986,13 @@ final class MTAL_Booking_Edit_Reservations {
 		}
 
 		$is_delta = (bool) $order->get_meta( '_mtal_booking_edit_delta_for' );
+		// Expiry and parent-cancellation callers set these markers before
+		// changing the delta status and perform the associated cleanup while
+		// already holding the required locks. Avoid reacquiring those locks
+		// from this nested WooCommerce status hook.
+		if ( $is_delta && ( 'yes' === $order->get_meta( '_mtal_booking_edit_delta_expired' ) || 'yes' === $order->get_meta( '_mtal_booking_edit_delta_cancelled' ) ) ) {
+			return;
+		}
 		$parent_id = $is_delta ? absint( $order->get_meta( '_mtal_booking_edit_delta_for' ) ) : $order_id;
 		$parent = $is_delta ? wc_get_order( $parent_id ) : $order;
 		if ( ! $parent ) {
