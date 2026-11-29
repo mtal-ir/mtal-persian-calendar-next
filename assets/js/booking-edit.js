@@ -188,7 +188,10 @@
 			if (!priceValid || isLoading || !checkInInput.value || !checkOutInput.value) {
 				event.preventDefault();
 				setMessage('ابتدا تاریخ‌ها و قیمت را با موفقیت در سرور بررسی کنید.', true);
+				return;
 			}
+			setBusy(true);
+			submitButton.textContent = 'در حال ثبت تغییرات...';
 		});
 
 		loadSuiteRules(false);
