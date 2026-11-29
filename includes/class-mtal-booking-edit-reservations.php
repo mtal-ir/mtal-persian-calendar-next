@@ -18,7 +18,6 @@ final class MTAL_Booking_Edit_Reservations {
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_pending_edit' ), 20, 1 );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'handle_delta_failed_payment' ), 20, 1 );
 		add_action( 'woocommerce_before_pay_action', array( __CLASS__, 'guard_booking_payment_attempt' ), 1, 1 );
-		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'guard_checkout_booking_payment_attempt' ), 1, 3 );
 		add_filter( 'woocommerce_email_subject_customer_invoice', array( __CLASS__, 'filter_delta_invoice_subject' ), 10, 2 );
 		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'render_delta_email_notice' ), 10, 4 );
 		add_action( 'wp_ajax_mtal_booking_edit_calendar_rules', array( __CLASS__, 'ajax_calendar_rules' ) );
@@ -55,16 +54,6 @@ final class MTAL_Booking_Edit_Reservations {
 		} finally {
 			self::release_locks( $locks );
 		}
-	}
-
-	/**
-	 * Cover standard WooCommerce checkout flows as well as the order-pay page.
-	 */
-	public static function guard_checkout_booking_payment_attempt( $order_id, $posted_data = array(), $order = null ) {
-		if ( ! $order instanceof WC_Order ) {
-			$order = wc_get_order( absint( $order_id ) );
-		}
-		self::guard_booking_payment_attempt( $order );
 	}
 
 	/**
