@@ -472,9 +472,17 @@ final class MTAL_Booking_Edit_Reservations {
 			$placeholders = implode( ',', array_fill( 0, count( $new_dates ), '%s' ) );
 			$sql = "DELETE FROM {$table} WHERE order_id = %d AND suite_id = %d AND stay_date NOT IN ({$placeholders})";
 			$args = array_merge( array( $order_id, $old_suite_id ), $new_dates );
-			$wpdb->query( $wpdb->prepare( $sql, $args ) );
+			$deleted = $wpdb->query( $wpdb->prepare( $sql, $args ) );
+			if ( false === $deleted ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new WP_Error( 'mtal_edit_old_holds_cleanup_failed', 'پاک‌سازی تاریخ‌های قبلی انجام نشد؛ تغییرات رزرو ذخیره نشد.' );
+			}
 		} else {
-			$wpdb->delete( $table, array( 'order_id' => $order_id, 'suite_id' => $old_suite_id ), array( '%d', '%d' ) );
+			$deleted = $wpdb->delete( $table, array( 'order_id' => $order_id, 'suite_id' => $old_suite_id ), array( '%d', '%d' ) );
+			if ( false === $deleted ) {
+				$wpdb->query( 'ROLLBACK' );
+				return new WP_Error( 'mtal_edit_old_holds_cleanup_failed', 'پاک‌سازی تاریخ‌های قبلی انجام نشد؛ تغییرات رزرو ذخیره نشد.' );
+			}
 		}
 
 		if ( is_callable( $before_commit ) ) {
@@ -713,8 +721,8 @@ final class MTAL_Booking_Edit_Reservations {
 				$new_dates,
 				$hold_expiry,
 				function() use ( $order ) {
-					$order->save();
-					return true;
+					$saved_order_id = $order->save();
+					return absint( $saved_order_id ) === absint( $order->get_id() );
 				}
 			);
 			if ( is_wp_error( $committed ) ) {
@@ -1112,11 +1120,14 @@ final class MTAL_Booking_Edit_Reservations {
 					}
 					$parent->delete_meta_data( '_mtal_booking_edit_pending' );
 					$parent->add_order_note( 'پرداخت مابه‌التفاوت سفارش #' . $delta->get_order_number() . ' موفق بود؛ تغییرات رزرو قطعی شد.' );
-					$parent->save();
+					$saved_parent_id = $parent->save();
+					if ( absint( $saved_parent_id ) !== absint( $parent->get_id() ) ) {
+						return false;
+					}
 					$delta->update_meta_data( '_mtal_booking_edit_delta_committed', 'yes' );
 					$delta->add_order_note( 'تغییرات رزرو اصلی #' . $parent->get_order_number() . ' پس از پرداخت با موفقیت نهایی شد.' );
-					$delta->save();
-					return true;
+					$saved_delta_id = $delta->save();
+					return absint( $saved_delta_id ) === absint( $delta->get_id() );
 				}
 			);
 			if ( is_wp_error( $committed ) ) {
