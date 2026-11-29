@@ -701,10 +701,40 @@ final class MTAL_Booking_Edit_Reservations {
 		}
 		$expires = absint( $order->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
 		$message = 'برای نهایی‌شدن تغییر رزرو، لطفاً مابه‌التفاوت را از طریق لینک پرداخت همین ایمیل حداکثر تا ۳۰ دقیقه آینده پرداخت کنید. در این مدت رزرو قبلی شما محفوظ است.';
+		$target = $order->get_meta( '_mtal_booking_edit_target', true );
+		$details = array();
+		if ( is_array( $target ) ) {
+			$suite_name = ! empty( $target['suite_id'] ) ? get_the_title( absint( $target['suite_id'] ) ) : '';
+			if ( $suite_name ) {
+				$details[] = 'سوئیت جدید: ' . $suite_name;
+			}
+			if ( ! empty( $target['check_in'] ) && ! empty( $target['check_out'] ) ) {
+				$details[] = 'تاریخ اقامت جدید: ' . $target['check_in'] . ' تا ' . $target['check_out'];
+			}
+			if ( ! empty( $target['guests'] ) ) {
+				$details[] = 'تعداد نفرات: ' . absint( $target['guests'] );
+			}
+			if ( isset( $target['new_total'] ) ) {
+				$details[] = 'مبلغ جدید رزرو: ' . wp_strip_all_tags( wc_price( (float) $target['new_total'], array( 'currency' => $order->get_currency() ) ) );
+			}
+		}
 		if ( $plain_text ) {
 			echo "\n" . $message . "\n";
+			foreach ( $details as $detail ) {
+				echo $detail . "\n";
+			}
+			if ( $expires ) {
+				echo 'پایان مهلت پرداخت: ' . wp_date( 'Y-m-d H:i', $expires, wp_timezone() ) . "\n";
+			}
 		} else {
 			echo '<p>' . esc_html( $message ) . '</p>';
+			if ( ! empty( $details ) ) {
+				echo '<ul>';
+				foreach ( $details as $detail ) {
+					echo '<li>' . esc_html( $detail ) . '</li>';
+				}
+				echo '</ul>';
+			}
 			if ( $expires ) {
 				echo '<p><strong>پایان مهلت پرداخت: </strong>' . esc_html( wp_date( 'Y-m-d H:i', $expires, wp_timezone() ) ) . '</p>';
 			}
