@@ -368,6 +368,24 @@ final class MTAL_My_Account_Bookings {
 		if ( isset( $notice_messages[ $notice ] ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $notice_messages[ $notice ] ) . '</p>';
 		}
+
+		$edit_notice = isset( $_GET['mtal_booking_edit_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_edit_notice'] ) ) : '';
+		$edit_notice_messages = array(
+			'saved' => 'تغییرات رزرو با موفقیت ثبت شد.',
+			'delta_pending' => 'درخواست تغییر رزرو ثبت شد؛ رزرو قبلی تا پرداخت مابه‌التفاوت محفوظ است. لینک پرداخت برای مشتری ایمیل شد و در جزئیات رزرو نیز نمایش داده می‌شود.',
+			'busy' => 'رزرو یا تقویم هم‌زمان در حال تغییر است؛ چند لحظه بعد دوباره تلاش کنید.',
+			'invalid' => 'اطلاعات ویرایش یا دسترسی به سوئیت انتخابی معتبر نیست.',
+			'invalid_dates' => 'تاریخ‌های انتخابی معتبر نیستند.',
+			'price_error' => 'قیمت یا ظرفیت تاریخ‌های انتخابی قابل تأیید نیست.',
+			'dates_unavailable' => 'بخشی از تاریخ‌های جدید در دسترس نیست؛ رزرو قبلی تغییری نکرد.',
+			'delta_order_failed' => 'ساخت سفارش مابه‌التفاوت انجام نشد؛ رزرو قبلی حفظ شد.',
+			'commit_failed' => 'نهایی‌سازی امن تاریخ‌ها انجام نشد؛ اطلاعات رزرو قبلی بازگردانده شد.',
+			'not_editable' => 'این رزرو در وضعیت فعلی قابل ویرایش نیست.',
+			'forbidden' => 'شما اجازه مدیریت سوئیت انتخابی را ندارید.',
+		);
+		if ( isset( $edit_notice_messages[ $edit_notice ] ) ) {
+			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $edit_notice_messages[ $edit_notice ] ) . '</p>';
+		}
 		$refund_notice = isset( $_GET['mtal_refund_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_refund_notice'] ) ) : '';
 		$refund_notice_messages = array(
 			'saved' => 'سابقه استرداد مالی ثبت شد؛ هیچ وجهی به‌صورت خودکار منتقل نشده است.',
