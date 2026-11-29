@@ -1102,7 +1102,7 @@ final class MTAL_Booking_Edit_Reservations {
 	 */
 	public static function confirm_delta_payment( $delta_order_id ) {
 		$delta = wc_get_order( absint( $delta_order_id ) );
-		if ( ! $delta || ! $delta->is_paid() || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+		if ( ! $delta || ! $delta->is_paid() || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) || 'yes' === $delta->get_meta( '_mtal_booking_edit_delta_committed' ) ) {
 			return;
 		}
 		$parent_id = absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) );
@@ -1161,6 +1161,8 @@ final class MTAL_Booking_Edit_Reservations {
 						$parent->update_meta_data( '_mtal_booking_edit_credit_entries', $target['credit_entries'] );
 					}
 					$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+					$parent->delete_meta_data( '_mtal_booking_edit_pending_delta_order_id' );
+					$parent->delete_meta_data( '_mtal_booking_edit_pending_since' );
 					$parent->add_order_note( 'پرداخت مابه‌التفاوت سفارش #' . $delta->get_order_number() . ' موفق بود؛ تغییرات رزرو قطعی شد.' );
 					$saved_parent_id = $parent->save();
 					if ( absint( $saved_parent_id ) !== absint( $parent->get_id() ) ) {
