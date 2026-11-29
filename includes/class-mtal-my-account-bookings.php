@@ -97,6 +97,32 @@ final class MTAL_My_Account_Bookings {
 			array(),
 			$bookings_css_version
 		);
+
+		wp_enqueue_style(
+			'mtal-booking-edit-calendar',
+			MTAL_PC_URL . 'assets/css/mtal-calendar.css',
+			array(),
+			MTAL_PC_VERSION
+		);
+		wp_enqueue_script(
+			'mtal-booking-edit-calendar-engine',
+			MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js',
+			array(),
+			MTAL_PC_VERSION,
+			true
+		);
+		wp_enqueue_script(
+			'mtal-booking-edit',
+			MTAL_PC_URL . 'assets/js/booking-edit.js',
+			array( 'mtal-booking-edit-calendar-engine' ),
+			MTAL_PC_VERSION,
+			true
+		);
+		wp_localize_script(
+			'mtal-booking-edit',
+			'mtalBookingEditConfig',
+			array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) )
+		);
 	}
 
 
@@ -206,6 +232,82 @@ final class MTAL_My_Account_Bookings {
 		echo '<button type="button" class="mtal-account-booking-cancel-form__dismiss" onclick="this.closest(\'details\').open = false;">انصراف</button>';
 		echo '</div></form></details>';
 	}
+	private static function get_editable_suite_ids( $current_suite_id ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			$query = new WP_Query(
+				array(
+					'post_type'              => MTAL_Suite_Registry::POST_TYPE,
+					'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+					'posts_per_page'         => -1,
+					'fields'                 => 'ids',
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+				)
+			);
+			$suite_ids = $query->posts;
+		} else {
+			$suite_ids = MTAL_Suite_Registry::get_assigned_suite_ids();
+		}
+
+		$suite_ids[] = absint( $current_suite_id );
+		$suite_ids = array_values( array_unique( array_filter( array_map( 'absint', $suite_ids ) ) ) );
+		return array_values(
+			array_filter(
+				$suite_ids,
+				static function ( $suite_id ) {
+					return MTAL_Suite_Registry::is_suite( $suite_id )
+						&& MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id );
+				}
+			)
+		);
+	}
+
+	private static function render_edit_form( $order ) {
+		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Edit_Reservations' ) || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			return;
+		}
+		$order_id = $order->get_id();
+		$current_suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$suite_ids = self::get_editable_suite_ids( $current_suite_id );
+		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
+		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) || 'yes' === $order->get_meta( '_mtal_booking_late_payment' ) || ! in_array( $current_suite_id, $suite_ids, true ) ) {
+			return;
+		}
+		$expires_at = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+		if ( ! $order->is_paid() && $expires_at && $expires_at <= time() ) {
+			return;
+		}
+
+		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+		$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
+		$nonce = wp_create_nonce( 'mtal_booking_edit_' . $order_id );
+
+		echo '<details class="mtal-booking-edit"><summary class="mtal-account-booking-row__details">ویرایش رزرو</summary>';
+		echo '<form class="mtal-booking-edit__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-order-id="' . esc_attr( $order_id ) . '" data-nonce="' . esc_attr( $nonce ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_booking_edit_save">';
+		echo '<input type="hidden" name="order_id" value="' . esc_attr( $order_id ) . '">';
+		echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( $nonce ) . '">';
+		echo '<label for="mtal-edit-suite-' . esc_attr( $order_id ) . '">سوئیت</label>';
+		echo '<select id="mtal-edit-suite-' . esc_attr( $order_id ) . '" name="suite_id" class="mtal-booking-edit__suite" required>';
+		foreach ( $suite_ids as $suite_id ) {
+			$display = MTAL_Suite_Registry::get_display_data( $suite_id );
+			$title = is_array( $display ) && ! empty( $display['title'] ) ? $display['title'] : get_the_title( $suite_id );
+			echo '<option value="' . esc_attr( $suite_id ) . '"' . selected( $suite_id, $current_suite_id, false ) . '>' . esc_html( $title ? $title : 'سوئیت #' . $suite_id ) . '</option>';
+		}
+		echo '</select>';
+		echo '<label for="mtal-edit-guests-' . esc_attr( $order_id ) . '">تعداد نفرات</label>';
+		echo '<input id="mtal-edit-guests-' . esc_attr( $order_id ) . '" class="mtal-booking-edit__guests" type="number" name="guests" min="1" max="50" value="' . esc_attr( $guests ) . '" required>';
+		echo '<div class="mtal-booking-edit__calendar" aria-label="تقویم انتخاب تاریخ"></div>';
+		echo '<input type="hidden" class="mtal-booking-edit__check-in" name="check_in" value="' . esc_attr( $check_in ) . '">';
+		echo '<input type="hidden" class="mtal-booking-edit__check-out" name="check_out" value="' . esc_attr( $check_out ) . '">';
+		echo '<p class="mtal-booking-edit__price" aria-live="polite">در حال محاسبه قیمت...</p>';
+		echo '<p class="mtal-booking-edit__message" role="status"></p>';
+		echo '<button type="submit" class="mtal-booking-edit__submit" disabled>ثبت تغییرات رزرو</button>';
+		echo '</form></details>';
+	}
+
 	private static function render_decision_form( $order_id, $decision, $label, $class_name ) {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_my_account_booking_decision">';
@@ -365,6 +467,7 @@ final class MTAL_My_Account_Bookings {
 					self::render_table_row( 'یادداشت مشتری', esc_html( $order->get_customer_note() ) );
 				}
 				echo '</tbody></table></div>';
+				self::render_edit_form( $order );
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
 					MTAL_Booking_Refunds::render_order_section( $order, false );
 				}
