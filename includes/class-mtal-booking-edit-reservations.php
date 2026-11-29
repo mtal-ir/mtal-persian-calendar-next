@@ -433,8 +433,14 @@ final class MTAL_Booking_Edit_Reservations {
 			}
 		}
 
-		if ( 'InnoDB' !== $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) ) ) {
-			return new WP_Error( 'mtal_edit_transactions_unavailable', 'جدول تقویم از تراکنش امن پشتیبانی نمی‌کند؛ هیچ تغییری اعمال نشد.' );
+		$transaction_tables = array_unique( array_filter( array( $table, $wpdb->posts, $wpdb->postmeta, $wpdb->prefix . 'wc_orders', $wpdb->prefix . 'wc_orders_meta', $wpdb->prefix . 'woocommerce_order_items', $wpdb->prefix . 'woocommerce_order_itemmeta' ) ) );
+		$table_placeholders = implode( ',', array_fill( 0, count( $transaction_tables ), '%s' ) );
+		$non_transactional_tables = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ({$table_placeholders}) AND ENGINE <> 'InnoDB'",
+			$transaction_tables
+		) );
+		if ( $non_transactional_tables > 0 ) {
+			return new WP_Error( 'mtal_edit_transactions_unavailable', 'یکی از جدول‌های رزرو یا سفارش از تراکنش امن پشتیبانی نمی‌کند؛ هیچ تغییری اعمال نشد.' );
 		}
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
 			return new WP_Error( 'mtal_edit_transaction_start_failed', 'شروع تراکنش امن ویرایش رزرو ممکن نشد.' );
