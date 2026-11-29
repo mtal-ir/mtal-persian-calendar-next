@@ -17,7 +17,110 @@ final class MTAL_Booking_Refunds {
 		add_action( 'admin_post_mtal_booking_internal_refund_add', array( __CLASS__, 'handle_add' ) );
 		add_action( 'admin_post_mtal_booking_internal_refund_edit', array( __CLASS__, 'handle_edit' ) );
 		add_action( 'admin_post_mtal_booking_internal_refund_delete', array( __CLASS__, 'handle_delete' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ), 30 );
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_admin_order_panel' ), 20 );
+	}
+
+	/**
+	 * Register a dedicated financial ledger page for site administrators.
+	 */
+	public static function register_admin_menu() {
+		add_submenu_page(
+			'mtal-booking-management',
+			'سوابق استرداد مالی',
+			'سوابق استرداد مالی',
+			'manage_options',
+			'mtal-booking-refunds',
+			array( __CLASS__, 'render_admin_refunds_page' )
+		);
+	}
+
+	/**
+	 * Show all booking orders that contain internal refund records.
+	 * Editing and logical deletion are available only to site administrators.
+	 */
+	public static function render_admin_refunds_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		echo '<div class="wrap"><h1>سوابق استرداد مالی</h1>';
+		echo '<p>این صفحه سوابق مالی داخلی رزروها را نمایش می‌دهد. ثبت این سوابق به معنی انتقال وجه یا بازپرداخت واقعی از طریق ووکامرس و درگاه نیست.</p>';
+
+		if ( ! function_exists( 'wc_get_orders' ) ) {
+			echo '<div class="notice notice-warning"><p>برای مشاهده سوابق استرداد، ووکامرس باید فعال باشد.</p></div></div>';
+			return;
+		}
+
+		$paged = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+		$results = wc_get_orders(
+			array(
+				'type'       => 'shop_order',
+				'limit'      => 20,
+				'page'       => $paged,
+				'paginate'   => true,
+				'orderby'    => 'date',
+				'order'      => 'DESC',
+				'status'     => 'all',
+				'meta_query' => array(
+					array(
+						'key'     => self::META_KEY,
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => '_mtal_booking_suite_id',
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
+		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? (int) $results->max_num_pages : 1;
+
+		if ( empty( $orders ) ) {
+			echo '<div class="notice notice-info"><p>هنوز سابقه استرداد مالی برای رزروها ثبت نشده است.</p></div>';
+		} else {
+			foreach ( $orders as $order ) {
+				if ( ! $order instanceof WC_Order || ! self::get_order_suite_id( $order ) ) {
+					continue;
+				}
+				$entries = self::get_entries( $order );
+				if ( empty( $entries ) ) {
+					continue;
+				}
+				$suite_id = self::get_order_suite_id( $order );
+				$suite_name = get_the_title( $suite_id );
+				$suite_name = $suite_name ? $suite_name : 'سوئیت #' . $suite_id;
+				echo '<div class="card" style="max-width:100%;margin:16px 0;padding:16px;">';
+				echo '<h2 style="margin-top:0;">رزرو #' . esc_html( $order->get_order_number() ) . ' — ' . esc_html( $suite_name ) . '</h2>';
+				echo '<p>مشتری: ' . esc_html( $order->get_formatted_billing_full_name() ? $order->get_formatted_billing_full_name() : 'مهمان' ) . ' | وضعیت سفارش: ' . esc_html( wc_get_order_status_name( $order->get_status() ) ) . '</p>';
+				self::render_order_section( $order, true );
+				echo '</div>';
+			}
+		}
+
+		if ( $total_pages > 1 ) {
+			$base_url = add_query_arg(
+				array(
+					'page'  => 'mtal-booking-refunds',
+					'paged' => '%#%',
+				),
+				admin_url( 'admin.php' )
+			);
+			echo '<div class="tablenav"><div class="tablenav-pages">';
+			echo wp_kses_post( paginate_links( array(
+				'base'      => $base_url,
+				'format'    => '',
+				'current'   => $paged,
+				'total'     => $total_pages,
+				'prev_text' => '« قبلی',
+				'next_text' => 'بعدی »',
+			) ) );
+			echo '</div></div>';
+		}
+
+		echo '</div>';
 	}
 
 	private static function get_order_suite_id( $order ) {
