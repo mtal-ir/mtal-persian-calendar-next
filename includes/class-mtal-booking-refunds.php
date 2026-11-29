@@ -31,9 +31,8 @@ final class MTAL_Booking_Refunds {
 	}
 
 	private static function is_paid_order( $order ) {
-		return $order instanceof WC_Order
-			&& $order->get_date_paid() instanceof WC_DateTime
-			&& self::get_order_suite_id( $order );
+		$paid_at = $order instanceof WC_Order ? $order->get_date_paid() : false;
+		return $paid_at && self::get_order_suite_id( $order );
 	}
 
 	/**
@@ -149,11 +148,13 @@ final class MTAL_Booking_Refunds {
 		try {
 			$order = wc_get_order( $order_id );
 			if ( ! self::can_access_order( $order ) || 'cancelled' !== $order->get_status() || ! self::is_paid_order( $order ) ) {
+				self::release_lock( $lock );
 				self::redirect_with_notice( $order, 'not_eligible' );
 			}
 			$summary = self::get_summary( $order );
 			$amount = self::get_submitted_amount();
 			if ( $amount <= 0 || $amount > $summary['remaining'] ) {
+				self::release_lock( $lock );
 				self::redirect_with_notice( $order, 'invalid_amount' );
 			}
 			$entries = self::get_entries( $order );
@@ -205,6 +206,7 @@ final class MTAL_Booking_Refunds {
 				$maximum = self::get_paid_amount( $order ) - self::get_internal_total( $order, $entry_id );
 				if ( $amount <= 0 || $amount > $maximum ) {
 					unset( $entry );
+					self::release_lock( $lock );
 					self::redirect_with_notice( $order, 'invalid_amount' );
 				}
 				if ( ! isset( $entry['history'] ) || ! is_array( $entry['history'] ) ) {
@@ -225,6 +227,7 @@ final class MTAL_Booking_Refunds {
 			}
 			unset( $entry );
 			if ( ! $found ) {
+				self::release_lock( $lock );
 				self::redirect_with_notice( $order, 'entry_missing' );
 			}
 			$order->update_meta_data( self::META_KEY, $entries );
