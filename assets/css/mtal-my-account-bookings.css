@@ -323,3 +323,64 @@
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
+
+/* Expandable booking cancellation form */
+.mtal-account-booking-cancel {
+    display: block;
+    min-width: 0;
+    width: 100%;
+}
+.mtal-account-booking-cancel > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #991b1b;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    list-style: none;
+    cursor: pointer;
+}
+.mtal-account-booking-cancel > summary::-webkit-details-marker {
+    display: none;
+}
+.mtal-account-booking-cancel[open] > summary {
+    margin-bottom: 6px;
+}
+.mtal-account-booking-cancel-form__actions {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+}
+.mtal-account-booking-cancel-form__actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-account-booking-cancel-form__confirm {
+    background: #991b1b !important;
+    color: #fff !important;
+}
+.mtal-account-booking-cancel-form__dismiss {
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+}
+.mtal-account-booking-modal__actions .mtal-account-booking-cancel {
+    flex: 1 1 220px;
+}
+.mtal-account-booking-modal__actions .mtal-account-booking-cancel > summary {
+    min-height: 42px;
+}
