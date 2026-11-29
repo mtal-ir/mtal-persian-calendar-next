@@ -191,7 +191,7 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<p>درخواست تغییر رزرو لغو شده است و لینک پرداخت آن دیگر معتبر نیست.</p>';
 		} elseif ( $delta_order->is_paid() || in_array( $status, array( 'processing', 'completed' ), true ) ) {
 			echo '<p>پرداخت مابه‌التفاوت دریافت شده و تغییرات رزرو در حال نهایی‌سازی است.</p>';
-		} elseif ( ! in_array( $status, array( 'mtal-delta-pending', 'pending' ), true ) || ! $expires || $expires <= time() || 'yes' === $delta_order->get_meta( '_mtal_booking_edit_delta_expired' ) ) {
+		} elseif ( ! in_array( $status, array( 'mtal-delta-pay', 'pending' ), true ) || ! $expires || $expires <= time() || 'yes' === $delta_order->get_meta( '_mtal_booking_edit_delta_expired' ) ) {
 			echo '<p>مهلت پرداخت مابه‌التفاوت به پایان رسیده است. رزرو قبلی شما بدون تغییر حفظ شده است.</p>';
 		} else {
 			echo '<p>برای نهایی‌شدن تغییرات رزرو، مابه‌التفاوت را تا پایان مهلت پرداخت کنید.</p>';
