@@ -432,24 +432,24 @@ final class MTAL_Booking_Edit_Reservations {
 		$check_in = isset( $_POST['check_in'] ) ? sanitize_text_field( wp_unslash( $_POST['check_in'] ) ) : '';
 		$check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
 		if ( ! $new_suite_id || $guests < 1 || $guests > 50 || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $new_suite_id ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $new_suite_id ) ) {
-			self::redirect_after_save( $order_id, 'invalid' );
+			self::redirect_after_save_with_locks( $order_id, 'invalid', $locks );
 		}
 
 		$locks = self::acquire_locks( $order_id, array( absint( $order->get_meta( '_mtal_booking_suite_id' ) ), $new_suite_id ) );
 		if ( is_wp_error( $locks ) ) {
-			self::redirect_after_save( $order_id, 'busy' );
+			self::redirect_after_save_with_locks( $order_id, 'busy', $locks );
 		}
 
 		$temporary_id = 0;
 		try {
 			$order = self::get_authorized_order( $order_id );
 			if ( is_wp_error( $order ) ) {
-				self::redirect_after_save( $order_id, 'not_editable' );
+				self::redirect_after_save_with_locks( $order_id, 'not_editable', $locks );
 			}
 
 			$old_suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
 			if ( ! MTAL_Booking_Admin::current_user_can_manage_bookings( $new_suite_id ) ) {
-				self::redirect_after_save( $order_id, 'forbidden' );
+				self::redirect_after_save_with_locks( $order_id, 'forbidden', $locks );
 			}
 
 			$old_check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
@@ -458,12 +458,12 @@ final class MTAL_Booking_Edit_Reservations {
 			$old_dates = self::get_stay_dates( $old_check_in, $old_check_out );
 			$new_dates = self::get_stay_dates( $check_in, $check_out );
 			if ( is_wp_error( $old_dates ) || is_wp_error( $new_dates ) ) {
-				self::redirect_after_save( $order_id, 'invalid_dates' );
+				self::redirect_after_save_with_locks( $order_id, 'invalid_dates', $locks );
 			}
 
 			$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id );
 			if ( is_wp_error( $price ) || ! isset( $price['totalPrice'] ) ) {
-				self::redirect_after_save( $order_id, 'price_error' );
+				self::redirect_after_save_with_locks( $order_id, 'price_error', $locks );
 			}
 			$new_total = max( 0, (float) $price['totalPrice'] );
 			$old_total = (float) $order->get_meta( '_mtal_booking_total' );
@@ -480,12 +480,12 @@ final class MTAL_Booking_Edit_Reservations {
 				$expires_at = time() + ( self::HOLD_MINUTES * MINUTE_IN_SECONDS );
 				$temporary_id = self::create_temporary_holds( $order_id, $new_suite_id, $new_dates, $expires_at );
 				if ( is_wp_error( $temporary_id ) ) {
-					self::redirect_after_save( $order_id, 'dates_unavailable' );
+					self::redirect_after_save_with_locks( $order_id, 'dates_unavailable', $locks );
 				}
 				$delta_order = self::create_delta_order( $order, $temporary_id, $new_suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at );
 				if ( is_wp_error( $delta_order ) ) {
 					self::release_temporary_holds( $temporary_id );
-					self::redirect_after_save( $order_id, 'delta_order_failed' );
+					self::redirect_after_save_with_locks( $order_id, 'delta_order_failed', $locks );
 				}
 				$order->update_meta_data( '_mtal_booking_edit_pending', 'yes' );
 				$order->update_meta_data( '_mtal_booking_edit_pending_delta_order_id', $delta_order->get_id() );
@@ -494,13 +494,13 @@ final class MTAL_Booking_Edit_Reservations {
 				$order->save();
 				wp_schedule_single_event( $expires_at, 'mtal_booking_edit_expire_delta_order', array( $delta_order->get_id() ) );
 				self::send_delta_invoice( $delta_order );
-				self::redirect_after_save( $order_id, 'delta_pending' );
+				self::redirect_after_save_with_locks( $order_id, 'delta_pending', $locks );
 			}
 
 			$hold_expiry = $is_paid ? 0 : absint( $order->get_meta( '_mtal_booking_expires_at' ) );
 			$temporary_id = self::create_temporary_holds( $order_id, $new_suite_id, $new_dates, time() + self::HOLD_MINUTES * MINUTE_IN_SECONDS );
 			if ( is_wp_error( $temporary_id ) ) {
-				self::redirect_after_save( $order_id, 'dates_unavailable' );
+				self::redirect_after_save_with_locks( $order_id, 'dates_unavailable', $locks );
 			}
 
 			$old_credit_entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
@@ -561,7 +561,7 @@ final class MTAL_Booking_Edit_Reservations {
 				}
 				$order->save();
 				self::release_temporary_holds( $temporary_id );
-				self::redirect_after_save( $order_id, 'commit_failed' );
+				self::redirect_after_save_with_locks( $order_id, 'commit_failed', $locks );
 			}
 
 			$order->add_order_note(
@@ -577,7 +577,7 @@ final class MTAL_Booking_Edit_Reservations {
 			if ( ! $is_paid && 'pending' === $order->get_status() ) {
 				self::send_delta_invoice( $order );
 			}
-			self::redirect_after_save( $order_id, 'saved' );
+			self::redirect_after_save_with_locks( $order_id, 'saved', $locks );
 		} finally {
 			self::release_locks( $locks );
 		}
@@ -703,6 +703,11 @@ final class MTAL_Booking_Edit_Reservations {
 				echo '<p><strong>پایان مهلت پرداخت: </strong>' . esc_html( wp_date( 'Y-m-d H:i', $expires, wp_timezone() ) ) . '</p>';
 			}
 		}
+	}
+
+	private static function redirect_after_save_with_locks( $order_id, $notice, $locks ) {
+		self::release_locks( $locks );
+		self::redirect_after_save( $order_id, $notice );
 	}
 
 	private static function redirect_after_save( $order_id, $notice ) {
