@@ -512,9 +512,32 @@ final class MTAL_Booking_Edit_Reservations {
 			}
 
 			$is_paid = $order->is_paid();
+			$old_credit_entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
+			$credit_entries = is_array( $old_credit_entries ) ? $old_credit_entries : array();
 			$net_paid = $is_paid ? self::get_net_paid_amount( $order ) : 0;
 			$comparison_amount = $is_paid ? $net_paid : $old_total;
 			$delta_amount = round( $new_total - $comparison_amount, wc_get_price_decimals() );
+
+			// Apply any previously recorded internal credit before requesting
+			// additional money. Consumption is committed only with the edit.
+			if ( $is_paid && $delta_amount > 0 && ! empty( $credit_entries ) ) {
+				$remaining_to_apply = $delta_amount;
+				foreach ( $credit_entries as &$credit_entry ) {
+					if ( ! is_array( $credit_entry ) || ! empty( $credit_entry['deleted_at'] ) || $remaining_to_apply <= 0 ) {
+						continue;
+					}
+					$credit_amount = max( 0, isset( $credit_entry['amount'] ) ? (float) $credit_entry['amount'] : 0 );
+					$already_applied = max( 0, isset( $credit_entry['applied_amount'] ) ? (float) $credit_entry['applied_amount'] : 0 );
+					$available_credit = max( 0, $credit_amount - $already_applied );
+					$apply_now = min( $remaining_to_apply, $available_credit );
+					if ( $apply_now > 0 ) {
+						$credit_entry['applied_amount'] = $already_applied + $apply_now;
+						$remaining_to_apply -= $apply_now;
+					}
+				}
+				unset( $credit_entry );
+				$delta_amount = round( max( 0, $remaining_to_apply ), wc_get_price_decimals() );
+			}
 
 			if ( $is_paid && $delta_amount > 0 ) {
 				$expires_at = time() + ( self::HOLD_MINUTES * MINUTE_IN_SECONDS );
@@ -522,7 +545,7 @@ final class MTAL_Booking_Edit_Reservations {
 				if ( is_wp_error( $temporary_id ) ) {
 					self::redirect_after_save_with_locks( $order_id, 'dates_unavailable', $locks );
 				}
-				$delta_order = self::create_delta_order( $order, $temporary_id, $new_suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at );
+				$delta_order = self::create_delta_order( $order, $temporary_id, $new_suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at, $credit_entries );
 				if ( is_wp_error( $delta_order ) ) {
 					self::release_temporary_holds( $temporary_id );
 					self::redirect_after_save_with_locks( $order_id, 'delta_order_failed', $locks );
@@ -543,8 +566,6 @@ final class MTAL_Booking_Edit_Reservations {
 				self::redirect_after_save_with_locks( $order_id, 'dates_unavailable', $locks );
 			}
 
-			$old_credit_entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
-			$credit_entries = is_array( $old_credit_entries ) ? $old_credit_entries : array();
 			if ( $is_paid && $delta_amount < 0 ) {
 				$credit_entries[] = array(
 					'id' => function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'mtal-credit-', true ),
@@ -663,14 +684,16 @@ final class MTAL_Booking_Edit_Reservations {
 		if ( is_array( $credits ) ) {
 			foreach ( $credits as $entry ) {
 				if ( is_array( $entry ) && empty( $entry['deleted_at'] ) ) {
-					$paid -= isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+					$amount = isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+					$applied = isset( $entry['applied_amount'] ) ? (float) $entry['applied_amount'] : 0;
+					$paid -= max( 0, $amount - $applied );
 				}
 			}
 		}
 		return max( 0, $paid );
 	}
 
-	private static function create_delta_order( $booking_order, $temporary_id, $suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at ) {
+	private static function create_delta_order( $booking_order, $temporary_id, $suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at, $credit_entries = array() ) {
 		try {
 			$delta_order = wc_create_order( array( 'customer_id' => $booking_order->get_customer_id() ) );
 		} catch ( Exception $exception ) {
@@ -710,6 +733,7 @@ final class MTAL_Booking_Edit_Reservations {
 			'check_out' => $check_out,
 			'guests' => $guests,
 			'new_total' => $new_total,
+			'credit_entries' => is_array( $credit_entries ) ? $credit_entries : array(),
 		) );
 		$delta_order->save();
 		$delta_order->update_status( 'mtal-delta-pay', 'در انتظار پرداخت مابه‌التفاوت تغییر رزرو #' . $booking_order->get_order_number() . '؛ مهلت پرداخت ۳۰ دقیقه است.' );
@@ -951,6 +975,9 @@ final class MTAL_Booking_Edit_Reservations {
 			$parent->update_meta_data( '_mtal_booking_check_out', sanitize_text_field( $target['check_out'] ) );
 			$parent->update_meta_data( '_mtal_booking_guests', absint( $target['guests'] ) );
 			$parent->update_meta_data( '_mtal_booking_total', (float) $target['new_total'] );
+			if ( isset( $target['credit_entries'] ) && is_array( $target['credit_entries'] ) ) {
+				$parent->update_meta_data( '_mtal_booking_edit_credit_entries', $target['credit_entries'] );
+			}
 			$parent->delete_meta_data( '_mtal_booking_edit_pending' );
 			$parent->add_order_note( 'پرداخت مابه‌التفاوت سفارش #' . $delta->get_order_number() . ' موفق بود؛ تغییرات رزرو قطعی شد.' );
 			$parent->save();
