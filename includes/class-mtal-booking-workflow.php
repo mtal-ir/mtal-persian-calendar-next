@@ -60,8 +60,9 @@ final class MTAL_Booking_Workflow {
 		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
 		if ( 'InnoDB' !== $engine ) {
 			$wpdb->query( "ALTER TABLE {$table} ENGINE=InnoDB" );
+			$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
 		}
-		update_option( 'mtal_pc_booking_db_version', '2', false );
+		update_option( 'mtal_pc_booking_db_version', 'InnoDB' === $engine ? '2' : '1', false );
 	}
 
 	public static function maybe_upgrade() {
