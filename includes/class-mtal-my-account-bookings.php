@@ -271,7 +271,7 @@ final class MTAL_My_Account_Bookings {
 		$current_suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
 		$suite_ids = self::get_editable_suite_ids( $current_suite_id );
 		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
-		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) || 'yes' === $order->get_meta( '_mtal_booking_late_payment' ) || ! in_array( $current_suite_id, $suite_ids, true ) ) {
+		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) || 'yes' === $order->get_meta( '_mtal_booking_late_payment' ) || 'yes' === $order->get_meta( '_mtal_booking_edit_pending' ) || ! in_array( $current_suite_id, $suite_ids, true ) ) {
 			return;
 		}
 		$expires_at = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
