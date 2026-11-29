@@ -374,7 +374,8 @@ final class MTAL_My_Account_Bookings {
 			$amount = isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
 			$deleted = ! empty( $entry['deleted_at'] );
 			if ( ! $deleted ) {
-				$active_total += $amount;
+				$applied = isset( $entry['applied_amount'] ) ? max( 0, (float) $entry['applied_amount'] ) : 0;
+				$active_total += max( 0, $amount - $applied );
 			}
 			$user = ! empty( $entry['created_by'] ) ? get_user_by( 'id', absint( $entry['created_by'] ) ) : false;
 			$created = ! empty( $entry['created_at'] ) ? wp_date( 'Y-m-d H:i', absint( $entry['created_at'] ), wp_timezone() ) : '—';
