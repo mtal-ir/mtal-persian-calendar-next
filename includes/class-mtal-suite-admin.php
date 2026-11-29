@@ -133,6 +133,9 @@ JS
 		}
 
 		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		if ( ! $suite_id && ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'ایجاد سوئیت جدید فقط توسط مدیر کل سایت امکان‌پذیر است.', '', array( 'response' => 403 ) );
+		}
 		if ( ! $suite_id && MTAL_Suite_Registry::get_unlinked_suite_id() ) {
 			wp_die( 'یک سوئیت مستقلِ بدون اتصال از قبل وجود دارد. لطفاً همان سوئیت را ویرایش کنید یا ابتدا آن را به نوشته منبع متصل کنید.', 'امکان افزودن سوئیت جدید وجود ندارد', array( 'response' => 409 ) );
 		}
@@ -590,6 +593,9 @@ JS
 		}
 
 		$screen_action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
+		if ( 'add' === $screen_action && ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'ایجاد سوئیت جدید فقط توسط مدیر کل سایت امکان‌پذیر است.', '', array( 'response' => 403 ) );
+		}
 		if ( in_array( $screen_action, array( 'add', 'edit' ), true ) ) {
 			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
 			if ( ! $suite_id && in_array( $screen_action, array( 'add', 'edit' ), true ) ) {
