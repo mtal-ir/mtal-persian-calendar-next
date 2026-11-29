@@ -114,6 +114,25 @@ final class MTAL_My_Account_Bookings {
 		);
 	}
 
+	private static function get_booking_meta_query() {
+		$meta_query = array(
+			array(
+				'key'     => '_mtal_booking_suite_id',
+				'compare' => 'EXISTS',
+			),
+		);
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$suite_ids = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids() : array();
+			$meta_query[] = array(
+				'key'     => '_mtal_booking_suite_id',
+				'value'   => empty( $suite_ids ) ? array( 0 ) : array_map( 'absint', $suite_ids ),
+				'compare' => 'IN',
+				'type'    => 'NUMERIC',
+			);
+		}
+		return $meta_query;
+	}
+
 	private static function get_orders( $status, $page, $limit = 10 ) {
 		$statuses = array_keys( self::get_status_options() );
 		$statuses = array_values( array_diff( $statuses, array( 'all' ) ) );
@@ -126,12 +145,7 @@ final class MTAL_My_Account_Bookings {
 				'orderby'    => 'date',
 				'order'      => 'DESC',
 				'status'     => 'all' === $status ? $statuses : array( $status ),
-				'meta_query' => array(
-					array(
-						'key'     => '_mtal_booking_suite_id',
-						'compare' => 'EXISTS',
-					),
-				),
+				'meta_query' => self::get_booking_meta_query(),
 			)
 		);
 	}
@@ -196,9 +210,7 @@ final class MTAL_My_Account_Bookings {
 				'limit'      => 1,
 				'paginate'   => true,
 				'return'     => 'ids',
-				'meta_query' => array(
-					array( 'key' => '_mtal_booking_suite_id', 'compare' => 'EXISTS' ),
-				),
+				'meta_query' => self::get_booking_meta_query(),
 			)
 		);
 		$pending_count = is_object( $pending ) && isset( $pending->total ) ? absint( $pending->total ) : 0;
@@ -248,6 +260,9 @@ final class MTAL_My_Account_Bookings {
 				}
 				$order_id = $order->get_id();
 				$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+				if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+					continue;
+				}
 				$suite_name = self::get_suite_name( $suite_id );
 				$name = trim( $order->get_formatted_billing_full_name() );
 				$name = $name ? $name : 'مهمان';

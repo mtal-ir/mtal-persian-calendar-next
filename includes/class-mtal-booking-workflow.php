@@ -27,6 +27,7 @@ final class MTAL_Booking_Workflow {
 		add_action( 'wp_ajax_nopriv_mtal_booking_cancel', array( __CLASS__, 'ajax_cancel_booking' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'expire_order' ), 10, 1 );
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'confirm_paid_booking' ) );
+		add_action( 'mtal_booking_retry_payment_confirmation', array( __CLASS__, 'confirm_paid_booking' ), 10, 1 );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'confirm_paid_booking' ) );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'confirm_paid_booking' ) );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'release_order_holds' ) );
@@ -155,6 +156,30 @@ final class MTAL_Booking_Workflow {
 	private static function release_submission_lock( $key ) {
 		if ( is_string( $key ) && 0 === strpos( $key, 'mtal_booking_submit_lock_' ) ) {
 			delete_option( $key );
+		}
+	}
+
+	/**
+	 * Serialize payment, expiry, cancellation and approval transitions for one order.
+	 * MySQL advisory locks are connection-scoped and require no additional table.
+	 *
+	 * @return string|false Lock name when acquired.
+	 */
+	private static function acquire_order_transition_lock( $order_id ) {
+		global $wpdb;
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return false;
+		}
+		$lock_name = 'mtal_order_' . substr( md5( $wpdb->prefix . '|' . $order_id ), 0, 40 );
+		$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $lock_name ) );
+		return '1' === (string) $acquired ? $lock_name : false;
+	}
+
+	private static function release_order_transition_lock( $lock_name ) {
+		global $wpdb;
+		if ( is_string( $lock_name ) && 0 === strpos( $lock_name, 'mtal_order_' ) ) {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
 		}
 	}
 
@@ -379,7 +404,6 @@ final class MTAL_Booking_Workflow {
 		if ( ! $order || ! $stored || ! $token || ! hash_equals( $stored, wp_hash( $token ) ) ) {
 			wp_send_json_error( array( 'message' => 'درخواست رزرو پیدا نشد یا دسترسی معتبر نیست.' ), 403 );
 		}
-		// حداکثر سه تلاش لغو برای هر درخواست؛ شمارنده سمت سرور قابل دور زدن با رفرش صفحه نیست.
 		$attempt_key = 'mtal_cancel_attempts_' . $order_id . '_' . substr( $stored, 0, 12 );
 		$attempts = (int) get_transient( $attempt_key );
 		if ( $attempts >= 3 ) {
@@ -387,12 +411,35 @@ final class MTAL_Booking_Workflow {
 		}
 		set_transient( $attempt_key, $attempts + 1, DAY_IN_SECONDS );
 
-		if ( ! in_array( $order->get_status(), array( 'mtal-pending', 'pending' ), true ) || $order->is_paid() ) {
-			wp_send_json_error( array( 'message' => 'این درخواست دیگر قابل لغو نیست؛ ممکن است پرداخت آن انجام شده یا رزرو نهایی شده باشد.' ), 409 );
+		$lock_name = self::acquire_order_transition_lock( $order_id );
+		if ( ! $lock_name ) {
+			wp_send_json_error( array( 'message' => 'رزرو هم‌زمان در حال تغییر است؛ چند لحظه بعد دوباره تلاش کنید.' ), 409 );
 		}
-		$order->update_status( 'cancelled', 'درخواست توسط کاربر از طریق صفحه رزرو لغو شد؛ تاریخ‌ها آزاد شدند.' );
-		self::release_order_holds( $order->get_id() );
-		wp_send_json_success( array( 'message' => 'درخواست شما لغو شد و تاریخ‌های انتخابی آزاد شدند.' ) );
+		$response = array( 'success' => false, 'message' => 'این درخواست دیگر قابل لغو نیست؛ ممکن است پرداخت آن انجام شده یا رزرو نهایی شده باشد.' );
+		$status_code = 409;
+		try {
+			$order = wc_get_order( $order_id );
+			$stored = $order ? (string) $order->get_meta( '_mtal_booking_access_token' ) : '';
+			if ( ! $order || ! $stored || ! hash_equals( $stored, wp_hash( $token ) ) ) {
+				$status_code = 403;
+				$response['message'] = 'درخواست رزرو پیدا نشد یا دسترسی معتبر نیست.';
+			} elseif ( in_array( $order->get_status(), array( 'mtal-pending', 'pending' ), true ) && ! $order->is_paid() && ! $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+				$order->update_meta_data( '_mtal_booking_cancelled_at', time() );
+				$order->update_meta_data( '_mtal_booking_cancelled_by', $order->get_customer_id() );
+				$order->update_meta_data( '_mtal_booking_cancel_reason', 'لغو توسط مشتری' );
+				$order->save();
+				$order->update_status( 'cancelled', 'درخواست توسط کاربر از طریق صفحه رزرو لغو شد؛ تاریخ‌ها آزاد شدند.' );
+				self::release_order_holds( $order_id );
+				$response = array( 'success' => true, 'message' => 'درخواست شما لغو شد و تاریخ‌های انتخابی آزاد شدند.' );
+				$status_code = 200;
+			}
+		} finally {
+			self::release_order_transition_lock( $lock_name );
+		}
+		if ( $response['success'] ) {
+			wp_send_json_success( array( 'message' => $response['message'] ) );
+		}
+		wp_send_json_error( array( 'message' => $response['message'] ), $status_code );
 	}
 
 	public static function ajax_booking_status() {
@@ -453,6 +500,10 @@ final class MTAL_Booking_Workflow {
 			echo '<p>این سفارش مربوط به رزرو تقویم MTAL نیست.</p>';
 			return;
 		}
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return;
+		}
 		self::render_booking_details_panel( $order );
 		$status = $order->get_status();
 		if ( 'mtal-pending' !== $status ) {
@@ -475,6 +526,9 @@ final class MTAL_Booking_Workflow {
 			return;
 		}
 		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return;
+		}
 		$suite_name = get_the_title( $suite_id );
 		$suite_name = $suite_name ? $suite_name : 'سوئیت #' . $suite_id;
 		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
@@ -502,6 +556,10 @@ final class MTAL_Booking_Workflow {
 		if ( ! $order || ! is_a( $order, 'WC_Order' ) || ! $order->get_meta( '_mtal_booking_suite_id' ) || 'mtal-pending' !== $order->get_status() ) {
 			return;
 		}
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return;
+		}
 		$order_id = $order->get_id();
 		$base = admin_url( 'admin-post.php?action=mtal_booking_decision&order_id=' . $order_id );
 		$nonce = wp_create_nonce( 'mtal_booking_decision_' . $order_id );
@@ -512,6 +570,9 @@ final class MTAL_Booking_Workflow {
 
 	public static function prevent_expired_payment( $needs_payment, $order, $valid_statuses ) {
 		if ( $order && $order->get_meta( '_mtal_booking_suite_id' ) ) {
+			if ( $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+				return false;
+			}
 			$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
 			if ( $expires && $expires <= time() ) {
 				return false;
@@ -526,28 +587,55 @@ final class MTAL_Booking_Workflow {
 	 * @return true|WP_Error
 	 */
 	private static function apply_booking_decision( $order_id, $decision ) {
-		$order = wc_get_order( absint( $order_id ) );
-		if ( ! $order || ! $order->get_meta( '_mtal_booking_suite_id' ) || 'mtal-pending' !== $order->get_status() ) {
-			return new WP_Error( 'mtal_booking_not_pending', 'این درخواست دیگر در انتظار تصمیم مدیر نیست.' );
+		$order_id = absint( $order_id );
+		$lock_name = self::acquire_order_transition_lock( $order_id );
+		if ( ! $lock_name ) {
+			return new WP_Error( 'mtal_booking_transition_busy', 'این رزرو هم‌زمان در حال تغییر است؛ چند لحظه بعد دوباره تلاش کنید.' );
 		}
 
-		$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
-		if ( ! $expires || $expires <= time() ) {
-			$order->update_status( 'cancelled', 'مهلت ۳۰ دقیقه‌ای درخواست به پایان رسید؛ تاریخ‌ها آزاد شدند.' );
-			self::release_order_holds( $order_id );
-			return new WP_Error( 'mtal_booking_expired', 'مهلت این درخواست به پایان رسیده و تاریخ‌ها آزاد شدند.' );
-		}
+		try {
+			$order = wc_get_order( $order_id );
+			$suite_id = $order ? absint( $order->get_meta( '_mtal_booking_suite_id' ) ) : 0;
+			if ( ! $order || ! $suite_id ) {
+				return new WP_Error( 'mtal_booking_not_found', 'رزرو معتبر پیدا نشد.' );
+			}
+			if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+				return new WP_Error( 'mtal_booking_forbidden', 'شما به مدیریت این سوئیت دسترسی ندارید.' );
+			}
+			if ( 'mtal-pending' !== $order->get_status() || $order->is_paid() || $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+				return new WP_Error( 'mtal_booking_not_pending', 'این درخواست دیگر در انتظار تصمیم مدیر نیست یا پرداخت آن انجام شده است.' );
+			}
 
-		if ( 'reject' === $decision ) {
-			$order->update_status( 'cancelled', 'درخواست رزرو توسط مدیر رد شد؛ تاریخ‌ها آزاد شدند.' );
-			self::release_order_holds( $order_id );
-			self::email_booking_decision( $order, false );
-		} else {
-			$order->update_status( 'pending', 'درخواست توسط مدیر تأیید شد؛ لینک پرداخت برای مشتری فعال است.' );
-			$order->add_order_note( 'لینک پرداخت: ' . $order->get_checkout_payment_url() );
-			self::email_booking_decision( $order, true );
+			$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
+			if ( ! $expires || $expires <= time() ) {
+				$order->update_meta_data( '_mtal_booking_cancelled_at', time() );
+				$order->update_meta_data( '_mtal_booking_cancelled_by', 0 );
+				$order->update_meta_data( '_mtal_booking_cancel_reason', 'انقضای مهلت تصمیم‌گیری' );
+				$order->save();
+				$order->update_status( 'cancelled', 'مهلت ۳۰ دقیقه‌ای درخواست به پایان رسید؛ تاریخ‌ها آزاد شدند.' );
+				self::release_order_holds( $order_id );
+				return new WP_Error( 'mtal_booking_expired', 'مهلت این درخواست به پایان رسیده و تاریخ‌ها آزاد شدند.' );
+			}
+
+			if ( 'reject' === $decision ) {
+				$order->update_meta_data( '_mtal_booking_cancelled_at', time() );
+				$order->update_meta_data( '_mtal_booking_cancelled_by', get_current_user_id() );
+				$order->update_meta_data( '_mtal_booking_cancel_reason', 'درخواست رزرو توسط مدیر رد شد' );
+				$order->save();
+				$order->update_status( 'cancelled', 'درخواست رزرو توسط مدیر رد شد؛ تاریخ‌ها آزاد شدند.' );
+				self::release_order_holds( $order_id );
+				self::email_booking_decision( $order, false );
+			} elseif ( 'approve' === $decision ) {
+				$order->update_status( 'pending', 'درخواست توسط مدیر تأیید شد؛ لینک پرداخت برای مشتری فعال است.' );
+				$order->add_order_note( 'لینک پرداخت: ' . $order->get_checkout_payment_url() );
+				self::email_booking_decision( $order, true );
+			} else {
+				return new WP_Error( 'mtal_booking_invalid_decision', 'عملیات درخواستی معتبر نیست.' );
+			}
+			return true;
+		} finally {
+			self::release_order_transition_lock( $lock_name );
 		}
-		return true;
 	}
 
 	/**
@@ -607,46 +695,68 @@ final class MTAL_Booking_Workflow {
 	}
 
 	public static function expire_order( $order_id ) {
-		$order = wc_get_order( absint( $order_id ) );
-		if ( ! $order ) {
+		$order_id = absint( $order_id );
+		$lock_name = self::acquire_order_transition_lock( $order_id );
+		if ( ! $lock_name ) {
+			wp_schedule_single_event( time() + 30, self::CRON_HOOK, array( $order_id ) );
 			return;
 		}
-		if ( ! in_array( $order->get_status(), array( 'mtal-pending', 'pending' ), true ) ) {
-			return;
+		try {
+			$order = wc_get_order( $order_id );
+			if ( ! $order || ! in_array( $order->get_status(), array( 'mtal-pending', 'pending' ), true ) || $order->is_paid() || $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+				return;
+			}
+			$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
+			if ( $expires > time() ) {
+				wp_schedule_single_event( $expires, self::CRON_HOOK, array( $order->get_id() ) );
+				return;
+			}
+			$order->update_meta_data( '_mtal_booking_cancelled_at', time() );
+			$order->update_meta_data( '_mtal_booking_cancelled_by', 0 );
+			$order->update_meta_data( '_mtal_booking_cancel_reason', 'انقضای مهلت پرداخت' );
+			$order->save();
+			$order->update_status( 'cancelled', 'مهلت ۳۰ دقیقه‌ای درخواست/پرداخت به پایان رسید؛ تاریخ‌ها آزاد شدند.' );
+			self::release_order_holds( $order->get_id() );
+		} finally {
+			self::release_order_transition_lock( $lock_name );
 		}
-		$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
-		if ( $expires > time() ) {
-			wp_schedule_single_event( $expires, self::CRON_HOOK, array( $order->get_id() ) );
-			return;
-		}
-		$order->update_status( 'cancelled', 'مهلت ۳۰ دقیقه‌ای درخواست/پرداخت به پایان رسید؛ تاریخ‌ها آزاد شدند.' );
-		self::release_order_holds( $order->get_id() );
 	}
 
 	public static function confirm_paid_booking( $order_id ) {
-		$order = wc_get_order( absint( $order_id ) );
-		if ( ! $order || ! $order->get_meta( '_mtal_booking_suite_id' ) ) {
+		$order_id = absint( $order_id );
+		$lock_name = self::acquire_order_transition_lock( $order_id );
+		if ( ! $lock_name ) {
+			wp_schedule_single_event( time() + 15, 'mtal_booking_retry_payment_confirmation', array( $order_id ) );
 			return;
 		}
-		$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
-		if ( $expires && $expires <= time() ) {
-			$order->add_order_note( 'پرداخت پس از پایان مهلت ۳۰ دقیقه‌ای دریافت شد؛ رزرو به‌صورت خودکار قطعی نشد و نیازمند بررسی مدیر است.' );
-			$order->update_status( 'on-hold' );
-			self::release_order_holds( $order->get_id() );
-			$order->update_meta_data( '_mtal_booking_late_payment', 'yes' );
+		try {
+			$order = wc_get_order( $order_id );
+			if ( ! $order || ! $order->get_meta( '_mtal_booking_suite_id' ) || ! $order->is_paid() ) {
+				return;
+			}
+			$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
+			$was_cancelled = $order->get_meta( '_mtal_booking_cancelled_at' ) || 'cancelled' === $order->get_status();
+			if ( $was_cancelled || ( $expires && $expires <= time() ) ) {
+				$order->add_order_note( 'پرداخت پس از لغو رزرو یا پایان مهلت دریافت شد؛ تاریخ‌ها آزاد باقی می‌مانند و سفارش برای بررسی مدیر در وضعیت در انتظار بررسی قرار گرفت.' );
+				$order->update_meta_data( '_mtal_booking_late_payment', 'yes' );
+				$order->save();
+				$order->update_status( 'on-hold', 'پرداخت دیرهنگام یا پس از لغو؛ نیازمند بررسی مدیر است.' );
+				self::release_order_holds( $order_id );
+				return;
+			}
+			global $wpdb;
+			$wpdb->update(
+				self::table_name(),
+				array( 'expires_at' => 0 ),
+				array( 'order_id' => $order_id ),
+				array( '%d' ),
+				array( '%d' )
+			);
+			$order->delete_meta_data( '_mtal_booking_expires_at' );
 			$order->save();
-			return;
+		} finally {
+			self::release_order_transition_lock( $lock_name );
 		}
-		global $wpdb;
-		$wpdb->update(
-			self::table_name(),
-			array( 'expires_at' => 0 ),
-			array( 'order_id' => $order->get_id() ),
-			array( '%d' ),
-			array( '%d' )
-		);
-		$order->delete_meta_data( '_mtal_booking_expires_at' );
-		$order->save();
 	}
 
 	public static function release_order_holds( $order_id ) {

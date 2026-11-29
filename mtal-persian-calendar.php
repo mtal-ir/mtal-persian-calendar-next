@@ -406,6 +406,9 @@ final class MTAL_Persian_Calendar {
 			return new WP_Error( 'mtal_dates_outside_horizon', 'بازه انتخابی خارج از محدوده مجاز تقویم است.' );
 		}
 		$data = self::get_suite_calendar_data( $post_id );
+		if ( absint( $guests ) > (int) $data['maxCapacity'] ) {
+			return new WP_Error( 'mtal_guest_capacity_exceeded', 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' );
+		}
 		$blocked = array_fill_keys( $data['blockedDates'], true );
 		$base_total = 0;
 		$breakdown = array();
@@ -491,6 +494,9 @@ final class MTAL_Persian_Calendar {
 		}
 
 		$data = self::get_suite_calendar_data( $post_id );
+		if ( $guests > (int) $data['maxCapacity'] ) {
+			wp_send_json_error( array( 'message' => 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' ), 400 );
+		}
 		$blocked = array_fill_keys( $data['blockedDates'], true );
 		if ( isset( $blocked[ $start['slash'] ] ) ) {
 			wp_send_json_error( array( 'message' => 'تاریخ ورود مسدود است.' ), 400 );
@@ -637,8 +643,8 @@ final class MTAL_Persian_Calendar {
 
 		$post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
 		$is_mtal_suite = $post_id && class_exists( 'MTAL_Suite_Registry' ) && MTAL_Suite_Registry::is_suite( $post_id );
-		$can_manage_suite = $is_mtal_suite && class_exists( 'MTAL_Booking_Admin' ) && MTAL_Booking_Admin::current_user_can_manage_bookings();
-		$can_edit_legacy_post = $post_id && ! $is_mtal_suite && current_user_can( 'edit_posts' ) && current_user_can( 'edit_post', $post_id );
+		$can_manage_suite = $is_mtal_suite && class_exists( 'MTAL_Booking_Admin' ) && MTAL_Booking_Admin::current_user_can_manage_bookings( $post_id );
+		$can_edit_legacy_post = $post_id && ! $is_mtal_suite && current_user_can( 'manage_options' ) && current_user_can( 'edit_post', $post_id );
 		if ( ! $can_manage_suite && ! $can_edit_legacy_post ) {
 			wp_send_json_error( array( 'message' => 'شناسه سوئیت نامعتبر یا بدون مجوز است.' ), 403 );
 		}
