@@ -183,9 +183,15 @@ final class MTAL_Customer_Account_Bookings {
 		$expires = absint( $delta_order->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
 		echo '<section class="woocommerce-info mtal-booking-edit-payment-notice" aria-live="polite">';
 		echo '<strong>وضعیت تغییر رزرو</strong>';
-		if ( $delta_order->is_paid() || in_array( $status, array( 'processing', 'completed' ), true ) ) {
+		if ( 'yes' === $delta_order->get_meta( '_mtal_booking_edit_delta_committed' ) ) {
+			echo '<p>پرداخت دریافت شد و تغییرات رزرو با موفقیت تأیید و نهایی شده است.</p>';
+		} elseif ( 'yes' === $delta_order->get_meta( '_mtal_booking_edit_delta_late_payment' ) ) {
+			echo '<p>پرداخت پس از پایان مهلت دریافت شده و برای بررسی مدیر علامت‌گذاری شده است. تا زمان بررسی، رزرو قبلی تغییر نکرده است.</p>';
+		} elseif ( 'yes' === $delta_order->get_meta( '_mtal_booking_edit_delta_cancelled' ) ) {
+			echo '<p>درخواست تغییر رزرو لغو شده است و لینک پرداخت آن دیگر معتبر نیست.</p>';
+		} elseif ( $delta_order->is_paid() || in_array( $status, array( 'processing', 'completed' ), true ) ) {
 			echo '<p>پرداخت مابه‌التفاوت دریافت شده و تغییرات رزرو در حال نهایی‌سازی است.</p>';
-		} elseif ( ! in_array( $status, array( 'mtal-delta-pending', 'pending' ), true ) || ! $expires || $expires <= time() ) {
+		} elseif ( ! in_array( $status, array( 'mtal-delta-pending', 'pending' ), true ) || ! $expires || $expires <= time() || 'yes' === $delta_order->get_meta( '_mtal_booking_edit_delta_expired' ) ) {
 			echo '<p>مهلت پرداخت مابه‌التفاوت به پایان رسیده است. رزرو قبلی شما بدون تغییر حفظ شده است.</p>';
 		} else {
 			echo '<p>برای نهایی‌شدن تغییرات رزرو، مابه‌التفاوت را تا پایان مهلت پرداخت کنید.</p>';
