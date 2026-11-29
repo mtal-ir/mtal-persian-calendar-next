@@ -13,6 +13,11 @@ final class MTAL_Booking_Edit_Reservations {
 
 	public static function init() {
 		add_action( self::EXPIRE_HOOK, array( __CLASS__, 'expire_temporary_holds' ), 10, 1 );
+		add_action( 'mtal_booking_edit_expire_delta_order', array( __CLASS__, 'expire_delta_order' ), 10, 1 );
+		add_action( 'admin_post_mtal_booking_edit_save', array( __CLASS__, 'handle_save' ) );
+		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_pending_edit' ), 20, 1 );
+		add_filter( 'woocommerce_email_subject_customer_invoice', array( __CLASS__, 'filter_delta_invoice_subject' ), 10, 2 );
+		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'render_delta_email_notice' ), 10, 4 );
 		add_action( 'wp_ajax_mtal_booking_edit_calendar_rules', array( __CLASS__, 'ajax_calendar_rules' ) );
 		add_action( 'wp_ajax_mtal_booking_edit_calculate_price', array( __CLASS__, 'ajax_calculate_price' ) );
 	}
@@ -37,6 +42,11 @@ final class MTAL_Booking_Edit_Reservations {
 		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
 		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) || 'yes' === $order->get_meta( '_mtal_booking_late_payment' ) ) {
 			return new WP_Error( 'mtal_edit_order_not_editable', 'این رزرو به دلیل وضعیت فعلی قابل ویرایش نیست.' );
+		}
+
+		$pending_edit = 'yes' === $order->get_meta( '_mtal_booking_edit_pending' );
+		if ( $pending_edit ) {
+			return new WP_Error( 'mtal_edit_pending_payment', 'برای این رزرو یک تغییر در انتظار پرداخت ثبت شده است؛ ابتدا وضعیت همان درخواست مشخص شود.' );
 		}
 
 		$expires_at = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
@@ -399,6 +409,454 @@ final class MTAL_Booking_Edit_Reservations {
 		}
 		return 0;
 	}
+
+	/**
+	 * Handle a manager's reservation edit request.
+	 * Paid increases use a separate 30-minute delta order; all other edits
+	 * are committed only after a temporary hold has been acquired.
+	 */
+	public static function handle_save() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		if ( ! $order_id ) {
+			wp_die( 'شناسه رزرو معتبر نیست.', '', array( 'response' => 400 ) );
+		}
+		check_admin_referer( 'mtal_booking_edit_' . $order_id );
+
+		$order = self::get_authorized_order( $order_id );
+		if ( is_wp_error( $order ) ) {
+			wp_die( esc_html( $order->get_error_message() ), '', array( 'response' => 403 ) );
+		}
+
+		$new_suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		$guests = isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0;
+		$check_in = isset( $_POST['check_in'] ) ? sanitize_text_field( wp_unslash( $_POST['check_in'] ) ) : '';
+		$check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
+		if ( ! $new_suite_id || $guests < 1 || $guests > 50 || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $new_suite_id ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $new_suite_id ) ) {
+			self::redirect_after_save( $order_id, 'invalid' );
+		}
+
+		$locks = self::acquire_locks( $order_id, array( absint( $order->get_meta( '_mtal_booking_suite_id' ) ), $new_suite_id ) );
+		if ( is_wp_error( $locks ) ) {
+			self::redirect_after_save( $order_id, 'busy' );
+		}
+
+		$temporary_id = 0;
+		try {
+			$order = self::get_authorized_order( $order_id );
+			if ( is_wp_error( $order ) ) {
+				self::redirect_after_save( $order_id, 'not_editable' );
+			}
+
+			$old_suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+			if ( ! MTAL_Booking_Admin::current_user_can_manage_bookings( $new_suite_id ) ) {
+				self::redirect_after_save( $order_id, 'forbidden' );
+			}
+
+			$old_check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+			$old_check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+			$old_guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
+			$old_dates = self::get_stay_dates( $old_check_in, $old_check_out );
+			$new_dates = self::get_stay_dates( $check_in, $check_out );
+			if ( is_wp_error( $old_dates ) || is_wp_error( $new_dates ) ) {
+				self::redirect_after_save( $order_id, 'invalid_dates' );
+			}
+
+			$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id );
+			if ( is_wp_error( $price ) || ! isset( $price['totalPrice'] ) ) {
+				self::redirect_after_save( $order_id, 'price_error' );
+			}
+			$new_total = max( 0, (float) $price['totalPrice'] );
+			$old_total = (float) $order->get_meta( '_mtal_booking_total' );
+			if ( $old_total <= 0 ) {
+				$old_total = (float) $order->get_total();
+			}
+
+			$is_paid = $order->is_paid();
+			$net_paid = $is_paid ? self::get_net_paid_amount( $order ) : 0;
+			$comparison_amount = $is_paid ? $net_paid : $old_total;
+			$delta_amount = round( $new_total - $comparison_amount, wc_get_price_decimals() );
+
+			if ( $is_paid && $delta_amount > 0 ) {
+				$expires_at = time() + ( self::HOLD_MINUTES * MINUTE_IN_SECONDS );
+				$temporary_id = self::create_temporary_holds( $order_id, $new_suite_id, $new_dates, $expires_at );
+				if ( is_wp_error( $temporary_id ) ) {
+					self::redirect_after_save( $order_id, 'dates_unavailable' );
+				}
+				$delta_order = self::create_delta_order( $order, $temporary_id, $new_suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at );
+				if ( is_wp_error( $delta_order ) ) {
+					self::release_temporary_holds( $temporary_id );
+					self::redirect_after_save( $order_id, 'delta_order_failed' );
+				}
+				$order->update_meta_data( '_mtal_booking_edit_pending', 'yes' );
+				$order->update_meta_data( '_mtal_booking_edit_pending_delta_order_id', $delta_order->get_id() );
+				$order->update_meta_data( '_mtal_booking_edit_pending_since', time() );
+				$order->add_order_note( 'درخواست ویرایش رزرو ثبت شد. پرداخت مابه‌التفاوت در سفارش جداگانه #' . $delta_order->get_order_number() . ' در انتظار انجام است؛ رزرو قبلی تا پرداخت محفوظ می‌ماند.' );
+				$order->save();
+				wp_schedule_single_event( $expires_at, 'mtal_booking_edit_expire_delta_order', array( $delta_order->get_id() ) );
+				self::send_delta_invoice( $delta_order );
+				self::redirect_after_save( $order_id, 'delta_pending' );
+			}
+
+			$hold_expiry = $is_paid ? 0 : absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+			$temporary_id = self::create_temporary_holds( $order_id, $new_suite_id, $new_dates, time() + self::HOLD_MINUTES * MINUTE_IN_SECONDS );
+			if ( is_wp_error( $temporary_id ) ) {
+				self::redirect_after_save( $order_id, 'dates_unavailable' );
+			}
+
+			$old_credit_entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
+			$credit_entries = is_array( $old_credit_entries ) ? $old_credit_entries : array();
+			if ( $is_paid && $delta_amount < 0 ) {
+				$credit_entries[] = array(
+					'id' => function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( 'mtal-credit-', true ),
+					'amount' => abs( $delta_amount ),
+					'currency' => $order->get_currency(),
+					'created_at' => time(),
+					'created_by' => get_current_user_id(),
+					'old_total' => $comparison_amount,
+					'new_total' => $new_total,
+					'description' => 'اعتبار ناشی از کاهش مبلغ پس از ویرایش رزرو',
+					'deleted_at' => 0,
+				);
+			}
+
+			$original_order_key = method_exists( $order, 'get_order_key' ) ? $order->get_order_key() : '';
+			$original_total = $order->get_total();
+			$original_booking_meta = array(
+				'suite_id' => $old_suite_id,
+				'check_in' => $old_check_in,
+				'check_out' => $old_check_out,
+				'guests' => $old_guests,
+				'booking_total' => $order->get_meta( '_mtal_booking_total' ),
+			);
+
+			$order->update_meta_data( '_mtal_booking_suite_id', $new_suite_id );
+			$order->update_meta_data( '_mtal_booking_check_in', $check_in );
+			$order->update_meta_data( '_mtal_booking_check_out', $check_out );
+			$order->update_meta_data( '_mtal_booking_guests', $guests );
+			$order->update_meta_data( '_mtal_booking_total', $new_total );
+			$order->update_meta_data( '_mtal_booking_edit_credit_entries', $credit_entries );
+			$order->delete_meta_data( '_mtal_booking_edit_pending' );
+			$order->delete_meta_data( '_mtal_booking_edit_pending_delta_order_id' );
+			if ( ! $is_paid ) {
+				self::replace_unpaid_order_total( $order, $new_suite_id, $new_total );
+				if ( function_exists( 'wc_generate_order_key' ) && method_exists( $order, 'set_order_key' ) ) {
+					$order->set_order_key( wc_generate_order_key() );
+				}
+			}
+			$order->save();
+
+			$committed = self::commit_temporary_holds( $temporary_id, $order_id, $old_suite_id, $old_dates, $new_suite_id, $new_dates, $hold_expiry );
+			if ( is_wp_error( $committed ) ) {
+				$order->update_meta_data( '_mtal_booking_suite_id', $original_booking_meta['suite_id'] );
+				$order->update_meta_data( '_mtal_booking_check_in', $original_booking_meta['check_in'] );
+				$order->update_meta_data( '_mtal_booking_check_out', $original_booking_meta['check_out'] );
+				$order->update_meta_data( '_mtal_booking_guests', $original_booking_meta['guests'] );
+				$order->update_meta_data( '_mtal_booking_total', $original_booking_meta['booking_total'] );
+				$order->update_meta_data( '_mtal_booking_edit_credit_entries', $old_credit_entries );
+				if ( ! $is_paid ) {
+					self::replace_unpaid_order_total( $order, $old_suite_id, $original_total );
+					if ( $original_order_key && method_exists( $order, 'set_order_key' ) ) {
+						$order->set_order_key( $original_order_key );
+					}
+				}
+				$order->save();
+				self::release_temporary_holds( $temporary_id );
+				self::redirect_after_save( $order_id, 'commit_failed' );
+			}
+
+			$order->add_order_note(
+				'ویرایش رزرو توسط مدیر انجام شد. سوئیت: ' . get_the_title( $new_suite_id ) .
+				'؛ تاریخ ورود: ' . $check_in . '؛ تاریخ خروج: ' . $check_out .
+				'؛ تعداد نفرات: ' . $guests . '؛ مبلغ جدید محاسبه‌شده: ' . wc_format_localized_price( $new_total )
+			);
+			if ( $is_paid && $delta_amount < 0 ) {
+				$order->add_order_note( 'مبلغ ' . wc_format_localized_price( abs( $delta_amount ) ) . ' به‌عنوان اعتبار داخلی ناشی از کاهش مبلغ ثبت شد؛ هیچ وجهی به‌صورت خودکار منتقل نشده است.' );
+			}
+			$order->save();
+
+			if ( ! $is_paid && 'pending' === $order->get_status() ) {
+				self::send_delta_invoice( $order );
+			}
+			self::redirect_after_save( $order_id, 'saved' );
+		} finally {
+			self::release_locks( $locks );
+		}
+	}
+
+	private static function replace_unpaid_order_total( $order, $suite_id, $amount ) {
+		$items = $order->get_items( 'fee' );
+		foreach ( $items as $item_id => $item ) {
+			$order->remove_item( $item_id );
+		}
+		$item = new WC_Order_Item_Fee();
+		$item->set_name( 'درخواست رزرو - ' . get_the_title( $suite_id ) );
+		$item->set_amount( (float) $amount );
+		$item->set_total( (float) $amount );
+		$item->set_tax_status( 'none' );
+		$order->add_item( $item );
+		$order->calculate_totals( false );
+	}
+
+	private static function get_net_paid_amount( $order ) {
+		$paid = $order->is_paid() ? max( 0, (float) $order->get_total() - (float) $order->get_total_refunded() ) : 0;
+		$delta_orders = wc_get_orders(
+			array(
+				'type' => 'shop_order',
+				'limit' => -1,
+				'return' => 'objects',
+				'status' => 'any',
+				'meta_query' => array(
+					array(
+						'key' => '_mtal_booking_edit_delta_for',
+						'value' => $order->get_id(),
+						'compare' => '=',
+					),
+				),
+			)
+		);
+		foreach ( $delta_orders as $delta_order ) {
+			if ( $delta_order instanceof WC_Order && $delta_order->is_paid() ) {
+				$paid += max( 0, (float) $delta_order->get_total() - (float) $delta_order->get_total_refunded() );
+			}
+		}
+		$credits = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
+		if ( is_array( $credits ) ) {
+			foreach ( $credits as $entry ) {
+				if ( is_array( $entry ) && empty( $entry['deleted_at'] ) ) {
+					$paid -= isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+				}
+			}
+		}
+		return max( 0, $paid );
+	}
+
+	private static function create_delta_order( $booking_order, $temporary_id, $suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at ) {
+		try {
+			$delta_order = wc_create_order( array( 'customer_id' => $booking_order->get_customer_id() ) );
+		} catch ( Exception $exception ) {
+			return new WP_Error( 'mtal_edit_delta_order_create_failed', 'سفارش مابه‌التفاوت ایجاد نشد.' );
+		}
+		if ( is_wp_error( $delta_order ) || ! $delta_order ) {
+			return new WP_Error( 'mtal_edit_delta_order_create_failed', 'سفارش مابه‌التفاوت ایجاد نشد.' );
+		}
+
+		$item = new WC_Order_Item_Fee();
+		$item->set_name( 'مابه‌التفاوت تغییر رزرو #' . $booking_order->get_order_number() );
+		$item->set_amount( (float) $delta_amount );
+		$item->set_total( (float) $delta_amount );
+		$item->set_tax_status( 'none' );
+		$delta_order->add_item( $item );
+		$delta_order->set_currency( $booking_order->get_currency() );
+		$delta_order->set_billing_first_name( $booking_order->get_billing_first_name() );
+		$delta_order->set_billing_last_name( $booking_order->get_billing_last_name() );
+		$delta_order->set_billing_email( $booking_order->get_billing_email() );
+		$delta_order->set_billing_phone( $booking_order->get_billing_phone() );
+		if ( $booking_order->get_payment_method() ) {
+			$delta_order->set_payment_method( $booking_order->get_payment_method() );
+			$delta_order->set_payment_method_title( $booking_order->get_payment_method_title() );
+		}
+		$delta_order->calculate_totals( false );
+		$delta_order->update_meta_data( '_mtal_booking_edit_delta_for', $booking_order->get_id() );
+		$delta_order->update_meta_data( '_mtal_booking_edit_temp_hold_owner', $temporary_id );
+		$delta_order->update_meta_data( '_mtal_booking_edit_delta_expires_at', $expires_at );
+		$delta_order->update_meta_data( '_mtal_booking_edit_target', array(
+			'suite_id' => $suite_id,
+			'check_in' => $check_in,
+			'check_out' => $check_out,
+			'guests' => $guests,
+			'new_total' => $new_total,
+		) );
+		$delta_order->save();
+		$delta_order->update_status( 'mtal-delta-pending', 'در انتظار پرداخت مابه‌التفاوت تغییر رزرو #' . $booking_order->get_order_number() . '؛ مهلت پرداخت ۳۰ دقیقه است.' );
+		$delta_order->add_order_note( 'برای قطعی‌شدن تغییر رزرو، سوئیت و تاریخ‌های جدید به‌صورت موقت تا پایان مهلت پرداخت نگه داشته شده‌اند.' );
+		return $delta_order;
+	}
+
+	private static function send_delta_invoice( $order ) {
+		if ( ! $order instanceof WC_Order || ! $order->get_billing_email() || ! function_exists( 'WC' ) || ! WC()->mailer() ) {
+			return;
+		}
+		$emails = WC()->mailer()->get_emails();
+		if ( isset( $emails['WC_Email_Customer_Invoice'] ) && method_exists( $emails['WC_Email_Customer_Invoice'], 'trigger' ) ) {
+			$emails['WC_Email_Customer_Invoice']->trigger( $order->get_id(), $order );
+		}
+	}
+
+	public static function filter_delta_invoice_subject( $subject, $order ) {
+		if ( $order instanceof WC_Order && $order->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+			return 'پرداخت مابه‌التفاوت تغییر رزرو - سفارش #' . $order->get_order_number();
+		}
+		return $subject;
+	}
+
+	public static function render_delta_email_notice( $order, $sent_to_admin, $plain_text, $email ) {
+		if ( ! $order instanceof WC_Order || ! $order->get_meta( '_mtal_booking_edit_delta_for' ) || $sent_to_admin ) {
+			return;
+		}
+		$expires = absint( $order->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
+		$message = 'برای نهایی‌شدن تغییر رزرو، لطفاً مابه‌التفاوت را از طریق لینک پرداخت همین ایمیل حداکثر تا ۳۰ دقیقه آینده پرداخت کنید. در این مدت رزرو قبلی شما محفوظ است.';
+		if ( $plain_text ) {
+			echo "\n" . $message . "\n";
+		} else {
+			echo '<p>' . esc_html( $message ) . '</p>';
+			if ( $expires ) {
+				echo '<p><strong>پایان مهلت پرداخت: </strong>' . esc_html( wp_date( 'Y-m-d H:i', $expires, wp_timezone() ) ) . '</p>';
+			}
+		}
+	}
+
+	private static function redirect_after_save( $order_id, $notice ) {
+		$redirect = wp_get_referer();
+		if ( ! $redirect && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			$redirect = wc_get_account_endpoint_url( 'mtal-bookings' );
+		}
+		if ( ! $redirect ) {
+			$redirect = home_url( '/' );
+		}
+		$redirect = add_query_arg( array( 'mtal_booking_edit_notice' => sanitize_key( $notice ), 'mtal_booking_edit_order' => absint( $order_id ) ), $redirect );
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	public static function cancel_pending_edit( $order_id ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( ! $order || ! $order->get_meta( '_mtal_booking_edit_pending' ) ) {
+			return;
+		}
+		$delta_id = absint( $order->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) );
+		$delta = $delta_id ? wc_get_order( $delta_id ) : false;
+		if ( $delta && ! $delta->is_paid() && 'cancelled' !== $delta->get_status() ) {
+			$delta->update_meta_data( '_mtal_booking_edit_delta_expired', 'yes' );
+			$delta->add_order_note( 'رزرو اصلی لغو شد؛ درخواست تغییر و لینک پرداخت مابه‌التفاوت باطل شد.' );
+			$delta->update_status( 'cancelled', 'درخواست تغییر رزرو لغو شد.' );
+		}
+		$temp_id = absint( $delta ? $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) : 0 );
+		if ( $temp_id ) {
+			self::release_temporary_holds( $temp_id );
+		}
+		$order->delete_meta_data( '_mtal_booking_edit_pending' );
+		$order->save();
+	}
+
+	public static function expire_delta_order( $delta_order_id ) {
+		$delta = wc_get_order( absint( $delta_order_id ) );
+		if ( ! $delta || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+			return;
+		}
+		$parent_id = absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) );
+		$parent = wc_get_order( $parent_id );
+		if ( ! $parent ) {
+			self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
+			return;
+		}
+		$target = $delta->get_meta( '_mtal_booking_edit_target', true );
+		$suite_ids = array( absint( $parent->get_meta( '_mtal_booking_suite_id' ) ), is_array( $target ) && isset( $target['suite_id'] ) ? absint( $target['suite_id'] ) : 0 );
+		$locks = self::acquire_locks( $parent_id, $suite_ids );
+		if ( is_wp_error( $locks ) ) {
+			wp_schedule_single_event( time() + 30, 'mtal_booking_edit_expire_delta_order', array( $delta_order_id ) );
+			return;
+		}
+		try {
+			$delta = wc_get_order( absint( $delta_order_id ) );
+			$parent = wc_get_order( $parent_id );
+			$expires = absint( $delta ? $delta->get_meta( '_mtal_booking_edit_delta_expires_at' ) : 0 );
+			if ( ! $delta || ! $parent || $delta->is_paid() || 'mtal-delta-pending' !== $delta->get_status() || $expires > time() ) {
+				if ( $expires > time() ) {
+					wp_schedule_single_event( $expires, 'mtal_booking_edit_expire_delta_order', array( $delta_order_id ) );
+				}
+				return;
+			}
+			$temp_id = absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) );
+			self::release_temporary_holds( $temp_id );
+			$delta->update_meta_data( '_mtal_booking_edit_delta_expired', 'yes' );
+			$delta->add_order_note( 'مهلت ۳۰ دقیقه‌ای پرداخت مابه‌التفاوت پایان یافت؛ رزرو اصلی بدون تغییر حفظ شد.' );
+			$delta->update_status( 'cancelled', 'مهلت پرداخت مابه‌التفاوت پایان یافت.' );
+			if ( absint( $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) ) === $delta_order_id ) {
+				$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+				$parent->save();
+			}
+		} finally {
+			self::release_locks( $locks );
+		}
+	}
+
+	/**
+	 * Called by the booking workflow while the delta order transition lock is held.
+	 */
+	public static function confirm_delta_payment( $delta_order_id ) {
+		$delta = wc_get_order( absint( $delta_order_id ) );
+		if ( ! $delta || ! $delta->is_paid() || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+			return;
+		}
+		$parent_id = absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) );
+		$parent = wc_get_order( $parent_id );
+		if ( ! $parent ) {
+			self::mark_delta_late_payment( $delta, 'سفارش رزرو اصلی پیدا نشد.' );
+			return;
+		}
+		$target = $delta->get_meta( '_mtal_booking_edit_target', true );
+		if ( ! is_array( $target ) || empty( $target['suite_id'] ) ) {
+			self::mark_delta_late_payment( $delta, 'اطلاعات تغییر رزرو ناقص است.' );
+			return;
+		}
+		$locks = self::acquire_locks( $parent_id, array( absint( $parent->get_meta( '_mtal_booking_suite_id' ) ), absint( $target['suite_id'] ) ) );
+		if ( is_wp_error( $locks ) ) {
+			wp_schedule_single_event( time() + 15, 'mtal_booking_retry_payment_confirmation', array( $delta_order_id ) );
+			return;
+		}
+		try {
+			$delta = wc_get_order( absint( $delta_order_id ) );
+			$parent = wc_get_order( $parent_id );
+			$expires = absint( $delta ? $delta->get_meta( '_mtal_booking_edit_delta_expires_at' ) : 0 );
+			$pending_id = absint( $parent ? $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) : 0 );
+			$temp_id = absint( $delta ? $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) : 0 );
+			if ( ! $delta || ! $parent || ! $delta->is_paid() || $expires <= time() || $pending_id !== $delta_order_id || 'yes' !== $parent->get_meta( '_mtal_booking_edit_pending' ) || $parent->get_meta( '_mtal_booking_cancelled_at' ) || 'cancelled' === $parent->get_status() ) {
+				self::mark_delta_late_payment( $delta, 'پرداخت پس از انقضای درخواست تغییر یا لغو رزرو دریافت شد؛ رزرو قبلی بدون تغییر باقی ماند.' );
+				self::release_temporary_holds( $temp_id );
+				return;
+			}
+
+			$old_suite_id = absint( $parent->get_meta( '_mtal_booking_suite_id' ) );
+			$old_dates = self::get_stay_dates( $parent->get_meta( '_mtal_booking_check_in' ), $parent->get_meta( '_mtal_booking_check_out' ) );
+			$new_dates = self::get_stay_dates( $target['check_in'], $target['check_out'] );
+			if ( is_wp_error( $old_dates ) || is_wp_error( $new_dates ) ) {
+				self::mark_delta_late_payment( $delta, 'تاریخ‌های رزرو برای نهایی‌سازی معتبر نیستند.' );
+				self::release_temporary_holds( $temp_id );
+				return;
+			}
+			$committed = self::commit_temporary_holds( $temp_id, $parent_id, $old_suite_id, $old_dates, absint( $target['suite_id'] ), $new_dates, 0 );
+			if ( is_wp_error( $committed ) ) {
+				self::mark_delta_late_payment( $delta, $committed->get_error_message() );
+				self::release_temporary_holds( $temp_id );
+				return;
+			}
+
+			$parent->update_meta_data( '_mtal_booking_suite_id', absint( $target['suite_id'] ) );
+			$parent->update_meta_data( '_mtal_booking_check_in', sanitize_text_field( $target['check_in'] ) );
+			$parent->update_meta_data( '_mtal_booking_check_out', sanitize_text_field( $target['check_out'] ) );
+			$parent->update_meta_data( '_mtal_booking_guests', absint( $target['guests'] ) );
+			$parent->update_meta_data( '_mtal_booking_total', (float) $target['new_total'] );
+			$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+			$parent->add_order_note( 'پرداخت مابه‌التفاوت سفارش #' . $delta->get_order_number() . ' موفق بود؛ تغییرات رزرو قطعی شد.' );
+			$parent->save();
+			$delta->update_meta_data( '_mtal_booking_edit_delta_committed', 'yes' );
+			$delta->add_order_note( 'تغییرات رزرو اصلی #' . $parent->get_order_number() . ' پس از پرداخت با موفقیت نهایی شد.' );
+			$delta->save();
+		} finally {
+			self::release_locks( $locks );
+		}
+	}
+
+	private static function mark_delta_late_payment( $delta, $reason ) {
+		if ( ! $delta instanceof WC_Order ) {
+			return;
+		}
+		$delta->update_meta_data( '_mtal_booking_edit_delta_late_payment', 'yes' );
+		$delta->add_order_note( $reason . ' نیازمند بررسی مدیر است.' );
+		$delta->update_status( 'on-hold', 'پرداخت مابه‌التفاوت دیرهنگام؛ نیازمند بررسی مدیر.' );
+	}
+
+
 }
 
 MTAL_Booking_Edit_Reservations::init();
