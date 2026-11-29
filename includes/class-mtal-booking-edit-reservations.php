@@ -400,7 +400,7 @@ final class MTAL_Booking_Edit_Reservations {
 	 *
 	 * @return true|WP_Error
 	 */
-	public static function commit_temporary_holds( $temporary_id, $order_id, $old_suite_id, $old_dates, $new_suite_id, $new_dates, $expires_at = 0 ) {
+	public static function commit_temporary_holds( $temporary_id, $order_id, $old_suite_id, $old_dates, $new_suite_id, $new_dates, $expires_at = 0, $before_commit = null ) {
 		global $wpdb;
 
 		$temporary_id = absint( $temporary_id );
@@ -433,7 +433,12 @@ final class MTAL_Booking_Edit_Reservations {
 			}
 		}
 
-		$wpdb->query( 'START TRANSACTION' );
+		if ( 'InnoDB' !== $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) ) ) {
+			return new WP_Error( 'mtal_edit_transactions_unavailable', 'جدول تقویم از تراکنش امن پشتیبانی نمی‌کند؛ هیچ تغییری اعمال نشد.' );
+		}
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return new WP_Error( 'mtal_edit_transaction_start_failed', 'شروع تراکنش امن ویرایش رزرو ممکن نشد.' );
+		}
 		if ( ! empty( $expected_temporary_dates ) ) {
 			$placeholders = implode( ',', array_fill( 0, count( $expected_temporary_dates ), '%s' ) );
 			$sql = "SELECT COUNT(*) FROM {$table} WHERE order_id = %d AND suite_id = %d AND expires_at > %d AND stay_date IN ({$placeholders})";
@@ -466,7 +471,17 @@ final class MTAL_Booking_Edit_Reservations {
 			$wpdb->delete( $table, array( 'order_id' => $order_id, 'suite_id' => $old_suite_id ), array( '%d', '%d' ) );
 		}
 
-		$wpdb->query( 'COMMIT' );
+		if ( is_callable( $before_commit ) ) {
+			$callback_result = call_user_func( $before_commit );
+			if ( is_wp_error( $callback_result ) || false === $callback_result ) {
+				$wpdb->query( 'ROLLBACK' );
+				return is_wp_error( $callback_result ) ? $callback_result : new WP_Error( 'mtal_edit_commit_callback_failed', 'ذخیره اطلاعات رزرو انجام نشد؛ تغییرات تقویم بازگردانده شد.' );
+			}
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'mtal_edit_transaction_commit_failed', 'ثبت نهایی تغییرات رزرو انجام نشد؛ لطفاً وضعیت رزرو را بررسی کنید.' );
+		}
 		return true;
 	}
 
@@ -683,9 +698,19 @@ final class MTAL_Booking_Edit_Reservations {
 					$order->set_order_key( wc_generate_order_key() );
 				}
 			}
-			$order->save();
-
-			$committed = self::commit_temporary_holds( $temporary_id, $order_id, $old_suite_id, $old_dates, $new_suite_id, $new_dates, $hold_expiry );
+			$committed = self::commit_temporary_holds(
+				$temporary_id,
+				$order_id,
+				$old_suite_id,
+				$old_dates,
+				$new_suite_id,
+				$new_dates,
+				$hold_expiry,
+				function() use ( $order ) {
+					$order->save();
+					return true;
+				}
+			);
 			if ( is_wp_error( $committed ) ) {
 				$order->update_meta_data( '_mtal_booking_suite_id', $original_booking_meta['suite_id'] );
 				$order->update_meta_data( '_mtal_booking_check_in', $original_booking_meta['check_in'] );
