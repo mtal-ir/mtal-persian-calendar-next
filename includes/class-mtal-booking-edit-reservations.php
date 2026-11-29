@@ -16,6 +16,7 @@ final class MTAL_Booking_Edit_Reservations {
 		add_action( 'mtal_booking_edit_expire_delta_order', array( __CLASS__, 'expire_delta_order' ), 10, 1 );
 		add_action( 'admin_post_mtal_booking_edit_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_pending_edit' ), 20, 1 );
+		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'handle_delta_failed_payment' ), 20, 1 );
 		add_filter( 'woocommerce_email_subject_customer_invoice', array( __CLASS__, 'filter_delta_invoice_subject' ), 10, 2 );
 		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'render_delta_email_notice' ), 10, 4 );
 		add_action( 'wp_ajax_mtal_booking_edit_calendar_rules', array( __CLASS__, 'ajax_calendar_rules' ) );
@@ -728,9 +729,42 @@ final class MTAL_Booking_Edit_Reservations {
 		exit;
 	}
 
+	public static function handle_delta_failed_payment( $order_id ) {
+		$delta = wc_get_order( absint( $order_id ) );
+		if ( ! $delta || ! $delta->get_meta( '_mtal_booking_edit_delta_for' ) || $delta->is_paid() ) {
+			return;
+		}
+		$delta->update_meta_data( '_mtal_booking_edit_delta_failed', 'yes' );
+		$delta->add_order_note( 'پرداخت مابه‌التفاوت ناموفق شد؛ تاریخ‌های موقت آزاد و رزرو قبلی حفظ شد.' );
+		$delta->save();
+		self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
+		$parent_id = absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) );
+		$parent = wc_get_order( $parent_id );
+		if ( $parent && absint( $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) ) === $delta->get_id() ) {
+			$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+			$parent->save();
+		}
+	}
+
 	public static function cancel_pending_edit( $order_id ) {
 		$order = wc_get_order( absint( $order_id ) );
-		if ( ! $order || ! $order->get_meta( '_mtal_booking_edit_pending' ) ) {
+		if ( ! $order ) {
+			return;
+		}
+		if ( $order->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+			if ( 'yes' !== $order->get_meta( '_mtal_booking_edit_delta_expired' ) ) {
+				$order->update_meta_data( '_mtal_booking_edit_delta_cancelled', 'yes' );
+			}
+			self::release_temporary_holds( absint( $order->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
+			$parent = wc_get_order( absint( $order->get_meta( '_mtal_booking_edit_delta_for' ) ) );
+			if ( $parent && absint( $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) ) === $order->get_id() ) {
+				$parent->delete_meta_data( '_mtal_booking_edit_pending' );
+				$parent->save();
+			}
+			$order->save();
+			return;
+		}
+		if ( ! $order->get_meta( '_mtal_booking_edit_pending' ) ) {
 			return;
 		}
 		$delta_id = absint( $order->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) );
