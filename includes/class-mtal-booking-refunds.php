@@ -316,7 +316,7 @@ final class MTAL_Booking_Refunds {
 			echo '<input type="hidden" name="action" value="mtal_booking_internal_refund_add">';
 			echo '<input type="hidden" name="order_id" value="' . esc_attr( $order->get_id() ) . '">';
 			echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_booking_internal_refund_add_' . $order->get_id() ) ) . '">';
-			echo '<label>مبلغ ثبت استرداد (' . esc_html( $order->get_currency() ) . ')<input type="number" name="refund_amount" min="0.01" step="' . esc_attr( function_exists( 'wc_get_price_decimals' ) && 0 === wc_get_price_decimals() ? '1' : '0.01' ) . '" max="' . esc_attr( $summary['remaining'] ) . '" value="' . esc_attr( wc_format_decimal( $summary['remaining'], wc_get_price_decimals() ) ) . '" required></label>';
+			echo '<label>مبلغ ثبت استرداد (' . esc_html( $order->get_currency() ) . ')<input type="number" name="refund_amount" min="' . esc_attr( 0 === wc_get_price_decimals() ? '1' : '0.01' ) . '" step="' . esc_attr( function_exists( 'wc_get_price_decimals' ) && 0 === wc_get_price_decimals() ? '1' : '0.01' ) . '" max="' . esc_attr( $summary['remaining'] ) . '" value="' . esc_attr( wc_format_decimal( $summary['remaining'], wc_get_price_decimals() ) ) . '" required></label>';
 			echo '<label>توضیحات (اختیاری)<textarea name="refund_description" rows="2" maxlength="1000"></textarea></label>';
 			echo '<button type="submit" class="button button-primary">ثبت سابقه استرداد</button>';
 			echo '<p class="description">این عملیات فقط سابقه مالی داخلی ثبت می‌کند و بازپرداختی در ووکامرس یا درگاه انجام نمی‌دهد.</p>';
@@ -351,7 +351,7 @@ final class MTAL_Booking_Refunds {
 					if ( ! $deleted ) {
 						echo '<details><summary>ویرایش</summary><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 						echo '<input type="hidden" name="action" value="mtal_booking_internal_refund_edit"><input type="hidden" name="order_id" value="' . esc_attr( $order->get_id() ) . '"><input type="hidden" name="entry_id" value="' . esc_attr( $entry['id'] ) . '"><input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_booking_internal_refund_edit_' . $order->get_id() . '_' . $entry['id'] ) ) . '">';
-						echo '<input type="number" name="refund_amount" min="0.01" step="' . esc_attr( 0 === wc_get_price_decimals() ? '1' : '0.01' ) . '" value="' . esc_attr( $entry['amount'] ) . '" required>';
+						echo '<input type="number" name="refund_amount" min="' . esc_attr( 0 === wc_get_price_decimals() ? '1' : '0.01' ) . '" step="' . esc_attr( 0 === wc_get_price_decimals() ? '1' : '0.01' ) . '" value="' . esc_attr( $entry['amount'] ) . '" required>';
 						echo '<textarea name="refund_description" rows="2" maxlength="1000">' . esc_textarea( isset( $entry['description'] ) ? $entry['description'] : '' ) . '</textarea><button class="button button-primary" type="submit">ذخیره</button></form>';
 						echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(\'این سابقه از محاسبه مانده حذف می‌شود. ادامه می‌دهید؟\')">';
 						echo '<input type="hidden" name="action" value="mtal_booking_internal_refund_delete"><input type="hidden" name="order_id" value="' . esc_attr( $order->get_id() ) . '"><input type="hidden" name="entry_id" value="' . esc_attr( $entry['id'] ) . '"><input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_booking_internal_refund_delete_' . $order->get_id() . '_' . $entry['id'] ) ) . '"><button class="button" type="submit">حذف</button></form></details>';
