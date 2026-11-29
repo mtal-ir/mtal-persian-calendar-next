@@ -195,7 +195,16 @@ final class MTAL_Booking_Edit_Reservations {
 
 		$table = MTAL_Booking_Workflow::table_name();
 		$expected_temporary_dates = array();
-		$old_date_map = $old_suite_id === $new_suite_id ? array_fill_keys( $old_dates, true ) : array();
+		$existing_old_rows = $old_suite_id === $new_suite_id
+			? $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT stay_date FROM {$table} WHERE order_id = %d AND suite_id = %d",
+					$order_id,
+					$old_suite_id
+				)
+			)
+			: array();
+		$old_date_map = array_fill_keys( is_array( $existing_old_rows ) ? $existing_old_rows : array(), true );
 		foreach ( $new_dates as $date ) {
 			if ( ! isset( $old_date_map[ $date ] ) ) {
 				$expected_temporary_dates[] = $date;
@@ -278,10 +287,13 @@ final class MTAL_Booking_Edit_Reservations {
 	private static function generate_temporary_owner_id() {
 		global $wpdb;
 		$table = MTAL_Booking_Workflow::table_name();
+		if ( PHP_INT_SIZE < 8 ) {
+			return 0;
+		}
 		for ( $attempt = 0; $attempt < 5; $attempt++ ) {
 			try {
 				$candidate = random_int( 8000000000000000000, PHP_INT_MAX );
-			} catch ( Exception $exception ) {
+			} catch ( Throwable $exception ) {
 				return 0;
 			}
 			if ( function_exists( 'wc_get_order' ) && wc_get_order( $candidate ) ) {
