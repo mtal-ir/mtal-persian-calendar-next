@@ -61,7 +61,7 @@ final class MTAL_Booking_Workflow {
 	}
 
 	public static function maybe_upgrade() {
-		if ( '1' !== get_option( 'mtal_pc_booking_db_version' ) ) {
+		if ( '2' !== get_option( 'mtal_pc_booking_db_version' ) ) {
 			self::activate();
 		}
 	}
