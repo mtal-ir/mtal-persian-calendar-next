@@ -17,10 +17,54 @@ final class MTAL_Booking_Edit_Reservations {
 		add_action( 'admin_post_mtal_booking_edit_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_pending_edit' ), 20, 1 );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'handle_delta_failed_payment' ), 20, 1 );
+		add_action( 'woocommerce_before_pay_action', array( __CLASS__, 'guard_booking_payment_attempt' ), 1, 1 );
+		add_action( 'woocommerce_checkout_order_processed', array( __CLASS__, 'guard_checkout_booking_payment_attempt' ), 1, 3 );
 		add_filter( 'woocommerce_email_subject_customer_invoice', array( __CLASS__, 'filter_delta_invoice_subject' ), 10, 2 );
 		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'render_delta_email_notice' ), 10, 4 );
 		add_action( 'wp_ajax_mtal_booking_edit_calendar_rules', array( __CLASS__, 'ajax_calendar_rules' ) );
 		add_action( 'wp_ajax_mtal_booking_edit_calculate_price', array( __CLASS__, 'ajax_calculate_price' ) );
+	}
+
+	/**
+	 * Mark the beginning of a booking payment attempt while holding the same
+	 * order/suite locks used by manager edits.
+	 */
+	public static function guard_booking_payment_attempt( $order ) {
+		if ( ! $order instanceof WC_Order || ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) || $order->get_meta( '_mtal_booking_edit_delta_for' ) ) {
+			return;
+		}
+		$order_id = $order->get_id();
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$locks = self::acquire_locks( $order_id, array( $suite_id ) );
+		if ( is_wp_error( $locks ) ) {
+			wp_die( 'رزرو هم‌زمان در حال ویرایش است. لطفاً صفحه پرداخت را دوباره بارگذاری کنید.', 'پرداخت موقتاً متوقف شد', array( 'response' => 409 ) );
+		}
+		try {
+			$current = wc_get_order( $order_id );
+			if ( ! $current || $current->get_order_key() !== $order->get_order_key() || $current->get_meta( '_mtal_booking_cancelled_at' ) || $current->get_meta( '_mtal_booking_edit_pending' ) ) {
+				wp_die( 'اطلاعات رزرو تغییر کرده است. صفحه را دوباره بارگذاری و لینک پرداخت جدید را دریافت کنید.', 'لینک پرداخت قدیمی است', array( 'response' => 409 ) );
+			}
+			$expires = absint( $current->get_meta( '_mtal_booking_expires_at' ) );
+			if ( $expires && $expires <= time() ) {
+				wp_die( 'مهلت پرداخت این رزرو پایان یافته است. برای راهنمایی با پشتیبانی تماس بگیرید.', 'مهلت پرداخت پایان یافته', array( 'response' => 403 ) );
+			}
+			if ( ! $current->is_paid() ) {
+				$current->update_meta_data( '_mtal_booking_payment_attempt_started_at', time() );
+				$current->save();
+			}
+		} finally {
+			self::release_locks( $locks );
+		}
+	}
+
+	/**
+	 * Cover standard WooCommerce checkout flows as well as the order-pay page.
+	 */
+	public static function guard_checkout_booking_payment_attempt( $order_id, $posted_data = array(), $order = null ) {
+		if ( ! $order instanceof WC_Order ) {
+			$order = wc_get_order( absint( $order_id ) );
+		}
+		self::guard_booking_payment_attempt( $order );
 	}
 
 	/**
@@ -43,6 +87,10 @@ final class MTAL_Booking_Edit_Reservations {
 		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
 		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) || 'yes' === $order->get_meta( '_mtal_booking_late_payment' ) ) {
 			return new WP_Error( 'mtal_edit_order_not_editable', 'این رزرو به دلیل وضعیت فعلی قابل ویرایش نیست.' );
+		}
+
+		if ( absint( $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) ) > 0 ) {
+			return new WP_Error( 'mtal_edit_payment_in_progress', 'برای این رزرو فرایند پرداخت آغاز شده است؛ تا تعیین تکلیف پرداخت، ویرایش آن برای جلوگیری از مغایرت مبلغ موقتاً متوقف است.' );
 		}
 
 		$pending_edit = 'yes' === $order->get_meta( '_mtal_booking_edit_pending' );
