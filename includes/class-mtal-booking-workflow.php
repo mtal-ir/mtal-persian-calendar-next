@@ -73,10 +73,18 @@ final class MTAL_Booking_Workflow {
 			'show_in_admin_status_list' => true,
 			'label_count' => _n_noop( 'در انتظار تأیید مدیر <span class="count">(%s)</span>', 'در انتظار تأیید مدیر <span class="count">(%s)</span>' ),
 		) );
+		register_post_status( 'wc-mtal-delta-pending', array(
+			'label' => 'در انتظار پرداخت مابه‌التفاوت',
+			'public' => false,
+			'show_in_admin_all_list' => true,
+			'show_in_admin_status_list' => true,
+			'label_count' => _n_noop( 'در انتظار پرداخت مابه‌التفاوت <span class="count">(%s)</span>', 'در انتظار پرداخت مابه‌التفاوت <span class="count">(%s)</span>' ),
+		) );
 	}
 
 	public static function add_order_statuses( $statuses ) {
 		$statuses['wc-mtal-pending'] = 'در انتظار تأیید مدیر';
+		$statuses['wc-mtal-delta-pending'] = 'در انتظار پرداخت مابه‌التفاوت';
 		return $statuses;
 	}
 
@@ -818,6 +826,10 @@ final class MTAL_Booking_Workflow {
 		}
 		try {
 			$order = wc_get_order( $order_id );
+			if ( $order && $order->get_meta( '_mtal_booking_edit_delta_for' ) && class_exists( 'MTAL_Booking_Edit_Reservations' ) && method_exists( 'MTAL_Booking_Edit_Reservations', 'confirm_delta_payment' ) ) {
+				MTAL_Booking_Edit_Reservations::confirm_delta_payment( $order_id );
+				return;
+			}
 			if ( ! $order || ! $order->get_meta( '_mtal_booking_suite_id' ) || ! $order->is_paid() ) {
 				return;
 			}
