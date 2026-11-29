@@ -726,7 +726,7 @@ final class MTAL_Booking_Edit_Reservations {
 		$delta_id = absint( $order->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) );
 		$delta = $delta_id ? wc_get_order( $delta_id ) : false;
 		if ( $delta && ! $delta->is_paid() && 'cancelled' !== $delta->get_status() ) {
-			$delta->update_meta_data( '_mtal_booking_edit_delta_expired', 'yes' );
+			$delta->update_meta_data( '_mtal_booking_edit_delta_cancelled', 'yes' );
 			$delta->add_order_note( 'رزرو اصلی لغو شد؛ درخواست تغییر و لینک پرداخت مابه‌التفاوت باطل شد.' );
 			$delta->update_status( 'cancelled', 'درخواست تغییر رزرو لغو شد.' );
 		}
@@ -792,11 +792,13 @@ final class MTAL_Booking_Edit_Reservations {
 		$parent = wc_get_order( $parent_id );
 		if ( ! $parent ) {
 			self::mark_delta_late_payment( $delta, 'سفارش رزرو اصلی پیدا نشد.' );
+			self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
 			return;
 		}
 		$target = $delta->get_meta( '_mtal_booking_edit_target', true );
 		if ( ! is_array( $target ) || empty( $target['suite_id'] ) ) {
 			self::mark_delta_late_payment( $delta, 'اطلاعات تغییر رزرو ناقص است.' );
+			self::release_temporary_holds( absint( $delta->get_meta( '_mtal_booking_edit_temp_hold_owner' ) ) );
 			return;
 		}
 		$locks = self::acquire_locks( $parent_id, array( absint( $parent->get_meta( '_mtal_booking_suite_id' ) ), absint( $target['suite_id'] ) ) );
