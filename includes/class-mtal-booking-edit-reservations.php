@@ -229,9 +229,10 @@ final class MTAL_Booking_Edit_Reservations {
 
 		$original_rows = $wpdb->get_col(
 			$wpdb->prepare(
-				'SELECT stay_date FROM ' . MTAL_Booking_Workflow::table_name() . ' WHERE order_id = %d AND suite_id = %d',
+				'SELECT stay_date FROM ' . MTAL_Booking_Workflow::table_name() . ' WHERE order_id = %d AND suite_id = %d AND (expires_at = 0 OR expires_at > %d)',
 				$order_id,
-				$suite_id
+				$suite_id,
+				time()
 			)
 		);
 		$original_dates = array_fill_keys( is_array( $original_rows ) ? $original_rows : array(), true );
@@ -302,9 +303,10 @@ final class MTAL_Booking_Edit_Reservations {
 		$existing_old_rows = $old_suite_id === $new_suite_id
 			? $wpdb->get_col(
 				$wpdb->prepare(
-					"SELECT stay_date FROM {$table} WHERE order_id = %d AND suite_id = %d",
+					"SELECT stay_date FROM {$table} WHERE order_id = %d AND suite_id = %d AND (expires_at = 0 OR expires_at > %d)",
 					$order_id,
-					$old_suite_id
+					$old_suite_id,
+					time()
 				)
 			)
 			: array();
