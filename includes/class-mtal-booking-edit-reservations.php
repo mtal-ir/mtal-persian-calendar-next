@@ -19,6 +19,8 @@ final class MTAL_Booking_Edit_Reservations {
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'handle_delta_failed_payment' ), 20, 1 );
 		add_action( 'mtal_booking_edit_retry_failed_delta', array( __CLASS__, 'handle_delta_failed_payment' ), 10, 1 );
 		add_action( 'woocommerce_before_pay_action', array( __CLASS__, 'guard_booking_payment_attempt' ), 1, 1 );
+		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'clear_failed_booking_payment_attempt' ), 30, 1 );
+		add_action( 'mtal_booking_edit_clear_stale_payment_attempt', array( __CLASS__, 'clear_stale_booking_payment_attempt' ), 10, 1 );
 		add_filter( 'woocommerce_email_subject_customer_invoice', array( __CLASS__, 'filter_delta_invoice_subject' ), 10, 2 );
 		add_action( 'woocommerce_email_before_order_table', array( __CLASS__, 'render_delta_email_notice' ), 10, 4 );
 		add_action( 'wp_ajax_mtal_booking_edit_calendar_rules', array( __CLASS__, 'ajax_calendar_rules' ) );
@@ -29,6 +31,81 @@ final class MTAL_Booking_Edit_Reservations {
 	 * Mark the beginning of a booking payment attempt while holding the same
 	 * order/suite locks used by manager edits.
 	 */
+	/**
+	 * Clear a payment-attempt marker after a failed gateway attempt.
+	 */
+	public static function clear_failed_booking_payment_attempt( $order_id ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( ! $order || ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) || $order->is_paid() ) {
+			return;
+		}
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$locks = self::acquire_locks( $order->get_id(), array( $suite_id ) );
+		if ( is_wp_error( $locks ) ) {
+			wp_schedule_single_event( time() + 15, 'mtal_booking_edit_clear_stale_payment_attempt', array( $order->get_id() ) );
+			return;
+		}
+		try {
+			$order = wc_get_order( $order->get_id() );
+			if ( $order && ! $order->is_paid() && 'failed' === $order->get_status() && $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) ) {
+				$order->delete_meta_data( '_mtal_booking_payment_attempt_started_at' );
+				$order->add_order_note( 'تلاش پرداخت ناموفق بود؛ امکان ویرایش رزرو دوباره فعال شد.' );
+				$order->save();
+			}
+		} finally {
+			self::release_locks( $locks );
+		}
+	}
+
+	/**
+	 * Clear abandoned payment-attempt markers after a conservative 30-minute lease.
+	 */
+	public static function clear_stale_booking_payment_attempt( $order_id ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( ! $order || ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) || $order->is_paid() ) {
+			return;
+		}
+		$started = absint( $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) );
+		if ( ! $started || $started > time() - self::HOLD_MINUTES * MINUTE_IN_SECONDS ) {
+			return;
+		}
+		$locks = self::acquire_locks( $order->get_id(), array( absint( $order->get_meta( '_mtal_booking_suite_id' ) ) ) );
+		if ( is_wp_error( $locks ) ) {
+			wp_schedule_single_event( time() + 60, 'mtal_booking_edit_clear_stale_payment_attempt', array( absint( $order_id ) ) );
+			return;
+		}
+		try {
+			$order = wc_get_order( absint( $order_id ) );
+			$started = absint( $order ? $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) : 0 );
+			if ( $order && ! $order->is_paid() && $started && $started <= time() - self::HOLD_MINUTES * MINUTE_IN_SECONDS ) {
+				$order->delete_meta_data( '_mtal_booking_payment_attempt_started_at' );
+				$order->add_order_note( 'نشانگر تلاش پرداخت پس از ۳۰ دقیقه بدون تأیید پرداخت پاک شد؛ رزرو دوباره قابل ویرایش است.' );
+				$order->save();
+			}
+		} finally {
+			self::release_locks( $locks );
+		}
+	}
+
+	/**
+	 * Return whether a payment attempt is still within its protected lease.
+	 */
+	public static function has_active_payment_attempt( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return false;
+		}
+		$started = absint( $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) );
+		if ( ! $started ) {
+			return false;
+		}
+		if ( $started <= time() - self::HOLD_MINUTES * MINUTE_IN_SECONDS ) {
+			self::clear_stale_booking_payment_attempt( $order->get_id() );
+			$order = wc_get_order( $order->get_id() );
+			return $order && absint( $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) ) > time() - self::HOLD_MINUTES * MINUTE_IN_SECONDS;
+		}
+		return true;
+	}
+
 	public static function guard_booking_payment_attempt( $order ) {
 		if ( ! $order instanceof WC_Order || ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) || $order->get_meta( '_mtal_booking_edit_delta_for' ) ) {
 			return;
@@ -51,6 +128,7 @@ final class MTAL_Booking_Edit_Reservations {
 			if ( ! $current->is_paid() ) {
 				$current->update_meta_data( '_mtal_booking_payment_attempt_started_at', time() );
 				$current->save();
+				wp_schedule_single_event( time() + self::HOLD_MINUTES * MINUTE_IN_SECONDS, 'mtal_booking_edit_clear_stale_payment_attempt', array( $order_id ) );
 			}
 		} finally {
 			self::release_locks( $locks );
@@ -79,7 +157,7 @@ final class MTAL_Booking_Edit_Reservations {
 			return new WP_Error( 'mtal_edit_order_not_editable', 'این رزرو به دلیل وضعیت فعلی قابل ویرایش نیست.' );
 		}
 
-		if ( absint( $order->get_meta( '_mtal_booking_payment_attempt_started_at' ) ) > 0 ) {
+		if ( self::has_active_payment_attempt( $order ) ) {
 			return new WP_Error( 'mtal_edit_payment_in_progress', 'برای این رزرو فرایند پرداخت آغاز شده است؛ تا تعیین تکلیف پرداخت، ویرایش آن برای جلوگیری از مغایرت مبلغ موقتاً متوقف است.' );
 		}
 
