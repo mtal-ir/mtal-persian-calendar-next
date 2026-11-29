@@ -21,6 +21,7 @@ final class MTAL_Booking_Workflow {
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_order_metabox' ) );
 		add_action( 'admin_post_mtal_booking_decision', array( __CLASS__, 'handle_admin_decision' ) );
 		add_action( 'admin_post_mtal_my_account_booking_decision', array( __CLASS__, 'handle_my_account_booking_decision' ) );
+		add_action( 'admin_post_mtal_my_account_booking_cancel', array( __CLASS__, 'handle_my_account_booking_cancellation' ) );
 		add_action( 'wp_ajax_mtal_booking_status', array( __CLASS__, 'ajax_booking_status' ) );
 		add_action( 'wp_ajax_nopriv_mtal_booking_status', array( __CLASS__, 'ajax_booking_status' ) );
 		add_action( 'wp_ajax_mtal_booking_cancel', array( __CLASS__, 'ajax_cancel_booking' ) );
@@ -667,6 +668,92 @@ final class MTAL_Booking_Workflow {
 		} else {
 			$redirect = add_query_arg( 'mtal_booking_notice', 'decision_saved', $redirect );
 		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+
+	/**
+	 * Cancel an MTAL booking from the privileged account-management endpoint.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function apply_manager_cancellation( $order_id, $reason ) {
+		$order_id = absint( $order_id );
+		$lock_name = self::acquire_order_transition_lock( $order_id );
+		if ( ! $lock_name ) {
+			return new WP_Error( 'mtal_booking_transition_busy', 'این رزرو هم‌زمان در حال تغییر است؛ چند لحظه بعد دوباره تلاش کنید.' );
+		}
+
+		try {
+			$order = wc_get_order( $order_id );
+			$suite_id = $order ? absint( $order->get_meta( '_mtal_booking_suite_id' ) ) : 0;
+			if ( ! $order || ! $suite_id ) {
+				return new WP_Error( 'mtal_booking_not_found', 'رزرو معتبر پیدا نشد.' );
+			}
+			if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+				return new WP_Error( 'mtal_booking_forbidden', 'شما به مدیریت این سوئیت دسترسی ندارید.' );
+			}
+
+			$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
+			if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+				return new WP_Error( 'mtal_booking_not_cancellable', 'این رزرو در وضعیت فعلی قابل لغو نیست.' );
+			}
+
+			$total = (float) $order->get_total();
+			$refunded = (float) $order->get_total_refunded();
+			$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+			if ( $total > 0 && (float) wc_format_decimal( $refunded, $decimals ) >= (float) wc_format_decimal( $total, $decimals ) ) {
+				return new WP_Error( 'mtal_booking_fully_refunded', 'این سفارش به‌طور کامل مسترد شده و امکان لغو دوباره آن وجود ندارد.' );
+			}
+
+			$reason = sanitize_textarea_field( $reason );
+			if ( '' === $reason ) {
+				$reason = 'لغو توسط مدیر';
+			}
+			$cancelled_at = time();
+			$cancelled_by = get_current_user_id();
+
+			$order->update_meta_data( '_mtal_booking_cancelled_at', $cancelled_at );
+			$order->update_meta_data( '_mtal_booking_cancelled_by', $cancelled_by );
+			$order->update_meta_data( '_mtal_booking_cancel_reason', $reason );
+			$order->save();
+
+			$order_note = 'رزرو توسط مدیر لغو شد. مدیر: #' . $cancelled_by . '؛ زمان: ' . wp_date( 'Y-m-d H:i:s', $cancelled_at ) . '؛ دلیل: ' . $reason;
+			$order->update_status( 'cancelled', $order_note );
+			self::release_order_holds( $order_id );
+
+			return true;
+		} finally {
+			self::release_order_transition_lock( $lock_name );
+		}
+	}
+
+	/**
+	 * Process a manager cancellation submitted from the My Account endpoint.
+	 */
+	public static function handle_my_account_booking_cancellation() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		$reason = isset( $_POST['cancel_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cancel_reason'] ) ) : '';
+		$can_manage = class_exists( 'MTAL_Booking_Admin' )
+			? MTAL_Booking_Admin::current_user_can_manage_bookings()
+			: ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) );
+
+		if ( ! $can_manage || ! $order_id ) {
+			wp_die( 'دسترسی غیرمجاز است.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_my_account_booking_cancel_' . $order_id );
+
+		$result = self::apply_manager_cancellation( $order_id, $reason );
+		$redirect = wp_get_referer();
+		if ( ! $redirect && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			$redirect = wc_get_account_endpoint_url( 'mtal-bookings' );
+		}
+		if ( ! $redirect ) {
+			$redirect = home_url( '/' );
+		}
+		$notice = is_wp_error( $result ) ? $result->get_error_code() : 'booking_cancelled';
+		$redirect = add_query_arg( 'mtal_booking_notice', $notice, $redirect );
 		wp_safe_redirect( $redirect );
 		exit;
 	}
