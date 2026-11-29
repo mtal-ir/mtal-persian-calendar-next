@@ -254,7 +254,14 @@ final class MTAL_Booking_Admin {
 				echo '<td>' . esc_html( $suite_name ) . '</td>';
 				echo '<td>' . esc_html( $check_in . ' تا ' . $check_out ) . '</td>';
 				echo '<td>' . esc_html( $guests ) . '</td>';
-				echo '<td>' . wp_kses_post( wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) ) . '</td>';
+				$financial_html = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
+				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
+					$financial = MTAL_Booking_Refunds::get_summary( $order );
+					$financial_html .= '<br><small>پرداخت‌شده: ' . wc_price( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>استرداد داخلی: ' . wc_price( $financial['internal'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>مانده قابل ثبت: ' . wc_price( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+				}
+				echo '<td>' . wp_kses_post( $financial_html ) . '</td>';
 				echo '<td>' . esc_html( wc_get_order_status_name( $status ) );
 				if ( $expires && in_array( $status, array( 'mtal-pending', 'pending' ), true ) ) {
 					echo '<br><small>';
