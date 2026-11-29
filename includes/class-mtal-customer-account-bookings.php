@@ -163,6 +163,40 @@ final class MTAL_Customer_Account_Bookings {
 	}
 
 	/**
+	 * Show a pending reservation-edit payment only to the owner of the
+	 * original booking, after verifying the linked delta order.
+	 */
+	private static function render_edit_payment_notice( $booking_order ) {
+		if ( ! self::is_customer_booking( $booking_order ) ) {
+			return;
+		}
+		$delta_order_id = absint( $booking_order->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) );
+		if ( ! $delta_order_id ) {
+			return;
+		}
+		$delta_order = wc_get_order( $delta_order_id );
+		if ( ! $delta_order || absint( $delta_order->get_customer_id() ) !== get_current_user_id() || absint( $delta_order->get_meta( '_mtal_booking_edit_delta_for' ) ) !== $booking_order->get_id() ) {
+			return;
+		}
+
+		$status = $delta_order->get_status();
+		$expires = absint( $delta_order->get_meta( '_mtal_booking_edit_delta_expires_at' ) );
+		echo '<section class="woocommerce-info mtal-booking-edit-payment-notice" aria-live="polite">';
+		echo '<strong>وضعیت تغییر رزرو</strong>';
+		if ( $delta_order->is_paid() || in_array( $status, array( 'processing', 'completed' ), true ) ) {
+			echo '<p>پرداخت مابه‌التفاوت دریافت شده و تغییرات رزرو در حال نهایی‌سازی است.</p>';
+		} elseif ( ! in_array( $status, array( 'mtal-delta-pending', 'pending' ), true ) || ! $expires || $expires <= time() ) {
+			echo '<p>مهلت پرداخت مابه‌التفاوت به پایان رسیده است. رزرو قبلی شما بدون تغییر حفظ شده است.</p>';
+		} else {
+			echo '<p>برای نهایی‌شدن تغییرات رزرو، مابه‌التفاوت را تا پایان مهلت پرداخت کنید.</p>';
+			echo '<p><strong>مبلغ قابل پرداخت: </strong>' . wp_kses_post( wc_price( $delta_order->get_total(), array( 'currency' => $delta_order->get_currency() ) ) ) . '</p>';
+			echo '<p><strong>زمان باقی‌مانده: </strong>' . esc_html( human_time_diff( time(), $expires ) ) . '</p>';
+			echo '<p><a class="woocommerce-button button" href="' . esc_url( $delta_order->get_checkout_payment_url() ) . '">پرداخت مابه‌التفاوت</a></p>';
+		}
+		echo '</section>';
+	}
+
+	/**
 	 * Render the verified guest-review form only for the owner of an eligible stay.
 	 * All eligibility checks are repeated by the submission handler.
 	 */
@@ -274,6 +308,7 @@ final class MTAL_Customer_Account_Bookings {
 			self::render_row( 'یادداشت ثبت‌شده', esc_html( $order->get_customer_note() ) );
 		}
 		echo '</tbody></table>';
+		self::render_edit_payment_notice( $order );
 
 		echo '<h4>اطلاعات سوئیت</h4>';
 		echo '<table class="woocommerce-table shop_table"><tbody>';
@@ -359,6 +394,7 @@ final class MTAL_Customer_Account_Bookings {
 			echo '</div>';
 
 			echo '<div class="mtal-customer-booking-card__footer"><a class="woocommerce-button button" href="' . esc_url( $detail_url ) . '">مشاهده جزئیات رزرو</a></div>';
+			self::render_edit_payment_notice( $order );
 			echo '</article>';
 		}
 
