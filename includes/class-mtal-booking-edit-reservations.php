@@ -13,6 +13,99 @@ final class MTAL_Booking_Edit_Reservations {
 
 	public static function init() {
 		add_action( self::EXPIRE_HOOK, array( __CLASS__, 'expire_temporary_holds' ), 10, 1 );
+		add_action( 'wp_ajax_mtal_booking_edit_calendar_rules', array( __CLASS__, 'ajax_calendar_rules' ) );
+		add_action( 'wp_ajax_mtal_booking_edit_calculate_price', array( __CLASS__, 'ajax_calculate_price' ) );
+	}
+
+	/**
+	 * Resolve a booking that the current manager is allowed to edit.
+	 *
+	 * @return WC_Order|WP_Error
+	 */
+	private static function get_authorized_order( $order_id ) {
+		$order_id = absint( $order_id );
+		$order = $order_id && function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		if ( ! $order ) {
+			return new WP_Error( 'mtal_edit_order_missing', 'رزرو موردنظر پیدا نشد.' );
+		}
+
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		if ( ! $suite_id || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return new WP_Error( 'mtal_edit_forbidden', 'شما اجازه ویرایش این رزرو را ندارید.' );
+		}
+
+		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold', 'processing', 'completed' );
+		if ( ! in_array( $order->get_status(), $allowed_statuses, true ) || $order->get_meta( '_mtal_booking_cancelled_at' ) || 'yes' === $order->get_meta( '_mtal_booking_late_payment' ) ) {
+			return new WP_Error( 'mtal_edit_order_not_editable', 'این رزرو به دلیل وضعیت فعلی قابل ویرایش نیست.' );
+		}
+
+		$expires_at = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+		if ( ! $order->is_paid() && $expires_at && $expires_at <= time() ) {
+			return new WP_Error( 'mtal_edit_order_expired', 'مهلت این رزرو پایان یافته و امکان ویرایش آن وجود ندارد.' );
+		}
+
+		return $order;
+	}
+
+	/**
+	 * Validate the order-specific nonce and resolve its current authorization.
+	 *
+	 * @return WC_Order|WP_Error
+	 */
+	private static function authorize_ajax_request() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		if ( ! $order_id ) {
+			return new WP_Error( 'mtal_edit_order_missing', 'شناسه رزرو معتبر نیست.' );
+		}
+		check_ajax_referer( 'mtal_booking_edit_' . $order_id, 'nonce' );
+		return self::get_authorized_order( $order_id );
+	}
+
+	/**
+	 * Return calendar rules for an authorized target suite, excluding only
+	 * the current booking's own holds from the availability list.
+	 */
+	public static function ajax_calendar_rules() {
+		$order = self::authorize_ajax_request();
+		if ( is_wp_error( $order ) ) {
+			wp_send_json_error( array( 'message' => $order->get_error_message() ), 403 );
+		}
+
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		if ( ! $suite_id || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) || ! class_exists( 'MTAL_Persian_Calendar' ) ) {
+			wp_send_json_error( array( 'message' => 'سوئیت انتخاب‌شده معتبر یا در دسترس نیست.' ), 403 );
+		}
+
+		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
+		$own_order_id = absint( $order->get_id() );
+		$held_dates = MTAL_Booking_Workflow::active_held_dates( $suite_id, $own_order_id );
+		$data['blockedDates'] = array_values( array_unique( array_merge( $data['blockedDates'], $held_dates ) ) );
+		wp_send_json_success( $data );
+	}
+
+	/**
+	 * Calculate a proposed stay with the authoritative server-side price
+	 * engine, excluding the existing order from its own date-conflict check.
+	 */
+	public static function ajax_calculate_price() {
+		$order = self::authorize_ajax_request();
+		if ( is_wp_error( $order ) ) {
+			wp_send_json_error( array( 'message' => $order->get_error_message() ), 403 );
+		}
+
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		$check_in = isset( $_POST['check_in'] ) ? sanitize_text_field( wp_unslash( $_POST['check_in'] ) ) : '';
+		$check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
+		$guests = isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0;
+		if ( ! $suite_id || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) || ! class_exists( 'MTAL_Persian_Calendar' ) ) {
+			wp_send_json_error( array( 'message' => 'سوئیت انتخاب‌شده معتبر یا در دسترس نیست.' ), 403 );
+		}
+
+		$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id() );
+		if ( is_wp_error( $price ) ) {
+			wp_send_json_error( array( 'message' => $price->get_error_message() ), 400 );
+		}
+		wp_send_json_success( $price );
 	}
 
 	/**
