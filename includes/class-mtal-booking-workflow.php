@@ -850,6 +850,7 @@ final class MTAL_Booking_Workflow {
 			$expires = (int) $order->get_meta( '_mtal_booking_expires_at' );
 			$was_cancelled = $order->get_meta( '_mtal_booking_cancelled_at' ) || 'cancelled' === $order->get_status();
 			if ( $was_cancelled || ( $expires && $expires <= time() ) ) {
+				$order->delete_meta_data( '_mtal_booking_payment_attempt_started_at' );
 				$order->add_order_note( 'پرداخت پس از لغو رزرو یا پایان مهلت دریافت شد؛ تاریخ‌ها آزاد باقی می‌مانند و سفارش برای بررسی مدیر در وضعیت در انتظار بررسی قرار گرفت.' );
 				$order->update_meta_data( '_mtal_booking_late_payment', 'yes' );
 				$order->save();
@@ -866,6 +867,7 @@ final class MTAL_Booking_Workflow {
 				array( '%d' )
 			);
 			$order->delete_meta_data( '_mtal_booking_expires_at' );
+			$order->delete_meta_data( '_mtal_booking_payment_attempt_started_at' );
 			$order->save();
 		} finally {
 			self::release_order_transition_lock( $lock_name );
