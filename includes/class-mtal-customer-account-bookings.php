@@ -260,6 +260,29 @@ final class MTAL_Customer_Account_Bookings {
 		echo '</form></section>';
 	}
 
+	private static function render_edit_credit_notice( $order ) {
+		if ( ! self::is_customer_booking( $order ) ) {
+			return;
+		}
+		$entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
+		if ( ! is_array( $entries ) ) {
+			return;
+		}
+		$total = 0;
+		foreach ( $entries as $entry ) {
+			if ( is_array( $entry ) && empty( $entry['deleted_at'] ) ) {
+				$total += isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+			}
+		}
+		if ( $total <= 0 ) {
+			return;
+		}
+		echo '<div class="woocommerce-info mtal-booking-edit-credit-notice">';
+		echo '<strong>اعتبار ناشی از تغییر رزرو: </strong>' . wp_kses_post( wc_price( $total, array( 'currency' => $order->get_currency() ) ) );
+		echo '<p>این مبلغ به‌عنوان اعتبار داخلی ثبت شده و هنوز بازپرداخت واقعی یا انتقال وجه انجام نشده است. برای پیگیری با پشتیبانی مجموعه تماس بگیرید.</p>';
+		echo '</div>';
+	}
+
 	private static function render_booking_details( $order ) {
 		if ( ! self::is_customer_booking( $order ) ) {
 			echo '<div class="woocommerce-error" role="alert">رزرو موردنظر پیدا نشد یا اجازه مشاهده آن را ندارید.</div>';
@@ -309,6 +332,7 @@ final class MTAL_Customer_Account_Bookings {
 		}
 		echo '</tbody></table>';
 		self::render_edit_payment_notice( $order );
+		self::render_edit_credit_notice( $order );
 
 		echo '<h4>اطلاعات سوئیت</h4>';
 		echo '<table class="woocommerce-table shop_table"><tbody>';
