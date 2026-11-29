@@ -649,7 +649,12 @@ final class MTAL_Booking_Edit_Reservations {
 		$delta_order->set_currency( $booking_order->get_currency() );
 		$delta_order->set_billing_first_name( $booking_order->get_billing_first_name() );
 		$delta_order->set_billing_last_name( $booking_order->get_billing_last_name() );
-		$delta_order->set_billing_email( $booking_order->get_billing_email() );
+		$billing_email = $booking_order->get_billing_email();
+		if ( ! $billing_email && $booking_order->get_customer_id() ) {
+			$customer_user = get_user_by( 'id', $booking_order->get_customer_id() );
+			$billing_email = $customer_user ? $customer_user->user_email : '';
+		}
+		$delta_order->set_billing_email( $billing_email );
 		$delta_order->set_billing_phone( $booking_order->get_billing_phone() );
 		if ( $booking_order->get_payment_method() ) {
 			$delta_order->set_payment_method( $booking_order->get_payment_method() );
