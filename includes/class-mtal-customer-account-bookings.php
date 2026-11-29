@@ -284,7 +284,9 @@ final class MTAL_Customer_Account_Bookings {
 		$total = 0;
 		foreach ( $entries as $entry ) {
 			if ( is_array( $entry ) && empty( $entry['deleted_at'] ) ) {
-				$total += isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+				$amount = isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+				$applied = isset( $entry['applied_amount'] ) ? max( 0, (float) $entry['applied_amount'] ) : 0;
+				$total += max( 0, $amount - $applied );
 			}
 		}
 		if ( $total <= 0 ) {
