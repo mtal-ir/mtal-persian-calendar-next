@@ -266,6 +266,19 @@ final class MTAL_My_Account_Bookings {
 		if ( isset( $notice_messages[ $notice ] ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $notice_messages[ $notice ] ) . '</p>';
 		}
+		$refund_notice = isset( $_GET['mtal_refund_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_refund_notice'] ) ) : '';
+		$refund_notice_messages = array(
+			'saved' => 'سابقه استرداد مالی ثبت شد؛ هیچ وجهی به‌صورت خودکار منتقل نشده است.',
+			'updated' => 'سابقه مالی با موفقیت ویرایش شد.',
+			'deleted' => 'سابقه مالی حذف منطقی شد و از محاسبه مانده کنار گذاشته شد.',
+			'busy' => 'این سفارش هم‌زمان در حال پردازش است؛ دوباره تلاش کنید.',
+			'not_eligible' => 'فقط رزرو لغوشده با پرداخت موفق امکان ثبت استرداد دارد.',
+			'invalid_amount' => 'مبلغ واردشده معتبر نیست یا از مانده قابل استرداد بیشتر است.',
+			'entry_missing' => 'سابقه موردنظر پیدا نشد یا قبلاً حذف شده است.',
+		);
+		if ( isset( $refund_notice_messages[ $refund_notice ] ) ) {
+			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $refund_notice_messages[ $refund_notice ] ) . '</p>';
+		}
 
 		echo '<form method="get" class="mtal-account-bookings-filter">';
 		foreach ( $_GET as $key => $value ) {
