@@ -269,6 +269,7 @@ final class MTAL_Booking_Refunds {
 			}
 			unset( $entry );
 			if ( ! $found ) {
+				self::release_lock( $lock );
 				self::redirect_with_notice( $order, 'entry_missing' );
 			}
 			$order->update_meta_data( self::META_KEY, $entries );
