@@ -308,6 +308,41 @@ final class MTAL_My_Account_Bookings {
 		echo '</form></details>';
 	}
 
+	private static function render_edit_credit_section( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+		$entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
+		if ( ! is_array( $entries ) || empty( $entries ) ) {
+			return;
+		}
+		$active_total = 0;
+		echo '<section class="mtal-booking-edit-credit"><h4>اعتبار ناشی از تغییرات رزرو</h4>';
+		echo '<p>این مبالغ سابقه داخلی اعتبار هستند و به‌معنای انتقال وجه یا بازپرداخت واقعی نیستند.</p>';
+		echo '<table class="shop_table"><thead><tr><th>مبلغ</th><th>تاریخ ثبت</th><th>ثبت‌کننده</th><th>توضیحات</th></tr></thead><tbody>';
+		foreach ( $entries as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$amount = isset( $entry['amount'] ) ? (float) $entry['amount'] : 0;
+			$deleted = ! empty( $entry['deleted_at'] );
+			if ( ! $deleted ) {
+				$active_total += $amount;
+			}
+			$user = ! empty( $entry['created_by'] ) ? get_user_by( 'id', absint( $entry['created_by'] ) ) : false;
+			$created = ! empty( $entry['created_at'] ) ? wp_date( 'Y-m-d H:i', absint( $entry['created_at'] ), wp_timezone() ) : '—';
+			echo '<tr' . ( $deleted ? ' class="is-deleted"' : '' ) . '>';
+			echo '<td>' . wp_kses_post( wc_price( $amount, array( 'currency' => $order->get_currency() ) ) ) . '</td>';
+			echo '<td>' . esc_html( $created ) . '</td>';
+			echo '<td>' . esc_html( $user ? $user->display_name : 'سیستم' ) . '</td>';
+			echo '<td>' . esc_html( isset( $entry['description'] ) ? $entry['description'] : '—' ) . ( $deleted ? ' — حذف‌شده' : '' ) . '</td>';
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+		echo '<p><strong>اعتبار فعال: </strong>' . wp_kses_post( wc_price( $active_total, array( 'currency' => $order->get_currency() ) ) ) . '</p>';
+		echo '</section>';
+	}
+
 	private static function render_decision_form( $order_id, $decision, $label, $class_name ) {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_my_account_booking_decision">';
@@ -489,6 +524,7 @@ final class MTAL_My_Account_Bookings {
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
 					MTAL_Booking_Refunds::render_order_section( $order, false );
 				}
+				self::render_edit_credit_section( $order );
 				if ( $is_actionable ) {
 					echo '<div class="mtal-account-booking-modal__actions">';
 					self::render_decision_form( $order_id, 'approve', 'تأیید و ارسال لینک پرداخت', 'mtal-account-booking-modal__approve' );
