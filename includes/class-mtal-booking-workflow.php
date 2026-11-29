@@ -55,9 +55,13 @@ final class MTAL_Booking_Workflow {
 			PRIMARY KEY  (suite_id,stay_date),
 			KEY order_id (order_id),
 			KEY expires_at (expires_at)
-		) {$charset};";
+		) ENGINE=InnoDB {$charset};";
 		dbDelta( $sql );
-		update_option( 'mtal_pc_booking_db_version', '1', false );
+		$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+		if ( 'InnoDB' !== $engine ) {
+			$wpdb->query( "ALTER TABLE {$table} ENGINE=InnoDB" );
+		}
+		update_option( 'mtal_pc_booking_db_version', '2', false );
 	}
 
 	public static function maybe_upgrade() {
