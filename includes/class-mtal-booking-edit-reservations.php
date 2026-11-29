@@ -432,12 +432,12 @@ final class MTAL_Booking_Edit_Reservations {
 		$check_in = isset( $_POST['check_in'] ) ? sanitize_text_field( wp_unslash( $_POST['check_in'] ) ) : '';
 		$check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
 		if ( ! $new_suite_id || $guests < 1 || $guests > 50 || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $new_suite_id ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $new_suite_id ) ) {
-			self::redirect_after_save_with_locks( $order_id, 'invalid', $locks );
+			self::redirect_after_save( $order_id, 'invalid' );
 		}
 
 		$locks = self::acquire_locks( $order_id, array( absint( $order->get_meta( '_mtal_booking_suite_id' ) ), $new_suite_id ) );
 		if ( is_wp_error( $locks ) ) {
-			self::redirect_after_save_with_locks( $order_id, 'busy', $locks );
+			self::redirect_after_save( $order_id, 'busy' );
 		}
 
 		$temporary_id = 0;
