@@ -235,7 +235,7 @@ final class MTAL_Customer_Account_Bookings {
 
 		$eligible_order = MTAL_Suite_Reviews::get_eligible_order( $order->get_id() );
 		if ( ! $eligible_order ) {
-			echo '<div class="woocommerce-info mtal-suite-review-notice">پس از پایان تاریخ خروج و در صورت پرداخت موفق رزرو، امکان ثبت نقد و بررسی فعال می‌شود.</div>';
+			echo '<div class="woocommerce-info mtal-suite-review-notice">پس از پایان تاریخ خروج و تأیید پرداخت (از طریق درگاه یا تکمیل دستی سفارش توسط مدیر)، امکان ثبت نقد و بررسی فعال می‌شود.</div>';
 			return;
 		}
 
