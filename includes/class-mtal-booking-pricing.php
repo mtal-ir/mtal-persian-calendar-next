@@ -154,27 +154,48 @@ final class MTAL_Booking_Pricing {
 		if ( ! is_array( $price ) || empty( $price['breakdown'] ) || ! is_array( $snapshot ) || empty( $snapshot['nights'] ) || ! is_array( $snapshot['nights'] ) ) {
 			return $price;
 		}
-		$schedule = array();
+
+		$previous_nights = array();
 		foreach ( $snapshot['nights'] as $night ) {
 			if ( is_array( $night ) && ! empty( $night['date'] ) ) {
-				$schedule[ (string) $night['date'] ] = max( 0, (float) ( isset( $night['manual_discount'] ) ? $night['manual_discount'] : 0 ) );
+				$previous_nights[ (string) $night['date'] ] = $night;
 			}
 		}
+		$same_suite = ! empty( $snapshot['suite_id'] )
+			&& ! empty( $price['postId'] )
+			&& absint( $snapshot['suite_id'] ) === absint( $price['postId'] );
+
+		$base_total = 0;
 		$manual_total = 0;
 		$accommodation_total = 0;
 		foreach ( $price['breakdown'] as &$night ) {
 			$date = isset( $night['date'] ) ? (string) $night['date'] : '';
-			$base = max( 0, (float) ( isset( $night['price'] ) ? $night['price'] : 0 ) );
-			$long_stay = max( 0, (float) ( isset( $night['long_stay_discount'] ) ? $night['long_stay_discount'] : 0 ) );
-			$campaign = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
-			$remaining_after_long_stay = max( 0, $base - $long_stay );
-			$manual = isset( $schedule[ $date ] ) ? min( $remaining_after_long_stay, $schedule[ $date ] ) : 0;
-			$night['manual_discount'] = $manual;
-			$night['final_price'] = max( 0, $remaining_after_long_stay - $manual - $campaign );
-			$manual_total += $manual;
-			$accommodation_total += $night['final_price'];
+			if ( $same_suite && isset( $previous_nights[ $date ] ) ) {
+				$previous = $previous_nights[ $date ];
+				$night['price'] = max( 0, (float) ( isset( $previous['base_price'] ) ? $previous['base_price'] : 0 ) );
+				$night['source'] = isset( $previous['base_type'] ) ? sanitize_key( $previous['base_type'] ) : 'regular';
+				$night['long_stay_discount'] = max( 0, (float) ( isset( $previous['long_stay_discount'] ) ? $previous['long_stay_discount'] : 0 ) );
+				$night['manual_discount'] = max( 0, (float) ( isset( $previous['manual_discount'] ) ? $previous['manual_discount'] : 0 ) );
+				$night['campaign_discount'] = max( 0, (float) ( isset( $previous['campaign_discount'] ) ? $previous['campaign_discount'] : 0 ) );
+				$night['campaign'] = isset( $previous['campaign'] ) && is_array( $previous['campaign'] ) ? $previous['campaign'] : null;
+				$night['final_price'] = max( 0, (float) ( isset( $previous['final_price'] ) ? $previous['final_price'] : $night['price'] ) );
+			} else {
+				$base = max( 0, (float) ( isset( $night['price'] ) ? $night['price'] : 0 ) );
+				$long_stay = max( 0, (float) ( isset( $night['long_stay_discount'] ) ? $night['long_stay_discount'] : 0 ) );
+				$campaign = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
+				$remaining_after_long_stay = max( 0, $base - $long_stay );
+				// Paid edits never introduce a new manual discount on added nights.
+				$manual = $same_suite ? 0 : 0;
+				$night['manual_discount'] = min( $remaining_after_long_stay, $manual );
+				$night['final_price'] = max( 0, $remaining_after_long_stay - $night['manual_discount'] - $campaign );
+			}
+			$base_total += max( 0, (float) $night['price'] );
+			$manual_total += max( 0, (float) $night['manual_discount'] );
+			$accommodation_total += max( 0, (float) $night['final_price'] );
 		}
 		unset( $night );
+
+		$price['nightsBaseTotal'] = $base_total;
 		$price['manualDiscountPerNightRequested'] = 0;
 		$price['manualDiscountTotal'] = $manual_total;
 		$price['totalPrice'] = $accommodation_total + max( 0, (float) ( isset( $price['extraGuestsTotal'] ) ? $price['extraGuestsTotal'] : 0 ) );
