@@ -229,11 +229,60 @@ final class MTAL_Booking_Edit_Reservations {
 			wp_send_json_error( array( 'message' => 'سوئیت انتخاب‌شده معتبر یا در دسترس نیست.' ), 403 );
 		}
 
-		$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id() );
+		if ( $order->is_paid() ) {
+			$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id() );
+			if ( ! is_wp_error( $price ) ) {
+				$price = MTAL_Booking_Pricing::apply_manual_discount_schedule( $price, self::get_effective_paid_snapshot( $order ) );
+			}
+		} else {
+			$manual_discount = self::get_manual_discount_input();
+			if ( is_wp_error( $manual_discount ) ) {
+				wp_send_json_error( array( 'message' => $manual_discount->get_error_message() ), 400 );
+			}
+			$price = MTAL_Booking_Pricing::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id(), 3, false, $manual_discount );
+		}
 		if ( is_wp_error( $price ) ) {
 			wp_send_json_error( array( 'message' => $price->get_error_message() ), 400 );
 		}
 		wp_send_json_success( $price );
+	}
+
+
+	/**
+	 * Normalize the manager-entered fixed discount per night.
+	 *
+	 * @return float|WP_Error
+	 */
+	private static function get_manual_discount_input() {
+		$raw = isset( $_POST['manual_discount_per_night'] ) ? trim( (string) wp_unslash( $_POST['manual_discount_per_night'] ) ) : '0';
+		if ( '' === $raw ) {
+			return 0.0;
+		}
+		$value = function_exists( 'wc_format_decimal' ) ? wc_format_decimal( $raw ) : $raw;
+		if ( ! is_numeric( $value ) || (float) $value < 0 ) {
+			return new WP_Error( 'mtal_invalid_manual_discount', 'مبلغ تخفیف هر شب باید عددی معتبر و غیرمنفی باشد.' );
+		}
+		$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
+		return (float) wc_format_decimal( $value, $decimals );
+	}
+
+	/**
+	 * Get the latest committed paid-booking snapshot without rewriting the
+	 * original snapshot stored on the parent order.
+	 */
+	private static function get_effective_paid_snapshot( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return array();
+		}
+		$revisions = $order->get_meta( MTAL_Booking_Pricing_Snapshot::REVISIONS_META_KEY, true );
+		if ( is_array( $revisions ) && ! empty( $revisions ) ) {
+			$latest = end( $revisions );
+			if ( is_array( $latest ) && ! empty( $latest['snapshot'] ) && is_array( $latest['snapshot'] ) ) {
+				return $latest['snapshot'];
+			}
+		}
+		$snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		return is_array( $snapshot ) ? $snapshot : array();
 	}
 
 	/**
@@ -623,7 +672,19 @@ final class MTAL_Booking_Edit_Reservations {
 				self::redirect_after_save_with_locks( $order_id, 'invalid_dates', $locks );
 			}
 
-			$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id );
+			$is_paid = $order->is_paid();
+			if ( $is_paid ) {
+				$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id );
+				if ( ! is_wp_error( $price ) ) {
+					$price = MTAL_Booking_Pricing::apply_manual_discount_schedule( $price, self::get_effective_paid_snapshot( $order ) );
+				}
+			} else {
+				$manual_discount = self::get_manual_discount_input();
+				if ( is_wp_error( $manual_discount ) ) {
+					self::redirect_after_save_with_locks( $order_id, 'invalid_discount', $locks );
+				}
+				$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id, 3, false, $manual_discount );
+			}
 			if ( is_wp_error( $price ) || ! isset( $price['totalPrice'] ) ) {
 				self::redirect_after_save_with_locks( $order_id, 'price_error', $locks );
 			}
@@ -637,7 +698,6 @@ final class MTAL_Booking_Edit_Reservations {
 				$old_total = (float) $order->get_total();
 			}
 
-			$is_paid = $order->is_paid();
 			$old_credit_entries = $order->get_meta( '_mtal_booking_edit_credit_entries', true );
 			$credit_entries = is_array( $old_credit_entries ) ? $old_credit_entries : array();
 			$net_paid = $is_paid ? self::get_net_paid_amount( $order ) : 0;
@@ -722,6 +782,7 @@ final class MTAL_Booking_Edit_Reservations {
 				'guests' => $old_guests,
 				'booking_total' => $order->get_meta( '_mtal_booking_total' ),
 				'pricing_snapshot' => $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true ),
+				'manual_discount_per_night' => $order->get_meta( '_mtal_booking_manual_discount_per_night' ),
 			);
 
 			$order->update_meta_data( '_mtal_booking_suite_id', $new_suite_id );
@@ -733,6 +794,7 @@ final class MTAL_Booking_Edit_Reservations {
 			$order->delete_meta_data( '_mtal_booking_edit_pending' );
 			$order->delete_meta_data( '_mtal_booking_edit_pending_delta_order_id' );
 			if ( ! $is_paid ) {
+				$order->update_meta_data( '_mtal_booking_manual_discount_per_night', max( 0, (float) ( isset( $price['manualDiscountPerNightRequested'] ) ? $price['manualDiscountPerNightRequested'] : 0 ) ) );
 				MTAL_Booking_Pricing_Snapshot::save_to_order( $order, $pricing_snapshot );
 				self::replace_unpaid_order_total( $order, $new_suite_id, $new_total );
 				if ( function_exists( 'wc_generate_order_key' ) && method_exists( $order, 'set_order_key' ) ) {
@@ -758,6 +820,11 @@ final class MTAL_Booking_Edit_Reservations {
 				$order->update_meta_data( '_mtal_booking_check_out', $original_booking_meta['check_out'] );
 				$order->update_meta_data( '_mtal_booking_guests', $original_booking_meta['guests'] );
 				$order->update_meta_data( '_mtal_booking_total', $original_booking_meta['booking_total'] );
+				if ( null !== $original_booking_meta['manual_discount_per_night'] && '' !== $original_booking_meta['manual_discount_per_night'] ) {
+					$order->update_meta_data( '_mtal_booking_manual_discount_per_night', $original_booking_meta['manual_discount_per_night'] );
+				} else {
+					$order->delete_meta_data( '_mtal_booking_manual_discount_per_night' );
+				}
 				if ( is_array( $original_booking_meta['pricing_snapshot'] ) ) {
 					$order->update_meta_data( MTAL_Booking_Pricing_Snapshot::META_KEY, $original_booking_meta['pricing_snapshot'] );
 				} else {
