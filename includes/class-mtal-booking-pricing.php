@@ -74,6 +74,7 @@ final class MTAL_Booking_Pricing {
 
 		$blocked = array_fill_keys( $data['blockedDates'], true );
 		$base_total = 0;
+		$accommodation_total = 0;
 		$manual_discount_total = 0;
 		$manual_discount_per_night = max( 0, (float) $manual_discount_per_night );
 		$breakdown = array();
@@ -104,6 +105,8 @@ final class MTAL_Booking_Pricing {
 			$remaining_after_long_stay = max( 0, $night_price - $long_stay_discount );
 			$manual_discount = min( $remaining_after_long_stay, $manual_discount_per_night );
 			$manual_discount_total += $manual_discount;
+			$final_night_price = max( 0, $remaining_after_long_stay - $manual_discount - $campaign_discount );
+			$accommodation_total += $final_night_price;
 			$breakdown[] = array(
 				'date' => $key,
 				'price' => $night_price,
@@ -112,7 +115,7 @@ final class MTAL_Booking_Pricing {
 				'manual_discount' => $manual_discount,
 				'campaign_discount' => $campaign_discount,
 				'campaign' => null,
-				'final_price' => max( 0, $remaining_after_long_stay - $manual_discount - $campaign_discount ),
+				'final_price' => $final_night_price,
 			);
 		}
 
@@ -132,7 +135,7 @@ final class MTAL_Booking_Pricing {
 			'extraGuestsTotal' => $extra_total,
 			'manualDiscountPerNightRequested' => $manual_discount_per_night,
 			'manualDiscountTotal' => $manual_discount_total,
-			'totalPrice' => max( 0, $base_total - $manual_discount_total ) + $extra_total,
+			'totalPrice' => $accommodation_total + $extra_total,
 			'breakdown' => $breakdown,
 			'pricingEngineVersion' => self::ENGINE_VERSION,
 		);
