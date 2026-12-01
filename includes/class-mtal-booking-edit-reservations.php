@@ -254,6 +254,9 @@ final class MTAL_Booking_Edit_Reservations {
 	 * @return float|WP_Error
 	 */
 	private static function get_manual_discount_input() {
+		if ( isset( $_POST['manual_discount_per_night'] ) && ! is_scalar( $_POST['manual_discount_per_night'] ) ) {
+			return new WP_Error( 'mtal_invalid_manual_discount', 'مبلغ تخفیف هر شب باید عددی معتبر و غیرمنفی باشد.' );
+		}
 		$raw = isset( $_POST['manual_discount_per_night'] ) ? trim( (string) wp_unslash( $_POST['manual_discount_per_night'] ) ) : '0';
 		if ( '' === $raw ) {
 			return 0.0;
