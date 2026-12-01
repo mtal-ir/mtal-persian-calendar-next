@@ -60,6 +60,8 @@ final class MTAL_Booking_Pricing_Snapshot {
 			'engine_version' => absint( isset( $price['pricingEngineVersion'] ) ? $price['pricingEngineVersion'] : 1 ),
 			'created_at' => gmdate( 'c' ),
 			'currency' => $currency ? sanitize_text_field( $currency ) : ( function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : '' ),
+			'suite_id' => absint( isset( $price['postId'] ) ? $price['postId'] : 0 ),
+			'guests' => absint( isset( $price['guests'] ) ? $price['guests'] : 0 ),
 			'nights_count' => count( $nights ),
 			'extra_guests_count' => absint( isset( $price['extraGuests'] ) ? $price['extraGuests'] : 0 ),
 			'extra_guests_per_night' => max( 0, (float) ( isset( $price['extraGuestsPerNightTotal'] ) ? $price['extraGuestsPerNightTotal'] : 0 ) ),
