@@ -22,6 +22,7 @@ final class MTAL_Booking_Pricing_Snapshot {
 		$long_stay_total = 0;
 		$manual_total = 0;
 		$campaign_total = 0;
+		$final_total = 0;
 
 		foreach ( $price['breakdown'] as $night ) {
 			if ( ! is_array( $night ) || empty( $night['date'] ) ) {
@@ -37,6 +38,7 @@ final class MTAL_Booking_Pricing_Snapshot {
 			$long_stay_total += $long_stay;
 			$manual_total += $manual;
 			$campaign_total += $campaign;
+			$final_total += $final;
 
 			$nights[] = array(
 				'date' => sanitize_text_field( $night['date'] ),
@@ -51,8 +53,7 @@ final class MTAL_Booking_Pricing_Snapshot {
 		}
 
 		$extra_total = max( 0, (float) ( isset( $price['extraGuestsTotal'] ) ? $price['extraGuestsTotal'] : 0 ) );
-		$accommodation_total = max( 0, (float) ( isset( $price['nightsBaseTotal'] ) ? $price['nightsBaseTotal'] : ( $base_total - $long_stay_total - $manual_total - $campaign_total ) ) );
-		$accommodation_total = max( 0, $base_total - $long_stay_total - $manual_total - $campaign_total );
+		$accommodation_total = max( 0, $final_total );
 
 		return array(
 			'snapshot_version' => self::SNAPSHOT_VERSION,
@@ -60,12 +61,16 @@ final class MTAL_Booking_Pricing_Snapshot {
 			'created_at' => gmdate( 'c' ),
 			'currency' => $currency ? sanitize_text_field( $currency ) : ( function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : '' ),
 			'nights_count' => count( $nights ),
+			'extra_guests_count' => absint( isset( $price['extraGuests'] ) ? $price['extraGuests'] : 0 ),
+			'extra_guests_per_night' => max( 0, (float) ( isset( $price['extraGuestsPerNightTotal'] ) ? $price['extraGuestsPerNightTotal'] : 0 ) ),
+			'base_capacity' => absint( isset( $price['baseCapacity'] ) ? $price['baseCapacity'] : 0 ),
 			'nights' => $nights,
 			'totals' => array(
 				'base_accommodation' => $base_total,
 				'long_stay_discount' => $long_stay_total,
 				'manual_discount' => $manual_total,
 				'campaign_discount' => $campaign_total,
+				'total_discount' => $long_stay_total + $manual_total + $campaign_total,
 				'accommodation_total' => $accommodation_total,
 				'extra_guests_total' => $extra_total,
 				'grand_total' => $accommodation_total + $extra_total,
