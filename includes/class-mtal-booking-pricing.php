@@ -184,9 +184,12 @@ final class MTAL_Booking_Pricing {
 				$long_stay = max( 0, (float) ( isset( $night['long_stay_discount'] ) ? $night['long_stay_discount'] : 0 ) );
 				$campaign = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
 				$remaining_after_long_stay = max( 0, $base - $long_stay );
-				// Paid edits never introduce a new manual discount on added nights.
-				$manual = $same_suite ? 0 : 0;
-				$night['manual_discount'] = min( $remaining_after_long_stay, $manual );
+				// Carry the previously agreed discount only on dates from the
+				// original stay; newly added nights never receive a new discount.
+				$previous_manual = isset( $previous_nights[ $date ] )
+					? max( 0, (float) ( isset( $previous_nights[ $date ]['manual_discount'] ) ? $previous_nights[ $date ]['manual_discount'] : 0 ) )
+					: 0;
+				$night['manual_discount'] = min( $remaining_after_long_stay, $previous_manual );
 				$night['final_price'] = max( 0, $remaining_after_long_stay - $night['manual_discount'] - $campaign );
 			}
 			$base_total += max( 0, (float) $night['price'] );
