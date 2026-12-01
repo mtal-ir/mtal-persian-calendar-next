@@ -293,6 +293,14 @@ final class MTAL_Booking_Workflow {
 			return;
 		}
 
+		$pricing_snapshot = MTAL_Booking_Pricing_Snapshot::create( $price, get_woocommerce_currency() );
+		if ( is_wp_error( $pricing_snapshot ) ) {
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( $pricing_snapshot->get_error_message() );
+			}
+			return;
+		}
+
 		// Normalize and validate the stay before creating any WooCommerce order.
 		$start = MTAL_Persian_Calendar::normalize_booking_date( $range[0] );
 		$end = MTAL_Persian_Calendar::normalize_booking_date( $range[1] );
@@ -383,6 +391,7 @@ final class MTAL_Booking_Workflow {
 		$order->update_meta_data( '_mtal_booking_guests', $guests );
 		$order->update_meta_data( '_mtal_booking_expires_at', $expires );
 		$order->update_meta_data( '_mtal_booking_total', (int) $price['totalPrice'] );
+		MTAL_Booking_Pricing_Snapshot::save_to_order( $order, $pricing_snapshot );
 		$access_token = wp_generate_password( 48, false, false );
 		$order->update_meta_data( '_mtal_booking_access_token', wp_hash( $access_token ) );
 		$order->save();
