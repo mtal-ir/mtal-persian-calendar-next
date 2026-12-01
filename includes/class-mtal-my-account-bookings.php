@@ -287,6 +287,8 @@ final class MTAL_My_Account_Bookings {
 		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 		$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
+		$is_paid = $order->is_paid();
+		$manual_discount = max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
 		$nonce = wp_create_nonce( 'mtal_booking_edit_' . $order_id );
 
 		echo '<details class="mtal-booking-edit"><summary class="mtal-account-booking-row__details">ویرایش رزرو</summary>';
@@ -304,6 +306,13 @@ final class MTAL_My_Account_Bookings {
 		echo '</select>';
 		echo '<label for="mtal-edit-guests-' . esc_attr( $order_id ) . '">تعداد نفرات</label>';
 		echo '<input id="mtal-edit-guests-' . esc_attr( $order_id ) . '" class="mtal-booking-edit__guests" type="number" name="guests" min="1" max="50" value="' . esc_attr( $guests ) . '" required>';
+		if ( ! $is_paid ) {
+			echo '<label for="mtal-edit-manual-discount-' . esc_attr( $order_id ) . '">تخفیف دستی برای هر شب</label>';
+			echo '<input id="mtal-edit-manual-discount-' . esc_attr( $order_id ) . '" class="mtal-booking-edit__manual-discount" type="number" name="manual_discount_per_night" min="0" step="any" value="' . esc_attr( $manual_discount ) . '" inputmode="decimal">';
+			echo '<p class="mtal-booking-edit__hint">مبلغ ثابت تخفیف برای هر شب اقامت است؛ هزینه نفرات اضافه شامل تخفیف نمی‌شود.</p>';
+		} else {
+			echo '<p class="mtal-booking-edit__hint">این رزرو پرداخت شده است؛ تخفیف ثبت‌شده فقط در سوابق مالی حفظ می‌شود و قابل تغییر نیست.</p>';
+		}
 		echo '<div class="mtal-booking-edit__calendar" aria-label="تقویم انتخاب تاریخ"></div>';
 		echo '<input type="hidden" class="mtal-booking-edit__check-in" name="check_in" value="' . esc_attr( $check_in ) . '">';
 		echo '<input type="hidden" class="mtal-booking-edit__check-out" name="check_out" value="' . esc_attr( $check_out ) . '">';
