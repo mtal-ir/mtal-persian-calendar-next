@@ -1,0 +1,131 @@
+<?php
+/**
+ * Canonical server-side booking price calculation.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class MTAL_Booking_Pricing {
+
+	const ENGINE_VERSION = 1;
+
+	private static function gregorian_to_jdn( $year, $month, $day ) {
+		$a = (int) floor( ( 14 - $month ) / 12 );
+		$y = $year + 4800 - $a;
+		$m = $month + 12 * $a - 3;
+		return $day + (int) floor( ( 153 * $m + 2 ) / 5 ) + 365 * $y
+			+ (int) floor( $y / 4 ) - (int) floor( $y / 100 ) + (int) floor( $y / 400 ) - 32045;
+	}
+
+	private static function jalali_to_jdn( $jy, $jm, $jd ) {
+		$epbase = $jy - ( $jy >= 0 ? 474 : 473 );
+		$epyear = 474 + ( ( $epbase % 2820 ) + 2820 ) % 2820;
+		return $jd + ( $jm <= 7 ? ( $jm - 1 ) * 31 : ( $jm - 1 ) * 30 + 6 )
+			+ (int) floor( ( $epyear * 682 - 110 ) / 2816 )
+			+ ( $epyear - 1 ) * 365 + (int) floor( $epbase / 2820 ) * 1029983 + 1948320;
+	}
+
+	/**
+	 * Calculate a stay using one canonical algorithm for checkout and order creation.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3 ) {
+		$reference_id = absint( $reference_id );
+		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
+		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
+			? MTAL_Suite_Registry::get_source_post( $suite_id )
+			: null;
+
+		if ( ! $suite_id || ! $source_post || 'publish' !== $source_post->post_status || absint( $guests ) < 1 ) {
+			return new WP_Error( 'mtal_invalid_booking', 'سوئیت یا تعداد مسافران معتبر نیست.' );
+		}
+
+		$start = MTAL_Persian_Calendar::normalize_booking_date( $check_in );
+		$end = MTAL_Persian_Calendar::normalize_booking_date( $check_out );
+		if ( ! $start || ! $end || $end['jdn'] <= $start['jdn'] || ( $end['jdn'] - $start['jdn'] ) > 94 ) {
+			return new WP_Error( 'mtal_invalid_dates', 'تاریخ ورود و خروج معتبر نیست.' );
+		}
+
+		$max_months = min( 3, max( 1, absint( $max_months ) ) );
+		$today = current_datetime();
+		$today_jdn = self::gregorian_to_jdn(
+			(int) $today->format( 'Y' ),
+			(int) $today->format( 'n' ),
+			(int) $today->format( 'j' )
+		);
+		$today_jalali = MTAL_Persian_Calendar::booking_jdn_to_jalali( $today_jdn );
+		$month_index = ( $today_jalali[0] * 12 ) + ( $today_jalali[1] - 1 ) + ( $max_months - 1 );
+		$horizon_year = (int) floor( $month_index / 12 );
+		$horizon_month = ( $month_index % 12 ) + 1;
+		$leap = self::jalali_to_jdn( $horizon_year + 1, 1, 1 ) - self::jalali_to_jdn( $horizon_year, 1, 1 ) === 366;
+		$last_day = $horizon_month <= 6 ? 31 : ( $horizon_month <= 11 ? 30 : ( $leap ? 30 : 29 ) );
+		$max_jdn = self::jalali_to_jdn( $horizon_year, $horizon_month, $last_day );
+
+		if ( $start['jdn'] < $today_jdn || $end['jdn'] > $max_jdn ) {
+			return new WP_Error( 'mtal_dates_outside_horizon', 'بازه انتخابی خارج از محدوده مجاز تقویم است.' );
+		}
+
+		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
+		if ( absint( $guests ) > (int) $data['maxCapacity'] ) {
+			return new WP_Error( 'mtal_guest_capacity_exceeded', 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' );
+		}
+
+		$blocked = array_fill_keys( $data['blockedDates'], true );
+		$base_total = 0;
+		$breakdown = array();
+
+		for ( $jdn = $start['jdn']; $jdn < $end['jdn']; $jdn++ ) {
+			$day = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
+			$key = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
+
+			if ( isset( $blocked[ $key ] ) || ( class_exists( 'MTAL_Booking_Workflow' ) && MTAL_Booking_Workflow::is_date_held( $suite_id, $key, absint( $booking_order_id ) ) ) ) {
+				return new WP_Error( 'mtal_date_unavailable', 'یکی از تاریخ‌های انتخابی در حال حاضر مسدود یا در انتظار درخواست دیگری است: ' . $key );
+			}
+
+			$weekday = ( ( $jdn + 2 ) % 7 + 7 ) % 7;
+			if ( isset( $data['manualPrices'][ $key ] ) ) {
+				$night_price = (int) $data['manualPrices'][ $key ];
+				$source = 'manual';
+			} elseif ( ( 4 === $weekday || 5 === $weekday ) && $data['weekendPrice'] > 0 ) {
+				$night_price = (int) $data['weekendPrice'];
+				$source = 'weekend';
+			} else {
+				$night_price = (int) $data['regularPrice'];
+				$source = 'regular';
+			}
+
+			$base_total += $night_price;
+			$breakdown[] = array(
+				'date' => $key,
+				'price' => $night_price,
+				'source' => $source,
+				'long_stay_discount' => 0,
+				'manual_discount' => 0,
+				'campaign_discount' => 0,
+				'campaign' => null,
+				'final_price' => $night_price,
+			);
+		}
+
+		$nights = $end['jdn'] - $start['jdn'];
+		$extra_guests = max( 0, absint( $guests ) - (int) $data['baseCapacity'] );
+		$extra_per_night = $extra_guests * (int) $data['extraGuestPrice'];
+		$extra_total = $nights * $extra_per_night;
+
+		return array(
+			'postId' => $suite_id,
+			'nights' => $nights,
+			'guests' => absint( $guests ),
+			'baseCapacity' => (int) $data['baseCapacity'],
+			'extraGuests' => $extra_guests,
+			'nightsBaseTotal' => $base_total,
+			'extraGuestsPerNightTotal' => $extra_per_night,
+			'extraGuestsTotal' => $extra_total,
+			'totalPrice' => $base_total + $extra_total,
+			'breakdown' => $breakdown,
+			'pricingEngineVersion' => self::ENGINE_VERSION,
+		);
+	}
+}
