@@ -1841,6 +1841,26 @@
 					if (!result || !result.success || !result.data) return;
 					if (result.data.status === 'mtal-pending') return;
 					const paymentButton = form._mtalBookingPaymentButton;
+					const confirmedPricing = result.data.pricing || null;
+					if (confirmedPricing && Number(confirmedPricing.grandTotal || 0) > 0) {
+						let pricingNotice = form._mtalBookingPricingNotice;
+						if (!pricingNotice) {
+							pricingNotice = document.createElement('div');
+							pricingNotice.className = 'mtal-booking-confirmed-pricing';
+							pricingNotice.setAttribute('role', 'status');
+							pricingNotice.setAttribute('aria-live', 'polite');
+							timer.insertAdjacentElement('afterend', pricingNotice);
+							form._mtalBookingPricingNotice = pricingNotice;
+						}
+						const symbol = result.data.currencySymbol || '';
+						const money = (amount) => Math.max(0, Number(amount) || 0).toLocaleString('fa-IR') + (symbol ? ' ' + symbol : '');
+						const lines = [];
+						if (Number(confirmedPricing.manualDiscountTotal || 0) > 0) {
+							lines.push('تخفیف دستی: ' + money(confirmedPricing.manualDiscountTotal));
+						}
+						lines.push('مبلغ نهایی رزرو: ' + money(confirmedPricing.grandTotal));
+						pricingNotice.textContent = lines.join(' — ');
+					}
 					if (result.data.status === 'pending') {
 						approvedForPayment = true;
 						timer.classList.add('is-approved-payment');
