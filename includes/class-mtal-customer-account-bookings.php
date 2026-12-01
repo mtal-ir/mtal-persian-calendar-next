@@ -298,6 +298,22 @@ final class MTAL_Customer_Account_Bookings {
 		echo '</div>';
 	}
 
+
+	private static function get_effective_pricing_snapshot( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return array();
+		}
+		$revisions = $order->get_meta( MTAL_Booking_Pricing_Snapshot::REVISIONS_META_KEY, true );
+		if ( is_array( $revisions ) && ! empty( $revisions ) ) {
+			$latest = end( $revisions );
+			if ( is_array( $latest ) && ! empty( $latest['snapshot'] ) && is_array( $latest['snapshot'] ) ) {
+				return $latest['snapshot'];
+			}
+		}
+		$snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		return is_array( $snapshot ) ? $snapshot : array();
+	}
+
 	private static function render_booking_details( $order ) {
 		if ( ! self::is_customer_booking( $order ) ) {
 			echo '<div class="woocommerce-error" role="alert">رزرو موردنظر پیدا نشد یا اجازه مشاهده آن را ندارید.</div>';
@@ -341,6 +357,11 @@ final class MTAL_Customer_Account_Bookings {
 		self::render_row( 'تاریخ خروج', $check_out ? esc_html( $check_out ) : '—' );
 		self::render_row( 'تعداد مسافران', $guests ? esc_html( number_format_i18n( $guests ) . ' نفر' ) : '—' );
 		self::render_row( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
+		$pricing_snapshot = self::get_effective_pricing_snapshot( $order );
+		$manual_discount_total = isset( $pricing_snapshot['totals']['manual_discount'] ) ? max( 0, (float) $pricing_snapshot['totals']['manual_discount'] ) : 0;
+		if ( $manual_discount_total > 0 ) {
+			self::render_row( 'مجموع تخفیف دستی', wc_price( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) );
+		}
 		self::render_row( 'تاریخ ثبت درخواست', $created ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) : '—' );
 		if ( $order->get_customer_note() ) {
 			self::render_row( 'یادداشت ثبت‌شده', esc_html( $order->get_customer_note() ) );
