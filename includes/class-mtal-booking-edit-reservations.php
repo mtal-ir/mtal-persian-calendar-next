@@ -627,6 +627,10 @@ final class MTAL_Booking_Edit_Reservations {
 			if ( is_wp_error( $price ) || ! isset( $price['totalPrice'] ) ) {
 				self::redirect_after_save_with_locks( $order_id, 'price_error', $locks );
 			}
+			$pricing_snapshot = MTAL_Booking_Pricing_Snapshot::create( $price, $order->get_currency() );
+			if ( is_wp_error( $pricing_snapshot ) ) {
+				self::redirect_after_save_with_locks( $order_id, 'price_error', $locks );
+			}
 			$new_total = max( 0, (float) $price['totalPrice'] );
 			$old_total = (float) $order->get_meta( '_mtal_booking_total' );
 			if ( $old_total <= 0 ) {
@@ -667,7 +671,7 @@ final class MTAL_Booking_Edit_Reservations {
 				if ( is_wp_error( $temporary_id ) ) {
 					self::redirect_after_save_with_locks( $order_id, 'dates_unavailable', $locks );
 				}
-				$delta_order = self::create_delta_order( $order, $temporary_id, $new_suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at, $credit_entries );
+				$delta_order = self::create_delta_order( $order, $temporary_id, $new_suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at, $credit_entries, $pricing_snapshot );
 				if ( is_wp_error( $delta_order ) ) {
 					self::release_temporary_holds( $temporary_id );
 					self::redirect_after_save_with_locks( $order_id, 'delta_order_failed', $locks );
@@ -717,6 +721,7 @@ final class MTAL_Booking_Edit_Reservations {
 				'check_out' => $old_check_out,
 				'guests' => $old_guests,
 				'booking_total' => $order->get_meta( '_mtal_booking_total' ),
+				'pricing_snapshot' => $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true ),
 			);
 
 			$order->update_meta_data( '_mtal_booking_suite_id', $new_suite_id );
@@ -728,6 +733,7 @@ final class MTAL_Booking_Edit_Reservations {
 			$order->delete_meta_data( '_mtal_booking_edit_pending' );
 			$order->delete_meta_data( '_mtal_booking_edit_pending_delta_order_id' );
 			if ( ! $is_paid ) {
+				MTAL_Booking_Pricing_Snapshot::save_to_order( $order, $pricing_snapshot );
 				self::replace_unpaid_order_total( $order, $new_suite_id, $new_total );
 				if ( function_exists( 'wc_generate_order_key' ) && method_exists( $order, 'set_order_key' ) ) {
 					$order->set_order_key( wc_generate_order_key() );
@@ -752,6 +758,11 @@ final class MTAL_Booking_Edit_Reservations {
 				$order->update_meta_data( '_mtal_booking_check_out', $original_booking_meta['check_out'] );
 				$order->update_meta_data( '_mtal_booking_guests', $original_booking_meta['guests'] );
 				$order->update_meta_data( '_mtal_booking_total', $original_booking_meta['booking_total'] );
+				if ( is_array( $original_booking_meta['pricing_snapshot'] ) ) {
+					$order->update_meta_data( MTAL_Booking_Pricing_Snapshot::META_KEY, $original_booking_meta['pricing_snapshot'] );
+				} else {
+					$order->delete_meta_data( MTAL_Booking_Pricing_Snapshot::META_KEY );
+				}
 				$order->update_meta_data( '_mtal_booking_edit_credit_entries', $old_credit_entries );
 				if ( ! $is_paid ) {
 					self::replace_unpaid_order_total( $order, $old_suite_id, $original_total );
@@ -764,6 +775,9 @@ final class MTAL_Booking_Edit_Reservations {
 				self::redirect_after_save_with_locks( $order_id, 'commit_failed', $locks );
 			}
 
+			if ( $is_paid ) {
+				MTAL_Booking_Pricing_Snapshot::append_revision( $order, $pricing_snapshot, 'paid_booking_edit' );
+			}
 			$order->add_order_note(
 				'ویرایش رزرو توسط مدیر انجام شد. سوئیت: ' . get_the_title( $new_suite_id ) .
 				'؛ تاریخ ورود: ' . $check_in . '؛ تاریخ خروج: ' . $check_out .
@@ -832,7 +846,7 @@ final class MTAL_Booking_Edit_Reservations {
 		return max( 0, $paid );
 	}
 
-	private static function create_delta_order( $booking_order, $temporary_id, $suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at, $credit_entries = array() ) {
+	private static function create_delta_order( $booking_order, $temporary_id, $suite_id, $check_in, $check_out, $guests, $new_total, $delta_amount, $expires_at, $credit_entries = array(), $pricing_snapshot = array() ) {
 		try {
 			$delta_order = wc_create_order( array( 'customer_id' => $booking_order->get_customer_id() ) );
 		} catch ( Exception $exception ) {
@@ -866,12 +880,14 @@ final class MTAL_Booking_Edit_Reservations {
 		$delta_order->update_meta_data( '_mtal_booking_edit_delta_for', $booking_order->get_id() );
 		$delta_order->update_meta_data( '_mtal_booking_edit_temp_hold_owner', $temporary_id );
 		$delta_order->update_meta_data( '_mtal_booking_edit_delta_expires_at', $expires_at );
+		MTAL_Booking_Pricing_Snapshot::save_to_order( $delta_order, $pricing_snapshot );
 		$delta_order->update_meta_data( '_mtal_booking_edit_target', array(
 			'suite_id' => $suite_id,
 			'check_in' => $check_in,
 			'check_out' => $check_out,
 			'guests' => $guests,
 			'new_total' => $new_total,
+			'pricing_snapshot' => $pricing_snapshot,
 			'credit_entries' => is_array( $credit_entries ) ? $credit_entries : array(),
 		) );
 		$delta_order->save();
@@ -1179,6 +1195,9 @@ final class MTAL_Booking_Edit_Reservations {
 					$parent->update_meta_data( '_mtal_booking_total', (float) $target['new_total'] );
 					if ( isset( $target['credit_entries'] ) && is_array( $target['credit_entries'] ) ) {
 						$parent->update_meta_data( '_mtal_booking_edit_credit_entries', $target['credit_entries'] );
+					}
+					if ( isset( $target['pricing_snapshot'] ) && is_array( $target['pricing_snapshot'] ) ) {
+						MTAL_Booking_Pricing_Snapshot::append_revision( $parent, $target['pricing_snapshot'], 'paid_delta_edit' );
 					}
 					$parent->delete_meta_data( '_mtal_booking_edit_pending' );
 					$parent->delete_meta_data( '_mtal_booking_edit_pending_delta_order_id' );
