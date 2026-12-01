@@ -10,7 +10,7 @@ final class MTAL_Booking_Pricing_Snapshot {
 
 	const META_KEY = '_mtal_booking_pricing_snapshot';
 	const REVISIONS_META_KEY = '_mtal_booking_pricing_revisions';
-	const SNAPSHOT_VERSION = 1;
+	const SNAPSHOT_VERSION = 2;
 
 	public static function create( $price, $currency = '' ) {
 		if ( ! is_array( $price ) || empty( $price['breakdown'] ) || ! is_array( $price['breakdown'] ) ) {
@@ -65,6 +65,7 @@ final class MTAL_Booking_Pricing_Snapshot {
 			'nights_count' => count( $nights ),
 			'extra_guests_count' => absint( isset( $price['extraGuests'] ) ? $price['extraGuests'] : 0 ),
 			'extra_guests_per_night' => max( 0, (float) ( isset( $price['extraGuestsPerNightTotal'] ) ? $price['extraGuestsPerNightTotal'] : 0 ) ),
+			'manual_discount_per_night_requested' => max( 0, (float) ( isset( $price['manualDiscountPerNightRequested'] ) ? $price['manualDiscountPerNightRequested'] : 0 ) ),
 			'base_capacity' => absint( isset( $price['baseCapacity'] ) ? $price['baseCapacity'] : 0 ),
 			'nights' => $nights,
 			'totals' => array(
