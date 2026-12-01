@@ -553,6 +553,38 @@
 				summary.appendChild(breakdown);
 			}
 		};
+		update.setConfirmedPricing = (pricing) => {
+			const breakdown = summary.querySelector('.mtal-pricing-breakdown');
+			if (!breakdown || !pricing) return;
+			const totalRow = breakdown.querySelector('.mtal-breakdown-row.is-total');
+			const totalValue = totalRow && totalRow.querySelector('strong');
+			const grandTotal = Math.max(0, Number(pricing.grandTotal) || 0);
+			const discountTotal = Math.max(0, Number(pricing.manualDiscountTotal) || 0);
+			if (totalValue && grandTotal > 0) {
+				totalValue.textContent = toPersianDigits(grandTotal.toLocaleString('en-US')) + ' تومان';
+			}
+			let discountRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
+			if (discountTotal > 0) {
+				if (!discountRow) {
+					discountRow = document.createElement('div');
+					discountRow.className = 'mtal-breakdown-row is-manual-discount';
+					const label = document.createElement('span');
+					label.textContent = 'تخفیف دستی';
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					discountRow.appendChild(label);
+					discountRow.appendChild(value);
+					if (totalRow) breakdown.insertBefore(discountRow, totalRow);
+					else breakdown.appendChild(discountRow);
+				}
+				const discountValue = discountRow.querySelector('strong');
+				if (discountValue) {
+					discountValue.textContent = '−' + toPersianDigits(discountTotal.toLocaleString('en-US')) + ' تومان';
+				}
+			} else if (discountRow) {
+				discountRow.remove();
+			}
+		};
 		update();
 		return update;
 	}
@@ -1843,7 +1875,12 @@
 					const paymentButton = form._mtalBookingPaymentButton;
 					const confirmedPricing = result.data.pricing || null;
 					if (confirmedPricing && Number(confirmedPricing.grandTotal || 0) > 0) {
-						let pricingNotice = form._mtalBookingPricingNotice;
+						const pricingHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
+						const summaryUpdater = pricingHost && pricingHost._mtalUpdateStaySummary;
+						if (typeof summaryUpdater === 'function' && typeof summaryUpdater.setConfirmedPricing === 'function') {
+							summaryUpdater.setConfirmedPricing(confirmedPricing);
+						} else {
+							let pricingNotice = form._mtalBookingPricingNotice;
 						if (!pricingNotice) {
 							pricingNotice = document.createElement('div');
 							pricingNotice.className = 'mtal-booking-confirmed-pricing';
@@ -1855,11 +1892,10 @@
 						const symbol = result.data.currencySymbol || '';
 						const money = (amount) => Math.max(0, Number(amount) || 0).toLocaleString('fa-IR') + (symbol ? ' ' + symbol : '');
 						const lines = [];
-						if (Number(confirmedPricing.manualDiscountTotal || 0) > 0) {
-							lines.push('تخفیف دستی: ' + money(confirmedPricing.manualDiscountTotal));
-						}
+						if (Number(confirmedPricing.manualDiscountTotal || 0) > 0) lines.push('تخفیف دستی: ' + money(confirmedPricing.manualDiscountTotal));
 						lines.push('مبلغ نهایی رزرو: ' + money(confirmedPricing.grandTotal));
 						pricingNotice.textContent = lines.join(' — ');
+						}
 					}
 					if (result.data.status === 'pending') {
 						approvedForPayment = true;
