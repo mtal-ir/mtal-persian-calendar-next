@@ -378,76 +378,10 @@ final class MTAL_Persian_Calendar {
 	 * @return array|WP_Error
 	 */
 	public static function calculate_stay_price( $post_id, $check_in, $check_out, $guests, $booking_order_id = 0 ) {
-		$reference_id = absint( $post_id );
-		$suite_id = self::resolve_suite_id( $reference_id );
-		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
-			? MTAL_Suite_Registry::get_source_post( $suite_id )
-			: null;
-		if ( ! $suite_id || ! $source_post || 'publish' !== $source_post->post_status || absint( $guests ) < 1 ) {
-			return new WP_Error( 'mtal_invalid_booking', 'سوئیت یا تعداد مسافران معتبر نیست.' );
+		if ( ! class_exists( 'MTAL_Booking_Pricing' ) ) {
+			return new WP_Error( 'mtal_pricing_engine_unavailable', 'موتور محاسبه قیمت در دسترس نیست.' );
 		}
-		// From this point on, all operational lookups use the independent MTAL ID.
-		$post_id = $suite_id;
-		$start = self::normalize_jalali_input( $check_in );
-		$end = self::normalize_jalali_input( $check_out );
-		if ( ! $start || ! $end || $end['jdn'] <= $start['jdn'] || ( $end['jdn'] - $start['jdn'] ) > 94 ) {
-			return new WP_Error( 'mtal_invalid_dates', 'تاریخ ورود و خروج معتبر نیست.' );
-		}
-		$today = current_datetime();
-		$today_jdn = self::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
-		$today_jalali = self::jdn_to_jalali( $today_jdn );
-		$month_index = ( $today_jalali[0] * 12 ) + ( $today_jalali[1] - 1 ) + 2;
-		$horizon_year = (int) floor( $month_index / 12 );
-		$horizon_month = ( $month_index % 12 ) + 1;
-		$leap = self::jalali_to_jdn( $horizon_year + 1, 1, 1 ) - self::jalali_to_jdn( $horizon_year, 1, 1 ) === 366;
-		$last_day = $horizon_month <= 6 ? 31 : ( $horizon_month <= 11 ? 30 : ( $leap ? 30 : 29 ) );
-		$max_jdn = self::jalali_to_jdn( $horizon_year, $horizon_month, $last_day );
-		if ( $start['jdn'] < $today_jdn || $end['jdn'] > $max_jdn ) {
-			return new WP_Error( 'mtal_dates_outside_horizon', 'بازه انتخابی خارج از محدوده مجاز تقویم است.' );
-		}
-		$data = self::get_suite_calendar_data( $post_id );
-		if ( absint( $guests ) > (int) $data['maxCapacity'] ) {
-			return new WP_Error( 'mtal_guest_capacity_exceeded', 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' );
-		}
-		$blocked = array_fill_keys( $data['blockedDates'], true );
-		$base_total = 0;
-		$breakdown = array();
-		for ( $jdn = $start['jdn']; $jdn < $end['jdn']; $jdn++ ) {
-			$day = self::jdn_to_jalali( $jdn );
-			$key = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
-			if ( isset( $blocked[ $key ] ) || ( class_exists( 'MTAL_Booking_Workflow' ) && MTAL_Booking_Workflow::is_date_held( $post_id, $key, $booking_order_id ) ) ) {
-				return new WP_Error( 'mtal_date_unavailable', 'یکی از تاریخ‌های انتخابی در حال حاضر مسدود یا در انتظار درخواست دیگری است: ' . $key );
-			}
-			$weekday = ( ( $jdn + 2 ) % 7 + 7 ) % 7;
-			if ( isset( $data['manualPrices'][ $key ] ) ) {
-				$night_price = (int) $data['manualPrices'][ $key ];
-				$source = 'manual';
-			} elseif ( ( 4 === $weekday || 5 === $weekday ) && $data['weekendPrice'] > 0 ) {
-				$night_price = (int) $data['weekendPrice'];
-				$source = 'weekend';
-			} else {
-				$night_price = (int) $data['regularPrice'];
-				$source = 'regular';
-			}
-			$base_total += $night_price;
-			$breakdown[] = array( 'date' => $key, 'price' => $night_price, 'source' => $source );
-		}
-		$nights = $end['jdn'] - $start['jdn'];
-		$extra_guests = max( 0, absint( $guests ) - (int) $data['baseCapacity'] );
-		$extra_per_night = $extra_guests * (int) $data['extraGuestPrice'];
-		$extra_total = $nights * $extra_per_night;
-		return array(
-			'postId' => $post_id,
-			'nights' => $nights,
-			'guests' => absint( $guests ),
-			'baseCapacity' => (int) $data['baseCapacity'],
-			'extraGuests' => $extra_guests,
-			'nightsBaseTotal' => $base_total,
-			'extraGuestsPerNightTotal' => $extra_per_night,
-			'extraGuestsTotal' => $extra_total,
-			'totalPrice' => $base_total + $extra_total,
-			'breakdown' => $breakdown,
-		);
+		return MTAL_Booking_Pricing::calculate_stay_price( $post_id, $check_in, $check_out, $guests, $booking_order_id, 3 );
 	}
 
 	public function ajax_calculate_suite_price() {
@@ -460,82 +394,32 @@ final class MTAL_Persian_Calendar {
 		if ( ! $suite_id || ! $source_post || ( 'publish' !== $source_post->post_status && ! current_user_can( 'edit_post', $source_post->ID ) ) ) {
 			wp_send_json_error( array( 'message' => 'سوئیت معتبر یا در دسترس نیست.' ), 404 );
 		}
-		// Keep the incoming reference for compatibility, but use the MTAL ID for
-		// booking-order validation, calendar data and date-hold checks.
-		$post_id = $suite_id;
 
-		$start = self::normalize_jalali_input( isset( $_POST['check_in'] ) ? wp_unslash( $_POST['check_in'] ) : '' );
-		$end   = self::normalize_jalali_input( isset( $_POST['check_out'] ) ? wp_unslash( $_POST['check_out'] ) : '' );
-		$guests = isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0;
 		$booking_order_id = 0;
 		if ( class_exists( 'MTAL_Booking_Workflow' ) ) {
 			$booking_order_id = MTAL_Booking_Workflow::get_valid_active_booking_order_id(
 				isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0,
 				isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '',
-				$post_id
+				$suite_id
 			);
 		}
-		if ( ! $start || ! $end || $guests < 1 || $end['jdn'] <= $start['jdn'] ) {
-			wp_send_json_error( array( 'message' => 'تاریخ ورود، خروج یا تعداد مهمان معتبر نیست.' ), 400 );
-		}
 
-		$today = current_datetime();
-		$today_jdn = self::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
 		$max_months = isset( $_POST['max_months'] ) ? min( 3, max( 1, absint( $_POST['max_months'] ) ) ) : 3;
-		$today_jalali = self::jdn_to_jalali( $today_jdn );
-		$month_index = ( $today_jalali[0] * 12 ) + ( $today_jalali[1] - 1 ) + ( $max_months - 1 );
-		$horizon_year = (int) floor( $month_index / 12 );
-		$horizon_month = ( $month_index % 12 ) + 1;
-		$horizon_leap = self::jalali_to_jdn( $horizon_year + 1, 1, 1 ) - self::jalali_to_jdn( $horizon_year, 1, 1 ) === 366;
-		$horizon_last_day = $horizon_month <= 6 ? 31 : ( $horizon_month <= 11 ? 30 : ( $horizon_leap ? 30 : 29 ) );
-		$max_jdn = self::jalali_to_jdn( $horizon_year, $horizon_month, $horizon_last_day );
-		if ( $start['jdn'] < $today_jdn || $end['jdn'] < $today_jdn || $start['jdn'] > $max_jdn || $end['jdn'] > $max_jdn ) {
-			wp_send_json_error( array( 'message' => 'بازه انتخابی خارج از محدوده مجاز تقویم است.' ), 400 );
+		$price = MTAL_Booking_Pricing::calculate_stay_price(
+			$suite_id,
+			isset( $_POST['check_in'] ) ? wp_unslash( $_POST['check_in'] ) : '',
+			isset( $_POST['check_out'] ) ? wp_unslash( $_POST['check_out'] ) : '',
+			isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0,
+			$booking_order_id,
+			$max_months,
+			true
+		);
+
+		if ( is_wp_error( $price ) ) {
+			wp_send_json_error( array( 'message' => $price->get_error_message() ), 400 );
 		}
 
-		$data = self::get_suite_calendar_data( $post_id );
-		if ( $guests > (int) $data['maxCapacity'] ) {
-			wp_send_json_error( array( 'message' => 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' ), 400 );
-		}
-		$blocked = array_fill_keys( $data['blockedDates'], true );
-		if ( isset( $blocked[ $start['slash'] ] ) ) {
-			wp_send_json_error( array( 'message' => 'تاریخ ورود مسدود است.' ), 400 );
-		}
-
-		$nights = $end['jdn'] - $start['jdn'];
-		if ( $nights > 94 ) {
-			wp_send_json_error( array( 'message' => 'بازه اقامت بیش از حد مجاز است.' ), 400 );
-		}
-		$base_total = 0;
-		$breakdown = array();
-		for ( $jdn = $start['jdn']; $jdn < $end['jdn']; $jdn++ ) {
-			$day = self::jdn_to_jalali( $jdn );
-			$key = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
-			if ( isset( $blocked[ $key ] ) || ( class_exists( 'MTAL_Booking_Workflow' ) && MTAL_Booking_Workflow::is_date_held( $post_id, $key, $booking_order_id ) ) ) {
-				wp_send_json_error( array( 'message' => 'در بازه انتخابی روز مسدود وجود دارد: ' . $key ), 400 );
-			}
-			$weekday = ( ( $jdn + 2 ) % 7 + 7 ) % 7;
-			if ( isset( $data['manualPrices'][ $key ] ) ) {
-				$price = (int) $data['manualPrices'][ $key ]; $source = 'manual';
-			} elseif ( ( 4 === $weekday || 5 === $weekday ) && $data['weekendPrice'] > 0 ) {
-				$price = (int) $data['weekendPrice']; $source = 'weekend';
-			} else {
-				$price = (int) $data['regularPrice']; $source = 'regular';
-			}
-			$base_total += $price;
-			$breakdown[] = array( 'date' => $key, 'price' => $price, 'source' => $source );
-		}
-
-		$extra_guests = max( 0, $guests - (int) $data['baseCapacity'] );
-		$extra_per_night = $extra_guests * (int) $data['extraGuestPrice'];
-		$extra_total = $nights * $extra_per_night;
-		wp_send_json_success( array(
-			'postId' => $post_id, 'nights' => $nights, 'guests' => $guests,
-			'baseCapacity' => (int) $data['baseCapacity'], 'extraGuests' => $extra_guests,
-			'nightsBaseTotal' => $base_total, 'extraGuestsPerNightTotal' => $extra_per_night,
-			'extraGuestsTotal' => $extra_total, 'totalPrice' => $base_total + $extra_total,
-			'breakdown' => $breakdown,
-		) );
+		wp_send_json_success( $price );
 	}
 
 	public function ajax_get_suite_calendar_rules() {
@@ -722,6 +606,8 @@ final class MTAL_Persian_Calendar {
 }
 
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-registry.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing-snapshot.php';
 MTAL_Suite_Registry::init();
 
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
