@@ -31,14 +31,14 @@ final class MTAL_Booking_Pricing {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3 ) {
+	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false ) {
 		$reference_id = absint( $reference_id );
 		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
 		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
 			? MTAL_Suite_Registry::get_source_post( $suite_id )
 			: null;
 
-		if ( ! $suite_id || ! $source_post || 'publish' !== $source_post->post_status || absint( $guests ) < 1 ) {
+		if ( ! $suite_id || ! $source_post || ( 'publish' !== $source_post->post_status && ! $allow_unpublished ) || absint( $guests ) < 1 ) {
 			return new WP_Error( 'mtal_invalid_booking', 'سوئیت یا تعداد مسافران معتبر نیست.' );
 		}
 
