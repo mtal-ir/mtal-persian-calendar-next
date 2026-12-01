@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Booking_Pricing {
 
-	const ENGINE_VERSION = 1;
+	const ENGINE_VERSION = 2;
 
 	private static function gregorian_to_jdn( $year, $month, $day ) {
 		$a = (int) floor( ( 14 - $month ) / 12 );
@@ -31,7 +31,7 @@ final class MTAL_Booking_Pricing {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false ) {
+	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false, $manual_discount_per_night = 0 ) {
 		$reference_id = absint( $reference_id );
 		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
 		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
@@ -74,6 +74,8 @@ final class MTAL_Booking_Pricing {
 
 		$blocked = array_fill_keys( $data['blockedDates'], true );
 		$base_total = 0;
+		$manual_discount_total = 0;
+		$manual_discount_per_night = max( 0, (float) $manual_discount_per_night );
 		$breakdown = array();
 
 		for ( $jdn = $start['jdn']; $jdn < $end['jdn']; $jdn++ ) {
@@ -97,15 +99,17 @@ final class MTAL_Booking_Pricing {
 			}
 
 			$base_total += $night_price;
+			$manual_discount = min( $night_price, $manual_discount_per_night );
+			$manual_discount_total += $manual_discount;
 			$breakdown[] = array(
 				'date' => $key,
 				'price' => $night_price,
 				'source' => $source,
 				'long_stay_discount' => 0,
-				'manual_discount' => 0,
+				'manual_discount' => $manual_discount,
 				'campaign_discount' => 0,
 				'campaign' => null,
-				'final_price' => $night_price,
+				'final_price' => max( 0, $night_price - $manual_discount ),
 			);
 		}
 
@@ -123,9 +127,51 @@ final class MTAL_Booking_Pricing {
 			'nightsBaseTotal' => $base_total,
 			'extraGuestsPerNightTotal' => $extra_per_night,
 			'extraGuestsTotal' => $extra_total,
-			'totalPrice' => $base_total + $extra_total,
+			'manualDiscountPerNightRequested' => $manual_discount_per_night,
+			'manualDiscountTotal' => $manual_discount_total,
+			'totalPrice' => max( 0, $base_total - $manual_discount_total ) + $extra_total,
 			'breakdown' => $breakdown,
 			'pricingEngineVersion' => self::ENGINE_VERSION,
 		);
+	}
+
+	/**
+	 * Preserve already-recorded per-night manual discounts during paid edits.
+	 * Only dates in the previous financial snapshot retain a discount; new
+	 * nights receive none.
+	 *
+	 * @param array $price Newly calculated stay price.
+	 * @param array $snapshot Previously committed financial snapshot.
+	 * @return array
+	 */
+	public static function apply_manual_discount_schedule( $price, $snapshot ) {
+		if ( ! is_array( $price ) || empty( $price['breakdown'] ) || ! is_array( $snapshot ) || empty( $snapshot['nights'] ) || ! is_array( $snapshot['nights'] ) ) {
+			return $price;
+		}
+		$schedule = array();
+		foreach ( $snapshot['nights'] as $night ) {
+			if ( is_array( $night ) && ! empty( $night['date'] ) ) {
+				$schedule[ (string) $night['date'] ] = max( 0, (float) ( isset( $night['manual_discount'] ) ? $night['manual_discount'] : 0 ) );
+			}
+		}
+		$manual_total = 0;
+		$accommodation_total = 0;
+		foreach ( $price['breakdown'] as &$night ) {
+			$date = isset( $night['date'] ) ? (string) $night['date'] : '';
+			$base = max( 0, (float) ( isset( $night['price'] ) ? $night['price'] : 0 ) );
+			$long_stay = max( 0, (float) ( isset( $night['long_stay_discount'] ) ? $night['long_stay_discount'] : 0 ) );
+			$campaign = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
+			$remaining = max( 0, $base - $long_stay - $campaign );
+			$manual = isset( $schedule[ $date ] ) ? min( $remaining, $schedule[ $date ] ) : 0;
+			$night['manual_discount'] = $manual;
+			$night['final_price'] = max( 0, $remaining - $manual );
+			$manual_total += $manual;
+			$accommodation_total += $night['final_price'];
+		}
+		unset( $night );
+		$price['manualDiscountPerNightRequested'] = 0;
+		$price['manualDiscountTotal'] = $manual_total;
+		$price['totalPrice'] = $accommodation_total + max( 0, (float) ( isset( $price['extraGuestsTotal'] ) ? $price['extraGuestsTotal'] : 0 ) );
+		return $price;
 	}
 }
