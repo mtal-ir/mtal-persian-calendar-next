@@ -99,17 +99,20 @@ final class MTAL_Booking_Pricing {
 			}
 
 			$base_total += $night_price;
-			$manual_discount = min( $night_price, $manual_discount_per_night );
+			$long_stay_discount = 0;
+			$campaign_discount = 0;
+			$remaining_after_long_stay = max( 0, $night_price - $long_stay_discount );
+			$manual_discount = min( $remaining_after_long_stay, $manual_discount_per_night );
 			$manual_discount_total += $manual_discount;
 			$breakdown[] = array(
 				'date' => $key,
 				'price' => $night_price,
 				'source' => $source,
-				'long_stay_discount' => 0,
+				'long_stay_discount' => $long_stay_discount,
 				'manual_discount' => $manual_discount,
-				'campaign_discount' => 0,
+				'campaign_discount' => $campaign_discount,
 				'campaign' => null,
-				'final_price' => max( 0, $night_price - $manual_discount ),
+				'final_price' => max( 0, $remaining_after_long_stay - $manual_discount - $campaign_discount ),
 			);
 		}
 
@@ -161,10 +164,10 @@ final class MTAL_Booking_Pricing {
 			$base = max( 0, (float) ( isset( $night['price'] ) ? $night['price'] : 0 ) );
 			$long_stay = max( 0, (float) ( isset( $night['long_stay_discount'] ) ? $night['long_stay_discount'] : 0 ) );
 			$campaign = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
-			$remaining = max( 0, $base - $long_stay - $campaign );
-			$manual = isset( $schedule[ $date ] ) ? min( $remaining, $schedule[ $date ] ) : 0;
+			$remaining_after_long_stay = max( 0, $base - $long_stay );
+			$manual = isset( $schedule[ $date ] ) ? min( $remaining_after_long_stay, $schedule[ $date ] ) : 0;
 			$night['manual_discount'] = $manual;
-			$night['final_price'] = max( 0, $remaining - $manual );
+			$night['final_price'] = max( 0, $remaining_after_long_stay - $manual - $campaign );
 			$manual_total += $manual;
 			$accommodation_total += $night['final_price'];
 		}
