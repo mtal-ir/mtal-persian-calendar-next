@@ -26,6 +26,7 @@
 		const nonce = form.dataset.nonce || '';
 		const suiteSelect = form.querySelector('.mtal-booking-edit__suite');
 		const guestsInput = form.querySelector('.mtal-booking-edit__guests');
+		const manualDiscountInput = form.querySelector('.mtal-booking-edit__manual-discount');
 		const mount = form.querySelector('.mtal-booking-edit__calendar');
 		const checkInInput = form.querySelector('.mtal-booking-edit__check-in');
 		const checkOutInput = form.querySelector('.mtal-booking-edit__check-out');
@@ -94,6 +95,7 @@
 				check_in: checkIn,
 				check_out: checkOut,
 				guests: guests,
+				manual_discount_per_night: manualDiscountInput ? manualDiscountInput.value : 0,
 			}).then((result) => {
 				if (requestId !== priceRequest) return;
 				if (!result || !result.success || !result.data) {
@@ -102,7 +104,8 @@
 					return;
 				}
 				priceValid = true;
-				priceOutput.textContent = 'قیمت جدید: ' + formatPrice(result.data.totalPrice);
+				const discountTotal = Number(result.data.manualDiscountTotal || 0);
+				priceOutput.textContent = (discountTotal > 0 ? 'مجموع تخفیف دستی: ' + formatPrice(discountTotal) + ' — ' : '') + 'مبلغ نهایی: ' + formatPrice(result.data.totalPrice);
 				setMessage('قیمت و ظرفیت در سرور بررسی شد.');
 				submitButton.disabled = isLoading;
 			}).catch(() => {
@@ -184,6 +187,9 @@
 			priceValid = false;
 			submitButton.disabled = true;
 		});
+		if (manualDiscountInput) {
+			manualDiscountInput.addEventListener('input', updatePrice);
+		}
 		form.addEventListener('submit', (event) => {
 			if (!priceValid || isLoading || !checkInInput.value || !checkOutInput.value) {
 				event.preventDefault();
