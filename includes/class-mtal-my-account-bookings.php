@@ -287,8 +287,6 @@ final class MTAL_My_Account_Bookings {
 		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 		$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
-		$is_paid = $order->is_paid();
-		$manual_discount = max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
 		$nonce = wp_create_nonce( 'mtal_booking_edit_' . $order_id );
 
 		echo '<details class="mtal-booking-edit"><summary class="mtal-account-booking-row__details">ویرایش رزرو</summary>';
@@ -306,13 +304,6 @@ final class MTAL_My_Account_Bookings {
 		echo '</select>';
 		echo '<label for="mtal-edit-guests-' . esc_attr( $order_id ) . '">تعداد نفرات</label>';
 		echo '<input id="mtal-edit-guests-' . esc_attr( $order_id ) . '" class="mtal-booking-edit__guests" type="number" name="guests" min="1" max="50" value="' . esc_attr( $guests ) . '" required>';
-		if ( ! $is_paid ) {
-			echo '<label for="mtal-edit-manual-discount-' . esc_attr( $order_id ) . '">تخفیف دستی برای هر شب</label>';
-			echo '<input id="mtal-edit-manual-discount-' . esc_attr( $order_id ) . '" class="mtal-booking-edit__manual-discount" type="number" name="manual_discount_per_night" min="0" step="any" value="' . esc_attr( $manual_discount ) . '" inputmode="decimal">';
-			echo '<p class="mtal-booking-edit__hint">مبلغ ثابت تخفیف برای هر شب اقامت است؛ هزینه نفرات اضافه شامل تخفیف نمی‌شود.</p>';
-		} else {
-			echo '<p class="mtal-booking-edit__hint">این رزرو پرداخت شده است؛ تخفیف ثبت‌شده فقط در سوابق مالی حفظ می‌شود و قابل تغییر نیست.</p>';
-		}
 		echo '<div class="mtal-booking-edit__calendar" aria-label="تقویم انتخاب تاریخ"></div>';
 		echo '<input type="hidden" class="mtal-booking-edit__check-in" name="check_in" value="' . esc_attr( $check_in ) . '">';
 		echo '<input type="hidden" class="mtal-booking-edit__check-out" name="check_out" value="' . esc_attr( $check_out ) . '">';
@@ -320,6 +311,59 @@ final class MTAL_My_Account_Bookings {
 		echo '<p class="mtal-booking-edit__message" role="status"></p>';
 		echo '<button type="submit" class="mtal-booking-edit__submit" disabled>ثبت تغییرات رزرو</button>';
 		echo '</form></details>';
+	}
+
+
+	private static function render_manual_discount_section( $order ) {
+		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Edit_Reservations' ) ) {
+			return;
+		}
+
+		$order_id = $order->get_id();
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$per_night = max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
+		$snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		$discount_total = is_array( $snapshot ) && isset( $snapshot['totals']['manual_discount'] )
+			? max( 0, (float) $snapshot['totals']['manual_discount'] )
+			: 0;
+		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold' );
+		$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+		$can_edit = ! $order->is_paid()
+			&& in_array( $order->get_status(), $allowed_statuses, true )
+			&& ! $order->get_meta( '_mtal_booking_cancelled_at' )
+			&& 'yes' !== $order->get_meta( '_mtal_booking_late_payment' )
+			&& 'yes' !== $order->get_meta( '_mtal_booking_edit_pending' )
+			&& ( ! $expires || $expires > time() )
+			&& ! MTAL_Booking_Edit_Reservations::has_active_payment_attempt( $order )
+			&& class_exists( 'MTAL_Booking_Admin' )
+			&& MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id );
+
+		echo '<section class="mtal-booking-manual-discount">';
+		echo '<h4>تخفیف دستی رزرو</h4>';
+		if ( $per_night > 0 ) {
+			echo '<p>تخفیف ثبت‌شده برای هر شب: <strong>' . wp_kses_post( wc_price( $per_night, array( 'currency' => $order->get_currency() ) ) ) . '</strong></p>';
+		} else {
+			echo '<p>برای این رزرو هنوز تخفیف دستی ثبت نشده است.</p>';
+		}
+		if ( $discount_total > 0 ) {
+			echo '<p>مجموع تخفیف در محاسبه فعلی: <strong>' . wp_kses_post( wc_price( $discount_total, array( 'currency' => $order->get_currency() ) ) ) . '</strong></p>';
+		}
+		if ( $order->is_paid() ) {
+			echo '<p class="mtal-booking-manual-discount__locked">این رزرو پرداخت شده است؛ تخفیف فقط در سابقه مالی باقی می‌ماند و قابل تغییر نیست.</p>';
+		} elseif ( $can_edit ) {
+			echo '<form class="mtal-booking-manual-discount__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			echo '<input type="hidden" name="action" value="mtal_booking_manual_discount_save">';
+			echo '<input type="hidden" name="order_id" value="' . esc_attr( $order_id ) . '">';
+			echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_booking_manual_discount_' . $order_id ) ) . '">';
+			echo '<label for="mtal-manual-discount-' . esc_attr( $order_id ) . '">مبلغ تخفیف ثابت برای هر شب</label>';
+			echo '<input id="mtal-manual-discount-' . esc_attr( $order_id ) . '" type="number" name="manual_discount_per_night" min="0" step="any" value="' . esc_attr( $per_night ) . '" inputmode="decimal" required>';
+			echo '<p class="description">مبلغ به‌ازای هر شب اقامت است. هزینه نفرات اضافه شامل تخفیف نمی‌شود. برای حذف تخفیف، عدد صفر وارد کنید.</p>';
+			echo '<button type="submit" class="button button-primary">ذخیره تخفیف و به‌روزرسانی مبلغ رزرو</button>';
+			echo '</form>';
+		} else {
+			echo '<p class="mtal-booking-manual-discount__locked">در وضعیت فعلی امکان تغییر تخفیف وجود ندارد یا فرایند پرداخت/ویرایش دیگری در جریان است.</p>';
+		}
+		echo '</section>';
 	}
 
 	private static function render_edit_payment_status( $order ) {
@@ -479,6 +523,20 @@ final class MTAL_My_Account_Bookings {
 		if ( isset( $edit_notice_messages[ $edit_notice ] ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $edit_notice_messages[ $edit_notice ] ) . '</p>';
 		}
+		$discount_notice = isset( $_GET['mtal_booking_discount_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_discount_notice'] ) ) : '';
+		$discount_notice_messages = array(
+			'saved' => 'تخفیف دستی ذخیره شد و مبلغ رزرو به‌روزرسانی شد.',
+			'invalid' => 'مبلغ تخفیف معتبر نیست؛ رزرو بدون تغییر باقی ماند.',
+			'not_editable' => 'این رزرو پرداخت‌شده یا در وضعیت فعلی غیرقابل تغییر است.',
+			'busy' => 'رزرو هم‌زمان در حال پردازش است؛ چند لحظه بعد دوباره تلاش کنید.',
+			'price_error' => 'محاسبه قیمت رزرو انجام نشد؛ هیچ تغییری ثبت نشد.',
+			'save_failed' => 'ذخیره امن تخفیف انجام نشد؛ اطلاعات قبلی حفظ شد.',
+			'forbidden' => 'شما اجازه مدیریت تخفیف این رزرو را ندارید.',
+		);
+		if ( isset( $discount_notice_messages[ $discount_notice ] ) ) {
+			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $discount_notice_messages[ $discount_notice ] ) . '</p>';
+		}
+
 		$refund_notice = isset( $_GET['mtal_refund_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_refund_notice'] ) ) : '';
 		$refund_notice_messages = array(
 			'saved' => 'سابقه استرداد مالی ثبت شد؛ هیچ وجهی به‌صورت خودکار منتقل نشده است.',
@@ -579,6 +637,7 @@ final class MTAL_My_Account_Bookings {
 					self::render_table_row( 'یادداشت مشتری', esc_html( $order->get_customer_note() ) );
 				}
 				echo '</tbody></table></div>';
+				self::render_manual_discount_section( $order );
 				self::render_edit_form( $order );
 				self::render_edit_payment_status( $order );
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {

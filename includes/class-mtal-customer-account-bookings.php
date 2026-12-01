@@ -356,12 +356,18 @@ final class MTAL_Customer_Account_Bookings {
 		self::render_row( 'تاریخ ورود', $check_in ? esc_html( $check_in ) : '—' );
 		self::render_row( 'تاریخ خروج', $check_out ? esc_html( $check_out ) : '—' );
 		self::render_row( 'تعداد مسافران', $guests ? esc_html( number_format_i18n( $guests ) . ' نفر' ) : '—' );
-		self::render_row( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
 		$pricing_snapshot = self::get_effective_pricing_snapshot( $order );
+		$manual_discount_per_night = isset( $pricing_snapshot['manual_discount_per_night_requested'] )
+			? max( 0, (float) $pricing_snapshot['manual_discount_per_night_requested'] )
+			: max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
 		$manual_discount_total = isset( $pricing_snapshot['totals']['manual_discount'] ) ? max( 0, (float) $pricing_snapshot['totals']['manual_discount'] ) : 0;
+		if ( $manual_discount_per_night > 0 ) {
+			self::render_row( 'تخفیف دستی هر شب', wc_price( $manual_discount_per_night, array( 'currency' => $order->get_currency() ) ) );
+		}
 		if ( $manual_discount_total > 0 ) {
 			self::render_row( 'مجموع تخفیف دستی', wc_price( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) );
 		}
+		self::render_row( 'مبلغ نهایی رزرو پس از تخفیف', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
 		self::render_row( 'تاریخ ثبت درخواست', $created ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) : '—' );
 		if ( $order->get_customer_note() ) {
 			self::render_row( 'یادداشت ثبت‌شده', esc_html( $order->get_customer_note() ) );

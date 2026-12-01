@@ -15,6 +15,7 @@ final class MTAL_Booking_Edit_Reservations {
 		add_action( self::EXPIRE_HOOK, array( __CLASS__, 'expire_temporary_holds' ), 10, 1 );
 		add_action( 'mtal_booking_edit_expire_delta_order', array( __CLASS__, 'expire_delta_order' ), 10, 1 );
 		add_action( 'admin_post_mtal_booking_edit_save', array( __CLASS__, 'handle_save' ) );
+		add_action( 'admin_post_mtal_booking_manual_discount_save', array( __CLASS__, 'handle_manual_discount_save' ) );
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'cancel_pending_edit' ), 20, 1 );
 		add_action( 'mtal_booking_edit_retry_cancel_cleanup', array( __CLASS__, 'cancel_pending_edit' ), 10, 1 );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'handle_delta_failed_payment' ), 20, 1 );
@@ -235,10 +236,7 @@ final class MTAL_Booking_Edit_Reservations {
 				$price = MTAL_Booking_Pricing::apply_manual_discount_schedule( $price, self::get_effective_paid_snapshot( $order ) );
 			}
 		} else {
-			$manual_discount = self::get_manual_discount_input();
-			if ( is_wp_error( $manual_discount ) ) {
-				wp_send_json_error( array( 'message' => $manual_discount->get_error_message() ), 400 );
-			}
+			$manual_discount = self::get_saved_manual_discount( $order );
 			$price = MTAL_Booking_Pricing::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id(), 3, false, $manual_discount );
 		}
 		if ( is_wp_error( $price ) ) {
@@ -253,6 +251,20 @@ final class MTAL_Booking_Edit_Reservations {
 	 *
 	 * @return float|WP_Error
 	 */
+	private static function get_saved_manual_discount( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return 0.0;
+		}
+		$stored = $order->get_meta( '_mtal_booking_manual_discount_per_night' );
+		if ( is_numeric( $stored ) ) {
+			return max( 0, (float) $stored );
+		}
+		$snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		return is_array( $snapshot ) && isset( $snapshot['manual_discount_per_night_requested'] )
+			? max( 0, (float) $snapshot['manual_discount_per_night_requested'] )
+			: 0.0;
+	}
+
 	private static function get_manual_discount_input() {
 		if ( isset( $_POST['manual_discount_per_night'] ) && ! is_scalar( $_POST['manual_discount_per_night'] ) ) {
 			return new WP_Error( 'mtal_invalid_manual_discount', 'مبلغ تخفیف هر شب باید عددی معتبر و غیرمنفی باشد.' );
@@ -267,6 +279,137 @@ final class MTAL_Booking_Edit_Reservations {
 		}
 		$decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 2;
 		return (float) wc_format_decimal( $value, $decimals );
+	}
+
+
+	/**
+	 * Save a booking-specific fixed discount without changing stay dates or guests.
+	 * The same order lock and server-side pricing engine used by booking edits
+	 * protect the unpaid order total, snapshot and payment link.
+	 */
+	public static function handle_manual_discount_save() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		if ( ! $order_id ) {
+			wp_die( 'شناسه رزرو معتبر نیست.', '', array( 'response' => 400 ) );
+		}
+		check_admin_referer( 'mtal_booking_manual_discount_' . $order_id );
+
+		$order = self::get_authorized_order( $order_id );
+		if ( is_wp_error( $order ) ) {
+			self::redirect_after_discount_save( $order_id, 'forbidden' );
+		}
+		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold' );
+		if ( $order->is_paid() || ! in_array( $order->get_status(), $allowed_statuses, true ) ) {
+			self::redirect_after_discount_save( $order_id, 'not_editable' );
+		}
+
+		$manual_discount = self::get_manual_discount_input();
+		if ( is_wp_error( $manual_discount ) ) {
+			self::redirect_after_discount_save( $order_id, 'invalid' );
+		}
+
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$locks = self::acquire_locks( $order_id, array( $suite_id ) );
+		if ( is_wp_error( $locks ) ) {
+			self::redirect_after_discount_save( $order_id, 'busy' );
+		}
+
+		$notice = 'save_failed';
+		try {
+			$order = self::get_authorized_order( $order_id );
+			if ( is_wp_error( $order ) ) {
+				$notice = 'not_editable';
+			} elseif ( $order->is_paid() || ! in_array( $order->get_status(), $allowed_statuses, true ) ) {
+				$notice = 'not_editable';
+			} elseif ( ! class_exists( 'MTAL_Booking_Pricing' ) || ! class_exists( 'MTAL_Booking_Pricing_Snapshot' ) ) {
+				$notice = 'price_error';
+			} else {
+				$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+				$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+				$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+				$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
+				$price = MTAL_Booking_Pricing::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order_id, 3, false, $manual_discount );
+				$snapshot = is_wp_error( $price ) ? $price : MTAL_Booking_Pricing_Snapshot::create( $price, $order->get_currency() );
+
+				if ( is_wp_error( $snapshot ) || ! isset( $price['totalPrice'] ) ) {
+					$notice = 'price_error';
+				} else {
+					$old_total = (float) $order->get_total();
+					$old_booking_total = $order->get_meta( '_mtal_booking_total' );
+					$old_discount = $order->get_meta( '_mtal_booking_manual_discount_per_night' );
+					$old_snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+					$old_order_key = $order->get_order_key();
+					$new_total = max( 0, (float) $price['totalPrice'] );
+
+					$order->update_meta_data( '_mtal_booking_manual_discount_per_night', $manual_discount );
+					$order->update_meta_data( '_mtal_booking_total', $new_total );
+					MTAL_Booking_Pricing_Snapshot::save_to_order( $order, $snapshot );
+					self::replace_unpaid_order_total( $order, $suite_id, $new_total );
+					if ( function_exists( 'wc_generate_order_key' ) && method_exists( $order, 'set_order_key' ) ) {
+						$order->set_order_key( wc_generate_order_key() );
+					}
+					$order->add_order_note(
+						'تخفیف دستی رزرو توسط مدیر ثبت/به‌روزرسانی شد. مبلغ هر شب: ' .
+						wc_format_localized_price( $manual_discount ) .
+						'؛ مجموع تخفیف: ' . wc_format_localized_price( isset( $price['manualDiscountTotal'] ) ? $price['manualDiscountTotal'] : 0 ) .
+						'؛ مبلغ نهایی رزرو: ' . wc_format_localized_price( $new_total )
+					);
+
+					$saved_id = $order->save();
+					if ( absint( $saved_id ) === $order_id ) {
+						$notice = 'saved';
+						if ( 'pending' === $order->get_status() ) {
+							self::send_delta_invoice( $order );
+						}
+					} else {
+						if ( null !== $old_booking_total && '' !== $old_booking_total ) {
+							$order->update_meta_data( '_mtal_booking_total', $old_booking_total );
+						} else {
+							$order->delete_meta_data( '_mtal_booking_total' );
+						}
+						if ( null !== $old_discount && '' !== $old_discount ) {
+							$order->update_meta_data( '_mtal_booking_manual_discount_per_night', $old_discount );
+						} else {
+							$order->delete_meta_data( '_mtal_booking_manual_discount_per_night' );
+						}
+						if ( is_array( $old_snapshot ) ) {
+							$order->update_meta_data( MTAL_Booking_Pricing_Snapshot::META_KEY, $old_snapshot );
+						} else {
+							$order->delete_meta_data( MTAL_Booking_Pricing_Snapshot::META_KEY );
+						}
+						self::replace_unpaid_order_total( $order, $suite_id, $old_total );
+						if ( $old_order_key && method_exists( $order, 'set_order_key' ) ) {
+							$order->set_order_key( $old_order_key );
+						}
+						$order->save();
+						$notice = 'save_failed';
+					}
+				}
+			}
+		} finally {
+			self::release_locks( $locks );
+		}
+
+		self::redirect_after_discount_save( $order_id, $notice );
+	}
+
+	private static function redirect_after_discount_save( $order_id, $notice ) {
+		$redirect = wp_get_referer();
+		if ( ! $redirect && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			$redirect = wc_get_account_endpoint_url( 'mtal-bookings' );
+		}
+		if ( ! $redirect ) {
+			$redirect = home_url( '/' );
+		}
+		$redirect = add_query_arg(
+			array(
+				'mtal_booking_discount_notice' => sanitize_key( $notice ),
+				'mtal_booking_discount_order' => absint( $order_id ),
+			),
+			$redirect
+		);
+		wp_safe_redirect( $redirect );
+		exit;
 	}
 
 	/**
@@ -682,10 +825,7 @@ final class MTAL_Booking_Edit_Reservations {
 					$price = MTAL_Booking_Pricing::apply_manual_discount_schedule( $price, self::get_effective_paid_snapshot( $order ) );
 				}
 			} else {
-				$manual_discount = self::get_manual_discount_input();
-				if ( is_wp_error( $manual_discount ) ) {
-					self::redirect_after_save_with_locks( $order_id, 'invalid_discount', $locks );
-				}
+				$manual_discount = self::get_saved_manual_discount( $order );
 				$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id, 3, false, $manual_discount );
 			}
 			if ( is_wp_error( $price ) || ! isset( $price['totalPrice'] ) ) {
