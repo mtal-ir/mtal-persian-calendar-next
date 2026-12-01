@@ -315,14 +315,16 @@ final class MTAL_My_Account_Bookings {
 
 
 	private static function render_manual_discount_section( $order ) {
-		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Edit_Reservations' ) ) {
+		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Edit_Reservations' ) || ! class_exists( 'MTAL_Booking_Pricing_Snapshot' ) ) {
 			return;
 		}
 
 		$order_id = $order->get_id();
 		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
-		$per_night = max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
 		$snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		$per_night = is_numeric( $order->get_meta( '_mtal_booking_manual_discount_per_night' ) )
+			? max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) )
+			: ( is_array( $snapshot ) && isset( $snapshot['manual_discount_per_night_requested'] ) ? max( 0, (float) $snapshot['manual_discount_per_night_requested'] ) : 0 );
 		$discount_total = is_array( $snapshot ) && isset( $snapshot['totals']['manual_discount'] )
 			? max( 0, (float) $snapshot['totals']['manual_discount'] )
 			: 0;

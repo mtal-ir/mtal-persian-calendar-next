@@ -247,9 +247,9 @@ final class MTAL_Booking_Edit_Reservations {
 
 
 	/**
-	 * Normalize the manager-entered fixed discount per night.
+	 * Return the currently saved fixed discount per night for this booking.
 	 *
-	 * @return float|WP_Error
+	 * @return float
 	 */
 	private static function get_saved_manual_discount( $order ) {
 		if ( ! $order instanceof WC_Order ) {
@@ -265,6 +265,11 @@ final class MTAL_Booking_Edit_Reservations {
 			: 0.0;
 	}
 
+	/**
+	 * Normalize the manager-entered fixed discount per night.
+	 *
+	 * @return float|WP_Error
+	 */
 	private static function get_manual_discount_input() {
 		if ( isset( $_POST['manual_discount_per_night'] ) && ! is_scalar( $_POST['manual_discount_per_night'] ) ) {
 			return new WP_Error( 'mtal_invalid_manual_discount', 'مبلغ تخفیف هر شب باید عددی معتبر و غیرمنفی باشد.' );
@@ -296,7 +301,8 @@ final class MTAL_Booking_Edit_Reservations {
 
 		$order = self::get_authorized_order( $order_id );
 		if ( is_wp_error( $order ) ) {
-			self::redirect_after_discount_save( $order_id, 'forbidden' );
+			$notice = 'mtal_edit_forbidden' === $order->get_error_code() ? 'forbidden' : 'not_editable';
+			self::redirect_after_discount_save( $order_id, $notice );
 		}
 		$allowed_statuses = array( 'mtal-pending', 'pending', 'on-hold' );
 		if ( $order->is_paid() || ! in_array( $order->get_status(), $allowed_statuses, true ) ) {
