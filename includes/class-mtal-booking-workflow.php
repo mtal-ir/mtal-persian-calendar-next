@@ -511,6 +511,7 @@ final class MTAL_Booking_Workflow {
 			'guests' => (int) $order->get_meta( '_mtal_booking_guests' ),
 			'suiteId' => (int) $order->get_meta( '_mtal_booking_suite_id' ),
 			'pricing' => $pricing_summary,
+			'currencySymbol' => function_exists( 'get_woocommerce_currency_symbol' ) ? get_woocommerce_currency_symbol( $order->get_currency() ) : '',
 			'isFinal' => ! in_array( $status, array( 'mtal-pending', 'pending' ), true ),
 		) );
 	}
