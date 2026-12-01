@@ -475,6 +475,23 @@ final class MTAL_Booking_Workflow {
 			wp_send_json_error( array( 'message' => 'درخواست رزرو پیدا نشد یا دسترسی معتبر نیست.' ), 403 );
 		}
 		$status = $order->get_status();
+		$pricing_snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		$pricing_revisions = $order->get_meta( MTAL_Booking_Pricing_Snapshot::REVISIONS_META_KEY, true );
+		if ( is_array( $pricing_revisions ) && ! empty( $pricing_revisions ) ) {
+			$latest_revision = end( $pricing_revisions );
+			if ( is_array( $latest_revision ) && ! empty( $latest_revision['snapshot'] ) && is_array( $latest_revision['snapshot'] ) ) {
+				$pricing_snapshot = $latest_revision['snapshot'];
+			}
+		}
+		$pricing_summary = array();
+		if ( is_array( $pricing_snapshot ) && ! empty( $pricing_snapshot['totals'] ) && is_array( $pricing_snapshot['totals'] ) ) {
+			$pricing_summary = array(
+				'manualDiscountTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['manual_discount'] ) ? $pricing_snapshot['totals']['manual_discount'] : 0 ) ),
+				'accommodationTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['accommodation_total'] ) ? $pricing_snapshot['totals']['accommodation_total'] : 0 ) ),
+				'extraGuestsTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['extra_guests_total'] ) ? $pricing_snapshot['totals']['extra_guests_total'] : 0 ) ),
+				'grandTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['grand_total'] ) ? $pricing_snapshot['totals']['grand_total'] : 0 ) ),
+			);
+		}
 		$messages = array(
 			'mtal-pending' => 'درخواست شما ثبت شده و در انتظار بررسی مدیر است.',
 			'pending' => 'درخواست شما تأیید شد؛ برای تکمیل رزرو، پرداخت را انجام دهید.',
@@ -493,6 +510,7 @@ final class MTAL_Booking_Workflow {
 			'checkOut' => (string) $order->get_meta( '_mtal_booking_check_out' ),
 			'guests' => (int) $order->get_meta( '_mtal_booking_guests' ),
 			'suiteId' => (int) $order->get_meta( '_mtal_booking_suite_id' ),
+			'pricing' => $pricing_summary,
 			'isFinal' => ! in_array( $status, array( 'mtal-pending', 'pending' ), true ),
 		) );
 	}
