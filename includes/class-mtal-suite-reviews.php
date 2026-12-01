@@ -190,7 +190,8 @@ final class MTAL_Suite_Reviews {
 			return false;
 		}
 
-		if ( ! $order->is_paid() || ! in_array( $order->get_status(), array( 'processing', 'completed' ), true ) ) {
+		$order_status = $order->get_status();
+		if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 'processing' === $order_status && ! $order->is_paid() ) ) {
 			return false;
 		}
 
