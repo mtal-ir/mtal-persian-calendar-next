@@ -601,6 +601,7 @@
 			const longStayDiscountTotal = Math.max(0, Number(pricing.longStayDiscountTotal) || 0);
 			const longStayDiscountPercentage = Math.max(0, Number(pricing.longStayDiscountPercentage) || 0);
 			const discountTotal = Math.max(0, Number(pricing.manualDiscountTotal) || 0);
+			const periodicDiscountTotal = Math.max(0, Number(pricing.periodicDiscountTotal || pricing.campaignDiscountTotal) || 0);
 			if (totalValue && grandTotal > 0) {
 				totalValue.textContent = toPersianDigits(grandTotal.toLocaleString('en-US')) + ' تومان';
 			}
@@ -651,6 +652,25 @@
 				}
 			} else if (discountRow) {
 				discountRow.remove();
+			}
+			let periodicRow = breakdown.querySelector('.mtal-breakdown-row.is-periodic-discount');
+			if (periodicDiscountTotal > 0) {
+				if (!periodicRow) {
+					periodicRow = document.createElement('div');
+					periodicRow.className = 'mtal-breakdown-row is-periodic-discount';
+					const label = document.createElement('span');
+					label.textContent = 'تخفیف دوره‌ای';
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					periodicRow.appendChild(label);
+					periodicRow.appendChild(value);
+					if (totalRow) breakdown.insertBefore(periodicRow, totalRow);
+					else breakdown.appendChild(periodicRow);
+				}
+				const periodicValue = periodicRow.querySelector('strong');
+				if (periodicValue) periodicValue.textContent = '−' + toPersianDigits(periodicDiscountTotal.toLocaleString('en-US')) + ' تومان';
+			} else if (periodicRow) {
+				periodicRow.remove();
 			}
 		};
 		update();
