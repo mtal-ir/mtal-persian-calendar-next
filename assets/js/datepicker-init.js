@@ -1888,7 +1888,7 @@
 			}
 			if (host) {
 				host.classList.add('mtal-booking-selection-locked');
-				host.querySelectorAll('.mtal-qty-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
+				host.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
 			}
 			form.querySelectorAll('#form-field-mtal_qty, input[name*=\"mtal_qty\"]').forEach((input) => {
 				input.value = String(guests);
@@ -1897,6 +1897,10 @@
 					input.setAttribute('aria-readonly', 'true');
 				}
 			});
+			const approvalMessage = form._mtalBookingActionButton && form._mtalBookingActionButton.parentElement
+				? form._mtalBookingActionButton.parentElement.querySelector('.mtal-booking-form-hint')
+				: null;
+			if (approvalMessage) approvalMessage.textContent = 'رزرو توسط مدیر تأیید شد؛ تاریخ‌ها و تعداد نفرات قفل شده‌اند و برای تغییر آن‌ها با مدیر هماهنگ کنید.';
 			form._mtalBookingApproved = true;
 		};
 		const checkStatus = () => {
