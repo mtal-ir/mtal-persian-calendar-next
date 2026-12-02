@@ -173,12 +173,12 @@
 	function toCanonicalKey(input) {
 		if (!input) return '';
 		if (typeof input === 'object' && input.jy && input.jm && input.jd) {
-			return `${parseInt(input.jy, 10)}/${parseInt(input.jm, 10)}/${parseInt(input.jd, 10)}`;
+			return `${parseInt(input.jy, 10)}/${pad2(parseInt(input.jm, 10))}/${pad2(parseInt(input.jd, 10))}`;
 		}
 		const clean = toEnglishDigits(String(input)).trim();
 		const m = clean.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
 		if (!m) return '';
-		return `${parseInt(m[1], 10)}/${parseInt(m[2], 10)}/${parseInt(m[3], 10)}`;
+		return `${parseInt(m[1], 10)}/${pad2(parseInt(m[2], 10))}/${pad2(parseInt(m[3], 10))}`;
 	}
 
 	function formatShortPersian(d) {
