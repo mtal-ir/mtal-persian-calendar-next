@@ -178,6 +178,7 @@ final class MTAL_Booking_Pricing {
 			&& absint( $snapshot['suite_id'] ) === absint( $price['postId'] );
 
 		$base_total = 0;
+		$long_stay_total = 0;
 		$manual_total = 0;
 		$accommodation_total = 0;
 		foreach ( $price['breakdown'] as &$night ) {
@@ -205,12 +206,15 @@ final class MTAL_Booking_Pricing {
 				$night['final_price'] = max( 0, $remaining_after_long_stay - $night['manual_discount'] - $campaign );
 			}
 			$base_total += max( 0, (float) $night['price'] );
+			$long_stay_total += max( 0, (float) $night['long_stay_discount'] );
 			$manual_total += max( 0, (float) $night['manual_discount'] );
 			$accommodation_total += max( 0, (float) $night['final_price'] );
 		}
 		unset( $night );
 
 		$price['nightsBaseTotal'] = $base_total;
+		$price['longStayDiscountTotal'] = $long_stay_total;
+		$price['longStayDiscountPercentage'] = $base_total > 0 ? round( ( $long_stay_total / $base_total ) * 100, 2 ) : 0;
 		$price['manualDiscountPerNightRequested'] = 0;
 		$price['manualDiscountTotal'] = $manual_total;
 		$price['totalPrice'] = $accommodation_total + max( 0, (float) ( isset( $price['extraGuestsTotal'] ) ? $price['extraGuestsTotal'] : 0 ) );
