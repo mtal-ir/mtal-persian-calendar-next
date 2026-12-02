@@ -802,6 +802,43 @@
 
 				this.modalBackdropEl = document.createElement('div');
 				this.modalBackdropEl.className = 'mtal-cal-modal-backdrop';
+
+				// Elementor's generated CSS variables live on the widget wrapper.
+				// The modal is portaled to document.body, so copy only this instance's
+				// calendar variables onto its own backdrop before it is displayed.
+				const styleScope = this.mountEl.closest('.elementor-element') || this.mountEl;
+				const computedStyle = window.getComputedStyle(styleScope);
+				[
+					'--mtal-calendar-panel-bg',
+					'--mtal-calendar-panel-border-color',
+					'--mtal-calendar-panel-border-width',
+					'--mtal-calendar-panel-radius',
+					'--mtal-calendar-panel-padding',
+					'--mtal-calendar-accent',
+					'--mtal-calendar-month-title-color',
+					'--mtal-calendar-month-title-size',
+					'--mtal-calendar-weekday-color',
+					'--mtal-calendar-day-color',
+					'--mtal-calendar-selected-bg',
+					'--mtal-calendar-selected-color',
+					'--mtal-calendar-holiday-bg',
+					'--mtal-calendar-holiday-color',
+					'--mtal-calendar-blocked-bg',
+					'--mtal-calendar-blocked-color',
+					'--mtal-calendar-price-color',
+					'--mtal-calendar-discount-price-color',
+					'--mtal-calendar-button-bg',
+					'--mtal-calendar-button-color',
+					'--mtal-calendar-button-radius',
+					'--mtal-calendar-summary-bg',
+					'--mtal-calendar-summary-color',
+					'--mtal-calendar-summary-total-color',
+					'--mtal-calendar-summary-radius'
+				].forEach((property) => {
+					const value = computedStyle.getPropertyValue(property).trim();
+					if (value) this.modalBackdropEl.style.setProperty(property, value);
+				});
+
 				this.modalBackdropEl.setAttribute('role', 'dialog');
 				this.modalBackdropEl.setAttribute('aria-modal', 'true');
 
