@@ -198,10 +198,15 @@
 		}
 
 		function fetchSuiteRules(referenceId) {
-			return postAjax({
+			const fields = {
 				action: 'mtal_get_suite_calendar_rules',
 				post_id: referenceId
-			}).then((result) => {
+			};
+			const request = window.MTALSuiteRulesRequestBroker &&
+				typeof window.MTALSuiteRulesRequestBroker.request === 'function'
+				? window.MTALSuiteRulesRequestBroker.request(cfg.ajaxUrl, fields)
+				: postAjax(fields);
+			return request.then((result) => {
 				if (!result || !result.success || !result.data) {
 					throw new Error(result && result.data && result.data.message ? result.data.message : 'اطلاعات تقویم سوئیت دریافت نشد.');
 				}
