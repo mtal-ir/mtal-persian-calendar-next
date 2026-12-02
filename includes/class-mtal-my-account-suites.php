@@ -20,6 +20,7 @@ final class MTAL_My_Account_Suites {
 		add_action( 'template_redirect', array( __CLASS__, 'protect_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_post_mtal_save_long_stay_discounts', array( __CLASS__, 'handle_save_long_stay_discounts' ) );
+		add_action( 'admin_post_mtal_save_periodic_discount_campaign', array( __CLASS__, 'handle_save_periodic_discount_campaign' ) );
 		add_action( 'wp_enqueue_scripts', array( 'MTAL_Suite_Admin', 'enqueue_account_calendar_assets' ), 20 );
 	}
 
@@ -229,6 +230,149 @@ JS
 	}
 
 	/**
+	 * Render the independent periodic campaign manager for one suite.
+	 */
+	private static function render_periodic_discounts( $suite_id, $account_url ) {
+		$campaigns = MTAL_Booking_Periodic_Discount::get_campaigns( $suite_id );
+		$back_url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), wc_get_account_endpoint_url( self::ENDPOINT ) );
+		$saved = isset( $_GET['mtal_periodic_saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_periodic_saved'] ) );
+		$error = isset( $_GET['mtal_periodic_error'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_periodic_error'] ) ) : '';
+
+		echo '<section class="mtal-account-suites__discounts" dir="rtl">';
+		echo '<header class="mtal-account-suites__header"><div><h2>تخفیف‌های دوره‌ای</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div><a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
+		if ( $saved ) {
+			echo '<div class="mtal-account-suites__empty" role="status">تغییرات کمپین با موفقیت ذخیره شد.</div>';
+		}
+		if ( $error ) {
+			echo '<div class="mtal-account-suites__empty" role="alert">' . esc_html( $error ) . '</div>';
+		}
+		echo '<p>مبلغ تخفیف برای هر شب اقامت در بازه تعیین‌شده است. تاریخ شروع و پایان هر دو شامل شب اقامت هستند؛ تاریخ خروج محاسبه نمی‌شود. در هم‌پوشانی کمپین‌ها فقط بیشترین مبلغ تخفیف اعمال خواهد شد.</p>';
+
+		$render_form = static function ( $campaign = null ) use ( $suite_id, $back_url ) {
+			$is_edit = is_array( $campaign );
+			$id = $is_edit ? $campaign['id'] : '';
+			$title = $is_edit ? $campaign['title'] : '';
+			$start = $is_edit ? $campaign['start_date'] : '';
+			$end = $is_edit ? $campaign['end_date'] : '';
+			$amount = $is_edit ? $campaign['amount_per_night'] : '';
+			$enabled = $is_edit ? ! empty( $campaign['enabled'] ) : true;
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-periodic-discount-form" style="margin:14px 0;padding:16px;border:1px solid #ddd;border-radius:10px;">';
+			echo '<input type="hidden" name="action" value="mtal_save_periodic_discount_campaign"><input type="hidden" name="suite_id" value="' . absint( $suite_id ) . '"><input type="hidden" name="campaign_id" value="' . esc_attr( $id ) . '"><input type="hidden" name="operation" value="save"><input type="hidden" name="return_to" value="' . esc_attr( $back_url ) . '">';
+			wp_nonce_field( 'mtal_periodic_campaign_' . $suite_id, 'mtal_periodic_nonce' );
+			echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;">';
+			echo '<label>عنوان کمپین<input type="text" name="title" maxlength="120" required value="' . esc_attr( $title ) . '" style="display:block;width:100%;"></label>';
+			echo '<label>تاریخ شروع (شمسی)<input type="text" name="start_date" placeholder="۱۴۰۵/۰۹/۱۰" required value="' . esc_attr( $start ) . '" style="display:block;width:100%;"></label>';
+			echo '<label>تاریخ پایان (شمسی)<input type="text" name="end_date" placeholder="۱۴۰۵/۰۹/۲۰" required value="' . esc_attr( $end ) . '" style="display:block;width:100%;"></label>';
+			echo '<label>تخفیف هر شب (تومان)<input type="number" name="amount_per_night" min="1" step="1" required value="' . esc_attr( $amount ) . '" style="display:block;width:100%;"></label>';
+			echo '</div><p><label><input type="checkbox" name="enabled" value="1" ' . checked( $enabled, true, false ) . '> کمپین فعال باشد</label></p>';
+			echo '<button type="submit" class="button button-primary">' . ( $is_edit ? 'ذخیره تغییرات کمپین' : 'ایجاد کمپین' ) . '</button></form>';
+			if ( $is_edit ) {
+				foreach ( array( 'toggle' => ( $enabled ? 'غیرفعال‌کردن' : 'فعال‌کردن' ), 'delete' => 'حذف کمپین' ) as $operation => $label ) {
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:4px 6px 12px 0;">';
+					echo '<input type="hidden" name="action" value="mtal_save_periodic_discount_campaign"><input type="hidden" name="suite_id" value="' . absint( $suite_id ) . '"><input type="hidden" name="campaign_id" value="' . esc_attr( $id ) . '"><input type="hidden" name="operation" value="' . esc_attr( $operation ) . '"><input type="hidden" name="return_to" value="' . esc_attr( $back_url ) . '">';
+					wp_nonce_field( 'mtal_periodic_campaign_' . $suite_id, 'mtal_periodic_nonce' );
+					echo '<button type="submit" class="button" ' . ( 'delete' === $operation ? 'onclick="return confirm(\'از حذف این کمپین مطمئن هستید؟\')"' : '' ) . '>' . esc_html( $label ) . '</button></form>';
+				}
+			}
+		};
+		echo '<h3>افزودن کمپین جدید</h3>';
+		$render_form();
+		if ( $campaigns ) {
+			echo '<h3>کمپین‌های ثبت‌شده</h3>';
+			foreach ( $campaigns as $campaign ) {
+				$render_form( $campaign );
+			}
+		} else {
+			echo '<p>هنوز کمپینی برای این سوئیت تعریف نشده است.</p>';
+		}
+		echo '</section>';
+	}
+
+	/**
+	 * Save, toggle or delete one periodic discount campaign.
+	 */
+	public static function handle_save_periodic_discount_campaign() {
+		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Periodic_Discount' ) ) {
+			wp_die( 'شما اجازه انجام این عملیات را ندارید.', '', array( 'response' => 403 ) );
+		}
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		if ( ! $suite_id || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
+			wp_die( 'شناسه سوئیت معتبر نیست.', '', array( 'response' => 400 ) );
+		}
+		if ( ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			wp_die( 'شما اجازه مدیریت کمپین‌های این سوئیت را ندارید.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_periodic_campaign_' . $suite_id, 'mtal_periodic_nonce' );
+
+		$campaign_id = isset( $_POST['campaign_id'] ) ? sanitize_key( wp_unslash( $_POST['campaign_id'] ) ) : '';
+		$operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : 'save';
+		$campaigns = MTAL_Booking_Periodic_Discount::get_campaigns( $suite_id );
+		$found_index = null;
+		foreach ( $campaigns as $index => $campaign ) {
+			if ( $campaign['id'] === $campaign_id ) {
+				$found_index = $index;
+				break;
+			}
+		}
+
+		if ( 'delete' === $operation || 'toggle' === $operation ) {
+			if ( null === $found_index ) {
+				self::redirect_after_periodic_save( $suite_id, 'کمپین موردنظر پیدا نشد.' );
+			}
+			if ( 'delete' === $operation ) {
+				array_splice( $campaigns, $found_index, 1 );
+			} else {
+				$campaigns[ $found_index ]['enabled'] = empty( $campaigns[ $found_index ]['enabled'] );
+				$campaigns[ $found_index ]['updated_at'] = time();
+			}
+		} elseif ( 'save' === $operation ) {
+			$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+			$start = isset( $_POST['start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['start_date'] ) ) : '';
+			$end = isset( $_POST['end_date'] ) ? sanitize_text_field( wp_unslash( $_POST['end_date'] ) ) : '';
+			$amount_raw = isset( $_POST['amount_per_night'] ) ? trim( (string) wp_unslash( $_POST['amount_per_night'] ) ) : '';
+			$amount_raw = strtr( $amount_raw, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
+			if ( '' === $title || ! preg_match( '/^\d+$/', $amount_raw ) || (int) $amount_raw < 1 ) {
+				self::redirect_after_periodic_save( $suite_id, 'عنوان و مبلغ صحیح و مثبت برای کمپین وارد کنید.' );
+			}
+			$created_at = null === $found_index ? time() : $campaigns[ $found_index ]['created_at'];
+			$new_campaign = array(
+				'id' => $campaign_id ? $campaign_id : str_replace( '-', '', wp_generate_uuid4() ),
+				'title' => $title,
+				'start_date' => $start,
+				'end_date' => $end,
+				'amount_per_night' => (int) $amount_raw,
+				'enabled' => isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) ),
+				'created_at' => $created_at,
+				'updated_at' => time(),
+			);
+			if ( null === $found_index ) {
+				$campaigns[] = $new_campaign;
+			} else {
+				$campaigns[ $found_index ] = $new_campaign;
+			}
+		} else {
+			self::redirect_after_periodic_save( $suite_id, 'عملیات کمپین معتبر نیست.' );
+		}
+
+		$result = MTAL_Booking_Periodic_Discount::save_campaigns( $suite_id, $campaigns );
+		if ( is_wp_error( $result ) ) {
+			self::redirect_after_periodic_save( $suite_id, $result->get_error_message() );
+		}
+		self::redirect_after_periodic_save( $suite_id, '', true );
+	}
+
+	private static function redirect_after_periodic_save( $suite_id, $error = '', $saved = false ) {
+		$url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), wc_get_account_endpoint_url( self::ENDPOINT ) );
+		if ( $saved ) {
+			$url = add_query_arg( 'mtal_periodic_saved', '1', $url );
+		} elseif ( $error ) {
+			$url = add_query_arg( 'mtal_periodic_error', $error, $url );
+		}
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
 	 * Handle a complete replacement of one suite's discount schedule.
 	 */
 	public static function handle_save_long_stay_discounts() {
@@ -308,6 +452,16 @@ JS
 			return;
 		}
 
+		$periodic_discounts_requested = isset( $_GET['mtal_suite_action'] ) && 'periodic-discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
+		if ( $periodic_discounts_requested ) {
+			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
+			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) || ! class_exists( 'MTAL_Booking_Periodic_Discount' ) ) {
+				wp_die( 'شناسه سوئیت معتبر نیست یا اجازه مدیریت کمپین‌های آن را ندارید.', '', array( 'response' => 403 ) );
+			}
+			self::render_periodic_discounts( $suite_id, $account_url );
+			return;
+		}
+
 		$discounts_requested = isset( $_GET['mtal_suite_action'] ) && 'discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
 		if ( $discounts_requested ) {
 			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
@@ -384,7 +538,7 @@ JS
 				echo '<div><span>حداکثر گنجایش</span><strong>' . esc_html( number_format_i18n( $max ) ) . ' نفر</strong></div>';
 				echo '<div class="mtal-account-suites__source"><span>نوشته منبع</span><strong>' . ( $source ? esc_html( get_the_title( $source ) ) . ' (#' . absint( $source->ID ) . ')' : 'بدون اتصال' ) . '</strong></div>';
 				echo '</div>';
-				echo '<div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $suite->ID ) ) . '">ویرایش</a><a href="' . esc_url( self::get_suite_calendar_url( $suite->ID ) ) . '">تقویم</a><a href="' . esc_url( self::get_suite_discount_url( $suite->ID ) ) . '">تخفیف اقامت طولانی</a></div>';
+				echo '<div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $suite->ID ) ) . '">ویرایش</a><a href="' . esc_url( self::get_suite_calendar_url( $suite->ID ) ) . '">تقویم</a><a href="' . esc_url( self::get_suite_discount_url( $suite->ID ) ) . '">تخفیف اقامت طولانی</a><a href="' . esc_url( add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite->ID ) ), $account_url ) ) . '">تخفیف‌های دوره‌ای</a></div>';
 				if ( ! $source ) {
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-suites__hide-form">';
 					wp_nonce_field( 'mtal_suite_hidden_' . $suite->ID . '_hide' );
