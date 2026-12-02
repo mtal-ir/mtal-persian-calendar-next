@@ -191,6 +191,7 @@ final class MTAL_Booking_Pricing {
 		$base_total = 0;
 		$long_stay_total = 0;
 		$manual_total = 0;
+		$periodic_total = 0;
 		$accommodation_total = 0;
 		foreach ( $price['breakdown'] as &$night ) {
 			$date = isset( $night['date'] ) ? (string) $night['date'] : '';
@@ -206,19 +207,22 @@ final class MTAL_Booking_Pricing {
 			} else {
 				$base = max( 0, (float) ( isset( $night['price'] ) ? $night['price'] : 0 ) );
 				$long_stay = max( 0, (float) ( isset( $night['long_stay_discount'] ) ? $night['long_stay_discount'] : 0 ) );
-				$campaign = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
+				$campaign_requested = max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
 				$remaining_after_long_stay = max( 0, $base - $long_stay );
 				// Carry the previously agreed discount only on dates from the
-				// original stay; newly added nights never receive a new discount.
+				// original stay; newly added nights never receive a new manual discount.
 				$previous_manual = isset( $previous_nights[ $date ] )
 					? max( 0, (float) ( isset( $previous_nights[ $date ]['manual_discount'] ) ? $previous_nights[ $date ]['manual_discount'] : 0 ) )
 					: 0;
 				$night['manual_discount'] = min( $remaining_after_long_stay, $previous_manual );
+				$campaign = min( max( 0, $remaining_after_long_stay - $night['manual_discount'] ), $campaign_requested );
+				$night['campaign_discount'] = $campaign;
 				$night['final_price'] = max( 0, $remaining_after_long_stay - $night['manual_discount'] - $campaign );
 			}
 			$base_total += max( 0, (float) $night['price'] );
 			$long_stay_total += max( 0, (float) $night['long_stay_discount'] );
 			$manual_total += max( 0, (float) $night['manual_discount'] );
+			$periodic_total += max( 0, (float) ( isset( $night['campaign_discount'] ) ? $night['campaign_discount'] : 0 ) );
 			$accommodation_total += max( 0, (float) $night['final_price'] );
 		}
 		unset( $night );
@@ -228,6 +232,8 @@ final class MTAL_Booking_Pricing {
 		$price['longStayDiscountPercentage'] = $base_total > 0 ? round( ( $long_stay_total / $base_total ) * 100, 2 ) : 0;
 		$price['manualDiscountPerNightRequested'] = 0;
 		$price['manualDiscountTotal'] = $manual_total;
+		$price['periodicDiscountTotal'] = $periodic_total;
+		$price['campaignDiscountTotal'] = $periodic_total;
 		$price['totalPrice'] = $accommodation_total + max( 0, (float) ( isset( $price['extraGuestsTotal'] ) ? $price['extraGuestsTotal'] : 0 ) );
 		return $price;
 	}
