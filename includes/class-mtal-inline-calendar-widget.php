@@ -221,6 +221,57 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 				'separator' => 'before',
 			)
 		);
+		$this->add_control(
+			'style_day_border_heading',
+			array(
+				'label' => esc_html__( 'حاشیه خانه‌های روزها', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_day_border_style',
+			array(
+				'label' => esc_html__( 'نوع حاشیه روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SELECT,
+				'options' => array(
+					'solid' => esc_html__( 'پیوسته', 'mtal-persian-calendar' ),
+					'dashed' => esc_html__( 'خط‌چین', 'mtal-persian-calendar' ),
+					'dotted' => esc_html__( 'نقطه‌چین', 'mtal-persian-calendar' ),
+					'double' => esc_html__( 'دولایه', 'mtal-persian-calendar' ),
+				),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-border-style: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_day_border_color',
+			array(
+				'label' => esc_html__( 'رنگ حاشیه روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-border-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_day_border_width',
+			array(
+				'label' => esc_html__( 'ضخامت حاشیه روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 6 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-border-width: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+		$this->add_control(
+			'style_day_radius',
+			array(
+				'label' => esc_html__( 'گردی گوشه خانه‌های روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 24 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-radius: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+
 		$day_style_controls = array(
 			'style_weekday_color'       => array( 'رنگ نام روزهای هفته', '--mtal-calendar-weekday-color' ),
 			'style_day_text_color'      => array( 'رنگ عدد روزها', '--mtal-calendar-day-color' ),
