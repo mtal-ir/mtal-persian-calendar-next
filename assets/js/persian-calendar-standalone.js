@@ -256,6 +256,7 @@
 			this.draftStart = null;
 			this.draftEnd = null;
 			this.warningMessage = '';
+			this.interactionLocked = false;
 
 			this.viewYear = this.today.jy;
 			this.viewMonth = this.today.jm;
@@ -306,9 +307,15 @@
 			this.render();
 		}
 
+		setInteractionLocked(locked = true) {
+			this.interactionLocked = Boolean(locked);
+			this.render();
+		}
+
 		setGuestsCount(count, options = {}) {
 			const notify = options.notify !== undefined ? options.notify : true;
 			const nextVal = Math.max(1, parseInt(count, 10) || 1);
+			if (this.interactionLocked && nextVal !== this.guestsCount) return;
 			if (nextVal === this.guestsCount) return;
 			this.guestsCount = nextVal;
 			this.enforceValidState();
@@ -595,6 +602,7 @@
 		}
 
 		clear(options = {}) {
+			if (this.interactionLocked) return;
 			const notify = options.notify !== undefined ? options.notify : true;
 			this.startDate = null;
 			this.endDate = null;
@@ -657,6 +665,7 @@
 		}
 
 		handleDaySelect(dayObj) {
+			if (this.interactionLocked) return;
 			if (this.isPastOrOutOfHorizon(dayObj)) return;
 
 			const blockedRangeRejectedMsg =
@@ -958,7 +967,7 @@
 					compareDates(dObj, activeStart) > 0 &&
 					!this.hasBlockedBetween(activeStart, dObj);
 
-				const disabled = pastOrOut || (blocked && !allowCheckoutOnBlocked);
+				const disabled = this.interactionLocked || pastOrOut || (blocked && !allowCheckoutOnBlocked);
 
 				if (!pastOrOut && !blocked) {
 					const dayPriceInfo = this.getDayPrice(dObj);

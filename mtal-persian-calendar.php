@@ -404,12 +404,36 @@ final class MTAL_Persian_Calendar {
 			);
 		}
 
+		$requested_check_in = isset( $_POST['check_in'] ) ? sanitize_text_field( wp_unslash( $_POST['check_in'] ) ) : '';
+		$requested_check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
+		$requested_guests = isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0;
+
+		// Once a manager approves the booking, customer-side price requests may
+		// only recalculate the exact stay and guest count stored on that order.
+		// Manager edits use the dedicated authorized reservation-edit endpoints.
+		if ( $booking_order_id ) {
+			$active_order = wc_get_order( $booking_order_id );
+			if ( $active_order && 'pending' === $active_order->get_status() ) {
+				$saved_check_in = self::normalize_booking_date( (string) $active_order->get_meta( '_mtal_booking_check_in' ) );
+				$saved_check_out = self::normalize_booking_date( (string) $active_order->get_meta( '_mtal_booking_check_out' ) );
+				$posted_check_in = self::normalize_booking_date( $requested_check_in );
+				$posted_check_out = self::normalize_booking_date( $requested_check_out );
+				$saved_guests = max( 1, absint( $active_order->get_meta( '_mtal_booking_guests' ) ) );
+				if ( ! $saved_check_in || ! $saved_check_out || ! $posted_check_in || ! $posted_check_out
+					|| (int) $saved_check_in['jdn'] !== (int) $posted_check_in['jdn']
+					|| (int) $saved_check_out['jdn'] !== (int) $posted_check_out['jdn']
+					|| $saved_guests !== $requested_guests ) {
+					wp_send_json_error( array( 'message' => 'رزرو توسط مدیر تأیید شده است؛ تغییر تاریخ یا تعداد نفرات از طرف مسافر امکان‌پذیر نیست.' ), 409 );
+				}
+			}
+		}
+
 		$max_months = isset( $_POST['max_months'] ) ? min( 3, max( 1, absint( $_POST['max_months'] ) ) ) : 3;
 		$price = MTAL_Booking_Pricing::calculate_stay_price(
 			$suite_id,
-			isset( $_POST['check_in'] ) ? wp_unslash( $_POST['check_in'] ) : '',
-			isset( $_POST['check_out'] ) ? wp_unslash( $_POST['check_out'] ) : '',
-			isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0,
+			$requested_check_in,
+			$requested_check_out,
+			$requested_guests,
 			$booking_order_id,
 			$max_months,
 			true

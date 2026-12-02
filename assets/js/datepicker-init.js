@@ -648,8 +648,8 @@
 			if (lbl) {
 				lbl.textContent = `${toPersianDigits(cal.guestsCount)} نفر`;
 			}
-			minusBtn.disabled = cal.guestsCount <= 1;
-			plusBtn.disabled = cal.guestsCount >= getCurrentMaxGuests();
+			minusBtn.disabled = cal.interactionLocked || cal.guestsCount <= 1;
+			plusBtn.disabled = cal.interactionLocked || cal.guestsCount >= getCurrentMaxGuests();
 		}
 
 		plusBtn.addEventListener('click', () => {
@@ -682,6 +682,10 @@
 			input.setAttribute('min', '1');
 			input.setAttribute('max', String(maxGuests));
 			const onExternalQty = () => {
+				if (cal.interactionLocked) {
+					input.value = String(cal.guestsCount);
+					return;
+				}
 				let v = parsePositiveInt(input.value, NaN);
 				if (Number.isNaN(v)) return;
 				if (v > maxGuests) v = maxGuests;
@@ -1112,7 +1116,7 @@
 					);
 				},
 				onRangeCompleted(payload) {
-					if (!openGuestModalAfterCheckout || !payload || !payload.checkOut) return;
+					if (cal.interactionLocked || !openGuestModalAfterCheckout || !payload || !payload.checkOut) return;
 					window.setTimeout(() => {
 						openGuestModalForHost(host, cal, maxGuests, (selectedCount) => {
 							cal.setGuestsCount(selectedCount, { notify: true });
@@ -1122,6 +1126,7 @@
 				},
 			});
 
+			host._mtalCalendarInstance = cal;
 			updateExternalDateFields = buildExternalDateFields(host, cal);
 			buildGuestCounterBox(host, cal, maxGuests);
 			updateExternalStaySummary = buildExternalStaySummary(host, cal);
@@ -1864,7 +1869,37 @@
 		render();
 		timer._mtalInterval = window.setInterval(render, 1000);
 		if (orderId && requestToken && cfg.ajaxUrl) {
-			const checkStatus = () => {
+			const lockApprovedBookingSelection = (statusData) => {
+			if (form._mtalBookingApproved) return;
+			const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
+			const cal = host && host._mtalCalendarInstance;
+			const guests = Math.max(1, parseInt(statusData && statusData.guests, 10) || 1);
+			const parseDate = (value) => {
+				const ascii = String(value || '').replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+				const match = ascii.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+				return match ? { jy: parseInt(match[1], 10), jm: parseInt(match[2], 10), jd: parseInt(match[3], 10) } : null;
+			};
+			if (cal) {
+				const start = parseDate(statusData && statusData.checkIn);
+				const end = parseDate(statusData && statusData.checkOut);
+				cal.setGuestsCount(guests, { notify: false });
+				if (start && end) cal.setRange(start, end, { notify: true });
+				cal.setInteractionLocked(true);
+			}
+			if (host) {
+				host.classList.add('mtal-booking-selection-locked');
+				host.querySelectorAll('.mtal-qty-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
+			}
+			form.querySelectorAll('#form-field-mtal_qty, input[name*=\"mtal_qty\"]').forEach((input) => {
+				input.value = String(guests);
+				if ('hidden' !== input.type) {
+					input.readOnly = true;
+					input.setAttribute('aria-readonly', 'true');
+				}
+			});
+			form._mtalBookingApproved = true;
+		};
+		const checkStatus = () => {
 				const fd = new FormData();
 				fd.append('action', 'mtal_booking_status');
 				fd.append('order_id', orderId);
@@ -1899,6 +1934,7 @@
 					}
 					if (result.data.status === 'pending') {
 						approvedForPayment = true;
+						lockApprovedBookingSelection(result.data);
 						timer.classList.add('is-approved-payment');
 						if (paymentButton) {
 							paymentButton._mtalPaymentUrl = result.data.paymentUrl || '';
