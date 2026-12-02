@@ -234,6 +234,7 @@
 				mountEl: mount,
 				maxMonths: 3,
 				blockedDates: rules.blockedDates || [],
+				periodicDiscountCampaigns: rules.periodicDiscountCampaigns || [],
 				holidayDates: rules.holidayDates || [],
 				manualPrices: rules.manualPrices || {},
 				regularPrice: rules.regularPrice || 0,
