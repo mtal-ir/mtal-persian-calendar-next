@@ -491,6 +491,7 @@ final class MTAL_Booking_Workflow {
 				'longStayDiscountTotal' => $long_stay_discount,
 				'longStayDiscountPercentage' => $base_accommodation > 0 ? round( ( $long_stay_discount / $base_accommodation ) * 100, 2 ) : 0,
 				'manualDiscountTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['manual_discount'] ) ? $pricing_snapshot['totals']['manual_discount'] : 0 ) ),
+				'periodicDiscountTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['campaign_discount'] ) ? $pricing_snapshot['totals']['campaign_discount'] : 0 ) ),
 				'accommodationTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['accommodation_total'] ) ? $pricing_snapshot['totals']['accommodation_total'] : 0 ) ),
 				'extraGuestsTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['extra_guests_total'] ) ? $pricing_snapshot['totals']['extra_guests_total'] : 0 ) ),
 				'grandTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['grand_total'] ) ? $pricing_snapshot['totals']['grand_total'] : 0 ) ),
