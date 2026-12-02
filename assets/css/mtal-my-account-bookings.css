@@ -533,3 +533,35 @@
 		width: 100%;
 	}
 }
+
+
+/* Manager booking summary: eight fields in two rows on desktop and four on mobile. */
+.mtal-account-booking-row__fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__field {
+    min-width: 0 !important;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__value a {
+    color: #1d4ed8;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    direction: ltr;
+    unicode-bidi: plaintext;
+    overflow-wrap: anywhere;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__value a:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
