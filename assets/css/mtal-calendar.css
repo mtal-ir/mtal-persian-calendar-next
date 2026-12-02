@@ -935,6 +935,64 @@ html.mtal-modal-open {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* Elementor instance-level styling for the standalone booking calendar.
+ * All fallbacks intentionally match the existing design so untouched controls
+ * preserve the current appearance.
+ */
+.mtal-cal-panel {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	background: var(--mtal-calendar-panel-bg, #ffffff);
+	border: var(--mtal-calendar-panel-border-width, 1px) solid var(--mtal-calendar-panel-border-color, #e5e7eb);
+	border-radius: var(--mtal-calendar-panel-radius, 16px);
+	padding: var(--mtal-calendar-panel-padding, 16px);
+}
+
+.mtal-cal-month-title {
+	color: var(--mtal-calendar-month-title-color, #111827);
+	font-size: var(--mtal-calendar-month-title-size, 14px);
+}
+
+.mtal-cal-weekday { color: var(--mtal-calendar-weekday-color, #6b7280); }
+.mtal-cal-day { color: var(--mtal-calendar-day-color, #111827); }
+.mtal-cal-day.is-selected,
+.mtal-cal-day.is-selected:hover,
+.mtal-cal-day.is-selected:focus {
+	background: var(--mtal-calendar-selected-bg, var(--mtal-primary)) !important;
+	color: var(--mtal-calendar-selected-color, #ffffff) !important;
+}
+.mtal-cal-day.is-holiday:not(:disabled):not(.is-selected) {
+	background: var(--mtal-calendar-holiday-bg, var(--mtal-red-soft));
+	color: var(--mtal-calendar-holiday-color, var(--mtal-red));
+}
+.mtal-cal-day.is-blocked {
+	background: var(--mtal-calendar-blocked-bg, #f1f5f9);
+	color: var(--mtal-calendar-blocked-color, #94a3b8);
+}
+.mtal-day-price { color: var(--mtal-calendar-price-color, #64748b); }
+.mtal-day-price-discounted { color: var(--mtal-calendar-discount-price-color, inherit); }
+
+.mtal-cal-modal-trigger,
+.mtal-cal-clear-btn {
+	background: var(--mtal-calendar-button-bg, #ffffff);
+	color: var(--mtal-calendar-button-color, #4b5563);
+	border-radius: var(--mtal-calendar-button-radius, 9px);
+}
+
+.mtal-cal-modal-trigger {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+}
+.mtal-cal-modal-backdrop {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	--mtal-accent: var(--mtal-calendar-accent, #fe9d02);
+}
+.mtal-pricing-breakdown {
+	background: var(--mtal-calendar-summary-bg, #f8fafc);
+	border-radius: var(--mtal-calendar-summary-radius, 10px);
+}
+.mtal-breakdown-row { color: var(--mtal-calendar-summary-color, #334155); }
+.mtal-breakdown-row strong { color: var(--mtal-calendar-summary-total-color, #0f172a); }
+
 /* باکس ریزمحاسبه شب‌های عادی، آخر هفته و نفرات اضافه با راست‌به‌چپ دقیق */
 .mtal-pricing-breakdown {
 	direction: rtl;
