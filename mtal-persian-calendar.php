@@ -204,7 +204,7 @@ final class MTAL_Persian_Calendar {
 			'mtal-persian-calendar-css',
 			MTAL_PC_URL . 'assets/css/mtal-calendar.css',
 			array(),
-			MTAL_PC_VERSION
+			(string) filemtime( MTAL_PC_PATH . 'assets/css/mtal-calendar.css' )
 		);
 
 		wp_register_script(
