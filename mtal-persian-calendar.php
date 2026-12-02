@@ -29,6 +29,7 @@ final class MTAL_Persian_Calendar {
 
 	private function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'elementor/elements/categories_registered', array( $this, 'register_elementor_widget_category' ) );
 		add_action( 'elementor/widgets/register', array( $this, 'register_elementor_widgets' ) );
 		add_action( 'elementor_pro/forms/fields/register', array( $this, 'register_elementor_form_field' ) );
 
@@ -581,6 +582,16 @@ final class MTAL_Persian_Calendar {
 			array(
 				'message' => 'تنظیمات تقویم و روزها با موفقیت در مدل مستقل MTAL ذخیره شد.',
 				'data'    => self::get_suite_calendar_data( $post_id ),
+			)
+		);
+	}
+
+	public function register_elementor_widget_category( $elements_manager ) {
+		$elements_manager->add_category(
+			'mtal-booking',
+			array(
+				'title' => esc_html__( 'MTAL Booking', 'mtal-persian-calendar' ),
+				'icon'  => 'eicon-calendar',
 			)
 		);
 	}
