@@ -335,6 +335,34 @@ html.mtal-modal-open {
 	color: rgba(255, 255, 255, 0.92) !important;
 }
 
+/* Periodic-discount prices: emphasize the reduced amount without changing calendar geometry. */
+.mtal-day-price-original {
+	color: #dc2626;
+	opacity: 0.9;
+	text-decoration-color: #dc2626;
+}
+
+.mtal-day-price-discounted {
+	color: #166534;
+}
+
+/* Preserve contrast when a discounted date is part of the selected range. */
+.mtal-cal-day.is-selected .mtal-day-price-original,
+.mtal-cal-day.is-selected:hover .mtal-day-price-original,
+.mtal-cal-day.is-start .mtal-day-price-original,
+.mtal-cal-day.is-end .mtal-day-price-original {
+	color: #fecaca !important;
+	text-decoration-color: #fecaca;
+	opacity: 1;
+}
+
+.mtal-cal-day.is-selected .mtal-day-price-discounted,
+.mtal-cal-day.is-selected:hover .mtal-day-price-discounted,
+.mtal-cal-day.is-start .mtal-day-price-discounted,
+.mtal-cal-day.is-end .mtal-day-price-discounted {
+	color: #ffffff !important;
+}
+
 .mtal-cal-day.is-start.is-end,
 .mtal-cal-day.is-start.is-end:hover {
 	border-radius: 10px;
