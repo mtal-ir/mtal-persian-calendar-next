@@ -111,6 +111,29 @@
 		}
 	}
 
+	// Release the customer-side selection lock before clearing a terminal request.
+	// Refresh handlers will then restore any normal capacity-based disabled states.
+	function unlockBookingSelection(host, form) {
+		const targetHost = host || (form && (form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]')));
+		const targetForm = form || (targetHost && (targetHost._mtalBookingForm || targetHost.closest('form')));
+		const cal = targetHost && targetHost._mtalCalendarInstance;
+		if (cal && typeof cal.setInteractionLocked === 'function') cal.setInteractionLocked(false);
+		if (targetHost) {
+			targetHost.classList.remove('mtal-booking-selection-locked');
+			targetHost.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => {
+				control.disabled = false;
+			});
+		}
+		if (targetForm) {
+			targetForm.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
+				input.readOnly = false;
+				input.removeAttribute('aria-readonly');
+			});
+			targetForm._mtalBookingApproved = false;
+			targetForm._mtalBookingSelectionSynced = false;
+		}
+	}
+
 	function resolveSuiteMaxCapacity(host, fallbackMax) {
 		// The calendar host carries the suite-specific value from the independent
 		// MTAL suite record. Never replace it with page-wide or title-based guesses.
@@ -883,6 +906,7 @@
 					// Clear the cancelled stay from every synchronized calendar and its persisted state.
 					const synchronizedCalendars = instancesByKey.get(host._mtalGroupKey || groupKey) || [];
 					synchronizedCalendars.forEach((item) => {
+						unlockBookingSelection(item.host, form);
 						item.cal.clear({ notify: true });
 						item.cal.setGuestsCount(item.cal.baseCapacity, { notify: true });
 					});
@@ -940,6 +964,7 @@
 					// Reset every calendar linked to this suite as soon as cancellation is final.
 					const synchronizedCalendars = instancesByKey.get(host._mtalGroupKey || groupKey) || [];
 					synchronizedCalendars.forEach((item) => {
+						unlockBookingSelection(item.host, form);
 						item.cal.clear({ notify: true });
 						item.cal.setGuestsCount(item.cal.baseCapacity, { notify: true });
 					});
@@ -1869,53 +1894,76 @@
 		render();
 		timer._mtalInterval = window.setInterval(render, 1000);
 		if (orderId && requestToken && cfg.ajaxUrl) {
-			const lockApprovedBookingSelection = (statusData) => {
-			const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
-			const cal = host && host._mtalCalendarInstance;
-			const guests = Math.max(1, parseInt(statusData && statusData.guests, 10) || 1);
-			const parseDate = (value) => {
-				const ascii = String(value || '').replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
-				const match = ascii.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
-				return match ? { jy: parseInt(match[1], 10), jm: parseInt(match[2], 10), jd: parseInt(match[3], 10) } : null;
+			const lockBookingSelection = (statusData) => {
+				const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
+				const cal = host && host._mtalCalendarInstance;
+				const guests = Math.max(1, parseInt(statusData && statusData.guests, 10) || 1);
+				const parseDate = (value) => {
+					const ascii = String(value || '').replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+					const match = ascii.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+					return match ? { jy: parseInt(match[1], 10), jm: parseInt(match[2], 10), jd: parseInt(match[3], 10) } : null;
+				};
+				if (cal) {
+					const start = parseDate(statusData && statusData.checkIn);
+					const end = parseDate(statusData && statusData.checkOut);
+					const sameDate = (left, right) => Boolean(left && right && left.jy === right.jy && left.jm === right.jm && left.jd === right.jd);
+					const needsSync = !form._mtalBookingSelectionSynced || cal.guestsCount !== guests
+						|| (start && !sameDate(cal.startDate, start)) || (end && !sameDate(cal.endDate, end));
+					if (needsSync) {
+						cal.setGuestsCount(guests, { notify: false, force: true });
+						if (start && end) cal.setRange(start, end, { notify: true, force: true });
+					}
+					cal.setInteractionLocked(true);
+				}
+				if (host) {
+					host.classList.add('mtal-booking-selection-locked');
+					host.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
+				}
+				form.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
+					input.value = String(guests);
+					if ('hidden' !== input.type) {
+						input.readOnly = true;
+						input.setAttribute('aria-readonly', 'true');
+					}
+				});
+				const isApproved = Boolean(statusData && statusData.status === 'pending');
+				const bookingMessage = form._mtalBookingActionButton && form._mtalBookingActionButton.parentElement
+					? form._mtalBookingActionButton.parentElement.querySelector('.mtal-booking-form-hint')
+					: null;
+				if (bookingMessage) {
+					bookingMessage.textContent = isApproved
+						? 'رزرو توسط مدیر تأیید شد؛ تاریخ‌ها و تعداد نفرات قفل شده‌اند و برای تغییر آن‌ها با مدیر هماهنگ کنید.'
+						: 'درخواست رزرو با موفقیت ثبت شد و در انتظار بررسی مدیر است؛ تا اعلام نتیجه امکان تغییر تاریخ‌ها و تعداد نفرات وجود ندارد.';
+				}
+				form._mtalBookingApproved = isApproved;
+				form._mtalBookingSelectionSynced = true;
 			};
-			if (cal) {
-				const start = parseDate(statusData && statusData.checkIn);
-				const end = parseDate(statusData && statusData.checkOut);
-				const sameDate = (left, right) => Boolean(left && right && left.jy === right.jy && left.jm === right.jm && left.jd === right.jd);
-				const needsSync = !form._mtalBookingApproved || cal.guestsCount !== guests
-					|| (start && !sameDate(cal.startDate, start)) || (end && !sameDate(cal.endDate, end));
-				if (needsSync) {
-					cal.setGuestsCount(guests, { notify: false, force: true });
-					if (start && end) cal.setRange(start, end, { notify: true, force: true });
-				}
-				cal.setInteractionLocked(true);
-			}
-			if (host) {
-				host.classList.add('mtal-booking-selection-locked');
-				host.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
-			}
-			form.querySelectorAll('#form-field-mtal_qty, input[name*=\"mtal_qty\"]').forEach((input) => {
-				input.value = String(guests);
-				if ('hidden' !== input.type) {
-					input.readOnly = true;
-					input.setAttribute('aria-readonly', 'true');
-				}
-			});
-			const approvalMessage = form._mtalBookingActionButton && form._mtalBookingActionButton.parentElement
-				? form._mtalBookingActionButton.parentElement.querySelector('.mtal-booking-form-hint')
-				: null;
-			if (approvalMessage) approvalMessage.textContent = 'رزرو توسط مدیر تأیید شد؛ تاریخ‌ها و تعداد نفرات قفل شده‌اند و برای تغییر آن‌ها با مدیر هماهنگ کنید.';
-			form._mtalBookingApproved = true;
-		};
-		const checkStatus = () => {
+			const initialSelection = activeRequest || {
+				checkIn: pick('mtal_booking_check_in') || '',
+				checkOut: pick('mtal_booking_check_out') || '',
+				guests: pick('mtal_booking_guests') || ''
+			};
+			lockBookingSelection(initialSelection);
+			const checkStatus = () => {
 				const fd = new FormData();
 				fd.append('action', 'mtal_booking_status');
 				fd.append('order_id', orderId);
 				fd.append('token', requestToken);
 				fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(r => r.json()).then(result => {
 					if (!result || !result.success || !result.data) return;
-					if (result.data.status === 'mtal-pending') return;
 					const paymentButton = form._mtalBookingPaymentButton;
+					lockBookingSelection(result.data);
+					if (result.data.status === 'mtal-pending') {
+						approvedForPayment = false;
+						timer.classList.remove('is-approved-payment');
+						if (paymentButton) {
+							paymentButton._mtalPaymentUrl = '';
+							paymentButton.hidden = true;
+							paymentButton.style.display = 'none';
+						}
+						render();
+						return;
+					}
 					const confirmedPricing = result.data.pricing || null;
 					if (confirmedPricing && Number(confirmedPricing.grandTotal || 0) > 0) {
 						const pricingHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
@@ -1942,7 +1990,7 @@
 					}
 					if (result.data.status === 'pending') {
 						approvedForPayment = true;
-						lockApprovedBookingSelection(result.data);
+						lockBookingSelection(result.data);
 						timer.classList.add('is-approved-payment');
 						if (paymentButton) {
 							paymentButton._mtalPaymentUrl = result.data.paymentUrl || '';
@@ -1983,6 +2031,7 @@
 					if (result.data.status === 'cancelled') {
 						const finalSuiteId = Number(result.data.suiteId || (activeRequest && activeRequest.postId) || 0);
 						calendarEntries.filter((entry) => !finalSuiteId || Number(entry.postId) === finalSuiteId).forEach((entry) => {
+							unlockBookingSelection(entry.host, form);
 							entry.cal.clear({ notify: true });
 							entry.cal.setGuestsCount(entry.cal.baseCapacity, { notify: true });
 							const group = instancesByKey.get(entry.host && entry.host.getAttribute('data-mtal-sync-key')) || [];

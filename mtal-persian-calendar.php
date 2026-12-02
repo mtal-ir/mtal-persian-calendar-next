@@ -408,12 +408,13 @@ final class MTAL_Persian_Calendar {
 		$requested_check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
 		$requested_guests = isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0;
 
-		// Once a manager approves the booking, customer-side price requests may
+		// Once a customer request is registered, customer-side price requests may
 		// only recalculate the exact stay and guest count stored on that order.
-		// Manager edits use the dedicated authorized reservation-edit endpoints.
+		// This applies while awaiting manager review and after approval. Manager
+		// edits use the dedicated authorized reservation-edit endpoints.
 		if ( $booking_order_id ) {
 			$active_order = wc_get_order( $booking_order_id );
-			if ( $active_order && 'pending' === $active_order->get_status() ) {
+			if ( $active_order && in_array( $active_order->get_status(), array( 'mtal-pending', 'pending' ), true ) ) {
 				$saved_check_in = self::normalize_booking_date( (string) $active_order->get_meta( '_mtal_booking_check_in' ) );
 				$saved_check_out = self::normalize_booking_date( (string) $active_order->get_meta( '_mtal_booking_check_out' ) );
 				$posted_check_in = self::normalize_booking_date( $requested_check_in );
@@ -423,7 +424,7 @@ final class MTAL_Persian_Calendar {
 					|| (int) $saved_check_in['jdn'] !== (int) $posted_check_in['jdn']
 					|| (int) $saved_check_out['jdn'] !== (int) $posted_check_out['jdn']
 					|| $saved_guests !== $requested_guests ) {
-					wp_send_json_error( array( 'message' => 'رزرو توسط مدیر تأیید شده است؛ تغییر تاریخ یا تعداد نفرات از طرف مسافر امکان‌پذیر نیست.' ), 409 );
+					wp_send_json_error( array( 'message' => 'درخواست رزرو ثبت شده است؛ تغییر تاریخ یا تعداد نفرات از طرف مسافر تا تعیین تکلیف درخواست امکان‌پذیر نیست.' ), 409 );
 				}
 			}
 		}
