@@ -37,9 +37,34 @@
 				requestId++;
 				results.hidden = true;
 				results.innerHTML = '';
+				results.classList.remove('is-empty');
+				results.setAttribute('aria-busy', 'false');
 				status.hidden = true;
 				status.textContent = '';
 				searchButton.disabled = !range.checkIn || !range.checkOut;
+			};
+
+			const renderSkeleton = () => {
+				results.innerHTML = '';
+				results.classList.remove('is-empty');
+				results.setAttribute('aria-busy', 'true');
+				const list = document.createElement('div');
+				list.className = 'mtal-availability-suite-list mtal-availability-suite-list-skeleton';
+				for (let index = 0; index < 3; index++) {
+					const card = document.createElement('div');
+					card.className = 'mtal-availability-suite mtal-availability-suite-skeleton';
+					card.setAttribute('aria-hidden', 'true');
+					const image = document.createElement('span');
+					image.className = 'mtal-skeleton-block mtal-skeleton-image';
+					const title = document.createElement('span');
+					title.className = 'mtal-skeleton-block mtal-skeleton-title';
+					const capacity = document.createElement('span');
+					capacity.className = 'mtal-skeleton-block mtal-skeleton-capacity';
+					card.append(image, title, capacity);
+					list.appendChild(card);
+				}
+				results.appendChild(list);
+				results.hidden = false;
 			};
 
 			const calendar = new window.MTALPersianCalendar({
@@ -73,6 +98,7 @@
 
 			const renderResults = (suites) => {
 				results.innerHTML = '';
+				results.setAttribute('aria-busy', 'false');
 				if (!Array.isArray(suites) || !suites.length) {
 					results.textContent = 'هیچ سوئیتی در این تاریخ وجود ندارد';
 					results.classList.add('is-empty');
@@ -128,8 +154,7 @@
 				searchButton.disabled = true;
 				status.hidden = false;
 				status.textContent = 'در حال بررسی سوئیت‌های قابل رزرو…';
-				results.hidden = true;
-				results.innerHTML = '';
+				renderSkeleton();
 
 				const formData = new FormData();
 				formData.append('action', 'mtal_search_available_suites');
@@ -147,6 +172,9 @@
 						if (currentRequest !== requestId) return;
 						status.hidden = true;
 						if (!response || !response.success || !response.data) {
+							results.hidden = true;
+							results.innerHTML = '';
+							results.setAttribute('aria-busy', 'false');
 							status.hidden = false;
 							status.textContent = response && response.data && response.data.message
 								? response.data.message
@@ -157,6 +185,9 @@
 					})
 					.catch(() => {
 						if (currentRequest !== requestId) return;
+						results.hidden = true;
+						results.innerHTML = '';
+						results.setAttribute('aria-busy', 'false');
 						status.hidden = false;
 						status.textContent = 'ارتباط با سرور برقرار نشد؛ لطفاً دوباره تلاش کنید.';
 					})
