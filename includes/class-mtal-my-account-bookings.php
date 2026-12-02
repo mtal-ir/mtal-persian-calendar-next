@@ -607,6 +607,19 @@ final class MTAL_My_Account_Bookings {
 				$name = trim( $order->get_formatted_billing_full_name() );
 				$name = $name ? $name : 'مهمان';
 				$phone = $order->get_billing_phone();
+				$tel_phone = preg_replace(
+					'/(?!^\\+)[^0-9]/',
+					'',
+					strtr(
+						(string) $phone,
+						array(
+							'۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+							'۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+							'٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+							'٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+						)
+					)
+				);
 				$email = $order->get_billing_email();
 				$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 				$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
@@ -621,6 +634,8 @@ final class MTAL_My_Account_Bookings {
 				echo '<article class="mtal-account-booking-row"><div class="mtal-account-booking-row__fields">';
 				self::render_field( 'شماره سفارش', '#' . esc_html( $order->get_order_number() ) );
 				self::render_field( 'نام مشتری', esc_html( $name ) );
+				self::render_field( 'شماره تلفن', $phone && $tel_phone ? '<a href="tel:' . esc_attr( $tel_phone ) . '">' . esc_html( $phone ) . '</a>' : '—' );
+				self::render_field( 'تعداد نفرات', $guests ? esc_html( $guests . ' نفر' ) : '—' );
 				self::render_field( 'نام سوئیت', esc_html( $suite_name ) );
 				self::render_field( 'تاریخ اقامت', esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) );
 				self::render_field( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
