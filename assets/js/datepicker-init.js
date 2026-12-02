@@ -553,6 +553,135 @@
 		update();
 		return update;
 	}
+	function buildExternalStaySummary(host, cal) {
+		const summary = document.createElement('div');
+		summary.className = 'mtal-external-stay-summary';
+		summary.setAttribute('dir', 'rtl');
+		summary.setAttribute('aria-live', 'polite');
+		host.appendChild(summary);
+		let bookingSnapshotPricing = null;
+		const update = (payload) => {
+			const checkIn = payload ? payload.checkIn : cal.startDate;
+			const checkOut = payload ? payload.checkOut : cal.endDate;
+			summary.innerHTML = '';
+			if (!checkIn || !checkOut || !cal.isRangeAllowed(checkIn, checkOut)) {
+				const hint = document.createElement('div');
+				hint.className = 'mtal-external-stay-hint';
+				hint.textContent = checkIn ? 'تاریخ ورود ثبت شد؛ تاریخ خروج را انتخاب کنید.' : 'پس از انتخاب تاریخ ورود و خروج، جزئیات اقامت و قیمت نمایش داده می‌شود.';
+				summary.appendChild(hint);
+				return;
+			}
+			const breakdown = cal.createPricingBreakdownBox(checkIn, checkOut);
+			if (breakdown) {
+				const total = payload && Number(payload.totalPrice) > 0 ? Number(payload.totalPrice) : 0;
+				const totalValue = breakdown.querySelector('.mtal-breakdown-row.is-total strong');
+				if (total && totalValue) {
+					totalValue.textContent = toPersianDigits(total.toLocaleString('en-US')) + ' تومان';
+				}
+				summary.appendChild(breakdown);
+				if (bookingSnapshotPricing) {
+					update.setConfirmedPricing(bookingSnapshotPricing);
+				} else if (payload && payload.serverPricing) {
+					update.setConfirmedPricing(payload.serverPricing);
+				}
+			}
+		};
+		update.setBookingSnapshotPricing = (pricing) => {
+			if (!pricing || Number(pricing.grandTotal || 0) <= 0) return;
+			bookingSnapshotPricing = Object.assign({}, pricing);
+			update.setConfirmedPricing(bookingSnapshotPricing);
+		};
+		update.setConfirmedPricing = (pricing) => {
+			const breakdown = summary.querySelector('.mtal-pricing-breakdown');
+			if (!breakdown || !pricing) return;
+			const totalRow = breakdown.querySelector('.mtal-breakdown-row.is-total');
+			const totalValue = totalRow && totalRow.querySelector('strong');
+			const grandTotal = Math.max(0, Number(pricing.grandTotal || pricing.totalPrice) || 0);
+			const longStayDiscountTotal = Math.max(0, Number(pricing.longStayDiscountTotal) || 0);
+			const longStayDiscountPercentage = Math.max(0, Number(pricing.longStayDiscountPercentage) || 0);
+			const discountTotal = Math.max(0, Number(pricing.manualDiscountTotal) || 0);
+			const periodicDiscountTotal = Math.max(0, Number(pricing.periodicDiscountTotal || pricing.campaignDiscountTotal) || 0);
+			const periodicCampaignTitles = Array.isArray(pricing.periodicDiscountCampaignTitles)
+				? pricing.periodicDiscountCampaignTitles.filter(Boolean)
+				: Array.from(new Set((Array.isArray(pricing.breakdown) ? pricing.breakdown : [])
+					.map((night) => night && night.campaign && night.campaign.title ? String(night.campaign.title) : '')
+					.filter(Boolean)));
+
+			if (totalValue && grandTotal > 0) {
+				totalValue.textContent = toPersianDigits(grandTotal.toLocaleString('en-US')) + ' تومان';
+			}
+			let longStayDiscountRow = breakdown.querySelector('.mtal-breakdown-row.is-long-stay-discount');
+			if (longStayDiscountTotal > 0) {
+				if (!longStayDiscountRow) {
+					longStayDiscountRow = document.createElement('div');
+					longStayDiscountRow.className = 'mtal-breakdown-row is-long-stay-discount';
+					const label = document.createElement('span');
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					longStayDiscountRow.appendChild(label);
+					longStayDiscountRow.appendChild(value);
+					const manualRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
+					if (manualRow) breakdown.insertBefore(longStayDiscountRow, manualRow);
+					else if (totalRow) breakdown.insertBefore(longStayDiscountRow, totalRow);
+					else breakdown.appendChild(longStayDiscountRow);
+				}
+				const label = longStayDiscountRow.querySelector('span');
+				const value = longStayDiscountRow.querySelector('strong');
+				if (label) {
+					label.textContent = 'تخفیف اقامت طولانی' +
+						(longStayDiscountPercentage > 0 ? ' (' + toPersianDigits(longStayDiscountPercentage) + '٪)' : '');
+				}
+				if (value) {
+					value.textContent = '−' + toPersianDigits(longStayDiscountTotal.toLocaleString('en-US')) + ' تومان';
+				}
+			} else if (longStayDiscountRow) {
+				longStayDiscountRow.remove();
+			}
+			let discountRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
+			if (discountTotal > 0) {
+				if (!discountRow) {
+					discountRow = document.createElement('div');
+					discountRow.className = 'mtal-breakdown-row is-manual-discount';
+					const label = document.createElement('span');
+					label.textContent = 'تخفیف دستی';
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					discountRow.appendChild(label);
+					discountRow.appendChild(value);
+					if (totalRow) breakdown.insertBefore(discountRow, totalRow);
+					else breakdown.appendChild(discountRow);
+				}
+				const discountValue = discountRow.querySelector('strong');
+				if (discountValue) {
+					discountValue.textContent = '−' + toPersianDigits(discountTotal.toLocaleString('en-US')) + ' تومان';
+				}
+			} else if (discountRow) {
+				discountRow.remove();
+			}
+			let periodicRow = breakdown.querySelector('.mtal-breakdown-row.is-periodic-discount');
+			if (periodicDiscountTotal > 0) {
+				if (!periodicRow) {
+					periodicRow = document.createElement('div');
+					periodicRow.className = 'mtal-breakdown-row is-periodic-discount';
+					const label = document.createElement('span');
+					label.textContent = 'تخفیف دوره‌ای' + (periodicCampaignTitles.length ? ' (' + periodicCampaignTitles.join('، ') + ')' : '');
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					periodicRow.appendChild(label);
+					periodicRow.appendChild(value);
+					if (totalRow) breakdown.insertBefore(periodicRow, totalRow);
+					else breakdown.appendChild(periodicRow);
+				}
+				const periodicValue = periodicRow.querySelector('strong');
+				if (periodicValue) periodicValue.textContent = '−' + toPersianDigits(periodicDiscountTotal.toLocaleString('en-US')) + ' تومان';
+			} else if (periodicRow) {
+				periodicRow.remove();
+			}
+		};
+		update();
+		return update;
+	}
+
 	function formatDateForDisplay(date, cal) {
 		if (!date) return '';
 		const value = date.jy + '/' + String(date.jm).padStart(2, '0') + '/' + String(date.jd).padStart(2, '0');
