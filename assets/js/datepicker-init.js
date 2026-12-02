@@ -1114,12 +1114,13 @@
 	}
 
 	function initCalendarHosts(root = document) {
-		const hosts = root.querySelectorAll(
-			'.mtal-cal-inline-host:not([data-mtal-initialized="1"]), .mtal-cal-modal-host:not([data-mtal-initialized="1"])'
-		);
+		const scope = root && root.jquery ? root[0] : root;
+		const selector = '.mtal-cal-inline-host:not([data-mtal-initialized="1"]), .mtal-cal-modal-host:not([data-mtal-initialized="1"])';
+		const hosts = [];
+		if (scope && scope.matches && scope.matches(selector)) hosts.push(scope);
+		if (scope && scope.querySelectorAll) hosts.push(...scope.querySelectorAll(selector));
 
 		hosts.forEach((host) => {
-			host.setAttribute('data-mtal-initialized', '1');
 
 			const modeAttr = host.getAttribute('data-mtal-mode');
 			const mode = VALID_MODES.includes(modeAttr) ? modeAttr : 'inline';
@@ -1198,6 +1199,7 @@
 				extraGuestPrice,
 				guestsCount: initialGuests,
 				onChange(payload) {
+					if (isElementorEditorPreview()) return;
 					host._mtalLatestPayload = payload;
 					if (payload && payload.checkIn && payload.checkOut && cfg.ajaxUrl && postId) {
 						payload.totalPrice = 0;
@@ -1263,6 +1265,7 @@
 					);
 				},
 				onRangeCompleted(payload) {
+					if (isElementorEditorPreview()) return;
 					if (cal.interactionLocked || !openGuestModalAfterCheckout || !payload || !payload.checkOut) return;
 					window.setTimeout(() => {
 						openGuestModalForHost(host, cal, maxGuests, (selectedCount) => {
@@ -1273,13 +1276,16 @@
 				},
 			});
 
+			host.setAttribute('data-mtal-initialized', '1');
 			host._mtalCalendarInstance = cal;
 			updateExternalDateFields = buildExternalDateFields(host, cal);
 			buildGuestCounterBox(host, cal, maxGuests);
 			updateExternalStaySummary = buildExternalStaySummary(host, cal);
 			host._mtalUpdateStaySummary = updateExternalStaySummary;
 			if (cal.triggerBtnEl) cal.triggerBtnEl.remove();
-			buildCalendarBookingAction(host, cal, groupKey);
+			if (!isElementorEditorPreview()) {
+				buildCalendarBookingAction(host, cal, groupKey);
+			}
 
 			const syncItem = { cal, targetSelector, storageKey, guestsStorageKey, host };
 			const calendarEntry = {
@@ -1819,16 +1825,49 @@
 		}
 	});
 
+	function isElementorEditorPreview() {
+		const frontend = window.elementorFrontend;
+		return Boolean(
+			(frontend && typeof frontend.isEditMode === 'function' && frontend.isEditMode()) ||
+			(document.body && (
+				document.body.classList.contains('elementor-editor-active') ||
+				document.body.classList.contains('elementor-editor-preview')
+			))
+		);
+	}
+
 	function bootAll(root = document) {
 		initCalendarHosts(root);
 		initAdminHosts(root);
 	}
 
+	function registerElementorCalendarHook() {
+		const frontend = window.elementorFrontend;
+		if (
+			!frontend ||
+			!frontend.hooks ||
+			typeof frontend.hooks.addAction !== 'function' ||
+			window._mtalElementorCalendarHookRegistered
+		) {
+			return;
+		}
+		frontend.hooks.addAction('frontend/element_ready/mtal_inline_persian_calendar.default', ($scope) => {
+			const root = $scope && $scope.jquery ? $scope[0] : $scope;
+			bootAll(root || document);
+		});
+		window._mtalElementorCalendarHookRegistered = true;
+	}
+
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', () => bootAll());
+		document.addEventListener('DOMContentLoaded', () => bootAll(), { once: true });
 	} else {
 		bootAll();
 	}
+
+	if (window.jQuery) {
+		window.jQuery(window).on('elementor/frontend/init', registerElementorCalendarHook);
+	}
+	registerElementorCalendarHook();
 
 	window.addEventListener('elementor/popup/show', (event) => {
 		const popupEl =
