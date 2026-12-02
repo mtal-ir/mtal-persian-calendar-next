@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Booking_Pricing {
 
-	const ENGINE_VERSION = 3;
+	const ENGINE_VERSION = 4;
 
 	private static function gregorian_to_jdn( $year, $month, $day ) {
 		$a = (int) floor( ( 14 - $month ) / 12 );
@@ -86,6 +86,7 @@ final class MTAL_Booking_Pricing {
 		$accommodation_total = 0;
 		$manual_discount_total = 0;
 		$long_stay_discount_total = 0;
+		$periodic_discount_total = 0;
 		$manual_discount_per_night = max( 0, (float) $manual_discount_per_night );
 		$breakdown = array();
 
@@ -112,11 +113,19 @@ final class MTAL_Booking_Pricing {
 			$base_total += $night_price;
 			$long_stay_discount = min( $night_price, round( $night_price * $long_stay_percentage / 100, $price_decimals ) );
 			$long_stay_discount_total += $long_stay_discount;
-			$campaign_discount = 0;
 			$remaining_after_long_stay = max( 0, $night_price - $long_stay_discount );
 			$manual_discount = min( $remaining_after_long_stay, $manual_discount_per_night );
 			$manual_discount_total += $manual_discount;
-			$final_night_price = max( 0, $remaining_after_long_stay - $manual_discount - $campaign_discount );
+
+			$campaign = class_exists( 'MTAL_Booking_Periodic_Discount' )
+				? MTAL_Booking_Periodic_Discount::get_applicable_campaign( $suite_id, $key )
+				: null;
+			$remaining_after_manual = max( 0, $remaining_after_long_stay - $manual_discount );
+			$campaign_discount = is_array( $campaign ) && isset( $campaign['amount_per_night'] )
+				? min( $remaining_after_manual, max( 0, (int) $campaign['amount_per_night'] ) )
+				: 0;
+			$periodic_discount_total += $campaign_discount;
+			$final_night_price = max( 0, $remaining_after_manual - $campaign_discount );
 			$accommodation_total += $final_night_price;
 			$breakdown[] = array(
 				'date' => $key,
@@ -125,7 +134,7 @@ final class MTAL_Booking_Pricing {
 				'long_stay_discount' => $long_stay_discount,
 				'manual_discount' => $manual_discount,
 				'campaign_discount' => $campaign_discount,
-				'campaign' => null,
+				'campaign' => $campaign,
 				'final_price' => $final_night_price,
 			);
 		}
@@ -147,6 +156,8 @@ final class MTAL_Booking_Pricing {
 			'longStayDiscountTotal' => $long_stay_discount_total,
 			'manualDiscountPerNightRequested' => $manual_discount_per_night,
 			'manualDiscountTotal' => $manual_discount_total,
+			'periodicDiscountTotal' => $periodic_discount_total,
+			'campaignDiscountTotal' => $periodic_discount_total,
 			'totalPrice' => $accommodation_total + $extra_total,
 			'breakdown' => $breakdown,
 			'pricingEngineVersion' => self::ENGINE_VERSION,
