@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use Elementor\Controls_Manager;
 use Elementor\Widget_Base;
 
 class MTAL_Availability_Search_Widget extends Widget_Base {
@@ -55,6 +56,81 @@ class MTAL_Availability_Search_Widget extends Widget_Base {
 				'default'      => 'yes',
 			)
 		);
+
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
+			'mtal_availability_search_style',
+			array(
+				'label' => esc_html__( 'استایل جستجوی سوئیت', 'mtal-persian-calendar' ),
+				'tab'   => Controls_Manager::TAB_STYLE,
+			)
+		);
+
+		$style_controls = array(
+			'style_date_bg'          => array( 'رنگ پس‌زمینه فیلد تاریخ', Controls_Manager::COLOR, '--mtal-search-date-bg', 'color' ),
+			'style_date_text'        => array( 'رنگ متن فیلد تاریخ', Controls_Manager::COLOR, '--mtal-search-date-text', 'color' ),
+			'style_date_label'       => array( 'رنگ عنوان فیلد تاریخ', Controls_Manager::COLOR, '--mtal-search-date-label', 'color' ),
+			'style_date_border'      => array( 'رنگ حاشیه فیلد تاریخ', Controls_Manager::COLOR, '--mtal-search-date-border', 'color' ),
+			'style_search_button_bg' => array( 'پس‌زمینه دکمه جستجو', Controls_Manager::COLOR, '--mtal-search-button-bg', 'color' ),
+			'style_search_button_text' => array( 'رنگ متن دکمه جستجو', Controls_Manager::COLOR, '--mtal-search-button-text', 'color' ),
+			'style_search_button_hover' => array( 'پس‌زمینه دکمه هنگام هاور', Controls_Manager::COLOR, '--mtal-search-button-hover', 'color' ),
+			'style_results_bg'       => array( 'پس‌زمینه بخش نتایج', Controls_Manager::COLOR, '--mtal-search-results-bg', 'color' ),
+			'style_results_border'   => array( 'حاشیه بخش نتایج', Controls_Manager::COLOR, '--mtal-search-results-border', 'color' ),
+			'style_suite_title'      => array( 'رنگ عنوان سوئیت', Controls_Manager::COLOR, '--mtal-search-suite-title', 'color' ),
+			'style_suite_capacity'   => array( 'رنگ متن ظرفیت سوئیت', Controls_Manager::COLOR, '--mtal-search-suite-capacity', 'color' ),
+			'style_summary_color'    => array( 'رنگ خلاصه تعداد سوئیت‌ها', Controls_Manager::COLOR, '--mtal-search-summary-color', 'color' ),
+			'style_skeleton_base'    => array( 'رنگ پایه اسکلتون', Controls_Manager::COLOR, '--mtal-search-skeleton-base', 'color' ),
+			'style_skeleton_shine'   => array( 'رنگ درخشش اسکلتون', Controls_Manager::COLOR, '--mtal-search-skeleton-shine', 'color' ),
+		);
+		foreach ( $style_controls as $control_id => $control_data ) {
+			$this->add_control(
+				$control_id,
+				array(
+					'label' => esc_html__( $control_data[0], 'mtal-persian-calendar' ),
+					'type'  => $control_data[1],
+					'selectors' => array( '{{WRAPPER}}' => $control_data[2] . ': {{VALUE}};' ),
+				)
+			);
+		}
+
+		$dimension_controls = array(
+			'style_date_radius'          => array( 'گردی گوشه فیلدهای تاریخ', '--mtal-search-date-radius', 0, 30 ),
+			'style_search_button_radius' => array( 'گردی گوشه دکمه جستجو', '--mtal-search-button-radius', 0, 30 ),
+			'style_results_radius'       => array( 'گردی گوشه بخش نتایج', '--mtal-search-results-radius', 0, 36 ),
+			'style_suite_image_radius'   => array( 'گردی گوشه تصویر سوئیت', '--mtal-search-image-radius', 0, 30 ),
+		);
+		foreach ( $dimension_controls as $control_id => $control_data ) {
+			$this->add_control(
+				$control_id,
+				array(
+					'label' => esc_html__( $control_data[0], 'mtal-persian-calendar' ),
+					'type'  => Controls_Manager::SLIDER,
+					'size_units' => array( 'px' ),
+					'range' => array( 'px' => array( 'min' => $control_data[2], 'max' => $control_data[3] ) ),
+					'selectors' => array( '{{WRAPPER}}' => $control_data[1] . ': {{SIZE}}{{UNIT}};' ),
+				)
+			);
+		}
+
+		$size_controls = array(
+			'style_suite_title_size'    => array( 'اندازه عنوان سوئیت', '--mtal-search-suite-title-size', 10, 24 ),
+			'style_suite_capacity_size' => array( 'اندازه متن ظرفیت', '--mtal-search-suite-capacity-size', 9, 18 ),
+			'style_summary_size'        => array( 'اندازه متن خلاصه', '--mtal-search-summary-size', 10, 22 ),
+		);
+		foreach ( $size_controls as $control_id => $control_data ) {
+			$this->add_control(
+				$control_id,
+				array(
+					'label' => esc_html__( $control_data[0], 'mtal-persian-calendar' ),
+					'type'  => Controls_Manager::SLIDER,
+					'size_units' => array( 'px' ),
+					'range' => array( 'px' => array( 'min' => $control_data[2], 'max' => $control_data[3] ) ),
+					'selectors' => array( '{{WRAPPER}}' => $control_data[1] . ': {{SIZE}}{{UNIT}};' ),
+				)
+			);
+		}
 
 		$this->end_controls_section();
 	}
