@@ -29,3 +29,21 @@
 .mtal-account-suites__pagination [aria-current=page]{background:#1f6f5c;color:#fff;border-color:#1f6f5c}
 @media(max-width:900px){.mtal-account-suites__grid{grid-template-columns:1fr}}
 @media(max-width:600px){.mtal-account-suites__header{align-items:stretch;flex-direction:column}.mtal-account-suites__add{width:100%;box-sizing:border-box}.mtal-account-suites__card{padding:14px}.mtal-account-suites__details{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}.mtal-account-suites__details div{min-width:0}.mtal-account-suites__details span{font-size:.72em;line-height:1.45}.mtal-account-suites__details strong{font-size:.82em;line-height:1.45}.mtal-account-suites__actions{flex-direction:row;flex-wrap:nowrap}.mtal-account-suites__actions a{flex:1 1 0;min-width:0;width:auto;box-sizing:border-box;padding:9px 6px}}
+
+/* Independent Jalali single-date picker for periodic campaign forms. */
+.mtal-periodic-date-field{position:relative;display:flex;gap:6px;align-items:stretch;margin-top:5px}
+.mtal-periodic-date-field .mtal-periodic-date-display{display:block;flex:1;min-width:0;width:100%;min-height:40px;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#1f2937;cursor:pointer;text-align:center;direction:ltr}
+.mtal-periodic-date-trigger{flex:0 0 auto;min-width:62px;padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;color:#374151;cursor:pointer}
+.mtal-periodic-date-trigger:hover{background:#f3f4f6}
+.mtal-periodic-date-popover{position:absolute;z-index:10020;top:calc(100% + 7px);inset-inline-start:0;width:min(310px,calc(100vw - 48px));padding:12px;border:1px solid #d1d5db;border-radius:12px;background:#fff;box-shadow:0 12px 30px rgba(15,23,42,.16);direction:rtl}
+.mtal-periodic-date-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.mtal-periodic-date-header strong{font-size:.95em}
+.mtal-periodic-date-nav{width:32px;height:32px;border:1px solid #e5e7eb;border-radius:7px;background:#fff;cursor:pointer;font-size:20px;line-height:1}
+.mtal-periodic-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.mtal-periodic-date-weekday,.mtal-periodic-date-empty{display:flex;align-items:center;justify-content:center;min-height:30px;color:#6b7280;font-size:.8em}
+.mtal-periodic-date-day{display:flex;align-items:center;justify-content:center;min-width:0;min-height:34px;padding:4px 2px;border:1px solid transparent;border-radius:7px;background:#f9fafb;color:#1f2937;cursor:pointer}
+.mtal-periodic-date-day:hover:not(:disabled){border-color:#9ca3af;background:#f3f4f6}
+.mtal-periodic-date-day.is-selected{background:#1f6f5c;color:#fff;border-color:#1f6f5c}
+.mtal-periodic-date-day.is-disabled{opacity:.35;cursor:not-allowed}
+.mtal-periodic-date-error{min-height:0;margin:6px 0;color:#b91c1c;font-size:.85em}
+.mtal-periodic-date-error:empty{display:none}
