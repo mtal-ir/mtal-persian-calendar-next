@@ -487,11 +487,22 @@ final class MTAL_Booking_Workflow {
 		if ( is_array( $pricing_snapshot ) && ! empty( $pricing_snapshot['totals'] ) && is_array( $pricing_snapshot['totals'] ) ) {
 			$base_accommodation = max( 0, (float) ( isset( $pricing_snapshot['totals']['base_accommodation'] ) ? $pricing_snapshot['totals']['base_accommodation'] : 0 ) );
 			$long_stay_discount = max( 0, (float) ( isset( $pricing_snapshot['totals']['long_stay_discount'] ) ? $pricing_snapshot['totals']['long_stay_discount'] : 0 ) );
+			$periodic_campaigns = array();
+			if ( ! empty( $pricing_snapshot['nights'] ) && is_array( $pricing_snapshot['nights'] ) ) {
+				foreach ( $pricing_snapshot['nights'] as $snapshot_night ) {
+					if ( ! empty( $snapshot_night['campaign']['title'] ) ) {
+						$campaign_id = isset( $snapshot_night['campaign']['id'] ) ? sanitize_key( $snapshot_night['campaign']['id'] ) : '';
+						$campaign_key = $campaign_id ? $campaign_id : sanitize_title( $snapshot_night['campaign']['title'] );
+						$periodic_campaigns[ $campaign_key ] = sanitize_text_field( $snapshot_night['campaign']['title'] );
+					}
+				}
+			}
 			$pricing_summary = array(
 				'longStayDiscountTotal' => $long_stay_discount,
 				'longStayDiscountPercentage' => $base_accommodation > 0 ? round( ( $long_stay_discount / $base_accommodation ) * 100, 2 ) : 0,
 				'manualDiscountTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['manual_discount'] ) ? $pricing_snapshot['totals']['manual_discount'] : 0 ) ),
 				'periodicDiscountTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['campaign_discount'] ) ? $pricing_snapshot['totals']['campaign_discount'] : 0 ) ),
+				'periodicDiscountCampaignTitles' => array_values( $periodic_campaigns ),
 				'accommodationTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['accommodation_total'] ) ? $pricing_snapshot['totals']['accommodation_total'] : 0 ) ),
 				'extraGuestsTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['extra_guests_total'] ) ? $pricing_snapshot['totals']['extra_guests_total'] : 0 ) ),
 				'grandTotal' => max( 0, (float) ( isset( $pricing_snapshot['totals']['grand_total'] ) ? $pricing_snapshot['totals']['grand_total'] : 0 ) ),
