@@ -1122,9 +1122,11 @@
 				guestsCount: initialGuests,
 				onChange(payload) {
 					host._mtalLatestPayload = payload;
-					if (updateExternalDateFields) updateExternalDateFields(payload);
-				if (updateExternalStaySummary) updateExternalStaySummary(payload);
 					if (payload && payload.checkIn && payload.checkOut && cfg.ajaxUrl && postId) {
+						payload.totalPrice = 0;
+						delete payload.serverPricing;
+						if (updateExternalDateFields) updateExternalDateFields(payload);
+						if (updateExternalStaySummary) updateExternalStaySummary(payload);
 						const requestId = (host._mtalPriceRequestId || 0) + 1;
 						host._mtalPriceRequestId = requestId;
 						payload.totalPrice = 0;
@@ -1153,6 +1155,7 @@
 								}
 								payload.totalPrice = Number(result.data.totalPrice) || 0;
 								payload.serverPricing = result.data;
+								if (updateExternalStaySummary) updateExternalStaySummary(payload);
 								syncAllHiddenFormFields(host, cal, payload);
 								syncSiblings(groupKey, cal, payload, storageKey, guestsStorageKey);
 								host.dispatchEvent(new CustomEvent('mtal:serverPriceCalculated', { detail: result.data, bubbles: true }));
@@ -1163,6 +1166,8 @@
 								host.dispatchEvent(new CustomEvent('mtal:serverPriceError', { detail: { message: 'محاسبه مبلغ در سرور انجام نشد.' }, bubbles: true }));
 							});
 					} else {
+						if (updateExternalDateFields) updateExternalDateFields(payload);
+						if (updateExternalStaySummary) updateExternalStaySummary(payload);
 						host._mtalPriceRequestId = (host._mtalPriceRequestId || 0) + 1;
 						syncAllHiddenFormFields(host, cal, payload);
 					}
