@@ -213,6 +213,19 @@ html.mtal-modal-open {
 	color: #64748b;
 }
 
+.mtal-day-price-original {
+	font-size: 8px;
+	line-height: 1;
+	font-weight: 500;
+	opacity: 0.7;
+	text-decoration: line-through;
+}
+
+.mtal-day-price-discounted {
+	font-size: 10px;
+	font-weight: 700;
+}
+
 .mtal-cal-day:hover:not(:disabled):not(.is-empty):not(.is-selected):not(.is-start):not(.is-end) {
 	background: var(--mtal-range-bg);
 	color: var(--mtal-primary-dark);
