@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Booking_Pricing {
 
-	const ENGINE_VERSION = 2;
+	const ENGINE_VERSION = 3;
 
 	private static function gregorian_to_jdn( $year, $month, $day ) {
 		$a = (int) floor( ( 14 - $month ) / 12 );
@@ -67,6 +67,15 @@ final class MTAL_Booking_Pricing {
 			return new WP_Error( 'mtal_dates_outside_horizon', 'بازه انتخابی خارج از محدوده مجاز تقویم است.' );
 		}
 
+		$nights = $end['jdn'] - $start['jdn'];
+		$long_stay_rule = class_exists( 'MTAL_Booking_Long_Stay_Discount' )
+			? MTAL_Booking_Long_Stay_Discount::get_applicable_rule( $suite_id, $nights )
+			: null;
+		$long_stay_percentage = is_array( $long_stay_rule ) && isset( $long_stay_rule['percentage'] )
+			? min( 100, max( 0, (float) $long_stay_rule['percentage'] ) )
+			: 0;
+		$price_decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 0;
+
 		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
 		if ( absint( $guests ) > (int) $data['maxCapacity'] ) {
 			return new WP_Error( 'mtal_guest_capacity_exceeded', 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' );
@@ -76,6 +85,7 @@ final class MTAL_Booking_Pricing {
 		$base_total = 0;
 		$accommodation_total = 0;
 		$manual_discount_total = 0;
+		$long_stay_discount_total = 0;
 		$manual_discount_per_night = max( 0, (float) $manual_discount_per_night );
 		$breakdown = array();
 
@@ -100,7 +110,8 @@ final class MTAL_Booking_Pricing {
 			}
 
 			$base_total += $night_price;
-			$long_stay_discount = 0;
+			$long_stay_discount = min( $night_price, round( $night_price * $long_stay_percentage / 100, $price_decimals ) );
+			$long_stay_discount_total += $long_stay_discount;
 			$campaign_discount = 0;
 			$remaining_after_long_stay = max( 0, $night_price - $long_stay_discount );
 			$manual_discount = min( $remaining_after_long_stay, $manual_discount_per_night );
@@ -119,7 +130,6 @@ final class MTAL_Booking_Pricing {
 			);
 		}
 
-		$nights = $end['jdn'] - $start['jdn'];
 		$extra_guests = max( 0, absint( $guests ) - (int) $data['baseCapacity'] );
 		$extra_per_night = $extra_guests * (int) $data['extraGuestPrice'];
 		$extra_total = $nights * $extra_per_night;
@@ -133,6 +143,8 @@ final class MTAL_Booking_Pricing {
 			'nightsBaseTotal' => $base_total,
 			'extraGuestsPerNightTotal' => $extra_per_night,
 			'extraGuestsTotal' => $extra_total,
+			'longStayDiscountPercentage' => $long_stay_percentage,
+			'longStayDiscountTotal' => $long_stay_discount_total,
 			'manualDiscountPerNightRequested' => $manual_discount_per_night,
 			'manualDiscountTotal' => $manual_discount_total,
 			'totalPrice' => $accommodation_total + $extra_total,
