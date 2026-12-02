@@ -555,6 +555,7 @@
 		summary.setAttribute('dir', 'rtl');
 		summary.setAttribute('aria-live', 'polite');
 		host.appendChild(summary);
+		let bookingSnapshotPricing = null;
 		const update = (payload) => {
 			const checkIn = payload ? payload.checkIn : cal.startDate;
 			const checkOut = payload ? payload.checkOut : cal.endDate;
@@ -574,10 +575,17 @@
 					totalValue.textContent = toPersianDigits(total.toLocaleString('en-US')) + ' تومان';
 				}
 				summary.appendChild(breakdown);
-				if (payload && payload.serverPricing) {
+				if (bookingSnapshotPricing) {
+					update.setConfirmedPricing(bookingSnapshotPricing);
+				} else if (payload && payload.serverPricing) {
 					update.setConfirmedPricing(payload.serverPricing);
 				}
 			}
+		};
+		update.setBookingSnapshotPricing = (pricing) => {
+			if (!pricing || Number(pricing.grandTotal || 0) <= 0) return;
+			bookingSnapshotPricing = Object.assign({}, pricing);
+			update.setConfirmedPricing(bookingSnapshotPricing);
 		};
 		update.setConfirmedPricing = (pricing) => {
 			const breakdown = summary.querySelector('.mtal-pricing-breakdown');
@@ -2000,7 +2008,9 @@
 					if (confirmedPricing && Number(confirmedPricing.grandTotal || 0) > 0) {
 						const pricingHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
 						const summaryUpdater = pricingHost && pricingHost._mtalUpdateStaySummary;
-						if (typeof summaryUpdater === 'function' && typeof summaryUpdater.setConfirmedPricing === 'function') {
+						if (typeof summaryUpdater === 'function' && typeof summaryUpdater.setBookingSnapshotPricing === 'function') {
+							summaryUpdater.setBookingSnapshotPricing(confirmedPricing);
+						} else if (typeof summaryUpdater === 'function' && typeof summaryUpdater.setConfirmedPricing === 'function') {
 							summaryUpdater.setConfirmedPricing(confirmedPricing);
 						} else {
 							let pricingNotice = form._mtalBookingPricingNotice;
