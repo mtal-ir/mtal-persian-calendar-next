@@ -10,6 +10,47 @@
 	}
 
 	const cfg = window.mtalCalendarConfig || {};
+
+	// Share identical in-flight suite-rules requests between the booking and display calendars.
+	// The complete request fields are part of the key so booking-token requests never
+	// share a response with ordinary public requests.
+	const rulesRequestBroker = window.MTALSuiteRulesRequestBroker || (function () {
+		const inFlight = new Map();
+
+		return {
+			request: function (url, fields) {
+				const normalizedFields = {};
+				Object.keys(fields || {}).sort().forEach((key) => {
+					normalizedFields[key] = String(fields[key]);
+				});
+				const requestKey = String(url) + '|' + JSON.stringify(normalizedFields);
+
+				if (inFlight.has(requestKey)) {
+					return inFlight.get(requestKey);
+				}
+
+				const body = new FormData();
+				Object.keys(normalizedFields).forEach((key) => body.append(key, normalizedFields[key]));
+
+				const request = fetch(url, {
+					method: 'POST',
+					body: body,
+					credentials: 'same-origin'
+				}).then((response) => {
+					if (!response.ok) throw new Error('Suite rules request failed');
+					return response.json();
+				});
+
+				inFlight.set(requestKey, request);
+				const clearRequest = () => {
+					if (inFlight.get(requestKey) === request) inFlight.delete(requestKey);
+				};
+				request.then(clearRequest, clearRequest);
+				return request;
+			}
+		};
+	})();
+	window.MTALSuiteRulesRequestBroker = rulesRequestBroker;
 	// WordPress may localize a guest boolean as an empty string.
 	const isGuestUser = [false, '', null, 0, '0'].includes(cfg.isUserLoggedIn);
 	const globalMaxMonths = cfg.maxMonths ? parseInt(cfg.maxMonths, 10) : 3;
@@ -1852,15 +1893,15 @@
 				fd.append('order_id', String(activeBooking.orderId));
 				fd.append('token', String(activeBooking.token));
 			}
-			return fetch(cfg.ajaxUrl, {
-				method: 'POST',
-				body: fd,
-				credentials: 'same-origin'
-			})
-				.then((response) => {
-					if (!response.ok) throw new Error('Availability refresh failed');
-					return response.json();
-				})
+			const requestFields = {
+				action: 'mtal_get_suite_calendar_rules',
+				post_id: postId
+			};
+			if (activeBooking) {
+				requestFields.order_id = activeBooking.orderId;
+				requestFields.token = activeBooking.token;
+			}
+			return rulesRequestBroker.request(cfg.ajaxUrl, requestFields)
 				.then((result) => {
 					if (!result || !result.success || !result.data) return;
 					const snapshot = JSON.stringify(result.data);
