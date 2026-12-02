@@ -233,6 +233,7 @@
 			this.blockedSet = normalizeDateSet(options.blockedDates || []);
 			this.holidaySet = normalizeDateSet(options.holidayDates || []);
 			this.manualPrices = normalizeManualPriceMap(options.manualPrices || {});
+			this.periodicDiscountCampaigns = Array.isArray(options.periodicDiscountCampaigns) ? options.periodicDiscountCampaigns : [];
 			this.regularPrice = Math.max(0, parseInt(options.regularPrice || 0, 10));
 			this.weekendPrice = Math.max(0, parseInt(options.weekendPrice || 0, 10));
 
@@ -289,6 +290,9 @@
 			}
 			if (rules.manualPrices && typeof rules.manualPrices === 'object') {
 				this.manualPrices = normalizeManualPriceMap(rules.manualPrices);
+			}
+			if (Array.isArray(rules.periodicDiscountCampaigns)) {
+				this.periodicDiscountCampaigns = rules.periodicDiscountCampaigns;
 			}
 			if (rules.regularPrice !== undefined) {
 				this.regularPrice = Math.max(0, parseInt(rules.regularPrice, 10) || 0);
@@ -383,16 +387,46 @@
 			return canon ? this.holidaySet.has(canon) : false;
 		}
 
+		getApplicablePeriodicCampaign(dateKey) {
+			let selected = null;
+			(this.periodicDiscountCampaigns || []).forEach((campaign) => {
+				if (!campaign || !campaign.enabled || !campaign.start_date || !campaign.end_date) return;
+				if (dateKey < campaign.start_date || dateKey > campaign.end_date) return;
+				const amount = Math.max(0, parseInt(campaign.amount_per_night, 10) || 0);
+				if (!amount) return;
+				const createdAt = Math.max(0, parseInt(campaign.created_at, 10) || 0);
+				const currentCreatedAt = selected ? Math.max(0, parseInt(selected.created_at, 10) || 0) : 0;
+				if (!selected || amount > selected.amount_per_night
+					|| (amount === selected.amount_per_night && (createdAt < currentCreatedAt
+						|| (createdAt === currentCreatedAt && String(campaign.id) < String(selected.id))))) {
+					selected = Object.assign({}, campaign, { amount_per_night: amount });
+				}
+			});
+			return selected;
+		}
+
 		getDayPrice(d) {
 			const canon = toCanonicalKey(d);
+			let base;
 			if (canon && this.manualPrices.has(canon)) {
-				return { price: this.manualPrices.get(canon), source: 'manual' };
+				base = { price: this.manualPrices.get(canon), source: 'manual' };
+			} else {
+				const weekday = getJalaliWeekdayIndex(d.jy, d.jm, d.jd);
+				if ((weekday === 4 || weekday === 5) && this.weekendPrice > 0) {
+					base = { price: this.weekendPrice, source: 'weekend' };
+				} else {
+					base = { price: this.regularPrice, source: 'regular' };
+				}
 			}
-			const weekday = getJalaliWeekdayIndex(d.jy, d.jm, d.jd);
-			if ((weekday === 4 || weekday === 5) && this.weekendPrice > 0) {
-				return { price: this.weekendPrice, source: 'weekend' };
-			}
-			return { price: this.regularPrice, source: 'regular' };
+			const campaign = canon ? this.getApplicablePeriodicCampaign(canon) : null;
+			const discount = campaign ? Math.min(base.price, campaign.amount_per_night) : 0;
+			return {
+				price: Math.max(0, base.price - discount),
+				source: base.source,
+				originalPrice: campaign && discount > 0 ? base.price : null,
+				campaignDiscount: discount,
+				campaign: campaign && discount > 0 ? campaign : null,
+			};
 		}
 
 		calculateRangePricing(start, end) {
@@ -973,10 +1007,17 @@
 
 				if (!pastOrOut && !blocked) {
 					const dayPriceInfo = this.getDayPrice(dObj);
-					if (dayPriceInfo.price > 0) {
+					if (dayPriceInfo.originalPrice !== null && dayPriceInfo.originalPrice !== undefined && dayPriceInfo.campaignDiscount > 0) {
+						const originalTag = document.createElement('span');
+						originalTag.className = 'mtal-day-price mtal-day-price-original';
+						originalTag.textContent = formatShortPricePersian(Math.round(dayPriceInfo.originalPrice / 10000) * 10000);
+						btn.appendChild(originalTag);
+					}
+					if (dayPriceInfo.price > 0 || dayPriceInfo.campaignDiscount > 0) {
 						const priceTag = document.createElement('span');
-						priceTag.className = 'mtal-day-price';
-						priceTag.textContent = formatShortPricePersian(dayPriceInfo.price);
+						priceTag.className = 'mtal-day-price' + (dayPriceInfo.campaignDiscount > 0 ? ' mtal-day-price-discounted' : '');
+						const displayPrice = dayPriceInfo.campaignDiscount > 0 ? Math.round(dayPriceInfo.price / 10000) * 10000 : dayPriceInfo.price;
+						priceTag.textContent = formatShortPricePersian(displayPrice);
 						btn.appendChild(priceTag);
 					}
 				}
