@@ -541,111 +541,18 @@
 		wrap.appendChild(checkOutField);
 		host.appendChild(wrap);
 		const update = (payload) => {
+			const inValue = checkInField.querySelector('.mtal-date-field-value');
+			const outValue = checkOutField.querySelector('.mtal-date-field-value');
 			const checkIn = payload ? payload.checkIn : cal.startDate;
 			const checkOut = payload ? payload.checkOut : cal.endDate;
-			summary.innerHTML = '';
-			if (!checkIn || !checkOut || !cal.isRangeAllowed(checkIn, checkOut)) {
-				const hint = document.createElement('div');
-				hint.className = 'mtal-external-stay-hint';
-				hint.textContent = checkIn ? 'تاریخ ورود ثبت شد؛ تاریخ خروج را انتخاب کنید.' : 'پس از انتخاب تاریخ ورود و خروج، جزئیات اقامت و قیمت نمایش داده می‌شود.';
-				summary.appendChild(hint);
-				return;
-			}
-			const box = cal.createPricingBreakdownBox(checkIn, checkOut);
-			if (!box) return;
-			const stayRow = box.querySelector('.mtal-breakdown-row.is-stay');
-			const totalRow = box.querySelector('.mtal-breakdown-row.is-total');
-			box.innerHTML = '';
-			if (stayRow) box.appendChild(stayRow);
-			if (totalRow) {
-				const totalValue = totalRow.querySelector('strong');
-				if (totalValue) totalValue.textContent = 'در حال محاسبه…';
-				box.appendChild(totalRow);
-			}
-			summary.appendChild(box);
-			if (bookingSnapshotPricing) update.setConfirmedPricing(bookingSnapshotPricing);
-			else if (payload && payload.serverPricing) update.setConfirmedPricing(payload.serverPricing);
-		};
-		update.setBookingSnapshotPricing = (pricing) => {
-			if (!pricing || Number(pricing.grandTotal || 0) <= 0) return;
-			bookingSnapshotPricing = Object.assign({}, pricing);
-			update.setConfirmedPricing(bookingSnapshotPricing);
-		};
-		update.setConfirmedPricing = (pricing) => {
-			const box = summary.querySelector('.mtal-pricing-breakdown');
-			if (!box || !pricing) return;
-			const totalRow = box.querySelector('.mtal-breakdown-row.is-total');
-			const stayRow = box.querySelector('.mtal-breakdown-row.is-stay');
-			const rawTotal = pricing.grandTotal !== undefined ? pricing.grandTotal : pricing.totalPrice;
-			const grandTotal = Math.max(0, Number(rawTotal) || 0);
-			const longStay = Math.max(0, Number(pricing.longStayDiscountTotal) || 0);
-			const longStayPct = Math.max(0, Number(pricing.longStayDiscountPercentage) || 0);
-			const manual = Math.max(0, Number(pricing.manualDiscountTotal) || 0);
-			const periodicRaw = pricing.periodicDiscountTotal !== undefined ? pricing.periodicDiscountTotal : pricing.campaignDiscountTotal;
-			const periodic = Math.max(0, Number(periodicRaw) || 0);
-			const extra = Math.max(0, Number(pricing.extraGuestsTotal) || 0);
-			const discounts = longStay + manual + periodic;
-			const nights = Array.isArray(pricing.breakdown) ? pricing.breakdown : [];
-			const campaignTitles = Array.isArray(pricing.periodicDiscountCampaignTitles)
-				? pricing.periodicDiscountCampaignTitles.filter(Boolean)
-				: Array.from(new Set(nights.map((night) => night && night.campaign && night.campaign.title ? String(night.campaign.title) : '').filter(Boolean)));
-
-			box.innerHTML = '';
-			if (stayRow) box.appendChild(stayRow);
-			const addRow = (className, labelText, amount, isDiscount) => {
-				const row = document.createElement('div');
-				row.className = 'mtal-breakdown-row ' + className;
-				const label = document.createElement('span');
-				label.textContent = labelText;
-				const value = document.createElement('strong');
-				value.setAttribute('dir', 'rtl');
-				value.textContent = (isDiscount ? '−' : '') + toPersianDigits(Math.max(0, Number(amount) || 0).toLocaleString('en-US')) + ' تومان';
-				row.appendChild(label);
-				row.appendChild(value);
-				box.appendChild(row);
-			};
-
-			if (nights.length) {
-				const groups = new Map();
-				nights.forEach((night) => {
-					if (!night || night.price === undefined) return;
-					const price = Math.max(0, Number(night.price) || 0);
-					const source = night.source || 'regular';
-					const key = source + '__' + price;
-					if (!groups.has(key)) groups.set(key, { source, price, count: 0 });
-					groups.get(key).count += 1;
-				});
-				groups.forEach((group) => {
-					const labelText = group.source === 'weekend' ? 'شب آخر هفته' : (group.source === 'manual' ? 'شب نرخ ویژه' : 'شب عادی');
-					const row = document.createElement('div');
-					row.className = 'mtal-breakdown-row is-server-night-rate';
-					const label = document.createElement('span');
-					label.textContent = labelText;
-					const value = document.createElement('strong');
-					value.setAttribute('dir', 'rtl');
-					value.textContent = toPersianDigits(group.count) + ' × ' + toPersianDigits(group.price.toLocaleString('en-US')) + ' تومان';
-					row.appendChild(label);
-					row.appendChild(value);
-					box.appendChild(row);
-				});
-			} else {
-				const accommodation = Math.max(0, Number(pricing.accommodationTotal) || 0);
-				addRow('is-server-accommodation', 'مبلغ پایه اقامت', accommodation + discounts, false);
-			}
-			if (extra > 0) addRow('is-extra', 'هزینه نفرات اضافه', extra, false);
-			if (longStay > 0) addRow('is-long-stay-discount', 'تخفیف اقامت طولانی' + (longStayPct > 0 ? ' (' + toPersianDigits(longStayPct) + '٪)' : ''), longStay, true);
-			if (manual > 0) addRow('is-manual-discount', 'تخفیف دستی', manual, true);
-			if (periodic > 0) addRow('is-periodic-discount', 'تخفیف دوره‌ای' + (campaignTitles.length ? ' (' + campaignTitles.join('، ') + ')' : ''), periodic, true);
-			if (totalRow) {
-				const value = totalRow.querySelector('strong');
-				if (value) value.textContent = toPersianDigits(grandTotal.toLocaleString('en-US')) + ' تومان';
-				box.appendChild(totalRow);
-			}
+			inValue.textContent = checkIn ? formatDateForDisplay(checkIn, cal) : 'انتخاب تاریخ ورود';
+			outValue.textContent = checkOut ? formatDateForDisplay(checkOut, cal) : 'انتخاب تاریخ خروج';
+			checkInField.classList.toggle('has-value', Boolean(checkIn));
+			checkOutField.classList.toggle('has-value', Boolean(checkOut));
 		};
 		update();
 		return update;
 	}
-
 	function formatDateForDisplay(date, cal) {
 		if (!date) return '';
 		const value = date.jy + '/' + String(date.jm).padStart(2, '0') + '/' + String(date.jd).padStart(2, '0');
