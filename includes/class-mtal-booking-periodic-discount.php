@@ -85,7 +85,11 @@ final class MTAL_Booking_Periodic_Discount {
 			if ( empty( $campaign['enabled'] ) ) {
 				continue;
 			}
-			if ( $normalized_date['jdn'] < $campaign['_start_jdn'] || $normalized_date['jdn'] > $campaign['_end_jdn'] ) {
+			$campaign_start = self::normalize_date( $campaign['start_date'] );
+			$campaign_end = self::normalize_date( $campaign['end_date'] );
+			if ( ! $campaign_start || ! $campaign_end
+				|| $normalized_date['jdn'] < $campaign_start['jdn']
+				|| $normalized_date['jdn'] > $campaign_end['jdn'] ) {
 				continue;
 			}
 
@@ -102,7 +106,6 @@ final class MTAL_Booking_Periodic_Discount {
 			return null;
 		}
 
-		unset( $selected['_start_jdn'], $selected['_end_jdn'] );
 		return $selected;
 	}
 
