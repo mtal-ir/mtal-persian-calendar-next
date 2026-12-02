@@ -2260,3 +2260,97 @@ html.mtal-modal-open {
 .mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:hover:not(:disabled) {
 	filter: brightness(0.96);
 }
+
+
+/* Elementor Style controls for the availability-search widget. All values are
+   scoped to the widget wrapper; unset controls retain the original appearance. */
+.mtal-availability-search .mtal-availability-date-field {
+	background: var(--mtal-search-date-bg, #fff) !important;
+	color: var(--mtal-search-date-text, #244b32) !important;
+	border-color: var(--mtal-search-date-border, #dce7df) !important;
+	border-radius: var(--mtal-search-date-radius, 12px) !important;
+}
+.mtal-availability-search .mtal-availability-date-label {
+	color: var(--mtal-search-date-label, #718078);
+}
+.mtal-availability-search .mtal-availability-date-value {
+	color: var(--mtal-search-date-text, #203d2a);
+}
+.mtal-availability-search .mtal-availability-search-button {
+	background: var(--mtal-search-button-bg, #637426) !important;
+	color: var(--mtal-search-button-text, #fff) !important;
+	border-radius: var(--mtal-search-button-radius, 12px) !important;
+}
+.mtal-availability-search .mtal-availability-search-button:hover:not(:disabled) {
+	background: var(--mtal-search-button-hover, #53621f) !important;
+}
+.mtal-availability-search .mtal-availability-search-results:not(.is-empty) {
+	background: var(--mtal-search-results-bg, rgba(255, 255, 255, .78));
+	border-color: var(--mtal-search-results-border, rgba(255, 255, 255, .78));
+	border-radius: var(--mtal-search-results-radius, 16px);
+}
+.mtal-availability-search .mtal-availability-suite-image {
+	border-radius: var(--mtal-search-image-radius, 12px);
+}
+.mtal-availability-search .mtal-availability-suite-image img {
+	border-radius: calc(var(--mtal-search-image-radius, 12px) - 2px);
+}
+.mtal-availability-search .mtal-availability-suite-title {
+	color: var(--mtal-search-suite-title, #637426);
+	font-size: var(--mtal-search-suite-title-size, 13px);
+}
+.mtal-availability-search .mtal-availability-suite-capacity {
+	color: var(--mtal-search-suite-capacity, #718078);
+	font-size: var(--mtal-search-suite-capacity-size, 11px);
+}
+.mtal-availability-search .mtal-availability-search-summary {
+	color: var(--mtal-search-summary-color, #637426);
+	font-size: var(--mtal-search-summary-size, 14px);
+}
+
+/* Skeleton placeholders mirror the real horizontal suite cards. */
+.mtal-availability-search .mtal-availability-suite-list-skeleton {
+	align-items: flex-start;
+}
+.mtal-availability-search .mtal-availability-suite-skeleton {
+	pointer-events: none;
+	gap: 7px;
+}
+.mtal-availability-search .mtal-skeleton-block {
+	display: block;
+	position: relative;
+	overflow: hidden;
+	background: var(--mtal-search-skeleton-base, #e7ecdf);
+	border-radius: 7px;
+}
+.mtal-availability-search .mtal-skeleton-block::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	transform: translateX(-100%);
+	background: linear-gradient(90deg, transparent, var(--mtal-search-skeleton-shine, rgba(255,255,255,.8)), transparent);
+	animation: mtal-availability-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.mtal-availability-search .mtal-skeleton-image {
+	width: 88px;
+	height: 66px;
+	border-radius: var(--mtal-search-image-radius, 12px);
+}
+.mtal-availability-search .mtal-skeleton-title {
+	width: 76px;
+	height: 11px;
+}
+.mtal-availability-search .mtal-skeleton-capacity {
+	width: 58px;
+	height: 8px;
+}
+@keyframes mtal-availability-skeleton-shimmer {
+	100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.mtal-availability-search .mtal-skeleton-block::after {
+		animation: none;
+		transform: none;
+		background: transparent;
+	}
+}
