@@ -278,6 +278,11 @@
 			normalized.manualPrices = rules.manual_prices;
 		}
 
+		if (Array.isArray(rules.periodicDiscountCampaigns)) {
+			normalized.periodicDiscountCampaigns = rules.periodicDiscountCampaigns;
+			cfg.periodicDiscountCampaigns = normalized.periodicDiscountCampaigns;
+		}
+
 		const regRaw = rules.regularPrice !== undefined ? rules.regularPrice : rules.regular_price;
 		if (regRaw !== undefined) {
 			normalized.regularPrice = Math.max(0, parsePositiveInt(regRaw, 0));
@@ -1065,6 +1070,7 @@
 			const blockedDates = parseJsonAttr(host.getAttribute('data-mtal-blocked-dates'), cfg.blockedDates || []);
 			const holidayDates = parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), cfg.holidayDates || []);
 			const manualPrices = parseJsonAttr(host.getAttribute('data-mtal-manual-prices'), cfg.manualPrices || {});
+			const periodicDiscountCampaigns = cfg.periodicDiscountCampaigns || [];
 			const regularPrice = parsePositiveInt(
 				host.getAttribute('data-mtal-regular-price') || cfg.regularPrice,
 				0
@@ -1119,6 +1125,7 @@
 				blockedDates,
 				holidayDates,
 				manualPrices,
+				periodicDiscountCampaigns,
 				regularPrice,
 				weekendPrice,
 				baseCapacity,
@@ -1232,6 +1239,7 @@
 					host.setAttribute('data-mtal-blocked-dates', JSON.stringify(rules.blockedDates || []));
 					host.setAttribute('data-mtal-holiday-dates', JSON.stringify(rules.holidayDates || []));
 					host.setAttribute('data-mtal-manual-prices', JSON.stringify(rules.manualPrices || {}));
+					host.setAttribute('data-mtal-periodic-discount-campaigns', JSON.stringify(rules.periodicDiscountCampaigns || []));
 					if (host._mtalBookingForm) {
 						host._mtalBookingForm.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
 							input.setAttribute('min', '1');
