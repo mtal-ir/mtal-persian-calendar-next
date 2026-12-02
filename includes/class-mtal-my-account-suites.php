@@ -89,6 +89,11 @@ final class MTAL_My_Account_Suites {
 		$path = MTAL_PC_PATH . 'assets/css/mtal-my-account-suites.css';
 		$version = file_exists( $path ) ? (string) filemtime( $path ) : MTAL_PC_VERSION;
 		wp_enqueue_style( 'mtal-my-account-suites', MTAL_PC_URL . 'assets/css/mtal-my-account-suites.css', array(), $version );
+		if ( isset( $_GET['mtal_suite_action'] ) && 'periodic-discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) ) {
+			$script_path = MTAL_PC_PATH . 'assets/js/mtal-periodic-date-picker.js';
+			$script_version = file_exists( $script_path ) ? (string) filemtime( $script_path ) : MTAL_PC_VERSION;
+			wp_enqueue_script( 'mtal-periodic-date-picker', MTAL_PC_URL . 'assets/js/mtal-periodic-date-picker.js', array(), $script_version, true );
+		}
 		if ( isset( $_GET['mtal_suite_action'] ) && 'discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) ) {
 			wp_enqueue_script( 'jquery' );
 			wp_add_inline_script(
@@ -261,10 +266,10 @@ JS
 			wp_nonce_field( 'mtal_periodic_campaign_' . $suite_id, 'mtal_periodic_nonce' );
 			echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;">';
 			echo '<label>عنوان کمپین<input type="text" name="title" maxlength="120" required value="' . esc_attr( $title ) . '" style="display:block;width:100%;"></label>';
-			echo '<label>تاریخ شروع (شمسی)<input type="text" name="start_date" placeholder="۱۴۰۵/۰۹/۱۰" required value="' . esc_attr( $start ) . '" style="display:block;width:100%;"></label>';
-			echo '<label>تاریخ پایان (شمسی)<input type="text" name="end_date" placeholder="۱۴۰۵/۰۹/۲۰" required value="' . esc_attr( $end ) . '" style="display:block;width:100%;"></label>';
+			echo '<label>تاریخ شروع (شمسی)<span class="mtal-periodic-date-field" data-date-role="start"><input type="text" class="mtal-periodic-date-display" readonly autocomplete="off" placeholder="انتخاب تاریخ شروع" value="' . esc_attr( self::format_periodic_date_display( $start ) ) . '"><input type="hidden" name="start_date" value="' . esc_attr( $start ) . '"><button type="button" class="mtal-periodic-date-trigger" aria-label="انتخاب تاریخ شروع" aria-expanded="false">تقویم</button></span></label>';
+			echo '<label>تاریخ پایان (شمسی)<span class="mtal-periodic-date-field" data-date-role="end"><input type="text" class="mtal-periodic-date-display" readonly autocomplete="off" placeholder="انتخاب تاریخ پایان" value="' . esc_attr( self::format_periodic_date_display( $end ) ) . '"><input type="hidden" name="end_date" value="' . esc_attr( $end ) . '"><button type="button" class="mtal-periodic-date-trigger" aria-label="انتخاب تاریخ پایان" aria-expanded="false">تقویم</button></span></label>';
 			echo '<label>تخفیف هر شب (تومان)<input type="number" name="amount_per_night" min="1" step="1" required value="' . esc_attr( $amount ) . '" style="display:block;width:100%;"></label>';
-			echo '</div><p><label><input type="checkbox" name="enabled" value="1" ' . checked( $enabled, true, false ) . '> کمپین فعال باشد</label></p>';
+			echo '</div><p class="mtal-periodic-date-error" role="alert" aria-live="polite"></p><p><label><input type="checkbox" name="enabled" value="1" ' . checked( $enabled, true, false ) . '> کمپین فعال باشد</label></p>';
 			echo '<button type="submit" class="button button-primary">' . ( $is_edit ? 'ذخیره تغییرات کمپین' : 'ایجاد کمپین' ) . '</button></form>';
 			if ( $is_edit ) {
 				foreach ( array( 'toggle' => ( $enabled ? 'غیرفعال‌کردن' : 'فعال‌کردن' ), 'delete' => 'حذف کمپین' ) as $operation => $label ) {
@@ -286,6 +291,20 @@ JS
 			echo '<p>هنوز کمپینی برای این سوئیت تعریف نشده است.</p>';
 		}
 		echo '</section>';
+	}
+
+	/**
+	 * Render a stored Jalali campaign date with Persian digits in the form.
+	 */
+	private static function format_periodic_date_display( $date ) {
+		$date = is_scalar( $date ) ? (string) $date : '';
+		if ( ! preg_match( '/^(\d{4})\/(\d{2})\/(\d{2})$/', $date ) ) {
+			return $date;
+		}
+		return strtr( $date, array(
+			'0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+			'5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
+		) );
 	}
 
 	/**
