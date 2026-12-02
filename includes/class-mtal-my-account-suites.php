@@ -19,6 +19,7 @@ final class MTAL_My_Account_Suites {
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'protect_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
+		add_action( 'admin_post_mtal_save_long_stay_discounts', array( __CLASS__, 'handle_save_long_stay_discounts' ) );
 		add_action( 'wp_enqueue_scripts', array( 'MTAL_Suite_Admin', 'enqueue_account_calendar_assets' ), 20 );
 	}
 
@@ -87,6 +88,33 @@ final class MTAL_My_Account_Suites {
 		$path = MTAL_PC_PATH . 'assets/css/mtal-my-account-suites.css';
 		$version = file_exists( $path ) ? (string) filemtime( $path ) : MTAL_PC_VERSION;
 		wp_enqueue_style( 'mtal-my-account-suites', MTAL_PC_URL . 'assets/css/mtal-my-account-suites.css', array(), $version );
+		if ( isset( $_GET['mtal_suite_action'] ) && 'discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) ) {
+			wp_enqueue_script( 'jquery' );
+			wp_add_inline_script(
+				'jquery',
+				<<<'JS'
+(function($){
+	$(function(){
+		var $list = $('#mtal-long-stay-rules');
+		var nextIndex = parseInt($list.attr('data-next-index'), 10) || 0;
+		$('#mtal-add-long-stay-rule').on('click', function(e){
+			e.preventDefault();
+			var index = nextIndex++;
+			var row = '<div class="mtal-long-stay-rule" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:12px 0;padding:14px;border:1px solid #ddd;border-radius:8px;">' +
+				'<label>حداقل شب<input type="number" min="1" step="1" required name="rules['+index+'][min_nights]" value="" style="display:block;width:100%;"></label>' +
+				'<label>حداکثر شب<input type="number" min="1" step="1" name="rules['+index+'][max_nights]" value="" placeholder="بدون محدودیت" style="display:block;width:100%;"></label>' +
+				'<label>درصد تخفیف<input type="number" min="0.01" max="100" step="0.01" required name="rules['+index+'][percentage]" value="" style="display:block;width:100%;"></label>' +
+				'<button type="button" class="button mtal-remove-long-stay-rule">حذف</button></div>';
+			$list.append(row);
+		});
+		$list.on('click', '.mtal-remove-long-stay-rule', function(){
+			$(this).closest('.mtal-long-stay-rule').remove();
+		});
+	});
+})(jQuery);
+JS
+			);
+		}
 	}
 
 	private static function get_suites( $page, $limit = 12, $hidden = false ) {
@@ -119,6 +147,13 @@ final class MTAL_My_Account_Suites {
 	private static function get_suite_editor_url( $suite_id ) {
 		return add_query_arg(
 			array( 'mtal_suite_action' => 'edit', 'suite_id' => absint( $suite_id ) ),
+			wc_get_account_endpoint_url( self::ENDPOINT )
+		);
+	}
+
+	private static function get_suite_discount_url( $suite_id ) {
+		return add_query_arg(
+			array( 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $suite_id ) ),
 			wc_get_account_endpoint_url( self::ENDPOINT )
 		);
 	}
@@ -156,6 +191,98 @@ final class MTAL_My_Account_Suites {
 		echo '<a class="mtal-account-suites__add" href="' . esc_url( $edit_url ) . '">ویرایش سوئیت آماده</a></div>';
 	}
 
+	/**
+	 * Render and save the per-suite long-stay discount settings.
+	 */
+	private static function render_long_stay_discounts( $suite_id, $account_url ) {
+		$rules = MTAL_Booking_Long_Stay_Discount::get_rules( $suite_id );
+		$back_url = self::get_suite_discount_url( $suite_id );
+		$saved = isset( $_GET['mtal_discount_saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_discount_saved'] ) );
+		$error = isset( $_GET['mtal_discount_error'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_discount_error'] ) ) : '';
+
+		echo '<section class="mtal-account-suites__discounts" dir="rtl">';
+		echo '<header class="mtal-account-suites__header"><div><h2>تخفیف اقامت طولانی</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div>';
+		echo '<a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
+		if ( $saved ) {
+			echo '<div class="mtal-account-suites__empty" role="status">پلکان‌های تخفیف با موفقیت ذخیره شدند.</div>';
+		}
+		if ( $error ) {
+			echo '<div class="mtal-account-suites__empty" role="alert">' . esc_html( $error ) . '</div>';
+		}
+		echo '<p>تخفیف بر اساس تعداد شب اقامت و فقط روی قیمت اقامت این سوئیت محاسبه می‌شود؛ هزینه نفرات اضافه شامل این تخفیف نیست. برای بازه بدون سقف، حداکثر شب را خالی بگذارید.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-long-stay-discount-form">';
+		echo '<input type="hidden" name="action" value="mtal_save_long_stay_discounts"><input type="hidden" name="suite_id" value="' . absint( $suite_id ) . '"><input type="hidden" name="return_to" value="' . esc_attr( $back_url ) . '">';
+		wp_nonce_field( 'mtal_save_long_stay_discounts_' . $suite_id, 'mtal_discount_nonce' );
+		echo '<div id="mtal-long-stay-rules" data-next-index="' . count( $rules ) . '">';
+		foreach ( $rules as $index => $rule ) {
+			echo '<div class="mtal-long-stay-rule" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:12px 0;padding:14px;border:1px solid #ddd;border-radius:8px;">';
+			echo '<label>حداقل شب<input type="number" min="1" step="1" required name="rules[' . absint( $index ) . '][min_nights]" value="' . absint( $rule['min_nights'] ) . '" style="display:block;width:100%;"></label>';
+			echo '<label>حداکثر شب<input type="number" min="1" step="1" name="rules[' . absint( $index ) . '][max_nights]" value="' . ( $rule['max_nights'] ? absint( $rule['max_nights'] ) : '' ) . '" placeholder="بدون محدودیت" style="display:block;width:100%;"></label>';
+			echo '<label>درصد تخفیف<input type="number" min="0.01" max="100" step="0.01" required name="rules[' . absint( $index ) . '][percentage]" value="' . esc_attr( $rule['percentage'] ) . '" style="display:block;width:100%;"></label>';
+			echo '<button type="button" class="button mtal-remove-long-stay-rule">حذف</button></div>';
+		}
+		echo '</div>';
+		echo '<p><button type="button" class="button" id="mtal-add-long-stay-rule">افزودن پلکان</button></p>';
+		echo '<p><button type="submit" class="button button-primary">ذخیره پلکان‌های تخفیف</button> ';
+		echo '<a class="button" href="' . esc_url( $account_url ) . '">انصراف</a></p>';
+		echo '</form></section>';
+	}
+
+	/**
+	 * Handle a complete replacement of one suite's discount schedule.
+	 */
+	public static function handle_save_long_stay_discounts() {
+		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Long_Stay_Discount' ) ) {
+			wp_die( 'شما اجازه انجام این عملیات را ندارید.', '', array( 'response' => 403 ) );
+		}
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		if ( ! $suite_id || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
+			wp_die( 'شناسه سوئیت معتبر نیست.', '', array( 'response' => 400 ) );
+		}
+		if ( ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			wp_die( 'شما اجازه مدیریت تخفیف این سوئیت را ندارید.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_save_long_stay_discounts_' . $suite_id, 'mtal_discount_nonce' );
+
+		$submitted = isset( $_POST['rules'] ) && is_array( $_POST['rules'] ) ? wp_unslash( $_POST['rules'] ) : array();
+		$rules = array();
+		foreach ( $submitted as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+			$min_raw = isset( $rule['min_nights'] ) && is_scalar( $rule['min_nights'] ) ? trim( (string) $rule['min_nights'] ) : '';
+			$max_raw = isset( $rule['max_nights'] ) && is_scalar( $rule['max_nights'] ) ? trim( (string) $rule['max_nights'] ) : '';
+			$percentage_raw = isset( $rule['percentage'] ) && is_scalar( $rule['percentage'] ) ? trim( (string) $rule['percentage'] ) : '';
+			if ( '' === $min_raw && '' === $max_raw && '' === $percentage_raw ) {
+				continue;
+			}
+			if ( ! preg_match( '/^\\d+$/', $min_raw ) || ( '' !== $max_raw && ! preg_match( '/^\\d+$/', $max_raw ) ) || ! preg_match( '/^\\d+(?:\\.\\d{1,2})?$/', $percentage_raw ) ) {
+				self::redirect_after_discount_save( $suite_id, 'اطلاعات یکی از پلکان‌ها معتبر نیست؛ تعداد شب باید عدد صحیح و درصد حداکثر دو رقم اعشار داشته باشد.' );
+			}
+			$rules[] = array(
+				'min_nights' => (int) $min_raw,
+				'max_nights' => '' === $max_raw ? 0 : (int) $max_raw,
+				'percentage' => (float) $percentage_raw,
+			);
+		}
+		$result = MTAL_Booking_Long_Stay_Discount::save_rules( $suite_id, $rules );
+		if ( is_wp_error( $result ) ) {
+			self::redirect_after_discount_save( $suite_id, $result->get_error_message() );
+		}
+		self::redirect_after_discount_save( $suite_id, '', true );
+	}
+
+	private static function redirect_after_discount_save( $suite_id, $error = '', $saved = false ) {
+		$url = self::get_suite_discount_url( $suite_id );
+		if ( $saved ) {
+			$url = add_query_arg( 'mtal_discount_saved', '1', $url );
+		} elseif ( $error ) {
+			$url = add_query_arg( 'mtal_discount_error', rawurlencode( $error ), $url );
+		}
+		wp_safe_redirect( $url );
+		exit;
+	}
+
 	public static function render_endpoint() {
 		if ( ! self::can_manage() ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -178,6 +305,16 @@ final class MTAL_My_Account_Suites {
 			echo '<section class="mtal-account-suites" dir="rtl"><header class="mtal-account-suites__header"><div><h2>مدیریت تقویم</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div><a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
 			MTAL_Suite_Admin::render_account_calendar( $suite_id, $account_url );
 			echo '</section>';
+			return;
+		}
+
+		$discounts_requested = isset( $_GET['mtal_suite_action'] ) && 'discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
+		if ( $discounts_requested ) {
+			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
+			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) || ! class_exists( 'MTAL_Booking_Long_Stay_Discount' ) ) {
+				wp_die( 'شناسه سوئیت معتبر نیست یا اجازه مدیریت تخفیف آن را ندارید.', '', array( 'response' => 403 ) );
+			}
+			self::render_long_stay_discounts( $suite_id, $account_url );
 			return;
 		}
 
@@ -247,7 +384,7 @@ final class MTAL_My_Account_Suites {
 				echo '<div><span>حداکثر گنجایش</span><strong>' . esc_html( number_format_i18n( $max ) ) . ' نفر</strong></div>';
 				echo '<div class="mtal-account-suites__source"><span>نوشته منبع</span><strong>' . ( $source ? esc_html( get_the_title( $source ) ) . ' (#' . absint( $source->ID ) . ')' : 'بدون اتصال' ) . '</strong></div>';
 				echo '</div>';
-				echo '<div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $suite->ID ) ) . '">ویرایش</a><a href="' . esc_url( self::get_suite_calendar_url( $suite->ID ) ) . '">تقویم</a></div>';
+				echo '<div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $suite->ID ) ) . '">ویرایش</a><a href="' . esc_url( self::get_suite_calendar_url( $suite->ID ) ) . '">تقویم</a><a href="' . esc_url( self::get_suite_discount_url( $suite->ID ) ) . '">تخفیف اقامت طولانی</a></div>';
 				if ( ! $source ) {
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-suites__hide-form">';
 					wp_nonce_field( 'mtal_suite_hidden_' . $suite->ID . '_hide' );
@@ -275,7 +412,7 @@ final class MTAL_My_Account_Suites {
 			echo '<section class="mtal-account-suites__hidden"><h3>سوئیت‌های پنهان</h3><p>این سوئیت‌ها در مسیر رزرو جدید نمایش داده نمی‌شوند. اطلاعات و سوابق آن‌ها محفوظ است.</p><div class="mtal-account-suites__grid">';
 			foreach ( $hidden_query->posts as $hidden_suite ) {
 				$hidden_display = MTAL_Suite_Registry::get_display_data( $hidden_suite->ID );
-				echo '<article class="mtal-account-suites__card"><h4>' . esc_html( $hidden_display ? $hidden_display['title'] : get_the_title( $hidden_suite ) ) . '</h4><span>شناسه MTAL: #' . absint( $hidden_suite->ID ) . '</span><div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $hidden_suite->ID ) ) . '">ویرایش</a><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+				echo '<article class="mtal-account-suites__card"><h4>' . esc_html( $hidden_display ? $hidden_display['title'] : get_the_title( $hidden_suite ) ) . '</h4><span>شناسه MTAL: #' . absint( $hidden_suite->ID ) . '</span><div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $hidden_suite->ID ) ) . '">ویرایش</a><a href="' . esc_url( self::get_suite_discount_url( $hidden_suite->ID ) ) . '">تخفیف اقامت طولانی</a><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 				wp_nonce_field( 'mtal_suite_hidden_' . $hidden_suite->ID . '_restore' );
 				echo '<input type="hidden" name="action" value="mtal_toggle_suite_hidden"><input type="hidden" name="suite_id" value="' . absint( $hidden_suite->ID ) . '"><input type="hidden" name="hidden_mode" value="restore"><input type="hidden" name="redirect_to" value="' . esc_attr( $account_url ) . '"><button type="submit">بازگردانی به پنل‌ها</button></form></div></article>';
 			}
