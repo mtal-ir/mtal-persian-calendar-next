@@ -574,6 +574,9 @@
 					totalValue.textContent = toPersianDigits(total.toLocaleString('en-US')) + ' تومان';
 				}
 				summary.appendChild(breakdown);
+				if (payload && payload.serverPricing) {
+					update.setConfirmedPricing(payload.serverPricing);
+				}
 			}
 		};
 		update.setConfirmedPricing = (pricing) => {
@@ -581,10 +584,39 @@
 			if (!breakdown || !pricing) return;
 			const totalRow = breakdown.querySelector('.mtal-breakdown-row.is-total');
 			const totalValue = totalRow && totalRow.querySelector('strong');
-			const grandTotal = Math.max(0, Number(pricing.grandTotal) || 0);
+			const grandTotal = Math.max(0, Number(pricing.grandTotal || pricing.totalPrice) || 0);
+			const longStayDiscountTotal = Math.max(0, Number(pricing.longStayDiscountTotal) || 0);
+			const longStayDiscountPercentage = Math.max(0, Number(pricing.longStayDiscountPercentage) || 0);
 			const discountTotal = Math.max(0, Number(pricing.manualDiscountTotal) || 0);
 			if (totalValue && grandTotal > 0) {
 				totalValue.textContent = toPersianDigits(grandTotal.toLocaleString('en-US')) + ' تومان';
+			}
+			let longStayDiscountRow = breakdown.querySelector('.mtal-breakdown-row.is-long-stay-discount');
+			if (longStayDiscountTotal > 0) {
+				if (!longStayDiscountRow) {
+					longStayDiscountRow = document.createElement('div');
+					longStayDiscountRow.className = 'mtal-breakdown-row is-long-stay-discount';
+					const label = document.createElement('span');
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					longStayDiscountRow.appendChild(label);
+					longStayDiscountRow.appendChild(value);
+					const manualRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
+					if (manualRow) breakdown.insertBefore(longStayDiscountRow, manualRow);
+					else if (totalRow) breakdown.insertBefore(longStayDiscountRow, totalRow);
+					else breakdown.appendChild(longStayDiscountRow);
+				}
+				const label = longStayDiscountRow.querySelector('span');
+				const value = longStayDiscountRow.querySelector('strong');
+				if (label) {
+					label.textContent = 'تخفیف اقامت طولانی' +
+						(longStayDiscountPercentage > 0 ? ' (' + toPersianDigits(longStayDiscountPercentage) + '٪)' : '');
+				}
+				if (value) {
+					value.textContent = '−' + toPersianDigits(longStayDiscountTotal.toLocaleString('en-US')) + ' تومان';
+				}
+			} else if (longStayDiscountRow) {
+				longStayDiscountRow.remove();
 			}
 			let discountRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
 			if (discountTotal > 0) {
