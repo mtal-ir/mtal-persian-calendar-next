@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Elementor\Controls_Manager;
+use Elementor\Group_Control_Typography;
 use Elementor\Widget_Base;
 
 class MTAL_Availability_Search_Widget extends Widget_Base {
@@ -128,6 +129,37 @@ class MTAL_Availability_Search_Widget extends Widget_Base {
 					'size_units' => array( 'px' ),
 					'range' => array( 'px' => array( 'min' => $control_data[2], 'max' => $control_data[3] ) ),
 					'selectors' => array( '{{WRAPPER}}' => $control_data[1] . ': {{SIZE}}{{UNIT}};' ),
+				)
+			);
+		}
+
+
+		$this->add_control(
+			'style_typography_heading',
+			array(
+				'label' => esc_html__( 'تنظیمات تایپوگرافی نوشته‌ها', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$typography_controls = array(
+			'style_date_label_typography' => array( 'عنوان فیلدهای تاریخ', '{{WRAPPER}} .mtal-availability-date-label' ),
+			'style_date_value_typography' => array( 'مقدار تاریخ انتخاب‌شده', '{{WRAPPER}} .mtal-availability-date-value' ),
+			'style_search_button_typography' => array( 'نوشته دکمه جستجو', '{{WRAPPER}} .mtal-availability-search-button' ),
+			'style_status_typography' => array( 'وضعیت جستجو و پیام خطا', '{{WRAPPER}} .mtal-availability-search-status' ),
+			'style_suite_title_typography' => array( 'عنوان سوئیت', '{{WRAPPER}} .mtal-availability-suite-title' ),
+			'style_suite_capacity_typography' => array( 'ظرفیت سوئیت', '{{WRAPPER}} .mtal-availability-suite-capacity' ),
+			'style_summary_typography' => array( 'خلاصه تعداد سوئیت‌ها', '{{WRAPPER}} .mtal-availability-search-summary' ),
+			'style_empty_typography' => array( 'پیام نبود سوئیت', '{{WRAPPER}} .mtal-availability-search-results.is-empty' ),
+		);
+		foreach ( $typography_controls as $control_id => $control_data ) {
+			$this->add_group_control(
+				Group_Control_Typography::get_type(),
+				array(
+					'name'     => $control_id,
+					'label'    => esc_html__( $control_data[0], 'mtal-persian-calendar' ),
+					'selector' => $control_data[1],
 				)
 			);
 		}
