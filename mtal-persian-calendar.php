@@ -634,6 +634,7 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-suite-registry.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing-snapshot.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-long-stay-discount.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-booking-periodic-discount.php';
 MTAL_Suite_Registry::init();
 
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
