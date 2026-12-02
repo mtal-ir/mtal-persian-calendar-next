@@ -1150,6 +1150,8 @@
 								if (host._mtalPriceRequestId !== requestId) return;
 								if (!result || !result.success || !result.data) {
 									payload.totalPrice = 0;
+									const totalValue = host.querySelector('.mtal-pricing-breakdown .mtal-breakdown-row.is-total strong');
+									if (totalValue) totalValue.textContent = 'محاسبه قیمت ناموفق بود؛ دوباره تلاش کنید';
 									host.dispatchEvent(new CustomEvent('mtal:serverPriceError', { detail: result && result.data ? result.data : {}, bubbles: true }));
 									return;
 								}
@@ -1163,6 +1165,8 @@
 							.catch(() => {
 								if (host._mtalPriceRequestId !== requestId) return;
 								payload.totalPrice = 0;
+								const totalValue = host.querySelector('.mtal-pricing-breakdown .mtal-breakdown-row.is-total strong');
+								if (totalValue) totalValue.textContent = 'محاسبه قیمت ناموفق بود؛ دوباره تلاش کنید';
 								host.dispatchEvent(new CustomEvent('mtal:serverPriceError', { detail: { message: 'محاسبه مبلغ در سرور انجام نشد.' }, bubbles: true }));
 							});
 					} else {
