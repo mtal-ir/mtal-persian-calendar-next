@@ -2246,3 +2246,16 @@ html.mtal-modal-open {
 	}
 }
 
+/* Elementor Style controls for the customer-facing display calendar. */
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear,
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book {
+	background: var(--mtal-calendar-button-bg, #ffffff) !important;
+	color: var(--mtal-calendar-button-color, #4b5563) !important;
+	border-radius: var(--mtal-calendar-button-radius, 10px) !important;
+}
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book {
+	border: 1px solid var(--mtal-calendar-button-border-color, transparent) !important;
+}
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:hover:not(:disabled) {
+	filter: brightness(0.96);
+}
