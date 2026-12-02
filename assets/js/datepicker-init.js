@@ -1870,6 +1870,7 @@
 		timer._mtalInterval = window.setInterval(render, 1000);
 		if (orderId && requestToken && cfg.ajaxUrl) {
 			const lockApprovedBookingSelection = (statusData) => {
+			if (form._mtalBookingApproved) return;
 			const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
 			const cal = host && host._mtalCalendarInstance;
 			const guests = Math.max(1, parseInt(statusData && statusData.guests, 10) || 1);
@@ -1881,18 +1882,13 @@
 			if (cal) {
 				const start = parseDate(statusData && statusData.checkIn);
 				const end = parseDate(statusData && statusData.checkOut);
-				const sameDate = (left, right) => Boolean(left && right && left.jy === right.jy && left.jm === right.jm && left.jd === right.jd);
-				const needsSync = !form._mtalBookingApproved || cal.guestsCount !== guests
-					|| (start && !sameDate(cal.startDate, start)) || (end && !sameDate(cal.endDate, end));
-				if (needsSync) {
-					cal.setGuestsCount(guests, { notify: false, force: true });
-					if (start && end) cal.setRange(start, end, { notify: true, force: true });
-				}
+				cal.setGuestsCount(guests, { notify: false });
+				if (start && end) cal.setRange(start, end, { notify: true });
 				cal.setInteractionLocked(true);
 			}
 			if (host) {
 				host.classList.add('mtal-booking-selection-locked');
-				host.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
+				host.querySelectorAll('.mtal-qty-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
 			}
 			form.querySelectorAll('#form-field-mtal_qty, input[name*=\"mtal_qty\"]').forEach((input) => {
 				input.value = String(guests);
@@ -1901,10 +1897,6 @@
 					input.setAttribute('aria-readonly', 'true');
 				}
 			});
-			const approvalMessage = form._mtalBookingActionButton && form._mtalBookingActionButton.parentElement
-				? form._mtalBookingActionButton.parentElement.querySelector('.mtal-booking-form-hint')
-				: null;
-			if (approvalMessage) approvalMessage.textContent = 'رزرو توسط مدیر تأیید شد؛ تاریخ‌ها و تعداد نفرات قفل شده‌اند و برای تغییر آن‌ها با مدیر هماهنگ کنید.';
 			form._mtalBookingApproved = true;
 		};
 		const checkStatus = () => {

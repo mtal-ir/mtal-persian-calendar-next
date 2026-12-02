@@ -361,6 +361,7 @@
 		}
 
 		enforceValidState() {
+			if (this.interactionLocked) return;
 			if (this.startDate && this.endDate && !this.isRangeAllowed(this.startDate, this.endDate)) {
 				this.endDate = null;
 				if (!this.warningMessage) {
@@ -574,8 +575,8 @@
 			const s = { jy: start.jy, jm: start.jm, jd: start.jd };
 			let e = end ? { jy: end.jy, jm: end.jm, jd: end.jd } : null;
 
-			if (this.isDateDisabled(s)) return;
-			if (e && !this.isRangeAllowed(s, e)) {
+			if ( ! options.force && this.isDateDisabled(s) ) return;
+			if (e && !options.force && !this.isRangeAllowed(s, e)) {
 				e = null;
 				this.warningMessage =
 					'امکان انتخاب بازه‌ای که روز مسدود بین آن قرار دارد وجود ندارد؛ لطفاً بازه دیگری انتخاب کنید.';
@@ -597,7 +598,7 @@
 			this.viewYear = Math.floor(targetIdx / 12);
 			this.viewMonth = (targetIdx % 12) + 1;
 
-			this.enforceValidState();
+			if (!options.force) this.enforceValidState();
 			this.render();
 			this.emitChange(notify);
 		}
