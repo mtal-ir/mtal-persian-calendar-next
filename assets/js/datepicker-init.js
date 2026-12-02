@@ -541,27 +541,6 @@
 		wrap.appendChild(checkOutField);
 		host.appendChild(wrap);
 		const update = (payload) => {
-			const inValue = checkInField.querySelector('.mtal-date-field-value');
-			const outValue = checkOutField.querySelector('.mtal-date-field-value');
-			const checkIn = payload ? payload.checkIn : cal.startDate;
-			const checkOut = payload ? payload.checkOut : cal.endDate;
-			inValue.textContent = checkIn ? formatDateForDisplay(checkIn, cal) : 'انتخاب تاریخ ورود';
-			outValue.textContent = checkOut ? formatDateForDisplay(checkOut, cal) : 'انتخاب تاریخ خروج';
-			checkInField.classList.toggle('has-value', Boolean(checkIn));
-			checkOutField.classList.toggle('has-value', Boolean(checkOut));
-		};
-		update();
-		return update;
-	}
-
-	function buildExternalStaySummary(host, cal) {
-		const summary = document.createElement('div');
-		summary.className = 'mtal-external-stay-summary';
-		summary.setAttribute('dir', 'rtl');
-		summary.setAttribute('aria-live', 'polite');
-		host.appendChild(summary);
-		let bookingSnapshotPricing = null;
-		const update = (payload) => {
 			const checkIn = payload ? payload.checkIn : cal.startDate;
 			const checkOut = payload ? payload.checkOut : cal.endDate;
 			summary.innerHTML = '';
@@ -572,20 +551,20 @@
 				summary.appendChild(hint);
 				return;
 			}
-			const breakdown = cal.createPricingBreakdownBox(checkIn, checkOut);
-			if (breakdown) {
-				const total = payload && Number(payload.totalPrice) > 0 ? Number(payload.totalPrice) : 0;
-				const totalValue = breakdown.querySelector('.mtal-breakdown-row.is-total strong');
-				if (total && totalValue) {
-					totalValue.textContent = toPersianDigits(total.toLocaleString('en-US')) + ' تومان';
-				}
-				summary.appendChild(breakdown);
-				if (bookingSnapshotPricing) {
-					update.setConfirmedPricing(bookingSnapshotPricing);
-				} else if (payload && payload.serverPricing) {
-					update.setConfirmedPricing(payload.serverPricing);
-				}
+			const box = cal.createPricingBreakdownBox(checkIn, checkOut);
+			if (!box) return;
+			const stayRow = box.querySelector('.mtal-breakdown-row.is-stay');
+			const totalRow = box.querySelector('.mtal-breakdown-row.is-total');
+			box.innerHTML = '';
+			if (stayRow) box.appendChild(stayRow);
+			if (totalRow) {
+				const totalValue = totalRow.querySelector('strong');
+				if (totalValue) totalValue.textContent = 'در حال محاسبه…';
+				box.appendChild(totalRow);
 			}
+			summary.appendChild(box);
+			if (bookingSnapshotPricing) update.setConfirmedPricing(bookingSnapshotPricing);
+			else if (payload && payload.serverPricing) update.setConfirmedPricing(payload.serverPricing);
 		};
 		update.setBookingSnapshotPricing = (pricing) => {
 			if (!pricing || Number(pricing.grandTotal || 0) <= 0) return;
