@@ -24,7 +24,7 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 	}
 
 	public function get_categories() {
-		return array( 'general' );
+		return array( 'mtal-booking' );
 	}
 
 	protected function register_controls() {
