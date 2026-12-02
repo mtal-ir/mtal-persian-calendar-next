@@ -69,7 +69,7 @@
 			}).then((response) => response.json());
 		}
 
-		function updatePrice() {
+		function updatePrice(preserveCurrentDisplay = false) {
 			const requestId = ++priceRequest;
 			priceValid = false;
 			submitButton.disabled = true;
@@ -88,7 +88,9 @@
 				return;
 			}
 
-			priceOutput.textContent = 'در حال محاسبه قیمت در سرور...';
+			if (!preserveCurrentDisplay) {
+				priceOutput.textContent = 'در حال محاسبه قیمت در سرور...';
+			}
 			setMessage('');
 			request('mtal_booking_edit_calculate_price', {
 				suite_id: suiteId,
@@ -146,7 +148,8 @@
 			const start = parseJalaliDate(checkInInput.value);
 			const end = parseJalaliDate(checkOutInput.value);
 			if (start) {
-				calendar.setRange(start, end, { notify: true });
+				calendar.setRange(start, end, { notify: false });
+				updatePrice(true);
 			} else {
 				checkInInput.value = '';
 				checkOutInput.value = '';
@@ -159,7 +162,9 @@
 			const oldEnd = preserveRange ? checkOutInput.value : '';
 			priceValid = false;
 			submitButton.disabled = true;
-			priceOutput.textContent = 'در حال دریافت قوانین تقویم...';
+			if (priceOutput.dataset.savedPrice !== '1') {
+				priceOutput.textContent = 'در حال دریافت قوانین تقویم...';
+			}
 			setMessage('');
 			request('mtal_booking_edit_calendar_rules', {
 				suite_id: Number(suiteSelect.value || 0),
@@ -173,7 +178,9 @@
 			}).catch((error) => {
 				currentRules = null;
 				mount.innerHTML = '';
-				priceOutput.textContent = 'تقویم در دسترس نیست.';
+				if (priceOutput.dataset.savedPrice !== '1') {
+					priceOutput.textContent = 'تقویم در دسترس نیست.';
+				}
 				setMessage(error.message || 'دریافت قوانین تقویم انجام نشد.', true);
 			});
 		}

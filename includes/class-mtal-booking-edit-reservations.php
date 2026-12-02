@@ -335,6 +335,18 @@ final class MTAL_Booking_Edit_Reservations {
 				$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 				$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
 				$price = MTAL_Booking_Pricing::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order_id, 3, false, $manual_discount );
+				if ( ! is_wp_error( $price ) ) {
+					$previous_snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+					if ( is_array( $previous_snapshot ) && isset( $previous_snapshot['totals']['extra_guests_total'] ) ) {
+						$calculated_extra_total = max( 0, (float) ( isset( $price['extraGuestsTotal'] ) ? $price['extraGuestsTotal'] : 0 ) );
+						$saved_extra_total = max( 0, (float) $previous_snapshot['totals']['extra_guests_total'] );
+						$accommodation_total = max( 0, (float) $price['totalPrice'] - $calculated_extra_total );
+						$price['extraGuestsTotal'] = $saved_extra_total;
+						$price['extraGuestsPerNightTotal'] = max( 0, (float) ( isset( $previous_snapshot['extra_guests_per_night'] ) ? $previous_snapshot['extra_guests_per_night'] : 0 ) );
+						$price['extraGuests'] = absint( isset( $previous_snapshot['extra_guests_count'] ) ? $previous_snapshot['extra_guests_count'] : ( isset( $price['extraGuests'] ) ? $price['extraGuests'] : 0 ) );
+						$price['totalPrice'] = $accommodation_total + $saved_extra_total;
+					}
+				}
 				$snapshot = is_wp_error( $price ) ? $price : MTAL_Booking_Pricing_Snapshot::create( $price, $order->get_currency() );
 
 				if ( is_wp_error( $snapshot ) || ! isset( $price['totalPrice'] ) ) {
@@ -1014,16 +1026,28 @@ final class MTAL_Booking_Edit_Reservations {
 	}
 
 	private static function replace_unpaid_order_total( $order, $suite_id, $amount ) {
-		$items = $order->get_items( 'fee' );
-		foreach ( $items as $item_id => $item ) {
-			$order->remove_item( $item_id );
+		$booking_item = false;
+		$booking_item_prefix = 'درخواست رزرو - ';
+		foreach ( $order->get_items( 'fee' ) as $item ) {
+			if ( 0 === strpos( (string) $item->get_name(), $booking_item_prefix ) ) {
+				if ( ! $booking_item ) {
+					$booking_item = $item;
+				} else {
+					$order->remove_item( $item->get_id() );
+				}
+			}
 		}
-		$item = new WC_Order_Item_Fee();
-		$item->set_name( 'درخواست رزرو - ' . get_the_title( $suite_id ) );
-		$item->set_amount( (float) $amount );
-		$item->set_total( (float) $amount );
-		$item->set_tax_status( 'none' );
-		$order->add_item( $item );
+
+		if ( ! $booking_item ) {
+			$booking_item = new WC_Order_Item_Fee();
+			$booking_item->set_name( $booking_item_prefix . get_the_title( $suite_id ) );
+			$booking_item->set_tax_status( 'none' );
+			$order->add_item( $booking_item );
+		}
+
+		$booking_item->set_amount( (float) $amount );
+		$booking_item->set_total( (float) $amount );
+		$booking_item->set_taxes( array( 'total' => array(), 'subtotal' => array() ) );
 		$order->calculate_totals( false );
 	}
 

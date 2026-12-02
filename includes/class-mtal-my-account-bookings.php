@@ -287,6 +287,16 @@ final class MTAL_My_Account_Bookings {
 		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 		$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
+		$pricing_snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
+		$saved_price_total = is_array( $pricing_snapshot ) && isset( $pricing_snapshot['totals']['grand_total'] )
+			? max( 0, (float) $pricing_snapshot['totals']['grand_total'] )
+			: ( is_numeric( $order->get_meta( '_mtal_booking_total' ) ) ? max( 0, (float) $order->get_meta( '_mtal_booking_total' ) ) : (float) $order->get_total() );
+		$saved_extra_total = is_array( $pricing_snapshot ) && isset( $pricing_snapshot['totals']['extra_guests_total'] )
+			? max( 0, (float) $pricing_snapshot['totals']['extra_guests_total'] )
+			: 0;
+		$saved_manual_discount = is_array( $pricing_snapshot ) && isset( $pricing_snapshot['totals']['manual_discount'] )
+			? max( 0, (float) $pricing_snapshot['totals']['manual_discount'] )
+			: 0;
 		$nonce = wp_create_nonce( 'mtal_booking_edit_' . $order_id );
 
 		echo '<details class="mtal-booking-edit"><summary class="mtal-account-booking-row__details">ویرایش رزرو</summary>';
@@ -307,7 +317,14 @@ final class MTAL_My_Account_Bookings {
 		echo '<div class="mtal-booking-edit__calendar" aria-label="تقویم انتخاب تاریخ"></div>';
 		echo '<input type="hidden" class="mtal-booking-edit__check-in" name="check_in" value="' . esc_attr( $check_in ) . '">';
 		echo '<input type="hidden" class="mtal-booking-edit__check-out" name="check_out" value="' . esc_attr( $check_out ) . '">';
-		echo '<p class="mtal-booking-edit__price" aria-live="polite">در حال محاسبه قیمت...</p>';
+		$price_summary = 'مبلغ نهایی رزرو: ' . wc_price( $saved_price_total, array( 'currency' => $order->get_currency() ) );
+		if ( $saved_extra_total > 0 ) {
+			$price_summary .= ' — هزینه نفرات اضافه: ' . wc_price( $saved_extra_total, array( 'currency' => $order->get_currency() ) );
+		}
+		if ( $saved_manual_discount > 0 ) {
+			$price_summary .= ' — مجموع تخفیف دستی: ' . wc_price( $saved_manual_discount, array( 'currency' => $order->get_currency() ) );
+		}
+		echo '<p class="mtal-booking-edit__price" data-saved-price="1" aria-live="polite">' . wp_kses_post( $price_summary ) . '</p>';
 		echo '<p class="mtal-booking-edit__message" role="status"></p>';
 		echo '<button type="submit" class="mtal-booking-edit__submit" disabled>ثبت تغییرات رزرو</button>';
 		echo '</form></details>';
