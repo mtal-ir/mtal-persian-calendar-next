@@ -277,7 +277,7 @@ JS
 		if ( $saved ) {
 			$url = add_query_arg( 'mtal_discount_saved', '1', $url );
 		} elseif ( $error ) {
-			$url = add_query_arg( 'mtal_discount_error', rawurlencode( $error ), $url );
+			$url = add_query_arg( 'mtal_discount_error', $error, $url );
 		}
 		wp_safe_redirect( $url );
 		exit;
