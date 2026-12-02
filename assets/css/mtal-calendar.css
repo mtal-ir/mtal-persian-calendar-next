@@ -954,7 +954,13 @@ html.mtal-modal-open {
 }
 
 .mtal-cal-weekday { color: var(--mtal-calendar-weekday-color, #6b7280); }
-.mtal-cal-day { color: var(--mtal-calendar-day-color, #111827); }
+.mtal-cal-day {
+	color: var(--mtal-calendar-day-color, #111827);
+	border-width: var(--mtal-calendar-day-border-width, 0px);
+	border-style: var(--mtal-calendar-day-border-style, solid);
+	border-color: var(--mtal-calendar-day-border-color, transparent);
+	border-radius: var(--mtal-calendar-day-radius, 9px);
+}
 .mtal-cal-day.is-selected,
 .mtal-cal-day.is-selected:hover,
 .mtal-cal-day.is-selected:focus {
