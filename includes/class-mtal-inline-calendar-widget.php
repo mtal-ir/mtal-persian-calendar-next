@@ -25,7 +25,7 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 	}
 
 	public function get_categories() {
-		return array( 'general' );
+		return array( 'mtal-booking' );
 	}
 
 	public function get_style_depends() {
