@@ -315,7 +315,7 @@
 		setGuestsCount(count, options = {}) {
 			const notify = options.notify !== undefined ? options.notify : true;
 			const nextVal = Math.max(1, parseInt(count, 10) || 1);
-			if (this.interactionLocked && nextVal !== this.guestsCount) return;
+			if (this.interactionLocked && nextVal !== this.guestsCount && !options.force) return;
 			if (nextVal === this.guestsCount) return;
 			this.guestsCount = nextVal;
 			this.enforceValidState();
@@ -555,6 +555,7 @@
 		setRange(start, end, options = {}) {
 			const notify = options.notify !== undefined ? options.notify : true;
 			const syncDraft = options.syncDraft !== undefined ? options.syncDraft : true;
+			if (this.interactionLocked && !options.force) return;
 
 			this.warningMessage = '';
 

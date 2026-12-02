@@ -1870,7 +1870,6 @@
 		timer._mtalInterval = window.setInterval(render, 1000);
 		if (orderId && requestToken && cfg.ajaxUrl) {
 			const lockApprovedBookingSelection = (statusData) => {
-			if (form._mtalBookingApproved) return;
 			const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
 			const cal = host && host._mtalCalendarInstance;
 			const guests = Math.max(1, parseInt(statusData && statusData.guests, 10) || 1);
@@ -1882,8 +1881,13 @@
 			if (cal) {
 				const start = parseDate(statusData && statusData.checkIn);
 				const end = parseDate(statusData && statusData.checkOut);
-				cal.setGuestsCount(guests, { notify: false });
-				if (start && end) cal.setRange(start, end, { notify: true });
+				const sameDate = (left, right) => Boolean(left && right && left.jy === right.jy && left.jm === right.jm && left.jd === right.jd);
+				const needsSync = !form._mtalBookingApproved || cal.guestsCount !== guests
+					|| (start && !sameDate(cal.startDate, start)) || (end && !sameDate(cal.endDate, end));
+				if (needsSync) {
+					cal.setGuestsCount(guests, { notify: false, force: true });
+					if (start && end) cal.setRange(start, end, { notify: true, force: true });
+				}
 				cal.setInteractionLocked(true);
 			}
 			if (host) {
