@@ -625,3 +625,71 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 - برای هر تست، نتیجه CI/syntax را از نتیجه runtime در Staging جداگانه گزارش کن.
 - هیچ Release، Tag یا تغییری در `main` بدون اجازه روشن کاربر انجام نده.
 
+
+
+---
+
+## 16) تایپوگرافی ویجت جستجوی سوئیت‌های قابل رزرو — 2026-12-02
+
+### وضعیت Git و CI
+
+- مخزن: `mtal-ir/mtal-persian-calendar-next`
+- شاخه فعال: `feature/user-account-endpoint`
+- commit کد:
+  `75185d5cdd98794d43d2e2c269f593c6383bb998`
+- پیام: `Add typography controls to availability search widget`
+- فایل تغییرکرده:
+  `includes/class-mtal-availability-search-widget.php`
+- GitHub Actions run:
+  https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/46910581558
+- نتیجه GitHub Actions: **success**
+- HEAD شاخه هنگام ثبت این الحاقیه همان commit کد بالا است.
+- هیچ تغییری در `main` انجام نشده و Release یا Tag ساخته نشده است.
+
+### قابلیت اضافه‌شده
+
+در تب Style ویجت Elementor با نام «جستجوی سوئیت‌های قابل رزرو MTAL»، بخش «تنظیمات تایپوگرافی نوشته‌ها» اضافه شد.
+
+هشت کنترل مستقل با Group Control Typography المنتور:
+
+1. عنوان فیلدهای تاریخ — `.mtal-availability-date-label`
+2. مقدار تاریخ انتخاب‌شده — `.mtal-availability-date-value`
+3. نوشته دکمه جستجو — `.mtal-availability-search-button`
+4. وضعیت جستجو و پیام خطا — `.mtal-availability-search-status`
+5. عنوان سوئیت — `.mtal-availability-suite-title`
+6. ظرفیت سوئیت — `.mtal-availability-suite-capacity`
+7. خلاصه تعداد سوئیت‌ها — `.mtal-availability-search-summary`
+8. پیام نبود سوئیت — `.mtal-availability-search-results.is-empty`
+
+هر گروه تایپوگرافی به‌صورت مستقل تنظیم می‌شود و تنظیمات استاندارد Elementor مانند خانواده فونت، اندازه، وزن، ارتفاع خط و فاصله حروف را در اختیار کاربر می‌گذارد. کنترل‌ها روی wrapper همان ویجت scope شده‌اند. در صورت خالی بودن کنترل‌ها، استایل و فونت پیش‌فرض سایت حفظ می‌شود.
+
+### محدوده تغییر و مواردی که دست‌نخورده ماندند
+
+- فقط کنترل‌های تایپوگرافی در PHP ویجت اضافه شدند.
+- منطق جستجو، AJAX، انتخاب تاریخ، نمایش نتایج، skeleton loading، قیمت‌گذاری و رزرو تغییر نکرد.
+- live preview در ویرایشگر Elementor به این مرحله اضافه نشده است؛ طبق تصمیم قبلی کاربر، نیازی به آن نیست.
+- تنظیمات سایر نمونه‌های ویجت مستقل می‌مانند.
+
+### تست Staging از سوی کاربر
+
+- کاربر پس از نصب و بررسی، اعلام کرد: «عالی شد».
+- این گزارش به‌عنوان تأیید موفق بودن نتیجه مورد انتظار در Staging ثبت می‌شود.
+- جزئیات آزمون جداگانه تک‌تک هشت کنترل گزارش نشده است؛ بنابراین نباید ادعا شود هر ترکیب فونت/وزن/فاصله به‌صورت جامع آزمایش شده است.
+
+### وضعیت کلی ویجت جستجو
+
+پیش از این مرحله، Style controls و skeleton loading نیز اضافه شده بودند:
+- کنترل‌های ظاهری ویجت: commit `d2384eb49cd30834dae93895cabcf40c1189d8af`
+- skeleton loading: commit `d0d366f25d0317f9768a4f38eb0f054ef1be5735`
+- استایل‌های CSS و skeleton: commit `ea16acd90277f1645dc69a8001208d3f985d063c`
+- اجرای CI برای این سه تغییر طبق سوابق قبلی موفق بوده است.
+- کاربر پیش‌تر ظاهر و عملکرد کلی این تغییرات را در Staging تأیید کرده بود.
+
+### دستور ادامه
+
+- در گفتگوی بعدی ابتدا HEAD واقعی شاخه را از GitHub بررسی کن.
+- تغییرات فقط روی `feature/user-account-endpoint` انجام شوند.
+- پیش از هر تغییر کد یا فایل، دامنه کار را توضیح بده و تأیید صریح بگیر.
+- live preview همچنان خارج از محدوده است مگر اینکه کاربر صریحاً درخواست کند.
+- نتیجه CI و تست Staging را از یکدیگر تفکیک کن.
+- `main`، Release و Tag بدون اجازه روشن کاربر دست‌نخورده بمانند.
