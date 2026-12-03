@@ -679,8 +679,11 @@ final class MTAL_Suite_Reviews {
 				}
 			}
 
+			$average = get_comment_meta( $comment->comment_ID, self::META_AVERAGE, true );
+			$average = is_numeric( $average ) && (float) $average >= 1 && (float) $average <= 5 ? (float) $average : 0;
 			$public_reviews[] = array(
 				'author'  => (string) $author,
+				'average' => $average,
 				'avatar'  => wp_kses_post( get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ) ),
 				'date'    => self::format_review_date( $comment ),
 				'title'   => (string) get_comment_meta( $comment->comment_ID, '_mtal_review_title', true ),
@@ -734,8 +737,11 @@ final class MTAL_Suite_Reviews {
 					$author = $user->display_name;
 				}
 			}
+			$average = get_comment_meta( $comment->comment_ID, self::META_AVERAGE, true );
+			$average = is_numeric( $average ) && (float) $average >= 1 && (float) $average <= 5 ? (float) $average : 0;
 			$items[] = array(
 				'author'  => (string) $author,
+				'average' => $average,
 				'avatar'  => wp_kses_post( get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ) ),
 				'date'    => self::format_review_date( $comment ),
 				'title'   => (string) get_comment_meta( $comment->comment_ID, '_mtal_review_title', true ),
