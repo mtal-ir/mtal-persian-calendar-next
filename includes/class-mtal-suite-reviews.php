@@ -372,6 +372,15 @@ final class MTAL_Suite_Reviews {
 			return false;
 		}
 
+		// New lifecycle-managed bookings have a precise 10:00 local-time
+		// review window and a hard 30-day cutoff, independent of WP-Cron timing.
+		if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			$review_window_open = MTAL_Booking_Lifecycle::is_review_window_open( $order );
+			if ( false === $review_window_open ) {
+				return false;
+			}
+		}
+
 		return $order;
 	}
 
