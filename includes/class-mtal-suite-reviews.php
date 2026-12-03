@@ -42,6 +42,8 @@ final class MTAL_Suite_Reviews {
 		add_action( 'admin_post_mtal_submit_suite_review', array( __CLASS__, 'handle_submission' ) );
 		add_action( 'admin_post_mtal_update_suite_review', array( __CLASS__, 'handle_review_update' ) );
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_admin_eligibility_diagnostics' ) );
+		add_action( 'wp_ajax_mtal_load_public_suite_reviews', array( __CLASS__, 'ajax_load_public_suite_reviews' ) );
+		add_action( 'wp_ajax_nopriv_mtal_load_public_suite_reviews', array( __CLASS__, 'ajax_load_public_suite_reviews' ) );
 	}
 
 	/**
@@ -687,6 +689,85 @@ final class MTAL_Suite_Reviews {
 		}
 
 		return $public_reviews;
+	}
+
+	/**
+	 * Return one page of safe public reviews for the shared Elementor dialog.
+	 *
+	 * @return array
+	 */
+	public static function get_public_reviews_page( $suite_id, $page = 1, $per_page = 10 ) {
+		$suite_id = absint( $suite_id );
+		$page     = max( 1, absint( $page ) );
+		$per_page = max( 5, min( 20, absint( $per_page ) ) );
+		if ( ! self::is_public_suite( $suite_id ) ) {
+			return array( 'items' => array(), 'pages' => 0, 'total' => 0 );
+		}
+
+		$base_query = array(
+			'post_id'    => $suite_id,
+			'type'       => self::COMMENT_TYPE,
+			'status'     => 'approve',
+			'meta_query' => array(
+				array(
+					'key'     => self::META_SUITE_ID,
+					'value'   => $suite_id,
+					'compare' => '=',
+					'type'    => 'NUMERIC',
+				),
+			),
+		);
+		$total = (int) get_comments( array_merge( $base_query, array( 'count' => true ) ) );
+		$comments = get_comments( array_merge( $base_query, array(
+			'number'  => $per_page,
+			'offset'  => ( $page - 1 ) * $per_page,
+			'orderby' => 'comment_date_gmt',
+			'order'   => 'DESC',
+		) ) );
+
+		$items = array();
+		foreach ( $comments as $comment ) {
+			$author = $comment->comment_author;
+			if ( $comment->user_id ) {
+				$user = get_userdata( absint( $comment->user_id ) );
+				if ( $user && '' !== trim( $user->display_name ) ) {
+					$author = $user->display_name;
+				}
+			}
+			$items[] = array(
+				'author'  => (string) $author,
+				'avatar'  => wp_kses_post( get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ) ),
+				'date'    => self::format_review_date( $comment ),
+				'title'   => (string) get_comment_meta( $comment->comment_ID, '_mtal_review_title', true ),
+				'content' => (string) $comment->comment_content,
+			);
+		}
+
+		$summary = self::get_public_summary( $suite_id );
+		return array(
+			'items'   => $items,
+			'total'   => $total,
+			'pages'   => $total ? (int) ceil( $total / $per_page ) : 0,
+			'summary' => sprintf(
+				'★ %s از ۵　 |　 %s نظر',
+				number_format_i18n( (float) $summary['average'], 2 ),
+				number_format_i18n( absint( $summary['count'] ) )
+			),
+		);
+	}
+
+	/**
+	 * Public read-only AJAX endpoint. Only published suites and approved reviews
+	 * can be queried; private review metadata is never included in the response.
+	 */
+	public static function ajax_load_public_suite_reviews() {
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		$page     = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
+		$per_page = isset( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : 10;
+		if ( ! $suite_id || ! self::is_public_suite( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'سوئیت معتبر یا عمومی نیست.' ), 404 );
+		}
+		wp_send_json_success( self::get_public_reviews_page( $suite_id, $page, $per_page ) );
 	}
 
 	/**

@@ -243,6 +243,8 @@ final class MTAL_Persian_Calendar {
 		wp_register_style( 'mtal-all-reviews-modal', MTAL_PC_URL . 'assets/css/mtal-suite-all-reviews.css', array(), (string) filemtime( MTAL_PC_PATH . 'assets/css/mtal-suite-all-reviews.css' ) );
 		wp_register_script( 'mtal-all-reviews-modal', MTAL_PC_URL . 'assets/js/mtal-suite-all-reviews.js', array(), (string) filemtime( MTAL_PC_PATH . 'assets/js/mtal-suite-all-reviews.js' ), true );
 		wp_localize_script( 'mtal-all-reviews-modal', 'mtalAllReviewsConfig', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
+		wp_enqueue_style( 'mtal-all-reviews-modal' );
+		wp_enqueue_script( 'mtal-all-reviews-modal' );
 
 		$current_post_id = is_singular() ? get_the_ID() : 0;
 		$suite_data      = self::get_suite_calendar_data( $current_post_id );
