@@ -19,6 +19,7 @@ final class MTAL_My_Account_Bookings {
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'protect_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
+		add_action( 'admin_post_mtal_booking_lifecycle_settings_save', array( __CLASS__, 'handle_lifecycle_settings_save' ) );
 	}
 
 	public static function can_manage_bookings() {
@@ -187,6 +188,187 @@ final class MTAL_My_Account_Bookings {
 	private static function render_status_badge( $status, $label ) {
 		$status_class = sanitize_html_class( $status );
 		return '<span class="mtal-account-booking__status mtal-account-booking__status--' . esc_attr( $status_class ) . '">' . esc_html( $label ) . '</span>';
+	}
+
+	/**
+	 * Render the WooCommerce order path and the independent stay lifecycle.
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return string
+	 */
+	private static function render_lifecycle_status_rail( $order ) {
+		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			return '';
+		}
+
+		$order_status = $order->get_status();
+		$date_paid = method_exists( $order, 'get_date_paid' ) ? $order->get_date_paid() : null;
+		$transaction_id = method_exists( $order, 'get_transaction_id' ) ? (string) $order->get_transaction_id() : '';
+		$has_recorded_payment = (bool) $date_paid || '' !== trim( $transaction_id );
+		$manual_completed = 'completed' === $order_status && ! $has_recorded_payment;
+		$woo_steps = array(
+			array( 'label' => 'ثبت رزرو', 'done' => true ),
+			array( 'label' => 'تأیید مدیر', 'done' => 'mtal-pending' !== $order_status ),
+			array( 'label' => $manual_completed ? 'بدون پرداخت آنلاین' : 'پرداخت آنلاین', 'done' => $has_recorded_payment || $manual_completed, 'skipped' => $manual_completed ),
+			array( 'label' => 'تکمیل سفارش', 'done' => 'completed' === $order_status ),
+		);
+		$woo_terminal = in_array( $order_status, array( 'cancelled', 'failed', 'refunded' ), true );
+		$html = '<section class="mtal-lifecycle-rail" aria-label="چرخه وضعیت رزرو">';
+		$html .= '<div class="mtal-lifecycle-rail__heading"><strong>چرخه ووکامرس</strong><span>' . esc_html( wc_get_order_status_name( $order_status ) ) . '</span></div>';
+		$html .= '<ol class="mtal-lifecycle-rail__steps mtal-lifecycle-rail__steps--woo">';
+		foreach ( $woo_steps as $step ) {
+			$classes = $step['done'] ? 'is-done' : 'is-pending';
+			if ( ! empty( $step['skipped'] ) ) {
+				$classes .= ' is-skipped';
+			}
+			if ( $woo_terminal ) {
+				$classes = 'is-stopped';
+			}
+			$html .= '<li class="' . esc_attr( $classes ) . '"><span class="mtal-lifecycle-rail__dot"></span><span>' . esc_html( $step['label'] ) . '</span></li>';
+		}
+		$html .= '</ol>';
+
+		$lifecycle_status = MTAL_Booking_Lifecycle::get_status( $order );
+		$labels = MTAL_Booking_Lifecycle::get_status_labels();
+		$sequence = array(
+			'awaiting_checkin' => 'در انتظار ورود',
+			'in_stay' => 'در حال اقامت',
+			'checked_out' => 'پایان اقامت',
+			'review_ready' => 'آماده ثبت نقد',
+			'review_expired' => 'پایان مهلت نقد',
+		);
+		$current_index = array_search( $lifecycle_status, array_keys( $sequence ), true );
+		$html .= '<div class="mtal-lifecycle-rail__heading"><strong>چرخه اقامت و پس از تکمیل</strong><span>' . esc_html( $lifecycle_status && isset( $labels[ $lifecycle_status ] ) ? $labels[ $lifecycle_status ] : 'هنوز آغاز نشده' ) . '</span></div>';
+		$html .= '<ol class="mtal-lifecycle-rail__steps mtal-lifecycle-rail__steps--stay">';
+		foreach ( $sequence as $key => $label ) {
+			$index = array_search( $key, array_keys( $sequence ), true );
+			$classes = '' === $lifecycle_status ? 'is-pending' : ( false !== $current_index && $index <= $current_index ? 'is-done' : 'is-pending' );
+			if ( MTAL_Booking_Lifecycle::STATUS_CANCELLED === $lifecycle_status ) {
+				$classes = 'is-stopped';
+			}
+			if ( $key === $lifecycle_status ) {
+				$classes .= ' is-current';
+			}
+			$html .= '<li class="' . esc_attr( $classes ) . '"><span class="mtal-lifecycle-rail__dot"></span><span>' . esc_html( $label ) . '</span></li>';
+		}
+		$html .= '</ol>';
+		if ( MTAL_Booking_Lifecycle::STATUS_CANCELLED === $lifecycle_status || $woo_terminal ) {
+			$html .= '<p class="mtal-lifecycle-rail__notice">این رزرو لغو، ناموفق یا مسترد شده است؛ چرخه عملیاتی ادامه پیدا نمی‌کند.</p>';
+		}
+		$html .= '</section>';
+		return $html;
+	}
+
+	/**
+	 * Format a lifecycle timestamp in the site's timezone and Jalali calendar.
+	 */
+	private static function format_lifecycle_timestamp( $timestamp ) {
+		$timestamp = absint( $timestamp );
+		if ( ! $timestamp ) {
+			return '—';
+		}
+		$datetime = ( new DateTimeImmutable( '@' . $timestamp ) )->setTimezone( wp_timezone() );
+		return class_exists( 'MTAL_Persian_Calendar' )
+			? MTAL_Persian_Calendar::format_jalali_datetime( $datetime )
+			: wp_date( 'Y-m-d H:i', $timestamp, wp_timezone() );
+	}
+
+	/**
+	 * Read-only event history and pending schedule details for one booking.
+	 */
+	private static function render_lifecycle_details( $order ) {
+		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			return;
+		}
+		$status = MTAL_Booking_Lifecycle::get_status( $order );
+		$labels = MTAL_Booking_Lifecycle::get_status_labels();
+		$source = (string) $order->get_meta( MTAL_Booking_Lifecycle::META_SOURCE );
+		$source_label = 'manual_completion' === $source ? 'تکمیل دستی مدیر (بدون ثبت پرداخت آنلاین)' : ( 'payment' === $source ? 'پرداخت آنلاین' : 'ثبت نشده' );
+		$history = MTAL_Booking_Lifecycle::get_history( $order );
+		$events = MTAL_Booking_Lifecycle::get_event_overview( $order );
+
+		echo '<section class="mtal-lifecycle-details"><h4>چرخه عملیاتی رزرو</h4>';
+		echo '<p><strong>وضعیت فعلی:</strong> ' . esc_html( $status && isset( $labels[ $status ] ) ? $labels[ $status ] : 'هنوز آغاز نشده' ) . '</p>';
+		echo '<p><strong>منشأ آغاز چرخه:</strong> ' . esc_html( $source_label ) . '</p>';
+		if ( $order->get_meta( MTAL_Booking_Lifecycle::META_UPDATED_AT ) ) {
+			echo '<p><strong>آخرین تغییر:</strong> ' . esc_html( self::format_lifecycle_timestamp( $order->get_meta( MTAL_Booking_Lifecycle::META_UPDATED_AT ) ) ) . '</p>';
+		}
+		echo '<h5>رویدادهای چرخه</h5><div class="mtal-lifecycle-details__table-wrap"><table class="mtal-account-booking__table"><thead><tr><th>مرحله</th><th>وضعیت</th><th>زمان</th></tr></thead><tbody>';
+		foreach ( $events as $event ) {
+			if ( ! empty( $event['executed_at'] ) ) {
+				$event_state = 'اجراشده';
+				$event_time = self::format_lifecycle_timestamp( $event['executed_at'] );
+			} elseif ( ! empty( $event['scheduled_at'] ) ) {
+				$event_state = 'در انتظار اجرا';
+				$event_time = self::format_lifecycle_timestamp( $event['scheduled_at'] );
+			} else {
+				$event_state = 'زمان‌بندی نشده';
+				$event_time = '—';
+			}
+			echo '<tr><td>' . esc_html( $event['label'] ) . '</td><td>' . esc_html( $event_state ) . '</td><td>' . esc_html( $event_time ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
+		echo '<h5>تاریخچه تغییر وضعیت</h5>';
+		if ( empty( $history ) ) {
+			echo '<p>هنوز تغییری در چرخه عملیاتی ثبت نشده است.</p>';
+		} else {
+			echo '<ol class="mtal-lifecycle-details__history">';
+			foreach ( array_reverse( $history ) as $entry ) {
+				$to = isset( $entry['to'], $labels[ $entry['to'] ] ) ? $labels[ $entry['to'] ] : ( isset( $entry['to'] ) ? $entry['to'] : '—' );
+				$from = ! empty( $entry['from'] ) && isset( $labels[ $entry['from'] ] ) ? $labels[ $entry['from'] ] : 'شروع چرخه';
+				$note = isset( $entry['note'] ) ? $entry['note'] : '';
+				echo '<li><strong>' . esc_html( $from . ' ← ' . $to ) . '</strong><small>' . esc_html( self::format_lifecycle_timestamp( isset( $entry['timestamp'] ) ? $entry['timestamp'] : 0 ) ) . '</small>';
+				if ( $note ) {
+					echo '<p>' . esc_html( $note ) . '</p>';
+				}
+				echo '</li>';
+			}
+			echo '</ol>';
+		}
+		echo '</section>';
+	}
+
+	/**
+	 * Global lifecycle automation settings. Only site administrators may edit.
+	 */
+	private static function render_lifecycle_settings() {
+		if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			return;
+		}
+		$settings = MTAL_Booking_Lifecycle::get_settings();
+		$fields = array(
+			'enable_checkin' => 'فعال‌سازی رویداد ورود در روز ورود',
+			'enable_checkout' => 'فعال‌سازی رویداد خروج در روز خروج',
+			'enable_review_ready' => 'آغاز مهلت ثبت نقد و بررسی',
+			'enable_reminder_day_3' => 'رویداد یادآوری روز سوم پس از خروج',
+			'enable_reminder_day_7' => 'رویداد یادآوری روز هفتم پس از خروج',
+			'enable_review_expiry' => 'پایان مهلت ۳۰ روزه نقد و بررسی',
+		);
+		echo '<details class="mtal-lifecycle-settings"><summary>تنظیمات عمومی چرخه رزرو</summary>';
+		echo '<p>این تنظیمات برای همه رزروها اعمال می‌شوند. غیرفعال‌کردن هر مرحله، مراحل مستقل دیگر را متوقف نمی‌کند.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_booking_lifecycle_settings_save">';
+		wp_nonce_field( 'mtal_booking_lifecycle_settings_save' );
+		foreach ( $fields as $key => $label ) {
+			echo '<label><input type="checkbox" name="' . esc_attr( $key ) . '" value="1" ' . checked( ! empty( $settings[ $key ] ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+		}
+		echo '<button type="submit" class="button button-primary">ذخیره تنظیمات چرخه</button></form></details>';
+	}
+
+	public static function handle_lifecycle_settings_save() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( 'شما اجازه تغییر تنظیمات چرخه را ندارید.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_booking_lifecycle_settings_save' );
+		$keys = array( 'enable_checkin', 'enable_checkout', 'enable_review_ready', 'enable_reminder_day_3', 'enable_reminder_day_7', 'enable_review_expiry' );
+		$settings = array();
+		foreach ( $keys as $key ) {
+			$settings[ $key ] = isset( $_POST[ $key ] ) && '1' === sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+		}
+		update_option( MTAL_Booking_Lifecycle::SETTINGS_OPTION, $settings, false );
+		$redirect = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) : home_url( '/' );
+		wp_safe_redirect( add_query_arg( 'mtal_lifecycle_settings', 'saved', $redirect ) );
+		exit;
 	}
 
 	private static function get_current_booking_total( $order ) {
