@@ -400,6 +400,7 @@ final class MTAL_Booking_Lifecycle {
 		}
 
 		$settings = self::get_event_settings();
+		$executed = self::get_executed_events( $order );
 		$events = array(
 			'checkin'          => array( 'jdn' => (int) $check_in['jdn'], 'setting' => 'enable_checkin' ),
 			'checkout'         => array( 'jdn' => (int) $check_out['jdn'], 'setting' => 'enable_checkout' ),
@@ -410,7 +411,7 @@ final class MTAL_Booking_Lifecycle {
 		);
 
 		foreach ( $events as $event_key => $event ) {
-			if ( empty( $settings[ $event['setting'] ] ) ) {
+			if ( isset( $executed[ $event_key ] ) || empty( $settings[ $event['setting'] ] ) ) {
 				continue;
 			}
 			$datetime = self::jdn_to_local_event_datetime( $event['jdn'] );
@@ -495,6 +496,55 @@ final class MTAL_Booking_Lifecycle {
 	 */
 	public static function reschedule_order_events( $order_id ) {
 		self::schedule_order_events( $order_id );
+	}
+
+	/**
+	 * Rebuild pending lifecycle schedules for all MTAL bookings after a global
+	 * automation setting changes. Existing executed events remain untouched.
+	 *
+	 * @return void
+	 */
+	public static function refresh_all_booking_schedules() {
+		if ( ! function_exists( 'wc_get_orders' ) ) {
+			return;
+		}
+		$statuses = array_keys( wc_get_order_statuses() );
+		$statuses = array_map(
+			static function ( $status ) {
+				return 0 === strpos( $status, 'wc-' ) ? substr( $status, 3 ) : $status;
+			},
+			$statuses
+		);
+		$page = 1;
+		do {
+			$results = wc_get_orders(
+				array(
+					'type' => 'shop_order',
+					'limit' => 100,
+					'page' => $page,
+					'paginate' => true,
+					'status' => $statuses,
+				'meta_query' => array(
+					array( 'key' => '_mtal_booking_suite_id', 'compare' => 'EXISTS' ),
+				),
+				'orderby' => 'ID',
+				'order' => 'ASC',
+				'return' => 'objects',
+				'no_found_rows' => false,
+				'paginate' => true,
+				'page' => $page,
+				'limit' => 100,
+			)
+			);
+			$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
+			foreach ( $orders as $order ) {
+				if ( $order instanceof WC_Order ) {
+					self::schedule_order_events( $order->get_id() );
+				}
+			}
+			$max_pages = is_object( $results ) && isset( $results->max_num_pages ) ? absint( $results->max_num_pages ) : 0;
+			++$page;
+		} while ( $max_pages >= $page && ! empty( $orders ) );
 	}
 
 	/**
