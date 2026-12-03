@@ -224,7 +224,7 @@ final class MTAL_Suite_Reviews {
 		$raw_checkout = (string) $order->get_meta( '_mtal_booking_check_out' );
 		$checkout = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::normalize_booking_date( $raw_checkout ) : false;
 		$today_text = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( current_datetime() ) : '';
-		$today_text = preg_replace( '/\\s.*$/u', '', $today_text );
+		$today_text = preg_replace( '/\s.*$/u', '', $today_text );
 		$today = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::normalize_booking_date( $today_text ) : false;
 		$date_passed = $checkout && $today && (int) $checkout['jdn'] < (int) $today['jdn'];
 		$add_check( 'تاریخ خروج گذشته است', $date_passed,
