@@ -1016,6 +1016,11 @@ final class MTAL_Booking_Edit_Reservations {
 			}
 			$order->save();
 
+			// Paid booking date edits must replace the old lifecycle event schedule.
+			if ( $is_paid && class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+				do_action( 'mtal_booking_dates_updated', $order_id );
+			}
+
 			if ( ! $is_paid && 'pending' === $order->get_status() ) {
 				self::send_delta_invoice( $order );
 			}
