@@ -19,7 +19,6 @@ final class MTAL_My_Account_Bookings {
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'protect_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
-		add_action( 'admin_post_mtal_booking_lifecycle_settings_save', array( __CLASS__, 'handle_lifecycle_settings_save' ) );
 	}
 
 	public static function can_manage_bookings() {
@@ -652,6 +651,9 @@ final class MTAL_My_Account_Bookings {
 		echo '<input type="hidden" name="order_id" value="' . esc_attr( absint( $order_id ) ) . '">';
 		echo '<input type="hidden" name="decision" value="' . esc_attr( $decision ) . '">';
 		echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_my_account_booking_decision_' . absint( $order_id ) ) ) . '">';
+		if ( 'approve' === $decision ) {
+			echo '<label class="mtal-booking-review-toggle"><input type="hidden" name="review_enabled" value="0"><input type="checkbox" name="review_enabled" value="1" checked> فعال‌سازی ثبت نقد و بررسی برای این رزرو</label>';
+		}
 		echo '<button type="submit" class="' . esc_attr( $class_name ) . '"';
 		if ( 'reject' === $decision ) {
 			echo ' onclick="return confirm(\'درخواست رد و تاریخ‌ها آزاد شوند؟\')"';
@@ -694,7 +696,6 @@ final class MTAL_My_Account_Bookings {
 		if ( isset( $_GET['mtal_lifecycle_settings'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['mtal_lifecycle_settings'] ) ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">تنظیمات چرخه رزرو ذخیره شد.</p>';
 		}
-		self::render_lifecycle_settings();
 
 		$notice = isset( $_GET['mtal_booking_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_notice'] ) ) : '';
 		$notice_messages = array(
