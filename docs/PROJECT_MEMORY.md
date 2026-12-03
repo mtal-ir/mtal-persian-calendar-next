@@ -932,3 +932,11 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 - تعداد هر صفحه بین ۵ تا ۲۰ محدود است؛ داده‌های خصوصی سفارش و امتیاز معیارها در پاسخ AJAX قرار ندارند.
 - assetهای مودال در enqueue عمومی افزونه ثبت و بارگذاری می‌شوند تا وابسته به زمان render ویجت نباشند.
 - تست CI و Staging همچنان باید انجام شوند؛ هیچ تست runtime موفقی در این مرحله ادعا نمی‌شود.
+
+
+### نتیجه پیاده‌سازی اولیه و بررسی خودکار
+- Commit تکمیل endpoint و enqueue assetها: cdffc8ecc4f80f10f51931d839f32fe0a36c6445.
+- GitHub Actions run ID 47121121478 با عنوان Plugin syntax checks نتیجه success داده است؛ این workflow بررسی PHP syntax با PHP 7.4 و JavaScript syntax را انجام می‌دهد.
+- CI موفق به‌معنای تست runtime یا تأیید عملکرد در Elementor نیست.
+- HEAD فعلی کد پیش از به‌روزرسانی این یادداشت: cdffc8ecc4f80f10f51931d839f32fe0a36c6445.
+- مرحله Staging برای بررسی دیده‌شدن ویجت در دسته MTAL Booking، تنظیمات دکمه، چند instance، مودال، صفحه‌بندی، RTL، موبایل و بستن/فوکوس هنوز باز است.
