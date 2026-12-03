@@ -132,11 +132,10 @@ final class MTAL_Booking_Lifecycle {
 			return;
 		}
 
+		self::clear_scheduled_events( $order->get_id() );
 		if ( self::STATUS_CANCELLED === self::get_status( $order ) ) {
 			return;
 		}
-
-		self::clear_scheduled_events( $order->get_id() );
 		self::transition(
 			$order,
 			self::STATUS_CANCELLED,
@@ -358,14 +357,11 @@ final class MTAL_Booking_Lifecycle {
 
 		if ( isset( $transitions[ $event_key ] ) ) {
 			list( $expected, $target, $note ) = $transitions[ $event_key ];
-			if ( self::get_status( $order ) !== $expected ) {
-				return;
-			}
-			if ( ! self::transition( $order, $target, $note, 'scheduled_event' ) ) {
+			if ( ! self::advance_lifecycle_to( $order, $target, $note ) ) {
 				return;
 			}
 		} elseif ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) ) {
-			if ( ! in_array( self::get_status( $order ), array( self::STATUS_REVIEW_READY ), true ) ) {
+			if ( ! in_array( self::get_status( $order ), array( self::STATUS_CHECKED_OUT, self::STATUS_REVIEW_READY ), true ) ) {
 				return;
 			}
 			$day = 'reminder_day_3' === $event_key ? 3 : 7;
@@ -381,6 +377,52 @@ final class MTAL_Booking_Lifecycle {
 		);
 		$order->update_meta_data( self::META_EVENTS, $events );
 		$order->save();
+	}
+
+
+	/**
+	 * Advance through prerequisite lifecycle states when an earlier event is
+	 * disabled. This keeps every configured stage independently executable.
+	 *
+	 * @param WC_Order $order Order object.
+	 * @param string   $target Target lifecycle status.
+	 * @param string   $note Transition note.
+	 * @return bool
+	 */
+	private static function advance_lifecycle_to( $order, $target, $note ) {
+		$sequence = array(
+			self::STATUS_AWAITING_CHECKIN,
+			self::STATUS_IN_STAY,
+			self::STATUS_CHECKED_OUT,
+			self::STATUS_REVIEW_READY,
+			self::STATUS_REVIEW_EXPIRED,
+		);
+		$current = self::get_status( $order );
+		if ( self::STATUS_CANCELLED === $current ) {
+			return false;
+		}
+		$current_index = array_search( $current, $sequence, true );
+		$target_index = array_search( $target, $sequence, true );
+		if ( false === $target_index || false === $current_index ) {
+			return false;
+		}
+		if ( $current_index >= $target_index ) {
+			return true;
+		}
+		for ( $index = $current_index + 1; $index <= $target_index; $index++ ) {
+			$next_status = $sequence[ $index ];
+			$transition_note = $next_status === $target
+				? $note
+				: 'مرحله قبلی برای اجرای مستقل رویداد زمان‌بندی‌شده تکمیل شد.';
+			if ( ! self::transition( $order, $next_status, $transition_note, 'scheduled_event' ) ) {
+				return false;
+			}
+			$order = self::get_order( $order->get_id() );
+			if ( ! $order ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
