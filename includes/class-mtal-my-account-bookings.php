@@ -783,7 +783,7 @@ final class MTAL_My_Account_Bookings {
 		} elseif ( 'failed' === $lifecycle_setting_notice ) {
 			echo '<p class="mtal-account-bookings-notice" role="alert">ذخیره تنظیم این رزرو انجام نشد.</p>';
 		}
-		$edit_notice = isset( $_GET['mtal_booking_edit_notice']' ? sanitize_key( wp_unslash( $_GET['mtal_booking_edit_notice'] ) ) : '';
+		$edit_notice = isset( $_GET['mtal_booking_edit_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_edit_notice'] ) ) : '';
 		$edit_notice_messages = array(
 			'saved' => 'تغییرات رزرو با موفقیت ثبت شد.',
 			'delta_pending' => 'درخواست تغییر رزرو ثبت شد؛ رزرو قبلی تا پرداخت مابه‌التفاوت محفوظ است. لینک پرداخت برای مشتری ایمیل شد و در جزئیات رزرو نیز نمایش داده می‌شود.',
