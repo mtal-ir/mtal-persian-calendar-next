@@ -106,6 +106,20 @@ final class MTAL_Suite_All_Reviews_Widget extends Widget_Base {
 			'selector' => '{{WRAPPER}} .mtal-all-reviews__trigger',
 		) );
 
+		$this->add_responsive_control( 'button_icon_size', array(
+			'label' => esc_html__( 'اندازه آیکن دکمه', 'mtal-persian-calendar' ),
+			'type' => Controls_Manager::SLIDER,
+			'size_units' => array( 'px', 'em' ),
+			'range' => array(
+				'px' => array( 'min' => 8, 'max' => 48 ),
+				'em' => array( 'min' => 0.5, 'max' => 2.5, 'step' => 0.1 ),
+			),
+			'default' => array( 'unit' => 'em', 'size' => 1 ),
+			'selectors' => array(
+				'{{WRAPPER}} .mtal-all-reviews__button-icon' => 'font-size: {{SIZE}}{{UNIT}};',
+			),
+		) );
+
 		$this->add_control( 'button_color', array(
 			'label' => esc_html__( 'رنگ متن و آیکن', 'mtal-persian-calendar' ),
 			'type' => Controls_Manager::COLOR,
