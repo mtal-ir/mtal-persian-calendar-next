@@ -16,6 +16,7 @@ final class MTAL_Booking_Lifecycle {
 	const META_UPDATED_AT  = '_mtal_booking_lifecycle_updated_at';
 	const META_HISTORY     = '_mtal_booking_lifecycle_history';
 	const META_EVENTS      = '_mtal_booking_lifecycle_events';
+	const META_SOURCE      = '_mtal_booking_lifecycle_source';
 	const SETTINGS_OPTION  = 'mtal_booking_lifecycle_settings';
 	const CRON_HOOK         = 'mtal_booking_lifecycle_event';
 
@@ -33,7 +34,7 @@ final class MTAL_Booking_Lifecycle {
 	public static function init() {
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'initialize_paid_booking' ), 20, 1 );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'initialize_paid_booking' ), 20, 1 );
-		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'initialize_paid_booking' ), 20, 1 );
+		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'initialize_completed_booking' ), 20, 1 );
 
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'mark_booking_cancelled' ), 20, 1 );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'mark_booking_cancelled' ), 20, 1 );
@@ -131,8 +132,67 @@ final class MTAL_Booking_Lifecycle {
 			'پرداخت رزرو تأیید شد؛ چرخه عملیاتی اقامت آغاز شد.',
 			'payment'
 		) ) {
-			self::schedule_order_events( $order->get_id() );
+			$order = self::get_order( $order->get_id() );
+			if ( $order ) {
+				$order->update_meta_data( self::META_SOURCE, 'payment' );
+				$order->save();
+			}
+			self::schedule_order_events( $order_id );
 		}
+	}
+
+	/**
+	 * Start the operational lifecycle for a manager-completed booking that
+	 * has no online payment. Completing an order is not treated as a payment.
+	 *
+	 * @param int $order_id Order ID.
+	 */
+	public static function initialize_completed_booking( $order_id ) {
+		$order = self::get_order( $order_id );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return;
+		}
+
+		// Paid orders use the normal payment path; this branch is only for
+		// telephone, in-person, or otherwise manually completed reservations.
+		if ( $order->is_paid() ) {
+			self::initialize_paid_booking( $order_id );
+			return;
+		}
+
+		if ( self::get_status( $order )
+			|| $order->get_meta( '_mtal_booking_cancelled_at' )
+			|| 'yes' === (string) $order->get_meta( '_mtal_booking_late_payment' )
+			|| self::is_fully_refunded( $order ) ) {
+			return;
+		}
+
+		if ( self::transition(
+			$order,
+			self::STATUS_AWAITING_CHECKIN,
+			'سفارش به‌صورت دستی تکمیل شد؛ چرخه عملیاتی رزرو بدون ثبت پرداخت آنلاین آغاز شد.',
+			'manual_completion'
+		) ) {
+			$order = self::get_order( $order_id );
+			if ( $order ) {
+				$order->update_meta_data( self::META_SOURCE, 'manual_completion' );
+				$order->save();
+			}
+			self::schedule_order_events( $order_id );
+		}
+	}
+
+	/**
+	 * Determine whether a lifecycle was initialized through an allowed path.
+	 * Legacy paid lifecycle orders remain supported.
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return bool
+	 */
+	private static function is_lifecycle_started( $order ) {
+		$source = (string) $order->get_meta( self::META_SOURCE );
+		return in_array( $source, array( 'payment', 'manual_completion' ), true )
+			|| ( self::get_status( $order ) && $order->is_paid() );
 	}
 
 	/**
@@ -307,7 +367,7 @@ final class MTAL_Booking_Lifecycle {
 	 */
 	public static function schedule_order_events( $order_id ) {
 		$order = self::get_order( $order_id );
-		if ( ! $order || ! self::is_booking_order( $order ) || ! $order->is_paid()
+		if ( ! $order || ! self::is_booking_order( $order ) || ! self::is_lifecycle_started( $order )
 			|| self::STATUS_CANCELLED === self::get_status( $order )
 			|| 'yes' === (string) $order->get_meta( '_mtal_booking_late_payment' )
 			|| self::is_fully_refunded( $order ) ) {
@@ -344,6 +404,69 @@ final class MTAL_Booking_Lifecycle {
 				wp_schedule_single_event( $datetime->getTimestamp(), self::CRON_HOOK, $args );
 			}
 		}
+	}
+
+	/**
+	 * Read-only lifecycle audit history for management interfaces.
+	 *
+	 * @param WC_Order|int $order Order object or ID.
+	 * @return array
+	 */
+	public static function get_history( $order ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return array();
+		}
+		$history = $order->get_meta( self::META_HISTORY, true );
+		return is_array( $history ) ? $history : array();
+	}
+
+	/**
+	 * Read-only event execution log for management interfaces.
+	 *
+	 * @param WC_Order|int $order Order object or ID.
+	 * @return array
+	 */
+	public static function get_executed_events( $order ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return array();
+		}
+		$events = $order->get_meta( self::META_EVENTS, true );
+		return is_array( $events ) ? $events : array();
+	}
+
+	/**
+	 * Return the actual next scheduled timestamps and execution records.
+	 *
+	 * @param WC_Order|int $order Order object or ID.
+	 * @return array
+	 */
+	public static function get_event_overview( $order ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return array();
+		}
+		$labels = array(
+			'checkin' => 'ورود',
+			'checkout' => 'خروج',
+			'review_ready' => 'آغاز مهلت نقد و بررسی',
+			'reminder_day_3' => 'یادآوری روز سوم',
+			'reminder_day_7' => 'یادآوری روز هفتم',
+			'review_expiry' => 'پایان مهلت نقد و بررسی',
+		);
+		$executed = self::get_executed_events( $order );
+		$overview = array();
+		foreach ( $labels as $key => $label ) {
+			$args = array( absint( $order->get_id() ), $key );
+			$scheduled = wp_next_scheduled( self::CRON_HOOK, $args );
+			$overview[ $key ] = array(
+				'label' => $label,
+				'scheduled_at' => $scheduled ? absint( $scheduled ) : 0,
+				'executed_at' => isset( $executed[ $key ]['timestamp'] ) ? absint( $executed[ $key ]['timestamp'] ) : 0,
+			);
+		}
+		return $overview;
 	}
 
 	/**
@@ -384,7 +507,7 @@ final class MTAL_Booking_Lifecycle {
 		$event_key = sanitize_key( $event_key );
 		if ( ! $order || ! self::is_booking_order( $order )
 			|| self::STATUS_CANCELLED === self::get_status( $order )
-			|| ! $order->is_paid()
+			|| ! self::is_lifecycle_started( $order )
 			|| self::is_fully_refunded( $order ) ) {
 			return;
 		}
