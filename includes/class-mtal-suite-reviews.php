@@ -72,11 +72,10 @@ final class MTAL_Suite_Reviews {
 		if ( ! class_exists( 'MTAL_Persian_Calendar' ) ) {
 			return get_comment_date( get_option( 'date_format' ), $comment );
 		}
-		$timestamp = get_comment_time( 'U', true, false, $comment );
-		if ( ! $timestamp ) {
+		if ( empty( $comment->comment_date ) ) {
 			return '';
 		}
-		$datetime = ( new DateTimeImmutable( '@' . absint( $timestamp ) ) )->setTimezone( wp_timezone() );
+		$datetime = new DateTimeImmutable( $comment->comment_date, wp_timezone() );
 		return MTAL_Persian_Calendar::format_jalali_datetime( $datetime );
 	}
 
