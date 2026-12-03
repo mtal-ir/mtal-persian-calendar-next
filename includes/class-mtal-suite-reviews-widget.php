@@ -645,8 +645,7 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 		$reviews       = MTAL_Suite_Reviews::get_public_reviews( $suite_id, $limit );
 		$average       = isset( $summary['average'] ) ? (float) $summary['average'] : 0;
 		$count         = isset( $summary['count'] ) ? absint( $summary['count'] ) : 0;
-		$filled_stars  = max( 0, min( 5, (int) round( $average ) ) );
-		$empty_stars   = 5 - $filled_stars;
+		$summary_star_fill = max( 0, min( 100, ( $average / 5 ) * 100 ) );
 
 		if ( '' === $empty_message ) {
 			$empty_message = esc_html__( 'هنوز نظری برای این سوئیت ثبت نشده است.', 'mtal-persian-calendar' );
@@ -658,14 +657,14 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 				.mtal-suite-reviews__heading{margin:0 0 16px}
 				.mtal-suite-reviews__summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 20px;padding:14px 16px;border:1px solid #e5e7eb;border-radius:12px}
 				.mtal-suite-reviews__score{font-size:26px;font-weight:700;line-height:1.2}
-				.mtal-suite-reviews__stars{color:#d69e18;letter-spacing:2px;white-space:nowrap}
+				.mtal-suite-reviews__stars{color:#d69e18;letter-spacing:2px;white-space:nowrap;background:linear-gradient(90deg,currentColor var(--mtal-rating-fill),#d1d5db var(--mtal-rating-fill));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 				.mtal-suite-reviews__count{font-size:14px;opacity:.8}
 				.mtal-suite-reviews__list{display:grid;gap:14px}
 				.mtal-suite-reviews__item{padding:16px;border:1px solid #e5e7eb;border-radius:12px}
 				.mtal-suite-reviews__item-title{margin:0 0 8px;font-size:16px}
 				.mtal-suite-reviews__meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;opacity:.82}
 				.mtal-suite-reviews__review-rating{display:inline-flex;align-items:center;gap:5px;direction:ltr;white-space:nowrap}
-				.mtal-suite-reviews__review-stars{color:#d69e18;letter-spacing:1px;font-size:14px;line-height:1}
+				.mtal-suite-reviews__review-stars{color:#d69e18;letter-spacing:1px;font-size:14px;line-height:1;background:linear-gradient(90deg,currentColor var(--mtal-rating-fill),#d1d5db var(--mtal-rating-fill));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 				.mtal-suite-reviews__review-score{font-size:11px;opacity:.8}
 				.mtal-suite-reviews__author{display:inline-flex;align-items:center;gap:8px}
 				.mtal-suite-reviews__avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
@@ -678,7 +677,7 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 
 			<div class="mtal-suite-reviews__summary" aria-label="<?php echo esc_attr( sprintf( 'میانگین امتیاز %s از ۵ بر اساس %d نظر', number_format_i18n( $average, 2 ), $count ) ); ?>">
 				<strong class="mtal-suite-reviews__score"><?php echo esc_html( number_format_i18n( $average, 2 ) ); ?><small> / ۵</small></strong>
-				<span class="mtal-suite-reviews__stars" aria-hidden="true"><?php echo esc_html( str_repeat( '★', $filled_stars ) . str_repeat( '☆', $empty_stars ) ); ?></span>
+				<span class="mtal-suite-reviews__stars" style="--mtal-rating-fill:<?php echo esc_attr( number_format( $summary_star_fill, 2, '.', '' ) ); ?>%" aria-hidden="true">★★★★★</span>
 				<span class="mtal-suite-reviews__count"><?php echo esc_html( number_format_i18n( $count ) ); ?> نظر</span>
 			</div>
 
@@ -695,9 +694,9 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 								<span class="mtal-suite-reviews__author"><?php echo wp_kses_post( $review['avatar'] ); ?><span><?php echo esc_html( $review['author'] ); ?></span></span>
 								<time><?php echo esc_html( $review['date'] ); ?></time>
 								<?php if ( ! empty( $review['average'] ) ) : ?>
-									<?php $review_filled_stars = max( 0, min( 5, (int) round( (float) $review['average'] ) ) ); ?>
+									<?php $review_star_fill = max( 0, min( 100, ( (float) $review['average'] / 5 ) * 100 ) ); ?>
 									<span class="mtal-suite-reviews__review-rating" aria-label="<?php echo esc_attr( sprintf( 'امتیاز %s از ۵', number_format_i18n( (float) $review['average'], 2 ) ) ); ?>">
-										<span class="mtal-suite-reviews__review-stars" aria-hidden="true"><?php echo esc_html( str_repeat( '★', $review_filled_stars ) . str_repeat( '☆', 5 - $review_filled_stars ) ); ?></span>
+										<span class="mtal-suite-reviews__review-stars" style="--mtal-rating-fill:<?php echo esc_attr( number_format( $review_star_fill, 2, '.', '' ) ); ?>%" aria-hidden="true">★★★★★</span>
 										<span class="mtal-suite-reviews__review-score"><?php echo esc_html( number_format_i18n( (float) $review['average'], 2 ) ); ?></span>
 									</span>
 								<?php endif; ?>
