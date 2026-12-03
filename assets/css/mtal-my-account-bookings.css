@@ -770,6 +770,9 @@
 
 
 /* Approval-time review preference and fixed mobile booking summary grid. */
+.mtal-lifecycle-rail__steps--stay-review-disabled {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .mtal-booking-decision-form--approve {
     display: flex !important;
     flex-direction: column !important;
