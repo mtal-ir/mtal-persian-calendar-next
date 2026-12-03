@@ -200,8 +200,10 @@ final class MTAL_Booking_Lifecycle {
 
 	private static function is_lifecycle_started( $order ) {
 		$source = (string) $order->get_meta( self::META_SOURCE );
+		// Preserve legacy lifecycle orders created before the source marker
+		// existed; newly initialized manual completions always carry a source.
 		return in_array( $source, array( 'payment', 'manual_completion' ), true )
-			|| ( self::get_status( $order ) && self::has_recorded_payment( $order ) );
+			|| ( self::get_status( $order ) && $order->is_paid() );
 	}
 
 	/**
