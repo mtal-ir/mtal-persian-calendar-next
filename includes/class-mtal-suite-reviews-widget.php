@@ -117,7 +117,9 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 				.mtal-suite-reviews__list{display:grid;gap:14px}
 				.mtal-suite-reviews__item{padding:16px;border:1px solid #e5e7eb;border-radius:12px}
 				.mtal-suite-reviews__item-title{margin:0 0 8px;font-size:16px}
-				.mtal-suite-reviews__meta{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;opacity:.72}
+				.mtal-suite-reviews__meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;opacity:.82}
+				.mtal-suite-reviews__author{display:inline-flex;align-items:center;gap:8px}
+				.mtal-suite-reviews__avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
 				.mtal-suite-reviews__content{margin:0;line-height:1.9;white-space:normal;overflow-wrap:anywhere}
 				.mtal-suite-reviews__empty{padding:16px;border:1px dashed #d1d5db;border-radius:12px}
 			</style>
@@ -140,10 +142,10 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 							<?php if ( '' !== $review['title'] ) : ?>
 								<h4 class="mtal-suite-reviews__item-title"><?php echo esc_html( $review['title'] ); ?></h4>
 							<?php endif; ?>
-							<p class="mtal-suite-reviews__meta">
-								<span><?php echo esc_html( $review['author'] ); ?></span>
+							<div class="mtal-suite-reviews__meta">
+								<span class="mtal-suite-reviews__author"><?php echo wp_kses_post( $review['avatar'] ); ?><span><?php echo esc_html( $review['author'] ); ?></span></span>
 								<time><?php echo esc_html( $review['date'] ); ?></time>
-							</p>
+							</div>
 							<p class="mtal-suite-reviews__content"><?php echo nl2br( esc_html( $review['content'] ) ); ?></p>
 						</article>
 					<?php endforeach; ?>
