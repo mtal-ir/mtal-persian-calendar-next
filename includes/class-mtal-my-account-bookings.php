@@ -17,6 +17,7 @@ final class MTAL_My_Account_Bookings {
 		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 99 );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ) );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
+		add_action( 'admin_post_mtal_booking_lifecycle_setting_save', array( __CLASS__, 'handle_lifecycle_setting_save' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'protect_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 	}
@@ -281,6 +282,9 @@ final class MTAL_My_Account_Bookings {
 	/**
 	 * Read-only event history and pending schedule details for one booking.
 	 */
+	/**
+	 * Render event schedules and per-booking automation controls.
+	 */
 	private static function render_lifecycle_details( $order ) {
 		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
 			return;
@@ -294,13 +298,12 @@ final class MTAL_My_Account_Bookings {
 
 		echo '<section class="mtal-lifecycle-details"><h4>چرخه عملیاتی رزرو</h4>';
 		echo '<p><strong>وضعیت فعلی:</strong> ' . esc_html( $status && isset( $labels[ $status ] ) ? $labels[ $status ] : 'هنوز آغاز نشده' ) . '</p>';
-		echo '<p><strong>ثبت نقد و بررسی برای این رزرو:</strong> ' . ( MTAL_Booking_Lifecycle::is_review_enabled( $order ) ? 'فعال' : 'غیرفعال' ) . '</p>';
 		echo '<p><strong>منشأ آغاز چرخه:</strong> ' . esc_html( $source_label ) . '</p>';
 		if ( $order->get_meta( MTAL_Booking_Lifecycle::META_UPDATED_AT ) ) {
 			echo '<p><strong>آخرین تغییر:</strong> ' . esc_html( self::format_lifecycle_timestamp( $order->get_meta( MTAL_Booking_Lifecycle::META_UPDATED_AT ) ) ) . '</p>';
 		}
-		echo '<h5>رویدادهای چرخه</h5><div class="mtal-lifecycle-details__table-wrap"><table class="mtal-account-booking__table"><thead><tr><th>مرحله</th><th>وضعیت</th><th>زمان</th></tr></thead><tbody>';
-		foreach ( $events as $event ) {
+		echo '<h5>رویدادهای چرخه و تنظیمات این رزرو</h5><div class="mtal-lifecycle-details__table-wrap"><table class="mtal-account-booking__table"><thead><tr><th>مرحله</th><th>وضعیت</th><th>زمان</th><th>تنظیم</th></tr></thead><tbody>';
+		foreach ( $events as $event_key => $event ) {
 			if ( ! empty( $event['executed_at'] ) ) {
 				$event_state = 'اجراشده';
 				$event_time = self::format_lifecycle_timestamp( $event['executed_at'] );
@@ -311,7 +314,22 @@ final class MTAL_My_Account_Bookings {
 				$event_state = 'زمان‌بندی نشده';
 				$event_time = '—';
 			}
-			echo '<tr><td>' . esc_html( $event['label'] ) . '</td><td>' . esc_html( $event_state ) . '</td><td>' . esc_html( $event_time ) . '</td></tr>';
+			$setting_key = '';
+			$setting_label = '';
+			if ( 'review_ready' === $event_key ) {
+				$setting_key = 'review';
+				$setting_label = 'ثبت نقد و بررسی';
+			} elseif ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) ) {
+				$setting_key = $event_key;
+				$setting_label = 'یادآوری';
+			}
+			echo '<tr><td>' . esc_html( $event['label'] ) . '</td><td>' . esc_html( $event_state ) . '</td><td>' . esc_html( $event_time ) . '</td><td>';
+			if ( $setting_key ) {
+				self::render_lifecycle_setting_control( $order, $setting_key, $setting_label );
+			} else {
+				echo '—';
+			}
+			echo '</td></tr>';
 		}
 		echo '</tbody></table></div>';
 		echo '<h5>تاریخچه تغییر وضعیت</h5>';
@@ -332,6 +350,48 @@ final class MTAL_My_Account_Bookings {
 			echo '</ol>';
 		}
 		echo '</section>';
+	}
+
+	private static function render_lifecycle_setting_control( $order, $setting, $label ) {
+		$enabled = MTAL_Booking_Lifecycle::is_event_enabled( $order, $setting );
+		$nonce_action = 'mtal_booking_lifecycle_setting_' . absint( $order->get_id() ) . '_' . $setting;
+		echo '<form class="mtal-lifecycle-setting-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_booking_lifecycle_setting_save">';
+		echo '<input type="hidden" name="order_id" value="' . esc_attr( absint( $order->get_id() ) ) . '">';
+		echo '<input type="hidden" name="setting" value="' . esc_attr( $setting ) . '">';
+		echo '<input type="hidden" name="enabled" value="0">';
+		echo wp_nonce_field( $nonce_action, '_wpnonce', true, false );
+		echo '<label><input type="checkbox" name="enabled" value="1" ' . checked( $enabled, true, false ) . '> ' . esc_html( $label ) . ' فعال</label>';
+		echo '<button type="submit" class="button button-small">ذخیره</button>';
+		echo '</form>';
+	}
+
+	public static function handle_lifecycle_setting_save() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		$setting = isset( $_POST['setting'] ) ? sanitize_key( wp_unslash( $_POST['setting'] ) ) : '';
+		$enabled = isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) );
+		$allowed_settings = array( 'review', 'reminder_day_3', 'reminder_day_7' );
+		$order = $order_id ? wc_get_order( $order_id ) : false;
+		$suite_id = $order ? absint( $order->get_meta( '_mtal_booking_suite_id' ) ) : 0;
+		$can_manage = $suite_id && class_exists( 'MTAL_Booking_Admin' )
+			? MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id )
+			: ( $suite_id && ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) ) );
+
+		if ( ! $order || ! $suite_id || ! $can_manage || ! in_array( $setting, $allowed_settings, true ) ) {
+			wp_die( 'دسترسی یا اطلاعات رزرو معتبر نیست.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_booking_lifecycle_setting_' . $order_id . '_' . $setting );
+		$saved = MTAL_Booking_Lifecycle::update_event_setting( $order, $setting, $enabled );
+		$redirect = wp_get_referer();
+		if ( ! $redirect && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			$redirect = wc_get_account_endpoint_url( self::ENDPOINT );
+		}
+		if ( ! $redirect ) {
+			$redirect = home_url( '/' );
+		}
+		$redirect = add_query_arg( 'mtal_lifecycle_setting', $saved ? 'saved' : 'failed', $redirect );
+		wp_safe_redirect( $redirect );
+		exit;
 	}
 
 	/**
@@ -659,9 +719,6 @@ final class MTAL_My_Account_Bookings {
 		echo '<input type="hidden" name="order_id" value="' . esc_attr( absint( $order_id ) ) . '">';
 		echo '<input type="hidden" name="decision" value="' . esc_attr( $decision ) . '">';
 		echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( 'mtal_my_account_booking_decision_' . absint( $order_id ) ) ) . '">';
-		if ( 'approve' === $decision ) {
-			echo '<label class="mtal-booking-review-toggle"><input type="hidden" name="review_enabled" value="0"><input type="checkbox" name="review_enabled" value="1" checked> فعال‌سازی ثبت نقد و بررسی برای این رزرو</label>';
-		}
 		echo '<button type="submit" class="' . esc_attr( $class_name ) . '"';
 		if ( 'reject' === $decision ) {
 			echo ' onclick="return confirm(\'درخواست رد و تاریخ‌ها آزاد شوند؟\')"';
@@ -720,7 +777,13 @@ final class MTAL_My_Account_Bookings {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $notice_messages[ $notice ] ) . '</p>';
 		}
 
-		$edit_notice = isset( $_GET['mtal_booking_edit_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_edit_notice'] ) ) : '';
+		$lifecycle_setting_notice = isset( $_GET['mtal_lifecycle_setting'] ) ? sanitize_key( wp_unslash( $_GET['mtal_lifecycle_setting'] ) ) : '';
+		if ( 'saved' === $lifecycle_setting_notice ) {
+			echo '<p class="mtal-account-bookings-notice" role="status">تنظیم این رزرو ذخیره شد.</p>';
+		} elseif ( 'failed' === $lifecycle_setting_notice ) {
+			echo '<p class="mtal-account-bookings-notice" role="alert">ذخیره تنظیم این رزرو انجام نشد.</p>';
+		}
+		$edit_notice = isset( $_GET['mtal_booking_edit_notice']' ? sanitize_key( wp_unslash( $_GET['mtal_booking_edit_notice'] ) ) : '';
 		$edit_notice_messages = array(
 			'saved' => 'تغییرات رزرو با موفقیت ثبت شد.',
 			'delta_pending' => 'درخواست تغییر رزرو ثبت شد؛ رزرو قبلی تا پرداخت مابه‌التفاوت محفوظ است. لینک پرداخت برای مشتری ایمیل شد و در جزئیات رزرو نیز نمایش داده می‌شود.',
