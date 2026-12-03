@@ -18,6 +18,8 @@ final class MTAL_Booking_Lifecycle {
 	const META_EVENTS      = '_mtal_booking_lifecycle_events';
 	const META_SOURCE      = '_mtal_booking_lifecycle_source';
 	const META_REVIEW_ENABLED = '_mtal_booking_review_enabled';
+	const META_REMINDER_DAY_3_ENABLED = '_mtal_booking_reminder_day_3_enabled';
+	const META_REMINDER_DAY_7_ENABLED = '_mtal_booking_reminder_day_7_enabled';
 	const SETTINGS_OPTION  = 'mtal_booking_lifecycle_settings';
 	const CRON_HOOK         = 'mtal_booking_lifecycle_event';
 
@@ -366,6 +368,48 @@ final class MTAL_Booking_Lifecycle {
 		return 'no' !== (string) $order->get_meta( self::META_REVIEW_ENABLED );
 	}
 
+	/**
+	 * Read a per-booking automation switch; legacy reservations default to enabled.
+	 */
+	public static function is_event_enabled( $order, $setting ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return true;
+		}
+		$meta_keys = array(
+			'review'         => self::META_REVIEW_ENABLED,
+			'reminder_day_3' => self::META_REMINDER_DAY_3_ENABLED,
+			'reminder_day_7' => self::META_REMINDER_DAY_7_ENABLED,
+		);
+		if ( ! isset( $meta_keys[ $setting ] ) ) {
+			return false;
+		}
+		return 'no' !== (string) $order->get_meta( $meta_keys[ $setting ] );
+	}
+
+	/**
+	 * Save one per-booking switch and rebuild pending schedules without changing executed events.
+	 */
+	public static function update_event_setting( $order, $setting, $enabled ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return false;
+		}
+		$meta_keys = array(
+			'review'         => self::META_REVIEW_ENABLED,
+			'reminder_day_3' => self::META_REMINDER_DAY_3_ENABLED,
+			'reminder_day_7' => self::META_REMINDER_DAY_7_ENABLED,
+		);
+		if ( ! isset( $meta_keys[ $setting ] ) ) {
+			return false;
+		}
+		$order->update_meta_data( $meta_keys[ $setting ], $enabled ? 'yes' : 'no' );
+		$order->save();
+		self::schedule_order_events( $order->get_id() );
+		$order->add_order_note( 'تنظیم رزرو «' . $setting . '» ' . ( $enabled ? 'فعال' : 'غیرفعال' ) . ' شد.' );
+		return true;
+	}
+
 	public static function is_review_window_open( $order ) {
 		$order = self::get_order( $order );
 		if ( ! $order || ! self::is_booking_order( $order ) || ! self::get_status( $order ) ) {
@@ -415,11 +459,15 @@ final class MTAL_Booking_Lifecycle {
 
 		$executed = self::get_executed_events( $order );
 		$events = array(
-			'checkin'          => array( 'jdn' => (int) $check_in['jdn'] ),
-			'checkout'         => array( 'jdn' => (int) $check_out['jdn'] ),
-			'reminder_day_3'   => array( 'jdn' => (int) $check_out['jdn'] + 3 ),
-			'reminder_day_7'   => array( 'jdn' => (int) $check_out['jdn'] + 7 ),
+			'checkin'  => array( 'jdn' => (int) $check_in['jdn'] ),
+			'checkout' => array( 'jdn' => (int) $check_out['jdn'] ),
 		);
+		if ( self::is_event_enabled( $order, 'reminder_day_3' ) ) {
+			$events['reminder_day_3'] = array( 'jdn' => (int) $check_out['jdn'] + 3 );
+		}
+		if ( self::is_event_enabled( $order, 'reminder_day_7' ) ) {
+			$events['reminder_day_7'] = array( 'jdn' => (int) $check_out['jdn'] + 7 );
+		}
 		if ( self::is_review_enabled( $order ) ) {
 			$events['review_ready'] = array( 'jdn' => (int) $check_out['jdn'] + 1 );
 			$events['review_expiry'] = array( 'jdn' => (int) $check_out['jdn'] + 30 );
@@ -492,6 +540,12 @@ final class MTAL_Booking_Lifecycle {
 		if ( ! self::is_review_enabled( $order ) ) {
 			$labels['review_ready'] = 'ثبت نقد و بررسی (غیرفعال برای این رزرو)';
 			$labels['review_expiry'] = 'پایان مهلت نقد و بررسی (غیرفعال)';
+		}
+		if ( ! self::is_event_enabled( $order, 'reminder_day_3' ) ) {
+			$labels['reminder_day_3'] .= ' (غیرفعال برای این رزرو)';
+		}
+		if ( ! self::is_event_enabled( $order, 'reminder_day_7' ) ) {
+			$labels['reminder_day_7'] .= ' (غیرفعال برای این رزرو)';
 		}
 		$executed = self::get_executed_events( $order );
 		$overview = array();
@@ -592,7 +646,8 @@ final class MTAL_Booking_Lifecycle {
 			|| self::STATUS_CANCELLED === self::get_status( $order )
 			|| ! self::is_lifecycle_started( $order )
 			|| self::is_fully_refunded( $order )
-			|| ( in_array( $event_key, array( 'review_ready', 'review_expiry' ), true ) && ! self::is_review_enabled( $order ) ) ) {
+			|| ( in_array( $event_key, array( 'review_ready', 'review_expiry' ), true ) && ! self::is_review_enabled( $order ) )
+			|| ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) && ! self::is_event_enabled( $order, $event_key ) ) ) {
 			return;
 		}
 
