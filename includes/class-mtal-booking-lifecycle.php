@@ -17,6 +17,7 @@ final class MTAL_Booking_Lifecycle {
 	const META_HISTORY     = '_mtal_booking_lifecycle_history';
 	const META_EVENTS      = '_mtal_booking_lifecycle_events';
 	const META_SOURCE      = '_mtal_booking_lifecycle_source';
+	const META_REVIEW_ENABLED = '_mtal_booking_review_enabled';
 	const SETTINGS_OPTION  = 'mtal_booking_lifecycle_settings';
 	const CRON_HOOK         = 'mtal_booking_lifecycle_event';
 
@@ -357,10 +358,21 @@ final class MTAL_Booking_Lifecycle {
 	 * @param WC_Order|int $order Order object or ID.
 	 * @return bool|null Null for legacy orders without lifecycle metadata.
 	 */
+	public static function is_review_enabled( $order ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return true;
+		}
+		return 'no' !== (string) $order->get_meta( self::META_REVIEW_ENABLED );
+	}
+
 	public static function is_review_window_open( $order ) {
 		$order = self::get_order( $order );
 		if ( ! $order || ! self::is_booking_order( $order ) || ! self::get_status( $order ) ) {
 			return null;
+		}
+		if ( ! self::is_review_enabled( $order ) ) {
+			return false;
 		}
 		$status = self::get_status( $order );
 		if ( in_array( $status, array( self::STATUS_CANCELLED, self::STATUS_REVIEW_EXPIRED ), true ) ) {
@@ -401,19 +413,20 @@ final class MTAL_Booking_Lifecycle {
 			return;
 		}
 
-		$settings = self::get_event_settings();
 		$executed = self::get_executed_events( $order );
 		$events = array(
-			'checkin'          => array( 'jdn' => (int) $check_in['jdn'], 'setting' => 'enable_checkin' ),
-			'checkout'         => array( 'jdn' => (int) $check_out['jdn'], 'setting' => 'enable_checkout' ),
-			'review_ready'     => array( 'jdn' => (int) $check_out['jdn'] + 1, 'setting' => 'enable_review_ready' ),
-			'reminder_day_3'   => array( 'jdn' => (int) $check_out['jdn'] + 3, 'setting' => 'enable_reminder_day_3' ),
-			'reminder_day_7'   => array( 'jdn' => (int) $check_out['jdn'] + 7, 'setting' => 'enable_reminder_day_7' ),
-			'review_expiry'    => array( 'jdn' => (int) $check_out['jdn'] + 30, 'setting' => 'enable_review_expiry' ),
+			'checkin'          => array( 'jdn' => (int) $check_in['jdn'] ),
+			'checkout'         => array( 'jdn' => (int) $check_out['jdn'] ),
+			'reminder_day_3'   => array( 'jdn' => (int) $check_out['jdn'] + 3 ),
+			'reminder_day_7'   => array( 'jdn' => (int) $check_out['jdn'] + 7 ),
 		);
+		if ( self::is_review_enabled( $order ) ) {
+			$events['review_ready'] = array( 'jdn' => (int) $check_out['jdn'] + 1 );
+			$events['review_expiry'] = array( 'jdn' => (int) $check_out['jdn'] + 30 );
+		}
 
 		foreach ( $events as $event_key => $event ) {
-			if ( isset( $executed[ $event_key ] ) || empty( $settings[ $event['setting'] ] ) ) {
+			if ( isset( $executed[ $event_key ] ) ) {
 				continue;
 			}
 			$datetime = self::jdn_to_local_event_datetime( $event['jdn'] );
@@ -574,7 +587,8 @@ final class MTAL_Booking_Lifecycle {
 		if ( ! $order || ! self::is_booking_order( $order )
 			|| self::STATUS_CANCELLED === self::get_status( $order )
 			|| ! self::is_lifecycle_started( $order )
-			|| self::is_fully_refunded( $order ) ) {
+			|| self::is_fully_refunded( $order )
+			|| ( in_array( $event_key, array( 'review_ready', 'review_expiry' ), true ) && ! self::is_review_enabled( $order ) ) ) {
 			return;
 		}
 
