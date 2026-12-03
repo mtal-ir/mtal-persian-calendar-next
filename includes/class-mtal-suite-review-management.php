@@ -176,6 +176,8 @@ final class MTAL_Suite_Review_Management {
 
 		echo '<style>
 			.mtal-review-moderation-card{margin:18px 0;padding:18px;border:1px solid #dcdcde;border-radius:10px;background:#fff}
+			.mtal-review-moderation-card__author{display:flex;align-items:center;gap:10px;margin:8px 0}
+			.mtal-review-moderation-card__avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}
 			.mtal-review-moderation-card__ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:12px 0}
 			.mtal-review-moderation-card__actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 			.mtal-review-moderation-card__history{margin-top:14px;padding-top:12px;border-top:1px solid #eee}
@@ -199,7 +201,8 @@ final class MTAL_Suite_Review_Management {
 
 			echo '<article class="mtal-review-moderation-card">';
 			echo '<h4>' . esc_html( $suite_title ) . '</h4>';
-			echo '<p><strong>نویسنده:</strong> ' . esc_html( $review->comment_author ) . ' | <strong>تاریخ:</strong> ' . esc_html( get_date_from_gmt( $review->comment_date_gmt, 'Y/m/d H:i' ) ) . '</p>';
+			echo '<div class="mtal-review-moderation-card__author">' . wp_kses_post( get_avatar( $review, 42, '', get_comment_author( $review ), array( 'class' => 'mtal-review-moderation-card__avatar', 'loading' => 'lazy' ) ) ) . '<span><strong>نویسنده:</strong> ' . esc_html( get_comment_author( $review ) ) . '</span></div>';
+			echo '<p><strong>تاریخ ثبت:</strong> ' . esc_html( MTAL_Suite_Reviews::format_review_date( $review ) ) . '</p>';
 			echo '<p><strong>وضعیت:</strong> ' . esc_html( $status ) . ' | <strong>میانگین:</strong> ' . esc_html( get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_AVERAGE, true ) ) . ' از ۵</p>';
 			if ( '' !== $title ) {
 				echo '<h5>' . esc_html( $title ) . '</h5>';
