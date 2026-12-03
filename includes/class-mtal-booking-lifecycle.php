@@ -155,7 +155,7 @@ final class MTAL_Booking_Lifecycle {
 
 		// Paid orders use the normal payment path; this branch is only for
 		// telephone, in-person, or otherwise manually completed reservations.
-		if ( $order->is_paid() ) {
+		if ( self::has_recorded_payment( $order ) ) {
 			self::initialize_paid_booking( $order_id );
 			return;
 		}
@@ -189,10 +189,19 @@ final class MTAL_Booking_Lifecycle {
 	 * @param WC_Order $order Order object.
 	 * @return bool
 	 */
+	private static function has_recorded_payment( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return false;
+		}
+		$date_paid = method_exists( $order, 'get_date_paid' ) ? $order->get_date_paid() : null;
+		$transaction_id = method_exists( $order, 'get_transaction_id' ) ? (string) $order->get_transaction_id() : '';
+		return (bool) $date_paid || '' !== trim( $transaction_id );
+	}
+
 	private static function is_lifecycle_started( $order ) {
 		$source = (string) $order->get_meta( self::META_SOURCE );
 		return in_array( $source, array( 'payment', 'manual_completion' ), true )
-			|| ( self::get_status( $order ) && $order->is_paid() );
+			|| ( self::get_status( $order ) && self::has_recorded_payment( $order ) );
 	}
 
 	/**
