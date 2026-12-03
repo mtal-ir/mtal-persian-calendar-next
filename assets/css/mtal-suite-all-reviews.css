@@ -2,7 +2,9 @@
 .mtal-all-reviews__trigger{display:inline-flex;align-items:center;justify-content:center;gap:9px;max-width:100%;padding:11px 18px;border:1px solid #d1d5db;border-radius:9px;background:#fff;color:inherit;font:inherit;line-height:1.5;cursor:pointer;transition:opacity .2s ease}
 .mtal-all-reviews__trigger:hover{opacity:.86}
 .mtal-all-reviews__button-icon{display:inline-flex;align-items:center}
-.mtal-all-reviews__button-icon svg{width:1em;height:1em}
+.mtal-all-reviews__button-icon svg,.mtal-all-reviews__button-icon i{width:1em;height:1em;display:inline-block;vertical-align:middle}
+.mtal-all-reviews__count-icon{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px}
+.mtal-all-reviews__count-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mtal-all-reviews__summary{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-inline:3px;font-size:12px;line-height:1.5;color:#6b7280}
 .mtal-all-reviews__summary-item{display:inline-flex;align-items:center;gap:4px}
 .mtal-all-reviews__average-icon{color:#d69e18;font-size:15px}
@@ -18,14 +20,17 @@
 .mtal-reviews-modal__summary{padding:12px 22px;border-bottom:1px solid #e5e7eb;color:#4b5563;font-size:13px}
 .mtal-reviews-modal__list{padding:16px 22px;overflow:auto;overscroll-behavior:contain;display:grid;gap:12px}
 .mtal-reviews-modal__item{padding:14px;border:1px solid #e5e7eb;border-radius:12px}
-.mtal-reviews-modal__item-head{display:flex;align-items:center;gap:10px;margin-bottom:9px;flex-wrap:wrap}
+.mtal-reviews-modal__item-head{display:flex;align-items:center;gap:10px;margin-bottom:9px;flex-wrap:nowrap;min-width:0}
+.mtal-reviews-modal__identity{display:flex;flex:1 1 auto;flex-direction:column;gap:2px;min-width:0;line-height:1.4}
+.mtal-reviews-modal__rating{flex:0 0 auto}
 .mtal-reviews-modal__identity{display:inline-flex;flex-direction:column;gap:2px}
 .mtal-reviews-modal__rating{display:inline-flex;align-items:center;gap:5px;margin-inline-start:auto;direction:ltr;white-space:nowrap}
-.mtal-reviews-modal__stars{color:#d69e18;letter-spacing:1px;font-size:14px;line-height:1}
+.mtal-reviews-modal__stars{color:#d69e18;letter-spacing:1px;font-size:14px;line-height:1;background:linear-gradient(90deg,currentColor var(--mtal-rating-fill),#d1d5db var(--mtal-rating-fill));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .mtal-reviews-modal__rating-score{font-size:11px;color:#6b7280}
-.mtal-reviews-modal__avatar img{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.mtal-reviews-modal__avatar{display:inline-flex;flex:0 0 38px}.mtal-reviews-modal__avatar img{width:38px;height:38px;border-radius:50%;object-fit:cover}
 .mtal-reviews-modal__author{font-weight:600;font-size:13px}
-.mtal-reviews-modal__date{font-size:11px;color:#6b7280}
+.mtal-reviews-modal__date{font-size:11px;color:#6b7280;white-space:nowrap}
+.mtal-reviews-modal__author{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mtal-reviews-modal__item-title{margin:0 0 7px;font-size:15px}
 .mtal-reviews-modal__content{margin:0;line-height:1.9;white-space:pre-line;overflow-wrap:anywhere;font-size:13px}
 .mtal-reviews-modal__status{margin:0;padding:0 22px;color:#6b7280;font-size:12px}
