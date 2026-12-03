@@ -41,6 +41,7 @@ final class MTAL_Suite_Reviews {
 		add_action( 'woocommerce_account_mtal-customer-reviews_endpoint', array( __CLASS__, 'render_my_reviews_endpoint' ) );
 		add_action( 'admin_post_mtal_submit_suite_review', array( __CLASS__, 'handle_submission' ) );
 		add_action( 'admin_post_mtal_update_suite_review', array( __CLASS__, 'handle_review_update' ) );
+		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_admin_eligibility_diagnostics' ) );
 	}
 
 	public static function register_account_endpoint() {
@@ -166,6 +167,112 @@ final class MTAL_Suite_Reviews {
 	 */
 	public static function release_lock( $lock_key ) {
 		delete_option( $lock_key );
+	}
+
+	/**
+	 * Build an administrator-only, read-only explanation of every review
+	 * eligibility condition for a booking order.
+	 *
+	 * @param int $order_id Booking order ID.
+	 * @return array
+	 */
+	public static function get_eligibility_diagnostics( $order_id ) {
+		$order_id = absint( $order_id );
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		if ( ! $order instanceof WC_Order ) {
+			return array(
+				'eligible' => false,
+				'checks' => array(
+					array( 'label' => 'وجود سفارش', 'passed' => false, 'detail' => 'سفارش ووکامرس پیدا نشد.' ),
+				),
+			);
+		}
+
+		$checks = array();
+		$add_check = static function( $label, $passed, $detail ) use ( &$checks ) {
+			$checks[] = array(
+				'label' => (string) $label,
+				'passed' => (bool) $passed,
+				'detail' => (string) $detail,
+			);
+		};
+
+		$customer_id = absint( $order->get_customer_id() );
+		$add_check( 'حساب مشتری', $customer_id > 0, 'شناسه مشتری سفارش: ' . $customer_id );
+
+		$status = $order->get_status();
+		$status_allowed = in_array( $status, array( 'processing', 'completed' ), true );
+		$payment_allowed = 'completed' === $status || ( 'processing' === $status && $order->is_paid() );
+		$add_check( 'وضعیت سفارش و پرداخت', $status_allowed && $payment_allowed,
+			'وضعیت: ' . $status . '؛ پرداخت ثبت‌شده: ' . ( $order->is_paid() ? 'بله' : 'خیر' )
+		);
+
+		$refunded = method_exists( $order, 'get_total_refunded' ) ? (float) $order->get_total_refunded() : 0;
+		$add_check( 'بازپرداخت', $refunded <= 0, 'مبلغ بازپرداخت‌شده: ' . wc_format_decimal( $refunded, 2 ) );
+
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$suite_valid = $suite_id > 0 && class_exists( 'MTAL_Suite_Registry' ) && MTAL_Suite_Registry::is_suite( $suite_id );
+		$add_check( 'اعتبار سوئیت', $suite_valid, 'شناسه سوئیت: ' . $suite_id );
+
+		$suite_post = $suite_valid ? get_post( $suite_id ) : null;
+		$source_post = $suite_valid ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
+		$suite_published = $suite_post && 'publish' === $suite_post->post_status;
+		$source_published = $source_post && 'publish' === $source_post->post_status;
+		$add_check( 'انتشار سوئیت', $suite_published, 'وضعیت سوئیت: ' . ( $suite_post ? $suite_post->post_status : 'یافت نشد' ) );
+		$add_check( 'انتشار صفحه عمومی', $source_published, 'وضعیت صفحه منبع: ' . ( $source_post ? $source_post->post_status : 'یافت نشد' ) );
+
+		$raw_checkout = (string) $order->get_meta( '_mtal_booking_check_out' );
+		$checkout = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::normalize_booking_date( $raw_checkout ) : false;
+		$today_text = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( current_datetime() ) : '';
+		$today_text = preg_replace( '/\\s.*$/u', '', $today_text );
+		$today = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::normalize_booking_date( $today_text ) : false;
+		$date_passed = $checkout && $today && (int) $checkout['jdn'] < (int) $today['jdn'];
+		$add_check( 'تاریخ خروج گذشته است', $date_passed,
+			'تاریخ خروج ذخیره‌شده: ' . ( '' !== $raw_checkout ? $raw_checkout : '(خالی)' )
+			. '؛ تاریخ امروز سایت: ' . ( '' !== $today_text ? $today_text : '(ناموجود)' )
+			. '؛ تبدیل تاریخ خروج: ' . ( $checkout ? 'موفق' : 'ناموفق' )
+			. '؛ تبدیل تاریخ امروز: ' . ( $today ? 'موفق' : 'ناموفق' )
+		);
+
+		$existing_review_id = self::get_review_id_for_order( $order_id );
+		$order_review_id = absint( $order->get_meta( self::ORDER_REVIEW_META ) );
+		$no_existing_review = ! $existing_review_id && ! $order_review_id;
+		$add_check( 'نظر قبلی ثبت نشده است', $no_existing_review,
+			'شناسه نظر متصل به سفارش: ' . $order_review_id . '؛ شناسه نظر پیدا‌شده: ' . $existing_review_id
+		);
+
+		$eligible = true;
+		foreach ( $checks as $check ) {
+			if ( ! $check['passed'] ) {
+				$eligible = false;
+				break;
+			}
+		}
+
+		return array( 'eligible' => $eligible, 'checks' => $checks );
+	}
+
+	/**
+	 * Display eligibility diagnostics only to WooCommerce managers on the
+	 * corresponding order administration screen. No customer data is exposed.
+	 *
+	 * @param WC_Order $order Current admin order.
+	 */
+	public static function render_admin_eligibility_diagnostics( $order ) {
+		if ( ! current_user_can( 'manage_woocommerce' ) || ! $order instanceof WC_Order
+			|| ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) ) {
+			return;
+		}
+
+		$diagnostics = self::get_eligibility_diagnostics( $order->get_id() );
+		echo '<div class="mtal-review-diagnostics" style="clear:both;margin:16px 0;padding:14px;border:1px solid #c3c4c7;background:#fff;">';
+		echo '<h3>گزارش تشخیصی ثبت نقد و بررسی (فقط مدیر)</h3>';
+		echo '<p><strong>نتیجه کلی: </strong>' . ( $diagnostics['eligible'] ? '<span style="color:#008a20">واجد شرایط</span>' : '<span style="color:#b32d2e">غیرواجد شرایط</span>' ) . '</p>';
+		echo '<table class="widefat striped"><thead><tr><th>شرط</th><th>نتیجه</th><th>جزئیات</th></tr></thead><tbody>';
+		foreach ( $diagnostics['checks'] as $check ) {
+			echo '<tr><td>' . esc_html( $check['label'] ) . '</td><td>' . ( $check['passed'] ? '<span style="color:#008a20">تأیید</span>' : '<span style="color:#b32d2e">رد</span>' ) . '</td><td>' . esc_html( $check['detail'] ) . '</td></tr>';
+		}
+		echo '</tbody></table></div>';
 	}
 
 	/**
