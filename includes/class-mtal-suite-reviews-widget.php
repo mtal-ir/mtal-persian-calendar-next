@@ -237,7 +237,7 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 				'label'     => esc_html__( 'رنگ ستاره‌ها', 'mtal-persian-calendar' ),
 				'type'      => Controls_Manager::COLOR,
 				'selectors' => array(
-					'{{WRAPPER}} .mtal-suite-reviews__stars' => 'color: {{VALUE}};',
+					'{{WRAPPER}} .mtal-suite-reviews__stars, {{WRAPPER}} .mtal-suite-reviews__review-stars' => 'color: {{VALUE}};',
 				),
 			)
 		);
@@ -253,7 +253,7 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 					'em' => array( 'min' => 0.5, 'max' => 4, 'step' => 0.1 ),
 				),
 				'selectors'  => array(
-					'{{WRAPPER}} .mtal-suite-reviews__stars' => 'font-size: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}} .mtal-suite-reviews__stars, {{WRAPPER}} .mtal-suite-reviews__review-stars' => 'font-size: {{SIZE}}{{UNIT}};',
 				),
 			)
 		);
@@ -664,6 +664,9 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 				.mtal-suite-reviews__item{padding:16px;border:1px solid #e5e7eb;border-radius:12px}
 				.mtal-suite-reviews__item-title{margin:0 0 8px;font-size:16px}
 				.mtal-suite-reviews__meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;opacity:.82}
+				.mtal-suite-reviews__review-rating{display:inline-flex;align-items:center;gap:5px;direction:ltr;white-space:nowrap}
+				.mtal-suite-reviews__review-stars{color:#d69e18;letter-spacing:1px;font-size:14px;line-height:1}
+				.mtal-suite-reviews__review-score{font-size:11px;opacity:.8}
 				.mtal-suite-reviews__author{display:inline-flex;align-items:center;gap:8px}
 				.mtal-suite-reviews__avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
 				.mtal-suite-reviews__content{margin:0;line-height:1.9;white-space:normal;overflow-wrap:anywhere}
@@ -691,6 +694,13 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 							<div class="mtal-suite-reviews__meta">
 								<span class="mtal-suite-reviews__author"><?php echo wp_kses_post( $review['avatar'] ); ?><span><?php echo esc_html( $review['author'] ); ?></span></span>
 								<time><?php echo esc_html( $review['date'] ); ?></time>
+								<?php if ( ! empty( $review['average'] ) ) : ?>
+									<?php $review_filled_stars = max( 0, min( 5, (int) round( (float) $review['average'] ) ) ); ?>
+									<span class="mtal-suite-reviews__review-rating" aria-label="<?php echo esc_attr( sprintf( 'امتیاز %s از ۵', number_format_i18n( (float) $review['average'], 2 ) ) ); ?>">
+										<span class="mtal-suite-reviews__review-stars" aria-hidden="true"><?php echo esc_html( str_repeat( '★', $review_filled_stars ) . str_repeat( '☆', 5 - $review_filled_stars ) ); ?></span>
+										<span class="mtal-suite-reviews__review-score"><?php echo esc_html( number_format_i18n( (float) $review['average'], 2 ) ); ?></span>
+									</span>
+								<?php endif; ?>
 							</div>
 							<p class="mtal-suite-reviews__content"><?php echo nl2br( esc_html( $review['content'] ) ); ?></p>
 						</article>
