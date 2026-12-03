@@ -85,12 +85,13 @@ final class MTAL_Suite_All_Reviews_Widget extends Widget_Base {
 		) );
 
 		$this->add_control( 'per_page', array(
-			'label'   => esc_html__( 'تعداد نظرات در هر بار بارگذاری', 'mtal-persian-calendar' ),
-			'type'    => Controls_Manager::NUMBER,
-			'min'     => 5,
-			'max'     => 20,
-			'step'    => 5,
-			'default' => 10,
+			'label'       => esc_html__( 'تعداد نظرات در مودال (۰ = همه نظرات)', 'mtal-persian-calendar' ),
+			'type'        => Controls_Manager::NUMBER,
+			'min'         => 0,
+			'max'         => 20,
+			'step'        => 1,
+			'default'     => 0,
+			'description' => esc_html__( 'با مقدار صفر، همه نظرات تأییدشده در یک بار بارگذاری نمایش داده می‌شوند؛ مقادیر ۵ تا ۲۰ صفحه‌بندی را فعال می‌کنند.', 'mtal-persian-calendar' ),
 		) );
 
 		$this->end_controls_section();
@@ -237,7 +238,10 @@ final class MTAL_Suite_All_Reviews_Widget extends Widget_Base {
 		$text = isset( $settings['button_text'] ) ? $this->render_button_text( $settings['button_text'], $suite_id, $summary ) : 'مشاهده همه نظرات';
 		$text = trim( $text ) ? $text : 'مشاهده همه نظرات';
 		$modal_title = isset( $settings['modal_title'] ) ? $this->render_button_text( $settings['modal_title'], $suite_id, $summary ) : 'نظرات مهمانان';
-		$per_page = isset( $settings['per_page'] ) ? max( 5, min( 20, absint( $settings['per_page'] ) ) ) : 10;
+		$per_page = isset( $settings['per_page'] ) ? absint( $settings['per_page'] ) : 0;
+		if ( $per_page > 0 ) {
+			$per_page = max( 5, min( 20, $per_page ) );
+		}
 
 		wp_enqueue_style( 'mtal-all-reviews-modal' );
 		wp_enqueue_script( 'mtal-all-reviews-modal' );
@@ -249,9 +253,10 @@ final class MTAL_Suite_All_Reviews_Widget extends Widget_Base {
 		echo '<div class="mtal-all-reviews" dir="rtl">';
 		echo '<button type="button" class="mtal-all-reviews__trigger" data-suite-id="' . esc_attr( $suite_id ) . '" data-modal-title="' . esc_attr( $modal_title ) . '" data-per-page="' . esc_attr( $per_page ) . '" aria-haspopup="dialog">';
 		if ( ! empty( $settings['button_icon']['value'] ) ) {
-			ob_start();
-			\Elementor\Icons_Manager::render_icon( $settings['button_icon'], array( 'aria-hidden' => 'true' ) );
-			echo '<span class="mtal-all-reviews__button-icon">' . wp_kses_post( ob_get_clean() ) . '</span>';
+			$button_icon_html = \Elementor\Icons_Manager::render_icon( $settings['button_icon'], array( 'aria-hidden' => 'true' ) );
+			if ( is_string( $button_icon_html ) && '' !== $button_icon_html ) {
+				echo '<span class="mtal-all-reviews__button-icon">' . $button_icon_html . '</span>';
+			}
 		}
 		echo '<span>' . esc_html( $text ) . '</span></button>';
 
@@ -261,7 +266,7 @@ final class MTAL_Suite_All_Reviews_Widget extends Widget_Base {
 				echo '<span class="mtal-all-reviews__summary-item"><span class="mtal-all-reviews__average-icon" aria-hidden="true">★</span> ' . esc_html( number_format_i18n( (float) $summary['average'], 2 ) ) . ' از ۵</span>';
 			}
 			if ( 'yes' === ( isset( $settings['show_count'] ) ? $settings['show_count'] : 'yes' ) ) {
-				echo '<span class="mtal-all-reviews__summary-item"><span class="mtal-all-reviews__count-icon" aria-hidden="true">●</span> ' . esc_html( number_format_i18n( $count ) ) . ' نظر</span>';
+				echo '<span class="mtal-all-reviews__summary-item"><span class="mtal-all-reviews__count-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5a2.5 2.5 0 0 1-1-2z"/></svg></span> ' . esc_html( number_format_i18n( $count ) ) . ' نظر</span>';
 			}
 			echo '</div>';
 		}
