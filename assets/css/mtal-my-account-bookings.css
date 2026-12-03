@@ -565,3 +565,205 @@
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 }
+
+
+/* Independent WooCommerce and post-completion lifecycle status rails. */
+.mtal-lifecycle-rail {
+    direction: rtl;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 18px;
+    padding: 14px 15px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+.mtal-lifecycle-rail__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 11px;
+    color: #1e293b;
+    font-size: 13px;
+}
+.mtal-lifecycle-rail__heading span {
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+.mtal-lifecycle-rail__steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    margin: 0 0 16px;
+    list-style: none;
+}
+.mtal-lifecycle-rail__steps--stay {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-bottom: 0;
+}
+.mtal-lifecycle-rail__steps li {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: #94a3b8;
+    font-size: 11px;
+    line-height: 1.55;
+    text-align: center;
+}
+.mtal-lifecycle-rail__dot {
+    display: block;
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border: 2px solid #cbd5e1;
+    border-radius: 50%;
+    background: #fff;
+    box-sizing: content-box;
+}
+.mtal-lifecycle-rail__steps li.is-done {
+    color: #166534;
+    font-weight: 700;
+}
+.mtal-lifecycle-rail__steps li.is-done .mtal-lifecycle-rail__dot {
+    border-color: #16a34a;
+    background: #16a34a;
+}
+.mtal-lifecycle-rail__steps li.is-current {
+    color: #1d4ed8;
+}
+.mtal-lifecycle-rail__steps li.is-current .mtal-lifecycle-rail__dot {
+    border-color: #2563eb;
+    background: #2563eb;
+    box-shadow: 0 0 0 3px #dbeafe;
+}
+.mtal-lifecycle-rail__steps li.is-skipped {
+    color: #64748b;
+    font-weight: 600;
+}
+.mtal-lifecycle-rail__steps li.is-skipped .mtal-lifecycle-rail__dot {
+    border-style: dashed;
+    border-color: #94a3b8;
+    background: #e2e8f0;
+}
+.mtal-lifecycle-rail__steps li.is-stopped {
+    color: #b91c1c;
+}
+.mtal-lifecycle-rail__steps li.is-stopped .mtal-lifecycle-rail__dot {
+    border-color: #dc2626;
+    background: #fee2e2;
+}
+.mtal-lifecycle-rail__notice {
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 12px;
+}
+.mtal-lifecycle-settings,
+.mtal-lifecycle-details {
+    direction: rtl;
+    margin: 16px 0;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+}
+.mtal-lifecycle-settings > summary {
+    color: #1e293b;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-lifecycle-settings > p {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.8;
+}
+.mtal-lifecycle-settings form {
+    display: grid;
+    gap: 10px;
+}
+.mtal-lifecycle-settings form label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #334155;
+    font-size: 13px;
+}
+.mtal-lifecycle-settings form input[type="checkbox"] {
+    margin-top: 3px;
+}
+.mtal-lifecycle-settings form button {
+    justify-self: start;
+    margin-top: 5px;
+}
+.mtal-lifecycle-details h4 {
+    margin: 0 0 12px;
+}
+.mtal-lifecycle-details h5 {
+    margin: 18px 0 8px;
+}
+.mtal-lifecycle-details p {
+    font-size: 13px;
+    line-height: 1.8;
+}
+.mtal-lifecycle-details__table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.mtal-lifecycle-details__history {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0 20px 0 0;
+}
+.mtal-lifecycle-details__history li {
+    padding: 0 0 8px 4px;
+    color: #334155;
+    font-size: 13px;
+}
+.mtal-lifecycle-details__history li small {
+    display: block;
+    margin-top: 3px;
+    color: #64748b;
+    font-size: 11px;
+}
+.mtal-lifecycle-details__history li p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 12px;
+}
+@media (max-width: 600px) {
+    .mtal-lifecycle-rail {
+        padding: 11px 9px;
+    }
+    .mtal-lifecycle-rail__steps,
+    .mtal-lifecycle-rail__steps--stay {
+        gap: 4px;
+    }
+    .mtal-lifecycle-rail__steps li {
+        font-size: 9px;
+        overflow-wrap: anywhere;
+    }
+    .mtal-lifecycle-rail__heading {
+        align-items: flex-start;
+        font-size: 12px;
+    }
+    .mtal-lifecycle-rail__heading span {
+        text-align: left;
+        font-size: 10px;
+    }
+    .mtal-lifecycle-settings,
+    .mtal-lifecycle-details {
+        padding: 11px;
+    }
+    .mtal-lifecycle-settings form button {
+        width: 100%;
+    }
+}
