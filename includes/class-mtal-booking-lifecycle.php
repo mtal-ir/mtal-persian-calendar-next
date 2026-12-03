@@ -489,6 +489,10 @@ final class MTAL_Booking_Lifecycle {
 			'reminder_day_7' => 'یادآوری روز هفتم',
 			'review_expiry' => 'پایان مهلت نقد و بررسی',
 		);
+		if ( ! self::is_review_enabled( $order ) ) {
+			$labels['review_ready'] = 'ثبت نقد و بررسی (غیرفعال برای این رزرو)';
+			$labels['review_expiry'] = 'پایان مهلت نقد و بررسی (غیرفعال)';
+		}
 		$executed = self::get_executed_events( $order );
 		$overview = array();
 		foreach ( $labels as $key => $label ) {
