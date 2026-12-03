@@ -366,6 +366,7 @@ final class MTAL_My_Account_Bookings {
 			$settings[ $key ] = isset( $_POST[ $key ] ) && '1' === sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
 		}
 		update_option( MTAL_Booking_Lifecycle::SETTINGS_OPTION, $settings, false );
+		MTAL_Booking_Lifecycle::refresh_all_booking_schedules();
 		$redirect = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) : home_url( '/' );
 		wp_safe_redirect( add_query_arg( 'mtal_lifecycle_settings', 'saved', $redirect ) );
 		exit;
