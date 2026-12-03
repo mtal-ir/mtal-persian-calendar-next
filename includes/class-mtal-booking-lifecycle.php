@@ -270,6 +270,35 @@ final class MTAL_Booking_Lifecycle {
 		}
 	}
 
+
+	/**
+	 * Check the actual local-time review window, even if WP-Cron is delayed.
+	 *
+	 * @param WC_Order|int $order Order object or ID.
+	 * @return bool|null Null for legacy orders without lifecycle metadata.
+	 */
+	public static function is_review_window_open( $order ) {
+		$order = self::get_order( $order );
+		if ( ! $order || ! self::is_booking_order( $order ) || ! self::get_status( $order ) ) {
+			return null;
+		}
+		$status = self::get_status( $order );
+		if ( in_array( $status, array( self::STATUS_CANCELLED, self::STATUS_REVIEW_EXPIRED ), true ) ) {
+			return false;
+		}
+		$checkout = MTAL_Persian_Calendar::normalize_booking_date( (string) $order->get_meta( '_mtal_booking_check_out' ) );
+		if ( ! $checkout ) {
+			return false;
+		}
+		$window_start = self::jdn_to_local_event_datetime( (int) $checkout['jdn'] + 1 );
+		$window_end = self::jdn_to_local_event_datetime( (int) $checkout['jdn'] + 30 );
+		if ( ! $window_start || ! $window_end ) {
+			return false;
+		}
+		$now = current_datetime();
+		return $now >= $window_start && $now < $window_end;
+	}
+
 	/**
 	 * Build and schedule all enabled events for a paid booking.
 	 *
