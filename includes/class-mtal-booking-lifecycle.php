@@ -342,41 +342,60 @@ final class MTAL_Booking_Lifecycle {
 			return;
 		}
 
-		$events = $order->get_meta( self::META_EVENTS, true );
-		$events = is_array( $events ) ? $events : array();
-		if ( isset( $events[ $event_key ] ) ) {
+		$lock_key = 'mtal_lifecycle_event_lock_' . absint( $order->get_id() ) . '_' . $event_key;
+		$lock_time = (int) get_option( $lock_key, 0 );
+		if ( $lock_time && ( time() - $lock_time ) > 600 ) {
+			delete_option( $lock_key );
+		}
+		if ( ! add_option( $lock_key, time(), '', false ) ) {
 			return;
 		}
 
-		$transitions = array(
-			'checkin'      => array( self::STATUS_AWAITING_CHECKIN, self::STATUS_IN_STAY, 'زمان ورود رزرو فرا رسید؛ اقامت آغاز شد.' ),
-			'checkout'     => array( self::STATUS_IN_STAY, self::STATUS_CHECKED_OUT, 'زمان خروج رزرو فرا رسید؛ اقامت پایان یافت.' ),
-			'review_ready' => array( self::STATUS_CHECKED_OUT, self::STATUS_REVIEW_READY, 'مهلت ثبت نقد و بررسی برای این رزرو آغاز شد.' ),
-			'review_expiry'=> array( self::STATUS_REVIEW_READY, self::STATUS_REVIEW_EXPIRED, 'مهلت ۳۰ روزه ثبت نقد و بررسی پایان یافت.' ),
-		);
+		try {
+			$events = $order->get_meta( self::META_EVENTS, true );
+			$events = is_array( $events ) ? $events : array();
+			if ( isset( $events[ $event_key ] ) ) {
+				return;
+			}
 
-		if ( isset( $transitions[ $event_key ] ) ) {
-			list( $expected, $target, $note ) = $transitions[ $event_key ];
-			if ( ! self::advance_lifecycle_to( $order, $target, $note ) ) {
+			$transitions = array(
+				'checkin'       => array( self::STATUS_AWAITING_CHECKIN, self::STATUS_IN_STAY, 'زمان ورود رزرو فرا رسید؛ اقامت آغاز شد.' ),
+				'checkout'      => array( self::STATUS_IN_STAY, self::STATUS_CHECKED_OUT, 'زمان خروج رزرو فرا رسید؛ اقامت پایان یافت.' ),
+				'review_ready'  => array( self::STATUS_CHECKED_OUT, self::STATUS_REVIEW_READY, 'مهلت ثبت نقد و بررسی برای این رزرو آغاز شد.' ),
+				'review_expiry' => array( self::STATUS_REVIEW_READY, self::STATUS_REVIEW_EXPIRED, 'مهلت ۳۰ روزه ثبت نقد و بررسی پایان یافت.' ),
+			);
+
+			if ( isset( $transitions[ $event_key ] ) ) {
+				list( $expected, $target, $note ) = $transitions[ $event_key ];
+				if ( ! self::advance_lifecycle_to( $order, $target, $note ) ) {
+					return;
+				}
+			} elseif ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) ) {
+				if ( ! self::advance_lifecycle_to( $order, self::STATUS_CHECKED_OUT, 'اقامت برای اجرای رویداد یادآوری پایان‌یافته تلقی شد.' ) ) {
+					return;
+				}
+				if ( self::STATUS_REVIEW_EXPIRED === self::get_status( $order ) ) {
+					return;
+				}
+				$day = 'reminder_day_3' === $event_key ? 3 : 7;
+				// Deliberately neutral: this hook sends no email or SMS by itself.
+				do_action( 'mtal_booking_lifecycle_reminder', $order->get_id(), $day, $order );
+			} else {
 				return;
 			}
-		} elseif ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) ) {
-			if ( ! in_array( self::get_status( $order ), array( self::STATUS_CHECKED_OUT, self::STATUS_REVIEW_READY ), true ) ) {
-				return;
+
+			$events[ $event_key ] = array(
+				'timestamp' => time(),
+				'event'     => $event_key,
+			);
+			$order = self::get_order( $order->get_id() );
+			if ( $order ) {
+				$order->update_meta_data( self::META_EVENTS, $events );
+				$order->save();
 			}
-			$day = 'reminder_day_3' === $event_key ? 3 : 7;
-			// Deliberately neutral: this hook sends no email or SMS by itself.
-			do_action( 'mtal_booking_lifecycle_reminder', $order->get_id(), $day, $order );
-		} else {
-			return;
+		} finally {
+			delete_option( $lock_key );
 		}
-
-		$events[ $event_key ] = array(
-			'timestamp' => time(),
-			'event'     => $event_key,
-		);
-		$order->update_meta_data( self::META_EVENTS, $events );
-		$order->save();
 	}
 
 
