@@ -277,6 +277,16 @@ final class MTAL_Suite_Reviews {
 			. '؛ تبدیل تاریخ امروز: ' . ( $today ? 'موفق' : 'ناموفق' )
 		);
 
+		$review_window_open = class_exists( 'MTAL_Booking_Lifecycle' )
+			? MTAL_Booking_Lifecycle::is_review_window_open( $order )
+			: null;
+		$review_window_allowed = null === $review_window_open || true === $review_window_open;
+		$add_check( 'مهلت ثبت نقد و بررسی', $review_window_allowed,
+			null === $review_window_open
+				? 'این سفارش پیش از فعال‌شدن Lifecycle ثبت شده و از قاعده قدیمی استفاده می‌کند.'
+				: ( $review_window_open ? 'مهلت ثبت نقد و بررسی باز است.' : 'مهلت ثبت نقد و بررسی هنوز آغاز نشده یا پایان یافته است.' )
+		);
+
 		$existing_review_id = self::get_review_id_for_order( $order_id );
 		$order_review_id = absint( $order->get_meta( self::ORDER_REVIEW_META ) );
 		$no_existing_review = ! $existing_review_id && ! $order_review_id;
