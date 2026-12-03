@@ -241,7 +241,10 @@ final class MTAL_My_Account_Bookings {
 		}
 		$current_index = array_search( $lifecycle_status, array_keys( $sequence ), true );
 		$html .= '<div class="mtal-lifecycle-rail__heading"><strong>چرخه اقامت و پس از تکمیل</strong><span>' . esc_html( $lifecycle_status && isset( $labels[ $lifecycle_status ] ) ? $labels[ $lifecycle_status ] : 'هنوز آغاز نشده' ) . '</span></div>';
-		$html .= '<ol class="mtal-lifecycle-rail__steps mtal-lifecycle-rail__steps--stay">';
+		$stay_steps_class = MTAL_Booking_Lifecycle::is_review_enabled( $order )
+			? 'mtal-lifecycle-rail__steps--stay'
+			: 'mtal-lifecycle-rail__steps--stay mtal-lifecycle-rail__steps--stay-review-disabled';
+		$html .= '<ol class="mtal-lifecycle-rail__steps ' . esc_attr( $stay_steps_class ) . '">';
 		foreach ( $sequence as $key => $label ) {
 			$index = array_search( $key, array_keys( $sequence ), true );
 			$classes = '' === $lifecycle_status ? 'is-pending' : ( false !== $current_index && $index <= $current_index ? 'is-done' : 'is-pending' );
