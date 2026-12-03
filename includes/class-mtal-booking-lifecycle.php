@@ -15,6 +15,9 @@ final class MTAL_Booking_Lifecycle {
 	const META_STATUS      = '_mtal_booking_lifecycle_status';
 	const META_UPDATED_AT  = '_mtal_booking_lifecycle_updated_at';
 	const META_HISTORY     = '_mtal_booking_lifecycle_history';
+	const META_EVENTS      = '_mtal_booking_lifecycle_events';
+	const SETTINGS_OPTION  = 'mtal_booking_lifecycle_settings';
+	const CRON_HOOK         = 'mtal_booking_lifecycle_event';
 
 	const STATUS_AWAITING_CHECKIN = 'awaiting_checkin';
 	const STATUS_IN_STAY          = 'in_stay';
@@ -35,6 +38,8 @@ final class MTAL_Booking_Lifecycle {
 		add_action( 'woocommerce_order_status_cancelled', array( __CLASS__, 'mark_booking_cancelled' ), 20, 1 );
 		add_action( 'woocommerce_order_status_failed', array( __CLASS__, 'mark_booking_cancelled' ), 20, 1 );
 		add_action( 'woocommerce_order_status_refunded', array( __CLASS__, 'mark_booking_cancelled' ), 20, 1 );
+		add_action( 'mtal_booking_dates_updated', array( __CLASS__, 'reschedule_order_events' ), 10, 1 );
+		add_action( self::CRON_HOOK, array( __CLASS__, 'run_scheduled_event' ), 10, 2 );
 	}
 
 	/**
@@ -105,12 +110,14 @@ final class MTAL_Booking_Lifecycle {
 			return;
 		}
 
-		self::transition(
+		if ( self::transition(
 			$order,
 			self::STATUS_AWAITING_CHECKIN,
 			'پرداخت رزرو تأیید شد؛ چرخه عملیاتی اقامت آغاز شد.',
 			'payment'
-		);
+		) ) {
+			self::schedule_order_events( $order->get_id() );
+		}
 	}
 
 	/**
@@ -129,6 +136,7 @@ final class MTAL_Booking_Lifecycle {
 			return;
 		}
 
+		self::clear_scheduled_events( $order->get_id() );
 		self::transition(
 			$order,
 			self::STATUS_CANCELLED,
@@ -193,6 +201,186 @@ final class MTAL_Booking_Lifecycle {
 		}
 
 		return true;
+	}
+
+
+	/**
+	 * Independent lifecycle event configuration. All stages default to enabled
+	 * until the management screen exposes these switches.
+	 */
+	private static function get_event_settings() {
+		$defaults = array(
+			'enable_checkin'         => true,
+			'enable_checkout'        => true,
+			'enable_review_ready'    => true,
+			'enable_reminder_day_3'  => true,
+			'enable_reminder_day_7'  => true,
+			'enable_review_expiry'   => true,
+		);
+		$saved = get_option( self::SETTINGS_OPTION, array() );
+		return wp_parse_args( is_array( $saved ) ? $saved : array(), $defaults );
+	}
+
+	/**
+	 * Convert a Jalali JDN to a local 10:00 site datetime.
+	 *
+	 * @param int $jdn Julian Day Number.
+	 * @return DateTimeImmutable|false
+	 */
+	private static function jdn_to_local_event_datetime( $jdn ) {
+		$jdn = absint( $jdn );
+		if ( ! $jdn ) {
+			return false;
+		}
+
+		// Fliegel–Van Flandern Gregorian inverse, avoiding strtotime on Jalali text.
+		$l = $jdn + 68569;
+		$n = intdiv( 4 * $l, 146097 );
+		$l = $l - intdiv( 146097 * $n + 3, 4 );
+		$i = intdiv( 4000 * ( $l + 1 ), 1461001 );
+		$l = $l - intdiv( 1461 * $i, 4 ) + 31;
+		$j = intdiv( 80 * $l, 2447 );
+		$day = $l - intdiv( 2447 * $j, 80 );
+		$l = intdiv( $j, 11 );
+		$month = $j + 2 - 12 * $l;
+		$year = 100 * ( $n - 49 ) + $i + $l;
+
+		try {
+			$date = sprintf( '%04d-%02d-%02d 10:00:00', $year, $month, $day );
+			return new DateTimeImmutable( $date, wp_timezone() );
+		} catch ( Exception $exception ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Build and schedule all enabled events for a paid booking.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public static function schedule_order_events( $order_id ) {
+		$order = self::get_order( $order_id );
+		if ( ! $order || ! self::is_booking_order( $order ) || ! $order->is_paid()
+			|| self::STATUS_CANCELLED === self::get_status( $order )
+			|| 'yes' === (string) $order->get_meta( '_mtal_booking_late_payment' )
+			|| ( method_exists( $order, 'get_total_refunded' ) && (float) $order->get_total_refunded() > 0 ) ) {
+			return;
+		}
+
+		self::clear_scheduled_events( $order->get_id() );
+		$check_in = MTAL_Persian_Calendar::normalize_booking_date( (string) $order->get_meta( '_mtal_booking_check_in' ) );
+		$check_out = MTAL_Persian_Calendar::normalize_booking_date( (string) $order->get_meta( '_mtal_booking_check_out' ) );
+		if ( ! $check_in || ! $check_out || (int) $check_out['jdn'] <= (int) $check_in['jdn'] ) {
+			return;
+		}
+
+		$settings = self::get_event_settings();
+		$events = array(
+			'checkin'          => array( 'jdn' => (int) $check_in['jdn'], 'setting' => 'enable_checkin' ),
+			'checkout'         => array( 'jdn' => (int) $check_out['jdn'], 'setting' => 'enable_checkout' ),
+			'review_ready'     => array( 'jdn' => (int) $check_out['jdn'] + 1, 'setting' => 'enable_review_ready' ),
+			'reminder_day_3'   => array( 'jdn' => (int) $check_out['jdn'] + 3, 'setting' => 'enable_reminder_day_3' ),
+			'reminder_day_7'   => array( 'jdn' => (int) $check_out['jdn'] + 7, 'setting' => 'enable_reminder_day_7' ),
+			'review_expiry'    => array( 'jdn' => (int) $check_out['jdn'] + 30, 'setting' => 'enable_review_expiry' ),
+		);
+
+		foreach ( $events as $event_key => $event ) {
+			if ( empty( $settings[ $event['setting'] ] ) ) {
+				continue;
+			}
+			$datetime = self::jdn_to_local_event_datetime( $event['jdn'] );
+			if ( ! $datetime ) {
+				continue;
+			}
+			$args = array( absint( $order->get_id() ), $event_key );
+			if ( ! wp_next_scheduled( self::CRON_HOOK, $args ) ) {
+				wp_schedule_single_event( $datetime->getTimestamp(), self::CRON_HOOK, $args );
+			}
+		}
+	}
+
+	/**
+	 * Rebuild event timestamps after an authorized manager changes stay dates.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public static function reschedule_order_events( $order_id ) {
+		self::schedule_order_events( $order_id );
+	}
+
+	/**
+	 * Remove every pending lifecycle event for an order.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public static function clear_scheduled_events( $order_id ) {
+		$order_id = absint( $order_id );
+		if ( ! $order_id ) {
+			return;
+		}
+		foreach ( array( 'checkin', 'checkout', 'review_ready', 'reminder_day_3', 'reminder_day_7', 'review_expiry' ) as $event_key ) {
+			wp_clear_scheduled_hook( self::CRON_HOOK, array( $order_id, $event_key ) );
+		}
+	}
+
+	/**
+	 * Execute one lifecycle event idempotently.
+	 *
+	 * @param int    $order_id Order ID.
+	 * @param string $event_key Event identifier.
+	 * @return void
+	 */
+	public static function run_scheduled_event( $order_id, $event_key ) {
+		$order = self::get_order( $order_id );
+		$event_key = sanitize_key( $event_key );
+		if ( ! $order || ! self::is_booking_order( $order )
+			|| self::STATUS_CANCELLED === self::get_status( $order )
+			|| ! $order->is_paid()
+			|| ( method_exists( $order, 'get_total_refunded' ) && (float) $order->get_total_refunded() > 0 ) ) {
+			return;
+		}
+
+		$events = $order->get_meta( self::META_EVENTS, true );
+		$events = is_array( $events ) ? $events : array();
+		if ( isset( $events[ $event_key ] ) ) {
+			return;
+		}
+
+		$transitions = array(
+			'checkin'      => array( self::STATUS_AWAITING_CHECKIN, self::STATUS_IN_STAY, 'زمان ورود رزرو فرا رسید؛ اقامت آغاز شد.' ),
+			'checkout'     => array( self::STATUS_IN_STAY, self::STATUS_CHECKED_OUT, 'زمان خروج رزرو فرا رسید؛ اقامت پایان یافت.' ),
+			'review_ready' => array( self::STATUS_CHECKED_OUT, self::STATUS_REVIEW_READY, 'مهلت ثبت نقد و بررسی برای این رزرو آغاز شد.' ),
+			'review_expiry'=> array( self::STATUS_REVIEW_READY, self::STATUS_REVIEW_EXPIRED, 'مهلت ۳۰ روزه ثبت نقد و بررسی پایان یافت.' ),
+		);
+
+		if ( isset( $transitions[ $event_key ] ) ) {
+			list( $expected, $target, $note ) = $transitions[ $event_key ];
+			if ( self::get_status( $order ) !== $expected ) {
+				return;
+			}
+			if ( ! self::transition( $order, $target, $note, 'scheduled_event' ) ) {
+				return;
+			}
+		} elseif ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) ) {
+			if ( ! in_array( self::get_status( $order ), array( self::STATUS_REVIEW_READY ), true ) ) {
+				return;
+			}
+			$day = 'reminder_day_3' === $event_key ? 3 : 7;
+			// Deliberately neutral: this hook sends no email or SMS by itself.
+			do_action( 'mtal_booking_lifecycle_reminder', $order->get_id(), $day, $order );
+		} else {
+			return;
+		}
+
+		$events[ $event_key ] = array(
+			'timestamp' => time(),
+			'event'     => $event_key,
+		);
+		$order->update_meta_data( self::META_EVENTS, $events );
+		$order->save();
 	}
 
 	/**
