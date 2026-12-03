@@ -1463,6 +1463,11 @@ final class MTAL_Booking_Edit_Reservations {
 				self::release_temporary_holds( $temp_id );
 				return;
 			}
+
+			// A paid delta order commits the new stay dates on the parent order.
+			if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+				do_action( 'mtal_booking_dates_updated', $parent_id );
+			}
 		} finally {
 			self::release_locks( $locks );
 		}
