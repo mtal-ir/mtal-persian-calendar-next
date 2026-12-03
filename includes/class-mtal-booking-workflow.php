@@ -658,7 +658,7 @@ final class MTAL_Booking_Workflow {
 	 *
 	 * @return true|WP_Error
 	 */
-	private static function apply_booking_decision( $order_id, $decision, $review_enabled = true ) {
+	private static function apply_booking_decision( $order_id, $decision ) {
 		$order_id = absint( $order_id );
 		$lock_name = self::acquire_order_transition_lock( $order_id );
 		if ( ! $lock_name ) {
@@ -698,8 +698,6 @@ final class MTAL_Booking_Workflow {
 				self::release_order_holds( $order_id );
 				self::email_booking_decision( $order, false );
 			} elseif ( 'approve' === $decision ) {
-				$order->update_meta_data( '_mtal_booking_review_enabled', $review_enabled ? 'yes' : 'no' );
-				$order->save();
 				$order->update_status( 'pending', 'درخواست توسط مدیر تأیید شد؛ لینک پرداخت برای مشتری فعال است.' );
 				$order->add_order_note( 'لینک پرداخت: ' . $order->get_checkout_payment_url() );
 				self::email_booking_decision( $order, true );
@@ -728,8 +726,7 @@ final class MTAL_Booking_Workflow {
 		}
 		check_admin_referer( 'mtal_my_account_booking_decision_' . $order_id );
 
-		$review_enabled = ! isset( $_POST['review_enabled'] ) || '1' === sanitize_text_field( wp_unslash( $_POST['review_enabled'] ) );
-		$result = self::apply_booking_decision( $order_id, $decision, $review_enabled );
+		$result = self::apply_booking_decision( $order_id, $decision );
 		$redirect = wp_get_referer();
 		if ( ! $redirect && function_exists( 'wc_get_account_endpoint_url' ) ) {
 			$redirect = wc_get_account_endpoint_url( 'mtal-bookings' );
