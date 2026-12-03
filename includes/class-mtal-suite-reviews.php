@@ -679,7 +679,7 @@ final class MTAL_Suite_Reviews {
 
 			$public_reviews[] = array(
 				'author'  => (string) $author,
-				'avatar'  => get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ),
+				'avatar'  => wp_kses_post( get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ) ),
 				'date'    => self::format_review_date( $comment ),
 				'title'   => (string) get_comment_meta( $comment->comment_ID, '_mtal_review_title', true ),
 				'content' => (string) $comment->comment_content,

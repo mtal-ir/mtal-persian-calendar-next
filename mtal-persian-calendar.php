@@ -240,6 +240,10 @@ final class MTAL_Persian_Calendar {
 			true
 		);
 
+		wp_register_style( 'mtal-all-reviews-modal', MTAL_PC_URL . 'assets/css/mtal-suite-all-reviews.css', array(), (string) filemtime( MTAL_PC_PATH . 'assets/css/mtal-suite-all-reviews.css' ) );
+		wp_register_script( 'mtal-all-reviews-modal', MTAL_PC_URL . 'assets/js/mtal-suite-all-reviews.js', array(), (string) filemtime( MTAL_PC_PATH . 'assets/js/mtal-suite-all-reviews.js' ), true );
+		wp_localize_script( 'mtal-all-reviews-modal', 'mtalAllReviewsConfig', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
+
 		$current_post_id = is_singular() ? get_the_ID() : 0;
 		$suite_data      = self::get_suite_calendar_data( $current_post_id );
 
@@ -618,6 +622,14 @@ final class MTAL_Persian_Calendar {
 			require_once $reviews_widget_file;
 			if ( class_exists( '\MTAL_Suite_Reviews_Widget' ) ) {
 				$widgets_manager->register( new \MTAL_Suite_Reviews_Widget() );
+			}
+		}
+
+		$all_reviews_widget_file = MTAL_PC_PATH . 'includes/class-mtal-suite-all-reviews-widget.php';
+		if ( file_exists( $all_reviews_widget_file ) ) {
+			require_once $all_reviews_widget_file;
+			if ( class_exists( '\\MTAL_Suite_All_Reviews_Widget' ) ) {
+				$widgets_manager->register( new \MTAL_Suite_All_Reviews_Widget() );
 			}
 		}
 
