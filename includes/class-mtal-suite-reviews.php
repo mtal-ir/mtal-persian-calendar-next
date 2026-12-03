@@ -44,6 +44,42 @@ final class MTAL_Suite_Reviews {
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_admin_eligibility_diagnostics' ) );
 	}
 
+	/**
+	 * Rebuild account endpoint rewrite rules when the plugin is activated.
+	 * Both review endpoints are registered before the single flush.
+	 */
+	public static function activate() {
+		self::register_account_endpoint();
+		if ( class_exists( 'MTAL_Suite_Review_Management' ) ) {
+			MTAL_Suite_Review_Management::register_endpoint();
+		}
+		flush_rewrite_rules( false );
+		update_option( 'mtal_customer_reviews_rewrite_version', '1', false );
+		update_option( 'mtal_suite_review_management_rewrite_version', '1', false );
+	}
+
+	/**
+	 * Format a review's stored comment timestamp in the site's Jalali calendar.
+	 * The original WordPress comment date remains unchanged in the database.
+	 *
+	 * @param WP_Comment $comment Review comment.
+	 * @return string
+	 */
+	public static function format_review_date( $comment ) {
+		if ( ! $comment instanceof WP_Comment ) {
+			return '';
+		}
+		if ( ! class_exists( 'MTAL_Persian_Calendar' ) ) {
+			return get_comment_date( get_option( 'date_format' ), $comment );
+		}
+		$timestamp = get_comment_time( 'U', true, false, $comment );
+		if ( ! $timestamp ) {
+			return '';
+		}
+		$datetime = ( new DateTimeImmutable( '@' . absint( $timestamp ) ) )->setTimezone( wp_timezone() );
+		return MTAL_Persian_Calendar::format_jalali_datetime( $datetime );
+	}
+
 	public static function register_account_endpoint() {
 		add_rewrite_endpoint( 'mtal-customer-reviews', EP_ROOT | EP_PAGES );
 	}
@@ -93,6 +129,9 @@ final class MTAL_Suite_Reviews {
 		}
 		echo '<style>
 			.mtal-customer-reviews__item{margin:18px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px}
+			.mtal-customer-reviews__author{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+			.mtal-customer-reviews__avatar{width:48px;height:48px;border-radius:50%;object-fit:cover}
+			.mtal-customer-reviews__date{margin:0 0 14px;color:#777;font-size:13px}
 			.mtal-customer-reviews__item fieldset{margin:0 0 14px;padding:0 0 12px;border:0;border-bottom:1px solid #eee}
 			.mtal-customer-reviews__ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 			.mtal-customer-reviews__ratings label{display:flex;align-items:center;gap:8px}
@@ -111,12 +150,17 @@ final class MTAL_Suite_Reviews {
 			}
 			$suite = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_display_data( $suite_id ) : false;
 			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
+			$review_author = get_comment_author( $review );
+			$review_avatar = get_avatar( $review, 48, '', $review_author, array( 'class' => 'mtal-customer-reviews__avatar', 'loading' => 'lazy' ) );
+			$review_date = self::format_review_date( $review );
 			$rejected = '1' === (string) get_comment_meta( $review->comment_ID, '_mtal_review_rejected', true );
 			$status = $rejected ? 'رد شده؛ می‌توانید ویرایش و دوباره ارسال کنید' : ( '1' === (string) $review->comment_approved ? 'منتشرشده' : 'در انتظار بررسی' );
 			$ratings = get_comment_meta( $review->comment_ID, self::META_RATINGS, true );
 			$title = (string) get_comment_meta( $review->comment_ID, '_mtal_review_title', true );
 			echo '<article class="mtal-customer-reviews__item">';
+			echo '<div class="mtal-customer-reviews__author">' . wp_kses_post( $review_avatar ) . '<strong>' . esc_html( $review_author ) . '</strong></div>';
 			echo '<h4>' . esc_html( $suite_title ) . '</h4>';
+			echo '<p class="mtal-customer-reviews__date">تاریخ ثبت: ' . esc_html( $review_date ) . '</p>';
 			echo '<p>وضعیت: <strong>' . esc_html( $status ) . '</strong></p>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			echo '<input type="hidden" name="action" value="mtal_update_suite_review" />';
@@ -617,7 +661,8 @@ final class MTAL_Suite_Reviews {
 
 			$public_reviews[] = array(
 				'author'  => (string) $author,
-				'date'    => get_comment_date( get_option( 'date_format' ), $comment ),
+				'avatar'  => get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ),
+				'date'    => self::format_review_date( $comment ),
 				'title'   => (string) get_comment_meta( $comment->comment_ID, '_mtal_review_title', true ),
 				'content' => (string) $comment->comment_content,
 			);
