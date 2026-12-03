@@ -236,6 +236,9 @@ final class MTAL_My_Account_Bookings {
 			'review_ready' => 'آماده ثبت نقد',
 			'review_expired' => 'پایان مهلت نقد',
 		);
+		if ( ! MTAL_Booking_Lifecycle::is_review_enabled( $order ) ) {
+			unset( $sequence['review_ready'], $sequence['review_expired'] );
+		}
 		$current_index = array_search( $lifecycle_status, array_keys( $sequence ), true );
 		$html .= '<div class="mtal-lifecycle-rail__heading"><strong>چرخه اقامت و پس از تکمیل</strong><span>' . esc_html( $lifecycle_status && isset( $labels[ $lifecycle_status ] ) ? $labels[ $lifecycle_status ] : 'هنوز آغاز نشده' ) . '</span></div>';
 		$html .= '<ol class="mtal-lifecycle-rail__steps mtal-lifecycle-rail__steps--stay">';
@@ -288,6 +291,7 @@ final class MTAL_My_Account_Bookings {
 
 		echo '<section class="mtal-lifecycle-details"><h4>چرخه عملیاتی رزرو</h4>';
 		echo '<p><strong>وضعیت فعلی:</strong> ' . esc_html( $status && isset( $labels[ $status ] ) ? $labels[ $status ] : 'هنوز آغاز نشده' ) . '</p>';
+		echo '<p><strong>ثبت نقد و بررسی برای این رزرو:</strong> ' . ( MTAL_Booking_Lifecycle::is_review_enabled( $order ) ? 'فعال' : 'غیرفعال' ) . '</p>';
 		echo '<p><strong>منشأ آغاز چرخه:</strong> ' . esc_html( $source_label ) . '</p>';
 		if ( $order->get_meta( MTAL_Booking_Lifecycle::META_UPDATED_AT ) ) {
 			echo '<p><strong>آخرین تغییر:</strong> ' . esc_html( self::format_lifecycle_timestamp( $order->get_meta( MTAL_Booking_Lifecycle::META_UPDATED_AT ) ) ) . '</p>';
@@ -646,7 +650,8 @@ final class MTAL_My_Account_Bookings {
 	}
 
 	private static function render_decision_form( $order_id, $decision, $label, $class_name ) {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		$form_class = 'approve' === $decision ? 'mtal-booking-decision-form mtal-booking-decision-form--approve' : 'mtal-booking-decision-form';
+		echo '<form method="post" class="' . esc_attr( $form_class ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_my_account_booking_decision">';
 		echo '<input type="hidden" name="order_id" value="' . esc_attr( absint( $order_id ) ) . '">';
 		echo '<input type="hidden" name="decision" value="' . esc_attr( $decision ) . '">';
