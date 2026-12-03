@@ -308,6 +308,15 @@ final class MTAL_Booking_Lifecycle {
 	}
 
 	/**
+	 * Public read-only view of global lifecycle automation settings.
+	 *
+	 * @return array
+	 */
+	public static function get_settings() {
+		return self::get_event_settings();
+	}
+
+	/**
 	 * Convert a Jalali JDN to a local 10:00 site datetime.
 	 *
 	 * @param int $jdn Julian Day Number.
