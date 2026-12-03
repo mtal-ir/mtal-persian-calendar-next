@@ -58,6 +58,22 @@ final class MTAL_Booking_Lifecycle {
 		);
 	}
 
+
+	/**
+	 * A partial refund must not cancel the guest's stay lifecycle.
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return bool
+	 */
+	private static function is_fully_refunded( $order ) {
+		if ( ! $order instanceof WC_Order || ! method_exists( $order, 'get_total_refunded' ) ) {
+			return false;
+		}
+		$total = (float) $order->get_total();
+		$refunded = (float) $order->get_total_refunded();
+		return $total > 0 && $refunded >= ( $total - 0.00001 );
+	}
+
 	/**
 	 * Get the current operational status for a booking order.
 	 *
@@ -105,8 +121,7 @@ final class MTAL_Booking_Lifecycle {
 			return;
 		}
 
-		$refunded = method_exists( $order, 'get_total_refunded' ) ? (float) $order->get_total_refunded() : 0.0;
-		if ( $refunded > 0 ) {
+		if ( self::is_fully_refunded( $order ) ) {
 			return;
 		}
 
@@ -129,6 +144,9 @@ final class MTAL_Booking_Lifecycle {
 	public static function mark_booking_cancelled( $order_id ) {
 		$order = self::get_order( $order_id );
 		if ( ! $order || ! self::is_booking_order( $order ) ) {
+			return;
+		}
+		if ( 'refunded' === $order->get_status() && ! self::is_fully_refunded( $order ) ) {
 			return;
 		}
 
@@ -263,7 +281,7 @@ final class MTAL_Booking_Lifecycle {
 		if ( ! $order || ! self::is_booking_order( $order ) || ! $order->is_paid()
 			|| self::STATUS_CANCELLED === self::get_status( $order )
 			|| 'yes' === (string) $order->get_meta( '_mtal_booking_late_payment' )
-			|| ( method_exists( $order, 'get_total_refunded' ) && (float) $order->get_total_refunded() > 0 ) ) {
+			|| self::is_fully_refunded( $order ) ) {
 			return;
 		}
 
@@ -338,7 +356,7 @@ final class MTAL_Booking_Lifecycle {
 		if ( ! $order || ! self::is_booking_order( $order )
 			|| self::STATUS_CANCELLED === self::get_status( $order )
 			|| ! $order->is_paid()
-			|| ( method_exists( $order, 'get_total_refunded' ) && (float) $order->get_total_refunded() > 0 ) ) {
+			|| self::is_fully_refunded( $order ) ) {
 			return;
 		}
 
