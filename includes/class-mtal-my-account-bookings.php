@@ -209,7 +209,7 @@ final class MTAL_My_Account_Bookings {
 		$woo_steps = array(
 			array( 'label' => 'ثبت رزرو', 'done' => true ),
 			array( 'label' => 'تأیید مدیر', 'done' => 'mtal-pending' !== $order_status ),
-			array( 'label' => $manual_completed ? 'بدون پرداخت آنلاین' : 'پرداخت آنلاین', 'done' => $has_recorded_payment || $manual_completed, 'skipped' => $manual_completed ),
+			array( 'label' => $manual_completed ? 'بدون پرداخت آنلاین' : 'پرداخت ثبت‌شده', 'done' => $has_recorded_payment || $manual_completed, 'skipped' => $manual_completed ),
 			array( 'label' => 'تکمیل سفارش', 'done' => 'completed' === $order_status ),
 		);
 		$woo_terminal = in_array( $order_status, array( 'cancelled', 'failed', 'refunded' ), true );
@@ -283,7 +283,7 @@ final class MTAL_My_Account_Bookings {
 		$status = MTAL_Booking_Lifecycle::get_status( $order );
 		$labels = MTAL_Booking_Lifecycle::get_status_labels();
 		$source = (string) $order->get_meta( MTAL_Booking_Lifecycle::META_SOURCE );
-		$source_label = 'manual_completion' === $source ? 'تکمیل دستی مدیر (بدون ثبت پرداخت آنلاین)' : ( 'payment' === $source ? 'پرداخت آنلاین' : 'ثبت نشده' );
+		$source_label = 'manual_completion' === $source ? 'تکمیل دستی مدیر (بدون ثبت پرداخت آنلاین)' : ( 'payment' === $source ? 'پرداخت ثبت‌شده' : 'ثبت نشده' );
 		$history = MTAL_Booking_Lifecycle::get_history( $order );
 		$events = MTAL_Booking_Lifecycle::get_event_overview( $order );
 
