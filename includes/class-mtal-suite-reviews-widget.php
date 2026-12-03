@@ -7,6 +7,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Elementor\Controls_Manager;
+use Elementor\Group_Control_Border;
+use Elementor\Group_Control_Box_Shadow;
+use Elementor\Group_Control_Typography;
 use Elementor\Widget_Base;
 
 final class MTAL_Suite_Reviews_Widget extends Widget_Base {
@@ -32,6 +35,7 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 			'section_reviews_settings',
 			array(
 				'label' => esc_html__( 'تنظیمات نقد و بررسی', 'mtal-persian-calendar' ),
+				'tab'   => Controls_Manager::TAB_CONTENT,
 			)
 		);
 
@@ -48,12 +52,549 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 		$this->add_control(
 			'review_count',
 			array(
-				'label'   => esc_html__( 'تعداد نقدهای قابل نمایش', 'mtal-persian-calendar' ),
+				'label'   => esc_html__( 'تعداد نظرات قابل نمایش', 'mtal-persian-calendar' ),
 				'type'    => Controls_Manager::NUMBER,
 				'min'     => 1,
 				'max'     => 20,
 				'step'    => 1,
 				'default' => 5,
+			)
+		);
+
+		$this->add_control(
+			'empty_message',
+			array(
+				'label'       => esc_html__( 'پیام در صورت نبود نظر', 'mtal-persian-calendar' ),
+				'type'        => Controls_Manager::TEXTAREA,
+				'rows'        => 3,
+				'default'     => esc_html__( 'هنوز نظری برای این سوئیت ثبت نشده است.', 'mtal-persian-calendar' ),
+				'placeholder' => esc_html__( 'متن دلخواه برای زمانی که نظری وجود ندارد', 'mtal-persian-calendar' ),
+				'label_block' => true,
+			)
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
+			'section_reviews_style',
+			array(
+				'label' => esc_html__( 'استایل نقد و بررسی', 'mtal-persian-calendar' ),
+				'tab'   => Controls_Manager::TAB_STYLE,
+			)
+		);
+
+		$this->add_control(
+			'heading_style_heading',
+			array(
+				'label' => esc_html__( 'عنوان بخش', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'heading_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__heading',
+			)
+		);
+
+		$this->add_control(
+			'heading_color',
+			array(
+				'label'     => esc_html__( 'رنگ عنوان', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__heading' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'heading_spacing',
+			array(
+				'label'      => esc_html__( 'فاصله پایین عنوان', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'em' ),
+				'range'      => array(
+					'px' => array( 'min' => 0, 'max' => 80 ),
+					'em' => array( 'min' => 0, 'max' => 5, 'step' => 0.1 ),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__heading' => 'margin-bottom: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'summary_style_heading',
+			array(
+				'label'     => esc_html__( 'کادر خلاصه امتیاز', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_control(
+			'summary_background',
+			array(
+				'label'     => esc_html__( 'رنگ پس‌زمینه', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__summary' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Border::get_type(),
+			array(
+				'name'     => 'summary_border',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__summary',
+			)
+		);
+
+		$this->add_responsive_control(
+			'summary_border_radius',
+			array(
+				'label'      => esc_html__( 'گردی گوشه‌ها', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__summary' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'summary_padding',
+			array(
+				'label'      => esc_html__( 'فاصله داخلی', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__summary' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'summary_spacing',
+			array(
+				'label'      => esc_html__( 'فاصله پایین کادر', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'em' ),
+				'range'      => array(
+					'px' => array( 'min' => 0, 'max' => 80 ),
+					'em' => array( 'min' => 0, 'max' => 5, 'step' => 0.1 ),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__summary' => 'margin-bottom: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'score_style_heading',
+			array(
+				'label'     => esc_html__( 'عدد امتیاز', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'score_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__score',
+			)
+		);
+
+		$this->add_control(
+			'score_color',
+			array(
+				'label'     => esc_html__( 'رنگ عدد امتیاز', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__score' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'stars_style_heading',
+			array(
+				'label'     => esc_html__( 'ستاره‌ها', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_control(
+			'stars_color',
+			array(
+				'label'     => esc_html__( 'رنگ ستاره‌ها', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__stars' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'stars_size',
+			array(
+				'label'      => esc_html__( 'اندازه ستاره‌ها', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'em' ),
+				'range'      => array(
+					'px' => array( 'min' => 8, 'max' => 60 ),
+					'em' => array( 'min' => 0.5, 'max' => 4, 'step' => 0.1 ),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__stars' => 'font-size: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'count_style_heading',
+			array(
+				'label'     => esc_html__( 'تعداد نظرات', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'count_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__count',
+			)
+		);
+
+		$this->add_control(
+			'count_color',
+			array(
+				'label'     => esc_html__( 'رنگ تعداد نظرات', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__count' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'list_style_heading',
+			array(
+				'label'     => esc_html__( 'فهرست نظرات', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_responsive_control(
+			'list_gap',
+			array(
+				'label'      => esc_html__( 'فاصله بین کارت‌ها', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'em' ),
+				'range'      => array(
+					'px' => array( 'min' => 0, 'max' => 60 ),
+					'em' => array( 'min' => 0, 'max' => 4, 'step' => 0.1 ),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__list' => 'gap: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'card_style_heading',
+			array(
+				'label'     => esc_html__( 'کارت هر نظر', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_control(
+			'card_background',
+			array(
+				'label'     => esc_html__( 'رنگ پس‌زمینه کارت', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__item' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Border::get_type(),
+			array(
+				'name'     => 'card_border',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__item',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Box_Shadow::get_type(),
+			array(
+				'name'     => 'card_shadow',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__item',
+			)
+		);
+
+		$this->add_responsive_control(
+			'card_border_radius',
+			array(
+				'label'      => esc_html__( 'گردی گوشه‌های کارت', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__item' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'card_padding',
+			array(
+				'label'      => esc_html__( 'فاصله داخلی کارت', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__item' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'review_title_style_heading',
+			array(
+				'label'     => esc_html__( 'عنوان هر نظر', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'review_title_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__item-title',
+			)
+		);
+
+		$this->add_control(
+			'review_title_color',
+			array(
+				'label'     => esc_html__( 'رنگ عنوان نظر', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__item-title' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'meta_style_heading',
+			array(
+				'label'     => esc_html__( 'نام نویسنده و تاریخ', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'meta_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__meta',
+			)
+		);
+
+		$this->add_control(
+			'meta_color',
+			array(
+				'label'     => esc_html__( 'رنگ نام و تاریخ', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__meta' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'avatar_style_heading',
+			array(
+				'label'     => esc_html__( 'تصویر نویسنده', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_responsive_control(
+			'avatar_size',
+			array(
+				'label'      => esc_html__( 'اندازه تصویر', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array( 'min' => 20, 'max' => 100 ),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__avatar' => 'width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'avatar_radius',
+			array(
+				'label'      => esc_html__( 'گردی تصویر (۰ تا ۵۰ درصد)', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::SLIDER,
+				'size_units' => array( '%' ),
+				'range'      => array(
+					'%' => array( 'min' => 0, 'max' => 50 ),
+				),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__avatar' => 'border-radius: {{SIZE}}%;',
+				),
+			)
+		);
+
+		$this->add_control(
+			'content_style_heading',
+			array(
+				'label'     => esc_html__( 'متن نظر', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'content_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__content',
+			)
+		);
+
+		$this->add_control(
+			'content_color',
+			array(
+				'label'     => esc_html__( 'رنگ متن نظر', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__content' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'empty_style_heading',
+			array(
+				'label'     => esc_html__( 'پیام نبود نظر', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_control(
+			'empty_background',
+			array(
+				'label'     => esc_html__( 'رنگ پس‌زمینه پیام', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__empty' => 'background-color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Border::get_type(),
+			array(
+				'name'     => 'empty_border',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__empty',
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Box_Shadow::get_type(),
+			array(
+				'name'     => 'empty_shadow',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__empty',
+			)
+		);
+
+		$this->add_responsive_control(
+			'empty_border_radius',
+			array(
+				'label'      => esc_html__( 'گردی گوشه‌های پیام', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__empty' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'empty_padding',
+			array(
+				'label'      => esc_html__( 'فاصله داخلی پیام', 'mtal-persian-calendar' ),
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em' ),
+				'selectors'  => array(
+					'{{WRAPPER}} .mtal-suite-reviews__empty' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Typography::get_type(),
+			array(
+				'name'     => 'empty_typography',
+				'selector' => '{{WRAPPER}} .mtal-suite-reviews__empty',
+			)
+		);
+
+		$this->add_control(
+			'empty_color',
+			array(
+				'label'     => esc_html__( 'رنگ متن پیام', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__empty' => 'color: {{VALUE}};',
+				),
+			)
+		);
+
+		$this->add_control(
+			'empty_alignment',
+			array(
+				'label'     => esc_html__( 'تراز متن پیام', 'mtal-persian-calendar' ),
+				'type'      => Controls_Manager::CHOOSE,
+				'options'   => array(
+					'right' => array(
+						'title' => esc_html__( 'راست', 'mtal-persian-calendar' ),
+						'icon'  => 'eicon-text-align-right',
+					),
+					'center' => array(
+						'title' => esc_html__( 'وسط', 'mtal-persian-calendar' ),
+						'icon'  => 'eicon-text-align-center',
+					),
+					'left' => array(
+						'title' => esc_html__( 'چپ', 'mtal-persian-calendar' ),
+						'icon'  => 'eicon-text-align-left',
+					),
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .mtal-suite-reviews__empty' => 'text-align: {{VALUE}};',
+				),
 			)
 		);
 
@@ -95,16 +636,21 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 			return;
 		}
 
-		$settings = $this->get_settings_for_display();
-		$heading  = isset( $settings['heading'] ) ? trim( (string) $settings['heading'] ) : '';
-		$limit    = isset( $settings['review_count'] ) ? absint( $settings['review_count'] ) : 5;
-		$limit    = max( 1, min( 20, $limit ) );
-		$summary  = MTAL_Suite_Reviews::get_public_summary( $suite_id );
-		$reviews  = MTAL_Suite_Reviews::get_public_reviews( $suite_id, $limit );
-		$average  = isset( $summary['average'] ) ? (float) $summary['average'] : 0;
-		$count    = isset( $summary['count'] ) ? absint( $summary['count'] ) : 0;
-		$filled_stars = max( 0, min( 5, (int) round( $average ) ) );
-		$empty_stars  = 5 - $filled_stars;
+		$settings      = $this->get_settings_for_display();
+		$heading       = isset( $settings['heading'] ) ? trim( (string) $settings['heading'] ) : '';
+		$empty_message = isset( $settings['empty_message'] ) ? trim( (string) $settings['empty_message'] ) : '';
+		$limit         = isset( $settings['review_count'] ) ? absint( $settings['review_count'] ) : 5;
+		$limit         = max( 1, min( 20, $limit ) );
+		$summary       = MTAL_Suite_Reviews::get_public_summary( $suite_id );
+		$reviews       = MTAL_Suite_Reviews::get_public_reviews( $suite_id, $limit );
+		$average       = isset( $summary['average'] ) ? (float) $summary['average'] : 0;
+		$count         = isset( $summary['count'] ) ? absint( $summary['count'] ) : 0;
+		$filled_stars  = max( 0, min( 5, (int) round( $average ) ) );
+		$empty_stars   = 5 - $filled_stars;
+
+		if ( '' === $empty_message ) {
+			$empty_message = esc_html__( 'هنوز نظری برای این سوئیت ثبت نشده است.', 'mtal-persian-calendar' );
+		}
 		?>
 		<section class="mtal-suite-reviews" dir="rtl" aria-label="<?php echo esc_attr( '' !== $heading ? $heading : 'نقد و بررسی سوئیت' ); ?>">
 			<style>
@@ -127,14 +673,14 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 				<h3 class="mtal-suite-reviews__heading"><?php echo esc_html( $heading ); ?></h3>
 			<?php endif; ?>
 
-			<div class="mtal-suite-reviews__summary" aria-label="<?php echo esc_attr( sprintf( 'میانگین امتیاز %s از ۵ بر اساس %d نقد', number_format_i18n( $average, 2 ), $count ) ); ?>">
+			<div class="mtal-suite-reviews__summary" aria-label="<?php echo esc_attr( sprintf( 'میانگین امتیاز %s از ۵ بر اساس %d نظر', number_format_i18n( $average, 2 ), $count ) ); ?>">
 				<strong class="mtal-suite-reviews__score"><?php echo esc_html( number_format_i18n( $average, 2 ) ); ?><small> / ۵</small></strong>
 				<span class="mtal-suite-reviews__stars" aria-hidden="true"><?php echo esc_html( str_repeat( '★', $filled_stars ) . str_repeat( '☆', $empty_stars ) ); ?></span>
-				<span class="mtal-suite-reviews__count"><?php echo esc_html( number_format_i18n( $count ) ); ?> نقد تأییدشده</span>
+				<span class="mtal-suite-reviews__count"><?php echo esc_html( number_format_i18n( $count ) ); ?> نظر</span>
 			</div>
 
 			<?php if ( empty( $reviews ) ) : ?>
-				<p class="mtal-suite-reviews__empty">هنوز نقد و بررسی تأییدشده‌ای برای این سوئیت ثبت نشده است.</p>
+				<p class="mtal-suite-reviews__empty"><?php echo esc_html( $empty_message ); ?></p>
 			<?php else : ?>
 				<div class="mtal-suite-reviews__list">
 					<?php foreach ( $reviews as $review ) : ?>
