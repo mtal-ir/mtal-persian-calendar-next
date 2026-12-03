@@ -702,7 +702,10 @@ final class MTAL_Suite_Reviews {
 	public static function get_public_reviews_page( $suite_id, $page = 1, $per_page = 10 ) {
 		$suite_id = absint( $suite_id );
 		$page     = max( 1, absint( $page ) );
-		$per_page = max( 5, min( 20, absint( $per_page ) ) );
+		$per_page = absint( $per_page );
+		if ( $per_page > 0 ) {
+			$per_page = max( 5, min( 20, $per_page ) );
+		}
 		if ( ! self::is_public_suite( $suite_id ) ) {
 			return array( 'items' => array(), 'pages' => 0, 'total' => 0 );
 		}
@@ -753,7 +756,7 @@ final class MTAL_Suite_Reviews {
 		return array(
 			'items'   => $items,
 			'total'   => $total,
-			'pages'   => $total ? (int) ceil( $total / $per_page ) : 0,
+			'pages'   => $total ? ( $per_page ? (int) ceil( $total / $per_page ) : 1 ) : 0,
 			'summary' => sprintf(
 				'★ %s از ۵　 |　 %s نظر',
 				number_format_i18n( (float) $summary['average'], 2 ),
@@ -769,7 +772,7 @@ final class MTAL_Suite_Reviews {
 	public static function ajax_load_public_suite_reviews() {
 		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
 		$page     = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
-		$per_page = isset( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : 10;
+		$per_page = isset( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : 0;
 		if ( ! $suite_id || ! self::is_public_suite( $suite_id ) ) {
 			wp_send_json_error( array( 'message' => 'سوئیت معتبر یا عمومی نیست.' ), 404 );
 		}
