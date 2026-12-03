@@ -508,33 +508,30 @@ final class MTAL_Booking_Lifecycle {
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			return;
 		}
-		$statuses = array_keys( wc_get_order_statuses() );
 		$statuses = array_map(
 			static function ( $status ) {
 				return 0 === strpos( $status, 'wc-' ) ? substr( $status, 3 ) : $status;
 			},
-			$statuses
+			array_keys( wc_get_order_statuses() )
 		);
 		$page = 1;
 		do {
 			$results = wc_get_orders(
 				array(
-					'type' => 'shop_order',
-					'limit' => 100,
-					'page' => $page,
-					'paginate' => true,
-					'status' => $statuses,
-				'meta_query' => array(
-					array( 'key' => '_mtal_booking_suite_id', 'compare' => 'EXISTS' ),
-				),
-				'orderby' => 'ID',
-				'order' => 'ASC',
-				'return' => 'objects',
-				'no_found_rows' => false,
-				'paginate' => true,
-				'page' => $page,
-				'limit' => 100,
-			)
+					'type'       => 'shop_order',
+					'limit'      => 100,
+					'page'       => $page,
+					'paginate'   => true,
+					'orderby'    => 'ID',
+					'order'      => 'ASC',
+					'status'     => $statuses,
+					'meta_query' => array(
+						array(
+							'key'     => '_mtal_booking_suite_id',
+							'compare' => 'EXISTS',
+						),
+					),
+				)
 			);
 			$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 			foreach ( $orders as $order ) {
@@ -546,7 +543,6 @@ final class MTAL_Booking_Lifecycle {
 			++$page;
 		} while ( $max_pages >= $page && ! empty( $orders ) );
 	}
-
 	/**
 	 * Remove every pending lifecycle event for an order.
 	 *
