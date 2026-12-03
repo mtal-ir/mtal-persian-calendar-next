@@ -3,8 +3,8 @@
  * Verified guest reviews for independent MTAL suites.
  *
  * Reviews are stored as WordPress comments attached to the internal suite
- * record. Rating details live in comment meta and are never part of public
- * review output.
+ * record. Individual criterion ratings remain private; only the final per-review
+ * average is exposed in the public review output.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
