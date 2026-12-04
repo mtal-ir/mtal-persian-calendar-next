@@ -1,9 +1,9 @@
 <?php
 /**
- * Central menu normalization for the MTAL WooCommerce account area.
+ * Central menu and responsive shell for the MTAL WooCommerce account area.
  *
- * This class only controls menu visibility and ordering. Existing endpoint
- * callbacks remain responsible for authorization and request handling.
+ * Existing WooCommerce endpoints remain responsible for their own rendering
+ * and authorization. This class only provides navigation and presentation.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -13,10 +13,53 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class MTAL_My_Account_Panel {
 
 	/**
-	 * Register the final account-menu filter after endpoint menu contributors.
+	 * Register account-menu normalization and the account presentation shell.
 	 */
 	public static function init() {
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'normalize_account_menu' ), 999 );
+		add_action( 'wp', array( __CLASS__, 'replace_account_navigation' ), 20 );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
+	}
+
+	/**
+	 * Replace the default WooCommerce navigation only on the account page.
+	 */
+	public static function replace_account_navigation() {
+		if ( ! function_exists( 'is_account_page' ) || ! is_account_page() || ! is_user_logged_in() ) {
+			return;
+		}
+
+		remove_action( 'woocommerce_account_navigation', 'woocommerce_account_navigation' );
+		add_action( 'woocommerce_account_navigation', array( __CLASS__, 'render_account_shell_navigation' ), 10 );
+		add_action( 'woocommerce_account_content', array( __CLASS__, 'render_content_open' ), 1 );
+		add_action( 'woocommerce_account_content', array( __CLASS__, 'render_content_close' ), 9999 );
+	}
+
+	/**
+	 * Load the shell assets only on the WooCommerce account page.
+	 */
+	public static function enqueue_assets() {
+		if ( ! function_exists( 'is_account_page' ) || ! is_account_page() || ! is_user_logged_in() ) {
+			return;
+		}
+
+		$css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-panel.css';
+		$js_path  = MTAL_PC_PATH . 'assets/js/mtal-my-account-panel.js';
+
+		wp_enqueue_style(
+			'mtal-my-account-panel',
+			MTAL_PC_URL . 'assets/css/mtal-my-account-panel.css',
+			array(),
+			file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION
+		);
+
+		wp_enqueue_script(
+			'mtal-my-account-panel',
+			MTAL_PC_URL . 'assets/js/mtal-my-account-panel.js',
+			array(),
+			file_exists( $js_path ) ? (string) filemtime( $js_path ) : MTAL_PC_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -50,33 +93,20 @@ final class MTAL_My_Account_Panel {
 		$is_site_admin = current_user_can( 'manage_options' );
 		$is_manager    = self::is_accommodation_manager();
 
-		// Orders remain available to customers and site administrators.
 		if ( $is_manager && ! $is_site_admin ) {
 			unset( $items['orders'] );
 		}
 
-		// Customer-facing endpoints are available to every authenticated user.
 		if ( class_exists( 'MTAL_Customer_Account_Bookings' ) ) {
-			$items['mtal-customer-bookings'] = isset( $items['mtal-customer-bookings'] )
-				? $items['mtal-customer-bookings']
-				: 'رزروها';
+			$items['mtal-customer-bookings'] = isset( $items['mtal-customer-bookings'] ) ? $items['mtal-customer-bookings'] : 'رزروها';
 		}
 
 		if ( class_exists( 'MTAL_Suite_Reviews' ) ) {
-			$items['mtal-customer-reviews'] = isset( $items['mtal-customer-reviews'] )
-				? $items['mtal-customer-reviews']
-				: 'نظرات من';
+			$items['mtal-customer-reviews'] = isset( $items['mtal-customer-reviews'] ) ? $items['mtal-customer-reviews'] : 'نظرات من';
 		}
 
-		// Keep management links aligned with the same authorization methods
-		// already used by their corresponding endpoints.
-		if (
-			class_exists( 'MTAL_My_Account_Bookings' )
-			&& MTAL_My_Account_Bookings::can_manage_bookings()
-		) {
-			$items['mtal-bookings'] = isset( $items['mtal-bookings'] )
-				? $items['mtal-bookings']
-				: 'مدیریت رزروها';
+		if ( class_exists( 'MTAL_My_Account_Bookings' ) && MTAL_My_Account_Bookings::can_manage_bookings() ) {
+			$items['mtal-bookings'] = isset( $items['mtal-bookings'] ) ? $items['mtal-bookings'] : 'مدیریت رزروها';
 		} else {
 			unset( $items['mtal-bookings'] );
 		}
@@ -86,24 +116,18 @@ final class MTAL_My_Account_Panel {
 			&& class_exists( 'MTAL_My_Account_Bookings' )
 			&& MTAL_My_Account_Bookings::can_manage_bookings()
 		) {
-			$items['mtal-suites'] = isset( $items['mtal-suites'] )
-				? $items['mtal-suites']
-				: 'مدیریت سوئیت‌ها';
+			$items['mtal-suites'] = isset( $items['mtal-suites'] ) ? $items['mtal-suites'] : 'مدیریت سوئیت‌ها';
 		} else {
 			unset( $items['mtal-suites'] );
 		}
 
 		$can_manage_reviews = $is_site_admin || $is_manager;
 		if ( $can_manage_reviews && class_exists( 'MTAL_Suite_Review_Management' ) ) {
-			$items['mtal-suite-review-management'] = isset( $items['mtal-suite-review-management'] )
-				? $items['mtal-suite-review-management']
-				: 'مدیریت نظرات';
+			$items['mtal-suite-review-management'] = isset( $items['mtal-suite-review-management'] ) ? $items['mtal-suite-review-management'] : 'مدیریت نظرات';
 		} else {
 			unset( $items['mtal-suite-review-management'] );
 		}
 
-		// Put the agreed core items in a predictable order while retaining
-		// any unrelated third-party WooCommerce endpoints.
 		$preferred_order = array(
 			'dashboard',
 			'orders',
@@ -124,7 +148,6 @@ final class MTAL_My_Account_Panel {
 			}
 		}
 
-		// Keep other extensions' items; logout is always last.
 		$logout = isset( $items['customer-logout'] ) ? $items['customer-logout'] : null;
 		unset( $items['customer-logout'] );
 
@@ -137,5 +160,99 @@ final class MTAL_My_Account_Panel {
 		}
 
 		return $ordered;
+	}
+
+	/**
+	 * Return a small inline icon for a known account destination.
+	 *
+	 * @param string $endpoint Endpoint key.
+	 * @return string
+	 */
+	private static function get_menu_icon( $endpoint ) {
+		$icons = array(
+			'dashboard'                    => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+			'orders'                       => '<path d="M7 3h10l3 4v14H4V7l3-4Z"/><path d="M4 7h16M9 11h6M9 15h6"/>',
+			'mtal-customer-bookings'       => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h3m-3 3h7"/>',
+			'mtal-customer-reviews'        => '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+			'mtal-bookings'                => '<path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16"/><path d="m8 15 2 2 5-5"/>',
+			'mtal-suites'                  => '<path d="M3 21V5l9-3 9 3v16M3 9h18M8 21v-6h8v6M8 7h.01M16 7h.01"/>',
+			'mtal-suite-review-management' => '<path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/><path d="m16 16 1.5 1.5L21 14"/>',
+			'edit-address'                => '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+			'edit-account'                => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+			'customer-logout'             => '<path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
+		);
+
+		$paths = isset( $icons[ $endpoint ] ) ? $icons[ $endpoint ] : '<circle cx="12" cy="12" r="8"/><path d="M12 8v8m-4-4h8"/>';
+
+		return '<svg class="mtal-account-menu__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' . $paths . '</svg>';
+	}
+
+	/**
+	 * Determine whether a menu endpoint is currently active.
+	 *
+	 * @param string $endpoint Endpoint key.
+	 * @return bool
+	 */
+	private static function is_active_endpoint( $endpoint ) {
+		if ( 'dashboard' === $endpoint ) {
+			global $wp;
+			$active = is_account_page() && empty( $wp->query_vars );
+			return (bool) apply_filters( 'woocommerce_account_menu_item_is_active', $active, $endpoint );
+		}
+
+		$active = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( $endpoint );
+		return (bool) apply_filters( 'woocommerce_account_menu_item_is_active', $active, $endpoint );
+	}
+
+	/**
+	 * Render the single navigation element used for desktop and mobile.
+	 */
+	public static function render_account_shell_navigation() {
+		$items = wc_get_account_menu_items();
+		if ( ! is_array( $items ) ) {
+			$items = array();
+		}
+
+		echo '<div class="mtal-account-shell" data-mtal-account-shell>';
+		echo '<button class="mtal-account-backdrop" type="button" aria-label="بستن منوی حساب کاربری" data-mtal-drawer-close tabindex="-1"></button>';
+		echo '<aside class="mtal-account-sidebar" id="mtal-account-sidebar" aria-label="منوی حساب کاربری" data-mtal-sidebar>';
+		echo '<div class="mtal-account-sidebar__top">';
+		echo '<span class="mtal-account-sidebar__brand" aria-hidden="true">MTAL</span>';
+		echo '<button class="mtal-account-toggle" type="button" aria-label="باز یا بسته کردن منو" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-toggle><span aria-hidden="true">‹</span></button>';
+		echo '<button class="mtal-account-drawer-close" type="button" aria-label="بستن منو" data-mtal-drawer-close><span aria-hidden="true">×</span></button>';
+		echo '</div>';
+		echo '<nav class="mtal-account-menu" aria-label="بخش‌های حساب کاربری"><ul>';
+
+		foreach ( $items as $endpoint => $label ) {
+			$url      = 'customer-logout' === $endpoint ? wc_get_account_endpoint_url( $endpoint ) : ( 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint ) );
+			$active   = self::is_active_endpoint( $endpoint );
+			$classes  = 'mtal-account-menu__item';
+			$classes .= $active ? ' is-active' : '';
+			$classes .= 'customer-logout' === $endpoint ? ' is-logout' : '';
+			$label    = wp_strip_all_tags( (string) $label );
+
+			echo '<li class="' . esc_attr( $classes ) . '">';
+			echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
+			echo self::get_menu_icon( $endpoint ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static, internally defined SVG paths.
+			echo '<span class="mtal-account-menu__label">' . esc_html( $label ) . '</span>';
+			echo '</a></li>';
+		}
+
+		echo '</ul></nav>';
+		echo '</aside>';
+	}
+
+	/**
+	 * Open the content column before WooCommerce renders the active endpoint.
+	 */
+	public static function render_content_open() {
+		echo '<main class="mtal-account-content" id="mtal-account-content">';
+	}
+
+	/**
+	 * Close the content column and account shell after endpoint output.
+	 */
+	public static function render_content_close() {
+		echo '</main></div>';
 	}
 }
