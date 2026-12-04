@@ -195,11 +195,31 @@ final class MTAL_My_Account_Panel {
 	 */
 	private static function is_active_endpoint( $endpoint ) {
 		if ( 'dashboard' === $endpoint ) {
-			$active = is_account_page() && ! is_wc_endpoint_url();
+			$has_active_endpoint = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url();
+
+			if ( ! $has_active_endpoint && isset( $GLOBALS['wp']->query_vars ) && is_array( $GLOBALS['wp']->query_vars ) ) {
+				foreach ( array_keys( wc_get_account_menu_items() ) as $menu_endpoint ) {
+					if ( in_array( $menu_endpoint, array( 'dashboard', 'customer-logout' ), true ) ) {
+						continue;
+					}
+
+					if ( array_key_exists( $menu_endpoint, $GLOBALS['wp']->query_vars ) ) {
+						$has_active_endpoint = true;
+						break;
+					}
+				}
+			}
+
+			$active = is_account_page() && ! $has_active_endpoint;
 			return (bool) apply_filters( 'woocommerce_account_menu_item_is_active', $active, $endpoint );
 		}
 
 		$active = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( $endpoint );
+
+		if ( ! $active && isset( $GLOBALS['wp']->query_vars ) && is_array( $GLOBALS['wp']->query_vars ) ) {
+			$active = array_key_exists( $endpoint, $GLOBALS['wp']->query_vars );
+		}
+
 		return (bool) apply_filters( 'woocommerce_account_menu_item_is_active', $active, $endpoint );
 	}
 
@@ -214,9 +234,17 @@ final class MTAL_My_Account_Panel {
 
 		echo '<div class="mtal-account-shell" data-mtal-account-shell>';
 		echo '<button class="mtal-account-backdrop" type="button" aria-label="بستن منوی حساب کاربری" data-mtal-drawer-close tabindex="-1"></button>';
-		echo '<button class="mtal-account-mobile-trigger" type="button" aria-label="باز کردن منوی حساب کاربری" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-drawer-open>';
+		$active_label = 'منوی حساب کاربری';
+		foreach ( $items as $menu_endpoint => $menu_label ) {
+			if ( self::is_active_endpoint( $menu_endpoint ) ) {
+				$active_label = wp_strip_all_tags( (string) $menu_label );
+				break;
+			}
+		}
+
+		echo '<button class="mtal-account-mobile-trigger" type="button" aria-label="' . esc_attr( 'باز کردن منو؛ بخش فعال: ' . $active_label ) . '" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-drawer-open>';
 		echo '<svg class="mtal-account-mobile-trigger__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
-		echo '<span>منوی حساب کاربری</span>';
+		echo '<span>' . esc_html( $active_label ) . '</span>';
 		echo '</button>';
 		echo '<aside class="mtal-account-sidebar" id="mtal-account-sidebar" aria-label="منوی حساب کاربری" data-mtal-sidebar>';
 		echo '<div class="mtal-account-sidebar__top">';
