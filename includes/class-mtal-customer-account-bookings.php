@@ -254,6 +254,17 @@ final class MTAL_Customer_Account_Bookings {
 		self::render_summary_item( 'تاریخ ورود', $check_in ? self::format_booking_date_with_weekday( $check_in ) : '—' );
 		self::render_summary_item( 'تاریخ خروج', $check_out ? self::format_booking_date_with_weekday( $check_out ) : '—' );
 		self::render_summary_item( 'تعداد مهمانان', $guests ? number_format_i18n( $guests ) . ' نفر' : '—' );
+		$pricing_snapshot = self::get_effective_pricing_snapshot( $order );
+		$manual_discount_per_night = isset( $pricing_snapshot['manual_discount_per_night_requested'] )
+			? max( 0, (float) $pricing_snapshot['manual_discount_per_night_requested'] )
+			: max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
+		$manual_discount_total = isset( $pricing_snapshot['totals']['manual_discount'] ) ? max( 0, (float) $pricing_snapshot['totals']['manual_discount'] ) : 0;
+		if ( $manual_discount_per_night > 0 ) {
+			self::render_summary_item( 'تخفیف دستی هر شب', wp_strip_all_tags( wc_price( $manual_discount_per_night, array( 'currency' => $order->get_currency() ) ) ) );
+		}
+		if ( $manual_discount_total > 0 ) {
+			self::render_summary_item( 'مجموع تخفیف دستی', wp_strip_all_tags( wc_price( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) ) );
+		}
 		self::render_summary_item( 'مبلغ نهایی رزرو', wp_strip_all_tags( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) );
 		if ( $order->get_payment_method_title() ) {
 			self::render_summary_item( 'روش پرداخت', $order->get_payment_method_title() );
