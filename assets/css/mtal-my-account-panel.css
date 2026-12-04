@@ -17,6 +17,7 @@
 	width: calc(100% - 10px);
 	max-width: none;
 	margin-left: 10px;
+	margin-top: 30px;
 	direction: rtl;
 	align-items: stretch;
 	position: relative;
@@ -27,10 +28,16 @@
 	grid-column: 1;
 	grid-row: 1;
 	position: sticky;
-	top: 0;
+	top: 20px;
+	align-self: start;
 	z-index: 20;
 	width: var(--mtal-account-sidebar-expanded);
-	min-height: min(720px, calc(100vh - 48px));
+	height: 95vh;
+	max-height: calc(100vh - 40px);
+	min-height: 0;
+	box-sizing: border-box;
+	overflow-x: hidden;
+	overflow-y: auto;
 	padding: 18px 12px;
 	border-radius: 18px;
 	background: var(--mtal-account-sidebar-bg);
@@ -458,8 +465,8 @@
 	.woocommerce-account .mtal-account-shell.is-pinned,
 	.woocommerce-account .mtal-account-shell.is-hover-expanded {
 		display: block;
-		width: calc(100% - 10px);
-		margin-left: 10px;
+		width: 100%;
+		margin: 0;
 		padding-top: 68px;
 		box-sizing: border-box;
 	}
@@ -474,6 +481,7 @@
 		width: min(300px, calc(100vw - 48px));
 		min-height: 100vh;
 		height: 100dvh;
+		max-height: none;
 		padding: 20px 14px;
 		border-radius: 0;
 		overflow-y: auto;
