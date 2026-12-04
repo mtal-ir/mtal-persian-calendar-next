@@ -713,7 +713,7 @@ final class MTAL_Customer_Account_Bookings {
 			.mtal-customer-bookings__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;margin:18px 0}
 			.mtal-customer-booking-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.045)}
 			.mtal-customer-booking-card__top{display:flex;align-items:center;gap:14px;padding:16px;border-bottom:1px solid #f0f0f0}
-			.mtal-customer-booking-card__image{width:104px;height:88px;flex:0 0 104px;object-fit:cover;border-radius:8px;background:#f4f4f4}
+			.mtal-customer-booking-card__image{width:104px;height:88px;flex:0 0 104px;object-fit:contain;border-radius:8px;background:#f4f4f4}
 			.mtal-customer-booking-card__title{margin:0 0 7px;font-size:16px;font-weight:700}
 			.mtal-customer-booking-card__number{font-size:13px;color:#777}
 			.mtal-customer-booking-card__status{display:inline-block;margin-top:8px;padding:4px 9px;border-radius:20px;background:#f1f5f9;color:#334155;font-size:12px}
