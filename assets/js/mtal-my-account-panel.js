@@ -175,6 +175,15 @@
 		});
 
 		if (avatarFileInput && avatarPreview) {
+			avatarPreview.addEventListener('click', function () {
+				avatarFileInput.click();
+			});
+			avatarPreview.addEventListener('keydown', function (event) {
+				if (event.key === 'Enter' || event.key === ' ') {
+					event.preventDefault();
+					avatarFileInput.click();
+				}
+			});
 			avatarFileInput.addEventListener('change', function () {
 				var file = avatarFileInput.files && avatarFileInput.files[0];
 				if (!file) {
