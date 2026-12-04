@@ -1900,3 +1900,23 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 ### وضعیت
 - تغییرات روی شاخه feature ثبت شدند؛ CI برای commit کد PHP برابر 756bfe6 با اجرای workflow شماره 47380877690 و job مربوط به lint با موفقیت کامل شد.
 - تست Staging هنوز توسط کاربر انجام نشده است؛ موفقیت runtime تا زمان تأیید کاربر در Staging تأییدشده محسوب نمی‌شود.
+
+## 48) نمایش کامل تصویر شاخص در کارت‌های رزرو — 2026-12-04
+
+### درخواست
+- تصویر شاخص اقامتگاه در کارت‌های رزرو صفحه پرداخت، صفحه تشکر و فهرست رزروهای پنل کاربری بدون برش نمایش داده شود.
+- ارتفاع و ابعاد فعلی کادرها حفظ شود و تصویر بزرگ‌تر نشود.
+- سایر تصاویر، از جمله آواتار پروفایل، تغییر نکنند.
+
+### پیاده‌سازی
+- در `assets/css/mtal-my-account-panel.css` فقط قانون `.mtal-order-booking-summary__image` از `object-fit: cover` به `object-fit: contain` تغییر کرد؛ عرض 150px و ارتفاع 112px در دسکتاپ و مقادیر موجود در موبایل حفظ شدند.
+- در استایل درون‌خطی فهرست رزروهای پنل کاربری در `includes/class-mtal-customer-account-bookings.php`، قانون `.mtal-customer-booking-card__image` از `object-fit: cover` به `object-fit: contain` تغییر کرد؛ ابعاد دسکتاپ 104×88 و موبایل 82×76 حفظ شدند.
+- هیچ تغییری در HTML، داده تصویر، آواتار، ابعاد کادرها، منطق رزرو یا پرداخت اعمال نشد.
+
+### فایل‌های تغییرکرده
+- assets/css/mtal-my-account-panel.css
+- includes/class-mtal-customer-account-bookings.php
+
+### وضعیت
+- تغییرات روی شاخه feature/user-account-endpoint ثبت شدند.
+- CI باید جداگانه بررسی شود و تست ظاهری Staging هنوز توسط کاربر انجام نشده است.
