@@ -1114,7 +1114,8 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 - Commit اصلاح سازگاری ستون محتوای قالب WooCommerce: `c7de59e12e141a1d2e59c3b1d970b3d49bf2b653`.
 - Commit افزودن Tooltip بومی به آیتم‌های منو: `ba2222e11b01f7cfb50bf4de02f298d835fd1f7b`.
 - Commit اصلاح تشخیص فعال‌بودن پیشخوان: `73e1a7dcb27dda136f9f34b8eeedb46939faff86`.
-- HEAD واقعی پیش از commit مستندات این مرحله: `73e1a7dcb27dda136f9f34b8eeedb46939faff86`.
+- Commit افزودن انیمیشن جابه‌جایی ستون محتوا: `71502375af9839fac51c9604604dbeb9d9854463`.
+- HEAD واقعی پیش از commit مستندات این مرحله: `71502375af9839fac51c9604604dbeb9d9854463`.
 - `main`، Release و Tag تغییری نکرده‌اند.
 
 ### تست و محدودیت‌های تأیید
