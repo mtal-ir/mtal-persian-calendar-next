@@ -348,6 +348,11 @@
 		width: 100%;
 		padding: 0;
 	}
+
+	/* The active section title is already shown on the mobile drawer trigger. */
+	.woocommerce-account .mtal-account-content > :is(h1, h2, h3):first-child {
+		display: none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
