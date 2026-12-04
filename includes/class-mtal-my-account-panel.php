@@ -612,6 +612,9 @@ final class MTAL_My_Account_Panel {
 		echo '<p>حداکثر حجم ۲ مگابایت؛ تصویر برای نمایش پروفایل بهینه می‌شود.</p>';
 		echo '<button type="submit">ذخیره تصویر</button>';
 		echo '</form></div></div>';
+		if ( isset( $_GET['mtal_avatar'] ) && 'updated' === sanitize_key( wp_unslash( $_GET['mtal_avatar'] ) ) ) {
+			echo '<p class="mtal-account-avatar-notice" role="status">تصویر پروفایل با موفقیت به‌روزرسانی شد.</p>';
+		}
 	}
 
 	/**
@@ -620,19 +623,19 @@ final class MTAL_My_Account_Panel {
 	 */
 	public static function handle_profile_avatar_upload() {
 		if ( ! is_user_logged_in() ) {
-			wp_die( esc_html__( 'برای انجام این کار باید وارد حساب کاربری شوید.', 'mtal-persian-calendar' ), 403 );
+			wp_die( esc_html__( 'برای انجام این کار باید وارد حساب کاربری شوید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 
 		check_admin_referer( 'mtal_update_profile_avatar', 'mtal_avatar_nonce' );
 
 		$user_id = get_current_user_id();
 		if ( empty( $_FILES['mtal_profile_avatar'] ) || ! isset( $_FILES['mtal_profile_avatar']['tmp_name'] ) ) {
-			wp_die( esc_html__( 'فایلی برای بارگذاری انتخاب نشده است.', 'mtal-persian-calendar' ), 400 );
+			wp_die( esc_html__( 'فایلی برای بارگذاری انتخاب نشده است.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
 		}
 
 		$file = $_FILES['mtal_profile_avatar'];
 		if ( ! empty( $file['size'] ) && (int) $file['size'] > 2 * MB_IN_BYTES ) {
-			wp_die( esc_html__( 'حجم تصویر نباید بیشتر از ۲ مگابایت باشد.', 'mtal-persian-calendar' ), 400 );
+			wp_die( esc_html__( 'حجم تصویر نباید بیشتر از ۲ مگابایت باشد.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -646,7 +649,7 @@ final class MTAL_My_Account_Panel {
 		);
 		$checked = wp_check_filetype_and_ext( $file['tmp_name'], $file['name'], $allowed_mimes );
 		if ( empty( $checked['type'] ) || ! in_array( $checked['type'], array_values( $allowed_mimes ), true ) ) {
-			wp_die( esc_html__( 'فرمت تصویر انتخاب‌شده مجاز نیست.', 'mtal-persian-calendar' ), 400 );
+			wp_die( esc_html__( 'فرمت تصویر انتخاب‌شده مجاز نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
 		}
 
 		$upload = wp_handle_upload(
@@ -657,7 +660,7 @@ final class MTAL_My_Account_Panel {
 			)
 		);
 		if ( isset( $upload['error'] ) || empty( $upload['file'] ) ) {
-			wp_die( esc_html( isset( $upload['error'] ) ? $upload['error'] : 'بارگذاری تصویر انجام نشد.' ), 400 );
+			wp_die( esc_html( isset( $upload['error'] ) ? $upload['error'] : 'بارگذاری تصویر انجام نشد.' ), '', array( 'response' => 400 ) );
 		}
 
 		$file_path = $upload['file'];
@@ -686,7 +689,7 @@ final class MTAL_My_Account_Panel {
 		$attachment_id = wp_insert_attachment( $attachment, $file_path );
 		if ( is_wp_error( $attachment_id ) || ! $attachment_id ) {
 			wp_delete_file( $file_path );
-			wp_die( esc_html__( 'ثبت تصویر پروفایل انجام نشد.', 'mtal-persian-calendar' ), 500 );
+			wp_die( esc_html__( 'ثبت تصویر پروفایل انجام نشد.', 'mtal-persian-calendar' ), '', array( 'response' => 500 ) );
 		}
 
 		$metadata = wp_generate_attachment_metadata( $attachment_id, $file_path );
@@ -706,7 +709,9 @@ final class MTAL_My_Account_Panel {
 		}
 
 		$redirect = wp_get_referer();
-		if ( ! $redirect || false === strpos( wp_parse_url( $redirect, PHP_URL_HOST ), wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ) ) {
+		$redirect_host = $redirect ? wp_parse_url( $redirect, PHP_URL_HOST ) : '';
+		$home_host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+		if ( ! $redirect || ! $redirect_host || ! $home_host || strtolower( $redirect_host ) !== strtolower( $home_host ) ) {
 			$redirect = wc_get_page_permalink( 'myaccount' );
 		}
 		wp_safe_redirect( add_query_arg( 'mtal_avatar', 'updated', $redirect ) );
