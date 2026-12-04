@@ -180,8 +180,8 @@
 				if (!file) {
 					return;
 				}
-				if (file.size > 2 * 1024 * 1024) {
-					window.alert('حجم تصویر نباید بیشتر از ۲ مگابایت باشد.');
+				if (file.size > 5 * 1024 * 1024) {
+					window.alert('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.');
 					avatarFileInput.value = '';
 					return;
 				}
