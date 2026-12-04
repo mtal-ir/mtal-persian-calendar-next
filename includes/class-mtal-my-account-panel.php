@@ -496,24 +496,28 @@ final class MTAL_My_Account_Panel {
 		$is_site_admin = current_user_can( 'manage_options' );
 		$is_manager = self::is_accommodation_manager();
 		$user_id = get_current_user_id();
-		$personal_statuses = array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold' );
-		$personal_orders = self::get_dashboard_orders( null, $personal_statuses, 5, $user_id );
-		$personal_all = self::get_dashboard_orders( null, $personal_statuses, -1, $user_id );
-		$active_count = 0;
-		$pending_count = 0;
+		$is_customer = ! $is_site_admin && ! $is_manager;
 
-		foreach ( $personal_all as $order ) {
-			if ( ! $order instanceof WC_Order ) {
-				continue;
-			}
-			$order_status = $order->get_status();
-			if ( in_array( $order_status, array( 'mtal-pending', 'pending' ), true ) ) {
-				++$pending_count;
-				continue;
-			}
-			$lifecycle_status = class_exists( 'MTAL_Booking_Lifecycle' ) ? MTAL_Booking_Lifecycle::get_status( $order ) : '';
-			if ( in_array( $lifecycle_status, array( 'awaiting_checkin', 'in_stay' ), true ) ) {
-				++$active_count;
+		if ( $is_customer ) {
+			$personal_statuses = array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold' );
+			$personal_orders = self::get_dashboard_orders( null, $personal_statuses, 5, $user_id );
+			$personal_all = self::get_dashboard_orders( null, $personal_statuses, -1, $user_id );
+			$active_count = 0;
+			$pending_count = 0;
+
+			foreach ( $personal_all as $order ) {
+				if ( ! $order instanceof WC_Order ) {
+					continue;
+				}
+				$order_status = $order->get_status();
+				if ( in_array( $order_status, array( 'mtal-pending', 'pending' ), true ) ) {
+					++$pending_count;
+					continue;
+				}
+				$lifecycle_status = class_exists( 'MTAL_Booking_Lifecycle' ) ? MTAL_Booking_Lifecycle::get_status( $order ) : '';
+				if ( in_array( $lifecycle_status, array( 'awaiting_checkin', 'in_stay' ), true ) ) {
+					++$active_count;
+				}
 			}
 		}
 
@@ -521,18 +525,33 @@ final class MTAL_My_Account_Panel {
 		$user = wp_get_current_user();
 		echo '<header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', $user->display_name ) ) . '</h2></header>';
 
-		echo '<section class="mtal-dashboard-personal" aria-label="اطلاعات رزروهای شخصی">';
-		echo '<div class="mtal-dashboard-stats">';
-		self::render_dashboard_stat( 'رزروهای فعال', $active_count, 'در انتظار ورود یا در حال اقامت' );
-		self::render_dashboard_stat( 'رزروهای در انتظار', $pending_count, 'در انتظار تأیید یا پرداخت' );
-		echo '</div>';
-		self::render_dashboard_recent_bookings( $personal_orders );
-		echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مسافر">';
-		echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-customer-bookings' ) ) . '">رزروهای من</a>';
-		echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'edit-address' ) ) . '">نشانی</a>';
-		echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'edit-account' ) ) . '">جزئیات حساب</a>';
-		echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-customer-reviews' ) ) . '">نظرات من</a>';
-		echo '</nav></section>';
+		if ( $is_customer ) {
+			echo '<section class="mtal-dashboard-personal" aria-label="اطلاعات رزروهای شخصی">';
+			echo '<div class="mtal-dashboard-stats">';
+			self::render_dashboard_stat( 'رزروهای فعال', $active_count, 'در انتظار ورود یا در حال اقامت' );
+			self::render_dashboard_stat( 'رزروهای در انتظار', $pending_count, 'در انتظار تأیید یا پرداخت' );
+			$registered = get_userdata( $user_id );
+			$registered_timestamp = $registered ? strtotime( $registered->user_registered . ' UTC' ) : false;
+			$membership_days = $registered_timestamp ? max( 0, (int) floor( ( current_time( 'timestamp', true ) - $registered_timestamp ) / DAY_IN_SECONDS ) ) : 0;
+			self::render_dashboard_stat( 'مدت عضویت', $membership_days, 'روز همراهی' );
+			$review_count = class_exists( 'MTAL_Suite_Reviews' ) ? (int) get_comments(
+				array(
+					'type'   => MTAL_Suite_Reviews::COMMENT_TYPE,
+					'status' => array( 'approve', 'hold' ),
+					'user_id' => $user_id,
+					'count'  => true,
+				)
+			) : 0;
+			self::render_dashboard_stat( 'نظرات ثبت‌شده', $review_count, 'تعداد نظرات شما' );
+			echo '</div>';
+			self::render_dashboard_recent_bookings( $personal_orders );
+			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مسافر">';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-customer-bookings' ) ) . '">رزروهای من</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'edit-address' ) ) . '">نشانی</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'edit-account' ) ) . '">جزئیات حساب</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-customer-reviews' ) ) . '">نظرات من</a>';
+			echo '</nav></section>';
+		}
 
 		if ( $is_manager && ! $is_site_admin && class_exists( 'MTAL_Suite_Registry' ) ) {
 			$suite_ids = MTAL_Suite_Registry::get_assigned_suite_ids( $user_id );
