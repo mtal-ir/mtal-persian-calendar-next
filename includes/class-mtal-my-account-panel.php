@@ -214,6 +214,10 @@ final class MTAL_My_Account_Panel {
 
 		echo '<div class="mtal-account-shell" data-mtal-account-shell>';
 		echo '<button class="mtal-account-backdrop" type="button" aria-label="بستن منوی حساب کاربری" data-mtal-drawer-close tabindex="-1"></button>';
+		echo '<button class="mtal-account-mobile-trigger" type="button" aria-label="باز کردن منوی حساب کاربری" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-drawer-open>';
+		echo '<svg class="mtal-account-mobile-trigger__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+		echo '<span>منوی حساب کاربری</span>';
+		echo '</button>';
 		echo '<aside class="mtal-account-sidebar" id="mtal-account-sidebar" aria-label="منوی حساب کاربری" data-mtal-sidebar>';
 		echo '<div class="mtal-account-sidebar__top">';
 		echo '<span class="mtal-account-sidebar__brand" aria-hidden="true">MTAL</span>';
