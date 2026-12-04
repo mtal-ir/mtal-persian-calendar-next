@@ -426,11 +426,42 @@ final class MTAL_My_Account_Panel {
 	}
 
 	/**
-	 * Render a compact dashboard statistic card.
+	 * Return a small inline SVG icon for a dashboard statistic.
+	 *
+	 * @param string $icon Icon key.
+	 * @return string
 	 */
-	private static function render_dashboard_stat( $label, $value, $description = '' ) {
+	private static function get_dashboard_stat_icon( $icon ) {
+		$icons = array(
+			'active-bookings' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m4 5 2 2 4-4"/>',
+			'pending-bookings' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+			'membership' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h6m-6 3h4"/>',
+			'reviews' => '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 10h8M8 14h5"/>',
+		);
+
+		if ( ! isset( $icons[ $icon ] ) ) {
+			return '';
+		}
+
+		return '<svg class="mtal-dashboard-stat__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' . $icons[ $icon ] . '</svg>';
+	}
+
+	/**
+	 * Render a compact dashboard statistic card.
+	 *
+	 * @param string $label Label text.
+	 * @param int    $value Statistic value.
+	 * @param string $description Optional supporting text.
+	 * @param string $icon Optional icon key.
+	 */
+	private static function render_dashboard_stat( $label, $value, $description = '', $icon = '' ) {
 		echo '<article class="mtal-dashboard-stat">';
-		echo '<span class="mtal-dashboard-stat__label">' . esc_html( $label ) . '</span>';
+		echo '<span class="mtal-dashboard-stat__label">';
+		if ( '' !== $icon ) {
+			echo '<span class="mtal-dashboard-stat__icon-wrap">' . self::get_dashboard_stat_icon( $icon ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG is selected from the internal static icon map.
+		}
+		echo '<span class="mtal-dashboard-stat__label-text">' . esc_html( $label ) . '</span>';
+		echo '</span>';
 		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( number_format_i18n( (int) $value ) ) . '</strong>';
 		if ( '' !== $description ) {
 			echo '<span class="mtal-dashboard-stat__description">' . esc_html( $description ) . '</span>';
@@ -528,12 +559,12 @@ final class MTAL_My_Account_Panel {
 		if ( $is_customer ) {
 			echo '<section class="mtal-dashboard-personal" aria-label="اطلاعات رزروهای شخصی">';
 			echo '<div class="mtal-dashboard-stats">';
-			self::render_dashboard_stat( 'رزروهای فعال', $active_count, 'در انتظار ورود یا در حال اقامت' );
-			self::render_dashboard_stat( 'رزروهای در انتظار', $pending_count, 'در انتظار تأیید یا پرداخت' );
+			self::render_dashboard_stat( 'رزروهای فعال', $active_count, 'در انتظار ورود یا در حال اقامت', 'active-bookings' );
+			self::render_dashboard_stat( 'رزروهای در انتظار', $pending_count, 'در انتظار تأیید یا پرداخت', 'pending-bookings' );
 			$registered = get_userdata( $user_id );
 			$registered_timestamp = $registered ? strtotime( $registered->user_registered . ' UTC' ) : false;
 			$membership_days = $registered_timestamp ? max( 0, (int) floor( ( current_time( 'timestamp', true ) - $registered_timestamp ) / DAY_IN_SECONDS ) ) : 0;
-			self::render_dashboard_stat( 'مدت عضویت', $membership_days, 'روز همراهی' );
+			self::render_dashboard_stat( 'مدت عضویت', $membership_days, 'روز همراهی', 'membership' );
 			$review_count = class_exists( 'MTAL_Suite_Reviews' ) ? (int) get_comments(
 				array(
 					'type'   => MTAL_Suite_Reviews::COMMENT_TYPE,
@@ -542,7 +573,7 @@ final class MTAL_My_Account_Panel {
 					'count'  => true,
 				)
 			) : 0;
-			self::render_dashboard_stat( 'نظرات ثبت‌شده', $review_count, 'تعداد نظرات شما' );
+			self::render_dashboard_stat( 'نظرات ثبت‌شده', $review_count, 'تعداد نظرات شما', 'reviews' );
 			echo '</div>';
 			self::render_dashboard_recent_bookings( $personal_orders );
 			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مسافر">';
