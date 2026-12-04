@@ -713,7 +713,7 @@ final class MTAL_My_Account_Panel {
 		echo '<span>آپلود تصویر</span>';
 		echo '<input class="mtal-avatar-file-input" id="mtal-profile-avatar-file" type="file" name="mtal_profile_avatar" accept="image/jpeg,image/png,image/webp,image/gif" required>';
 		echo '</label>';
-		echo '<p>حداکثر حجم ۲ مگابایت؛ تصویر برای نمایش پروفایل بهینه می‌شود.</p>';
+		echo '<p>حداکثر حجم ۵ مگابایت؛ تصویر برای نمایش پروفایل بهینه می‌شود.</p>';
 		echo '<button type="submit">ذخیره تصویر</button>';
 		echo '</form></div></div>';
 		if ( isset( $_GET['mtal_avatar'] ) && 'updated' === sanitize_key( wp_unslash( $_GET['mtal_avatar'] ) ) ) {
@@ -738,8 +738,8 @@ final class MTAL_My_Account_Panel {
 		}
 
 		$file = $_FILES['mtal_profile_avatar'];
-		if ( ! empty( $file['size'] ) && (int) $file['size'] > 2 * MB_IN_BYTES ) {
-			wp_die( esc_html__( 'حجم تصویر نباید بیشتر از ۲ مگابایت باشد.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
+		if ( ! empty( $file['size'] ) && (int) $file['size'] > 5 * MB_IN_BYTES ) {
+			wp_die( esc_html__( 'حجم تصویر نباید بیشتر از ۵ مگابایت باشد.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/file.php';
