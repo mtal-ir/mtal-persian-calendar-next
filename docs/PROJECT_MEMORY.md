@@ -1253,7 +1253,7 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
   - تعداد سوئیت‌های تخصیص‌یافته به کاربر جاری.
   - تعداد درخواست‌های mtal-pending فقط برای سوئیت‌های تخصیص‌یافته به همان مدیر.
   - تعداد نظرات در وضعیت hold فقط برای سوئیت‌های تخصیص‌یافته به همان مدیر.
-  - فهرست آخرین رزروهای غیرلغوشده در همان محدوده و لینک جزئیات از endpoint مدیریت رزروها.
+  - فهرست آخرین رزروهای غیرلغوشده در همان محدوده و لینک کلی ورود به endpoint مدیریت رزروها؛ جزئیات و عملیات هر رزرو همچنان از رابط اصلی مدیریت رزروها انجام می‌شود.
   - دسترسی سریع به مدیریت رزروها، مدیریت سوئیت‌ها/تقویم و مدیریت نظرات.
 - بخش مدیر کل:
   - آمار سراسری فقط برای کاربری که manage_options دارد.
@@ -1267,7 +1267,7 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 ### فایل‌ها و Commitها
 - includes/class-mtal-my-account-panel.php
   - Commit افزودن پیشخوان نقش‌محور: d0a7fe03486de973c21089a4a5b8a826c81caf0b.
-  - Commit اصلاح فهرست‌های اخیر و حذف رزروهای دارای چرخه لغوشده: ddb9ab518272d1fb3cef4d1aaa21680caea8b501.
+  - Commit اصلاح فهرست‌های اخیر، حذف رزروهای دارای چرخه لغوشده و حفظ مسیرهای امن مدیریت: ad9f3999fb48fca62e4dc0ecc9887f1d81080bd6.
 - assets/css/mtal-my-account-panel.css
   - پس‌زمینه محتوای حساب #E2E9D6.
   - پوسته حساب و محتوای اصلی در دسکتاپ برای استفاده از عرض قابل دسترس تنظیم شدند.
@@ -1275,7 +1275,7 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
   - رنگ Sidebar #637426 حفظ شد.
   - Commit: 97867ddd0a4ab54e1147b4cf4bc23161c90e149a.
 - شاخه: feature/user-account-endpoint.
-- HEAD شاخه پس از آخرین commit کد: ddb9ab518272d1fb3cef4d1aaa21680caea8b501.
+- HEAD شاخه پس از آخرین commit کد: ad9f3999fb48fca62e4dc0ecc9887f1d81080bd6.
 - main، Release و Tag تغییری نکرده‌اند.
 
 ### وضعیت تست
