@@ -1072,7 +1072,7 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 - اتصال کلاس در `mtal-persian-calendar.php`
   - Commit: `b55620167dffa9e5912be0fdc8615bba01783394`
 - شاخه: `feature/user-account-endpoint`
-- HEAD پس از این مرحله: `b55620167dffa9e5912be0fdc8615bba01783394`
+- HEAD پس از ثبت به‌روزرسانی دفترچه: `3b4afed33b83c24726ff20791ba2a2dabe01db27`
 - شاخه `main`، Release و Tag تغییری نکرده‌اند.
 
 ### وضعیت تست
