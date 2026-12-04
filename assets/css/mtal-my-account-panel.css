@@ -901,36 +901,51 @@
 	background: #f8faf5;
 	direction: rtl;
 }
+.mtal-order-booking-summary__header {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+	margin-bottom: 18px;
+}
+.mtal-order-booking-summary__heading { min-width: 0; }
 .mtal-order-booking-summary h2 {
-	margin: 0 0 16px;
+	margin: 0 0 8px;
 	font-size: 19px;
 }
 .mtal-order-booking-summary__image {
-	display: block;
-	width: min(100%, 220px);
-	max-height: 170px;
-	margin: 0 0 12px;
+	display: block !important;
+	flex: 0 0 150px;
+	width: 150px !important;
+	min-width: 150px;
+	max-width: 150px !important;
+	height: 112px !important;
+	max-height: 112px !important;
+	margin: 0 !important;
 	border-radius: 10px;
 	object-fit: cover;
 }
 .mtal-order-booking-summary__suite {
-	margin: 0 0 14px;
+	margin: 0;
 	font-size: 16px;
 }
 .mtal-order-booking-summary__grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	display: grid !important;
+	grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 	gap: 12px;
 	margin: 0;
+	padding: 0;
 }
 .mtal-order-booking-summary__item {
+	display: block;
 	min-width: 0;
-	padding: 10px 12px;
-	border-radius: 9px;
+	margin: 0;
+	padding: 12px 14px;
+	border: 1px solid rgba(99, 116, 38, .12);
+	border-radius: 10px;
 	background: #fff;
 }
 .mtal-order-booking-summary__item dt {
-	margin: 0 0 4px;
+	margin: 0 0 5px;
 	color: #68745c;
 	font-size: 12px;
 }
@@ -941,10 +956,31 @@
 	font-weight: 700;
 	overflow-wrap: anywhere;
 }
-.mtal-order-booking-summary__note {
-	margin: 14px 0 0;
+.mtal-order-booking-summary__note { margin: 14px 0 0; }
+
+/* Hide WooCommerce's duplicate order UI only on this customer's MTAL booking screens. */
+body.mtal-booking-order-view .woocommerce-MyAccount-content > p:first-child,
+body.mtal-booking-order-view .woocommerce-order-details,
+body.mtal-booking-order-view .woocommerce-customer-details,
+body.mtal-booking-order-pay #order_review > table.shop_table,
+body.mtal-booking-order-thankyou .woocommerce-order-overview,
+body.mtal-booking-order-thankyou .woocommerce-order-details,
+body.mtal-booking-order-thankyou .woocommerce-customer-details {
+	display: none !important;
 }
+
 @media (max-width: 600px) {
 	.mtal-order-booking-summary { padding: 14px; }
-	.mtal-order-booking-summary__grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+	.mtal-order-booking-summary__header { align-items: flex-start; gap: 12px; }
+	.mtal-order-booking-summary__image {
+		flex-basis: 104px;
+		width: 104px !important;
+		min-width: 104px;
+		max-width: 104px !important;
+		height: 88px !important;
+		max-height: 88px !important;
+	}
+	.mtal-order-booking-summary h2 { font-size: 16px; }
+	.mtal-order-booking-summary__suite { font-size: 14px; }
+	.mtal-order-booking-summary__grid { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
 }
