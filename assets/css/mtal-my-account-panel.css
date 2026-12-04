@@ -532,3 +532,227 @@
 		transition: none !important;
 	}
 }
+
+
+/* Shared account toolbar */
+.woocommerce-account .mtal-account-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 12px;
+	direction: ltr;
+	width: 100%;
+	margin: 0 0 22px;
+	padding: 0 0 16px;
+	border-bottom: 1px solid rgba(99, 116, 38, .16);
+}
+.woocommerce-account .mtal-account-avatar,
+.woocommerce-account .mtal-account-toolbar__home,
+.woocommerce-account .mtal-account-toolbar__support {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 42px;
+	min-height: 42px;
+	padding: 0;
+	border: 1px solid rgba(99, 116, 38, .2);
+	border-radius: 12px;
+	background: rgba(255,255,255,.72);
+	color: #43551d;
+	cursor: pointer;
+	text-decoration: none;
+	transition: background .2s ease, color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.woocommerce-account .mtal-account-avatar {
+	width: 48px;
+	height: 48px;
+	overflow: hidden;
+	padding: 3px;
+	border-radius: 50%;
+}
+.woocommerce-account .mtal-account-avatar img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.woocommerce-account .mtal-account-toolbar__home svg {
+	width: 20px;
+	height: 20px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.woocommerce-account .mtal-account-toolbar__support {
+	padding: 0 16px;
+	font-size: 13px;
+	font-weight: 700;
+}
+.woocommerce-account .mtal-account-avatar:hover,
+.woocommerce-account .mtal-account-toolbar__home:hover,
+.woocommerce-account .mtal-account-toolbar__support:hover {
+	background: #637426;
+	border-color: #637426;
+	color: #fff;
+	transform: translateY(-1px);
+}
+.woocommerce-account .mtal-account-support {
+	position: relative;
+}
+.woocommerce-account .mtal-account-support__panel {
+	position: absolute;
+	top: calc(100% + 9px);
+	left: 0;
+	z-index: 100;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 220px;
+	padding: 8px;
+	border: 1px solid rgba(99, 116, 38, .18);
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 12px 30px rgba(25, 35, 18, .16);
+	direction: rtl;
+}
+.woocommerce-account .mtal-account-support__panel[hidden] {
+	display: none;
+}
+.woocommerce-account .mtal-account-support__panel a {
+	display: block;
+	padding: 10px 12px;
+	border-radius: 8px;
+	color: #43551d;
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.woocommerce-account .mtal-account-support__panel a:hover {
+	background: #eef2e5;
+	color: #26321c;
+}
+.woocommerce-account .mtal-account-avatar-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100010;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity .2s ease, visibility .2s ease;
+}
+.woocommerce-account .mtal-account-avatar-modal.is-open {
+	visibility: visible;
+	opacity: 1;
+	pointer-events: auto;
+}
+.woocommerce-account .mtal-account-avatar-modal__backdrop {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: rgba(15, 23, 12, .62);
+	cursor: pointer;
+}
+.woocommerce-account .mtal-account-avatar-modal__dialog {
+	position: relative;
+	z-index: 1;
+	width: min(100%, 390px);
+	padding: 24px;
+	border-radius: 18px;
+	background: #fff;
+	box-shadow: 0 20px 60px rgba(0,0,0,.24);
+	direction: rtl;
+	text-align: center;
+}
+.woocommerce-account .mtal-account-avatar-modal__dialog h2 {
+	margin: 0 0 18px;
+	color: #26321c;
+	font-size: 19px;
+}
+.woocommerce-account .mtal-account-avatar-modal__close {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	width: 34px;
+	height: 34px;
+	border: 0;
+	border-radius: 9px;
+	background: #eef2e5;
+	color: #43551d;
+	font-size: 23px;
+	line-height: 1;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-account-avatar-modal__preview {
+	display: block;
+	width: 132px;
+	height: 132px;
+	margin: 0 auto 18px;
+	border-radius: 50%;
+	object-fit: cover;
+	background: #eef2e5;
+}
+.woocommerce-account .mtal-account-avatar-form {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 10px;
+	text-align: right;
+}
+.woocommerce-account .mtal-account-avatar-form label {
+	color: #43551d;
+	font-size: 13px;
+	font-weight: 700;
+}
+.woocommerce-account .mtal-account-avatar-form input[type="file"] {
+	width: 100%;
+	max-width: 100%;
+	font-size: 12px;
+}
+.woocommerce-account .mtal-account-avatar-form p {
+	margin: 0;
+	color: #68745c;
+	font-size: 11px;
+}
+.woocommerce-account .mtal-account-avatar-form button[type="submit"] {
+	min-height: 42px;
+	padding: 9px 16px;
+	border: 0;
+	border-radius: 10px;
+	background: #637426;
+	color: #fff;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-account-avatar-form button[type="submit"]:hover {
+	background: #53621f;
+}
+.woocommerce-account .mtal-account-avatar-notice {
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border-radius: 10px;
+	background: rgba(99,116,38,.1);
+	color: #43551d;
+	font-size: 13px;
+}
+@media (max-width: 768px) {
+	.woocommerce-account .mtal-account-toolbar {
+		margin-bottom: 16px;
+		padding-bottom: 12px;
+	}
+	.woocommerce-account .mtal-account-avatar-modal__dialog {
+		padding: 22px 18px;
+	}
+}
