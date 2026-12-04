@@ -232,7 +232,7 @@ final class MTAL_My_Account_Panel {
 			$label    = wp_strip_all_tags( (string) $label );
 
 			echo '<li class="' . esc_attr( $classes ) . '">';
-			echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
+			echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $label ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
 			echo self::get_menu_icon( $endpoint ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static, internally defined SVG paths.
 			echo '<span class="mtal-account-menu__label">' . esc_html( $label ) . '</span>';
 			echo '</a></li>';
