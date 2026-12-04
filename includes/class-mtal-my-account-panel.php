@@ -440,13 +440,17 @@ final class MTAL_My_Account_Panel {
 			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 			$lifecycle = class_exists( 'MTAL_Booking_Lifecycle' ) ? MTAL_Booking_Lifecycle::get_status_label( $order ) : '';
 			$status_label = $lifecycle ? $lifecycle : wc_get_order_status_name( $order->get_status() );
-			$detail_url = wc_get_endpoint_url( $detail_endpoint, $order->get_id(), wc_get_page_permalink( 'myaccount' ) );
+			$detail_url = $detail_endpoint ? wc_get_endpoint_url( $detail_endpoint, $order->get_id(), wc_get_page_permalink( 'myaccount' ) ) : '';
 
 			echo '<div class="mtal-dashboard-bookings__row">';
 			echo '<strong>' . esc_html( $suite_title ) . '</strong>';
 			echo '<span>' . esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) . '</span>';
 			echo '<span>' . esc_html( $status_label ) . '</span>';
-			echo '<a href="' . esc_url( $detail_url ) . '">جزئیات</a>';
+			if ( $detail_url ) {
+				echo '<a href="' . esc_url( $detail_url ) . '">جزئیات</a>';
+			} else {
+				echo '<span>—</span>';
+			}
 			echo '</div>';
 		}
 		echo '</div></section>';
@@ -517,7 +521,7 @@ final class MTAL_My_Account_Panel {
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '</nav>';
-			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', 'mtal-bookings' );
+			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
 			echo '</section>';
 		}
 
@@ -536,7 +540,7 @@ final class MTAL_My_Account_Panel {
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
 			echo '</nav>';
-			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', 'mtal-bookings' );
+			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
 			echo '</section>';
 		}
 
