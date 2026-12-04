@@ -433,7 +433,7 @@ final class MTAL_My_Account_Panel {
 	 */
 	private static function get_dashboard_stat_icon( $icon ) {
 		$icons = array(
-			'active-bookings' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m6 5 2 2 4-4"/>',
+			'active-bookings' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/>',
 			'pending-bookings' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 			'membership' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h6m-6 3h4"/>',
 			'reviews' => '<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/><path d="M8 10h8M8 14h5"/>',
