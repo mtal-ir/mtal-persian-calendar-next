@@ -320,7 +320,21 @@ final class MTAL_My_Account_Panel {
 			$args['customer_id'] = absint( $customer_id );
 		}
 
-		return wc_get_orders( $args );
+		$orders = wc_get_orders( $args );
+		if ( ! is_array( $orders ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				$orders,
+				static function ( $order ) {
+					return $order instanceof WC_Order
+						&& ( ! class_exists( 'MTAL_Booking_Lifecycle' )
+							|| MTAL_Booking_Lifecycle::STATUS_CANCELLED !== MTAL_Booking_Lifecycle::get_status( $order ) );
+				}
+			)
+		);
 	}
 
 	/**
@@ -401,7 +415,7 @@ final class MTAL_My_Account_Panel {
 	 *
 	 * @param WC_Order[] $orders Booking orders.
 	 */
-	private static function render_dashboard_recent_bookings( $orders, $endpoint = 'mtal-customer-bookings', $link_label = 'مشاهده همه رزروهای من' ) {
+	private static function render_dashboard_recent_bookings( $orders, $endpoint = 'mtal-customer-bookings', $link_label = 'مشاهده همه رزروهای من', $detail_endpoint = 'mtal-customer-bookings' ) {
 		echo '<section class="mtal-dashboard-section">';
 		echo '<div class="mtal-dashboard-section__heading"><h3>آخرین رزروها</h3><a href="' . esc_url( wc_get_account_endpoint_url( $endpoint ) ) . '">' . esc_html( $link_label ) . '</a></div>';
 
@@ -426,7 +440,7 @@ final class MTAL_My_Account_Panel {
 			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 			$lifecycle = class_exists( 'MTAL_Booking_Lifecycle' ) ? MTAL_Booking_Lifecycle::get_status_label( $order ) : '';
 			$status_label = $lifecycle ? $lifecycle : wc_get_order_status_name( $order->get_status() );
-			$detail_url = wc_get_endpoint_url( 'mtal-customer-bookings', $order->get_id(), wc_get_page_permalink( 'myaccount' ) );
+			$detail_url = wc_get_endpoint_url( $detail_endpoint, $order->get_id(), wc_get_page_permalink( 'myaccount' ) );
 
 			echo '<div class="mtal-dashboard-bookings__row">';
 			echo '<strong>' . esc_html( $suite_title ) . '</strong>';
@@ -503,7 +517,7 @@ final class MTAL_My_Account_Panel {
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '</nav>';
-			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها' );
+			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', 'mtal-bookings' );
 			echo '</section>';
 		}
 
@@ -522,7 +536,7 @@ final class MTAL_My_Account_Panel {
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
 			echo '</nav>';
-			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها' );
+			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', 'mtal-bookings' );
 			echo '</section>';
 		}
 
