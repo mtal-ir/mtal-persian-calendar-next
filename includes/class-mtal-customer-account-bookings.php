@@ -17,6 +17,8 @@ final class MTAL_Customer_Account_Bookings {
 		add_action( 'init', array( __CLASS__, 'register_endpoint' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 99 );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ), 40 );
+		add_filter( 'woocommerce_my_account_my_orders_columns', array( __CLASS__, 'add_my_orders_booking_column' ), 20 );
+		add_action( 'woocommerce_my_account_my_orders_column_mtal-booking-info', array( __CLASS__, 'render_my_orders_booking_column' ) );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
 	}
 
@@ -91,6 +93,66 @@ final class MTAL_Customer_Account_Bookings {
 		return $order instanceof WC_Order
 			&& get_current_user_id() === absint( $order->get_customer_id() )
 			&& absint( $order->get_meta( '_mtal_booking_suite_id' ) ) > 0;
+	}
+
+	/**
+	 * Add a read-only MTAL booking summary to WooCommerce's standard order table.
+	 * The column remains available for regular WooCommerce orders as well.
+	 *
+	 * @param array $columns Existing customer order table columns.
+	 * @return array
+	 */
+	public static function add_my_orders_booking_column( $columns ) {
+		$booking_column = array( 'mtal-booking-info' => 'اطلاعات رزرو' );
+		$updated_columns = array();
+		$inserted = false;
+
+		foreach ( $columns as $key => $label ) {
+			$updated_columns[ $key ] = $label;
+			if ( 'order-number' === $key ) {
+				$updated_columns = array_merge( $updated_columns, $booking_column );
+				$inserted = true;
+			}
+		}
+
+		if ( ! $inserted ) {
+			$updated_columns = array_merge( $booking_column, $updated_columns );
+		}
+
+		return $updated_columns;
+	}
+
+	/**
+	 * Render booking metadata for the order owner in the standard My Account orders table.
+	 * Non-MTAL orders intentionally receive an empty marker; WooCommerce's other columns
+	 * and order actions are left untouched.
+	 *
+	 * @param WC_Order $order Order being rendered by WooCommerce.
+	 */
+	public static function render_my_orders_booking_column( $order ) {
+		if ( ! self::is_customer_booking( $order ) ) {
+			echo '<span class="mtal-my-orders-booking-info__empty">—</span>';
+			return;
+		}
+
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$suite = self::get_suite_display( $suite_id );
+		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+		$guests = absint( $order->get_meta( '_mtal_booking_guests' ) );
+
+		echo '<div class="mtal-my-orders-booking-info">';
+		echo '<strong class="mtal-my-orders-booking-info__suite">' . esc_html( $suite['title'] ) . '</strong>';
+		if ( '' !== $check_in ) {
+			echo '<span>ورود: ' . esc_html( $check_in ) . '</span>';
+		}
+		if ( '' !== $check_out ) {
+			echo '<span>خروج: ' . esc_html( $check_out ) . '</span>';
+		}
+		if ( $guests > 0 ) {
+			echo '<span>مهمانان: ' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span>';
+		}
+		echo '</div>';
 	}
 
 	private static function get_suite_display( $suite_id ) {
