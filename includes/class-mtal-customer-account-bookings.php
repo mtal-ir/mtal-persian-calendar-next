@@ -23,6 +23,8 @@ final class MTAL_Customer_Account_Bookings {
 		add_action( 'woocommerce_view_order', array( __CLASS__, 'render_view_order_booking_summary' ), 5 );
 		add_action( 'woocommerce_pay_order_before_payment', array( __CLASS__, 'render_pay_order_booking_summary' ), 5 );
 		add_action( 'woocommerce_thankyou', array( __CLASS__, 'render_thankyou_booking_summary' ), 5 );
+		add_filter( 'body_class', array( __CLASS__, 'filter_booking_order_body_classes' ) );
+		add_filter( 'woocommerce_thankyou_order_received_text', array( __CLASS__, 'filter_booking_order_received_text' ), 10, 2 );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
 	}
 
@@ -185,6 +187,51 @@ final class MTAL_Customer_Account_Bookings {
 	}
 
 	/**
+	 * Add page-specific classes only when the current order belongs to this customer
+	 * and is an MTAL booking. These classes scope removal of WooCommerce defaults.
+	 *
+	 * @param array $classes Existing body classes.
+	 * @return array
+	 */
+	public static function filter_booking_order_body_classes( $classes ) {
+		$screens = array(
+			'view'     => 'view-order',
+			'pay'      => 'order-pay',
+			'thankyou' => 'order-received',
+		);
+
+		foreach ( $screens as $context => $query_var ) {
+			$order_id = absint( get_query_var( $query_var ) );
+			if ( ! $order_id ) {
+				continue;
+			}
+
+			$order = wc_get_order( $order_id );
+			if ( self::is_customer_booking( $order ) ) {
+				$classes[] = 'mtal-booking-order-' . $context;
+				break;
+			}
+		}
+
+		return $classes;
+	}
+
+	/**
+	 * Replace WooCommerce's generic receipt text for the owner's MTAL booking.
+	 *
+	 * @param string         $text  Default receipt text.
+	 * @param WC_Order|false $order Order received.
+	 * @return string
+	 */
+	public static function filter_booking_order_received_text( $text, $order ) {
+		if ( self::is_customer_booking( $order ) ) {
+			return 'متشکریم، رزرو شما نهایی شد و منتظر حضور شما هستیم.';
+		}
+
+		return $text;
+	}
+
+	/**
 	 * Resolve a booking order and render its summary on the standard order details page.
 	 *
 	 * @param int $order_id WooCommerce order ID.
@@ -248,12 +295,16 @@ final class MTAL_Customer_Account_Bookings {
 		);
 		$title = isset( $context_titles[ $context ] ) ? $context_titles[ $context ] : $context_titles['view'];
 
-		echo '<section class="mtal-order-booking-summary" aria-labelledby="mtal-order-booking-summary-title">';
-		echo '<h2 id="mtal-order-booking-summary-title">' . esc_html( $title ) . '</h2>';
+		echo '<section class="mtal-order-booking-summary mtal-order-booking-summary--' . esc_attr( $context ) . '" aria-labelledby="mtal-order-booking-summary-title">';
+		echo '<div class="mtal-order-booking-summary__header">';
 		if ( ! empty( $suite['imageUrl'] ) ) {
 			echo '<img class="mtal-order-booking-summary__image" src="' . esc_url( $suite['imageUrl'] ) . '" alt="' . esc_attr( $suite['title'] ) . '" loading="lazy" />';
 		}
+		echo '<div class="mtal-order-booking-summary__heading">';
+		echo '<h2 id="mtal-order-booking-summary-title">' . esc_html( $title ) . '</h2>';
 		echo '<h3 class="mtal-order-booking-summary__suite">' . esc_html( $suite['title'] ) . '</h3>';
+		echo '</div>';
+		echo '</div>';
 		echo '<dl class="mtal-order-booking-summary__grid">';
 		self::render_summary_item( 'شماره سفارش', $order->get_order_number() );
 		self::render_summary_item( 'وضعیت سفارش', wp_strip_all_tags( wc_get_order_status_name( $order->get_status() ) ) );
