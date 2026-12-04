@@ -19,6 +19,7 @@
 	direction: rtl;
 	align-items: start;
 	position: relative;
+	transition: grid-template-columns .24s ease;
 }
 
 .woocommerce-account .mtal-account-sidebar {
