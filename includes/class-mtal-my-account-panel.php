@@ -401,9 +401,9 @@ final class MTAL_My_Account_Panel {
 	 *
 	 * @param WC_Order[] $orders Booking orders.
 	 */
-	private static function render_dashboard_recent_bookings( $orders ) {
+	private static function render_dashboard_recent_bookings( $orders, $endpoint = 'mtal-customer-bookings', $link_label = 'مشاهده همه رزروهای من' ) {
 		echo '<section class="mtal-dashboard-section">';
-		echo '<div class="mtal-dashboard-section__heading"><h3>آخرین رزروها</h3><a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-customer-bookings' ) ) . '">مشاهده همه رزروهای من</a></div>';
+		echo '<div class="mtal-dashboard-section__heading"><h3>آخرین رزروها</h3><a href="' . esc_url( wc_get_account_endpoint_url( $endpoint ) ) . '">' . esc_html( $link_label ) . '</a></div>';
 
 		if ( empty( $orders ) ) {
 			echo '<p class="mtal-dashboard-empty">هنوز رزروی برای نمایش وجود ندارد.</p>';
@@ -414,6 +414,9 @@ final class MTAL_My_Account_Panel {
 		echo '<div class="mtal-dashboard-bookings"><div class="mtal-dashboard-bookings__head"><span>سوئیت</span><span>تاریخ اقامت</span><span>وضعیت</span><span></span></div>';
 		foreach ( $orders as $order ) {
 			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+			if ( class_exists( 'MTAL_Booking_Lifecycle' ) && MTAL_Booking_Lifecycle::STATUS_CANCELLED === MTAL_Booking_Lifecycle::get_status( $order ) ) {
 				continue;
 			}
 			$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
@@ -494,12 +497,14 @@ final class MTAL_My_Account_Panel {
 			self::render_dashboard_stat( 'سوئیت‌های تخصیص‌یافته', self::get_dashboard_suite_count( $suite_ids ) );
 			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی شما' );
 			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( $suite_ids ) );
-			self::render_dashboard_stat( 'رزروهای اخیر', count( $manager_orders ) );
+			self::render_dashboard_stat( 'رزروهای اخیر', count( $manager_orders ), 'آخرین رزروهای غیرلغوشده' );
 			echo '</div><nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر اقامتگاه">';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
-			echo '</nav></section>';
+			echo '</nav>';
+			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها' );
+			echo '</section>';
 		}
 
 		if ( $is_site_admin && class_exists( 'MTAL_Suite_Registry' ) ) {
@@ -510,13 +515,15 @@ final class MTAL_My_Account_Panel {
 			self::render_dashboard_stat( 'مجموع سوئیت‌ها', self::get_dashboard_suite_count( null ) );
 			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی' );
 			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( null ) );
-			self::render_dashboard_stat( 'رزروهای اخیر', count( $admin_orders ) );
+			self::render_dashboard_stat( 'رزروهای اخیر', count( $admin_orders ), 'آخرین رزروهای غیرلغوشده' );
 			echo '</div><nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر سایت">';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
-			echo '</nav></section>';
+			echo '</nav>';
+			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها' );
+			echo '</section>';
 		}
 
 		echo '</div>';
