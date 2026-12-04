@@ -697,6 +697,9 @@ final class MTAL_My_Account_Panel {
 		echo '<div class="mtal-account-support__panel" id="mtal-account-support-panel" hidden>';
 		echo '<a href="tel:+989366757131">تماس مستقیم (ایرانسل)</a>';
 		echo '<a href="tel:+989120132501">تماس مستقیم (همراه اول)</a>';
+		echo '<a href="https://wa.me/989366757131?text=%D8%B3%D9%84%D8%A7%D9%85%20%D8%A7%DB%8C%D9%86%20%D9%BE%DB%8C%D8%A7%D9%85%20%D8%B1%D9%88%20%D8%A8%D8%B1%D8%A7%D9%85%D9%88%D9%86%20%D8%A8%D9%81%D8%B1%D8%B3%D8%AA%20%D8%AA%D8%A7%20%D8%B3%D8%B1%DB%8C%D8%B9%20%D8%A8%D9%87%D8%AA%D9%88%D9%86%20%D9%BE%D8%A7%D8%B3%D8%AE%20%D8%A8%D8%AF%DB%8C%D9%85.%D8%A7%D9%82%D8%A7%D9%85%D8%AA%DA%AF%D8%A7%D9%87%20%D8%A2%D9%84%D8%A7%DA%86%DB%8C%D9%82" target="_blank" rel="noopener noreferrer">واتساپ</a>';
+		echo '<a href="https://t.me/eghamtgah_alachigh" target="_blank" rel="noopener noreferrer">تلگرام</a>';
+		echo '<a href="https://ble.ir/eghamatgah_alachigh" target="_blank" rel="noopener noreferrer">بله</a>';
 		echo '</div></div></div>';
 
 		echo '<div class="mtal-account-avatar-modal" data-mtal-avatar-modal aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mtal-avatar-modal-title">';
@@ -704,7 +707,7 @@ final class MTAL_My_Account_Panel {
 		echo '<div class="mtal-account-avatar-modal__dialog">';
 		echo '<button class="mtal-account-avatar-modal__close" type="button" data-mtal-avatar-close aria-label="بستن">×</button>';
 		echo '<h2 id="mtal-avatar-modal-title">تصویر پروفایل</h2>';
-		echo '<img class="mtal-account-avatar-modal__preview" src="' . esc_url( $avatar_url ) . '" alt="پیش‌نمایش تصویر پروفایل" data-mtal-avatar-preview>';
+		echo '<img class="mtal-account-avatar-modal__preview" src="' . esc_url( $avatar_url ) . '" alt="برای انتخاب تصویر جدید کلیک کنید" role="button" tabindex="0" aria-label="انتخاب تصویر جدید" data-mtal-avatar-preview>';
 		echo '<form class="mtal-account-avatar-form" method="post" action="' . esc_url( $upload_url ) . '" enctype="multipart/form-data">';
 		echo '<input type="hidden" name="action" value="mtal_update_profile_avatar">';
 		wp_nonce_field( 'mtal_update_profile_avatar', 'mtal_avatar_nonce' );
