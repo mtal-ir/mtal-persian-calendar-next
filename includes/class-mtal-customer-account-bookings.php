@@ -23,6 +23,7 @@ final class MTAL_Customer_Account_Bookings {
 		add_action( 'woocommerce_view_order', array( __CLASS__, 'render_view_order_booking_summary' ), 5 );
 		add_action( 'woocommerce_pay_order_before_payment', array( __CLASS__, 'render_pay_order_booking_summary' ), 5 );
 		add_action( 'woocommerce_thankyou', array( __CLASS__, 'render_thankyou_booking_summary' ), 5 );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_booking_order_styles' ), 40 );
 		add_filter( 'body_class', array( __CLASS__, 'filter_booking_order_body_classes' ) );
 		add_filter( 'woocommerce_thankyou_order_received_text', array( __CLASS__, 'filter_booking_order_received_text' ), 10, 2 );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
@@ -193,7 +194,13 @@ final class MTAL_Customer_Account_Bookings {
 	 * @param array $classes Existing body classes.
 	 * @return array
 	 */
-	public static function filter_booking_order_body_classes( $classes ) {
+	/**
+	 * Resolve the current WooCommerce order screen only when it belongs to
+	 * the logged-in customer and represents an MTAL booking.
+	 *
+	 * @return array|false
+	 */
+	private static function get_current_customer_booking_screen() {
 		$screens = array(
 			'view'     => 'view-order',
 			'pay'      => 'order-pay',
@@ -208,9 +215,45 @@ final class MTAL_Customer_Account_Bookings {
 
 			$order = wc_get_order( $order_id );
 			if ( self::is_customer_booking( $order ) ) {
-				$classes[] = 'mtal-booking-order-' . $context;
-				break;
+				return array(
+					'context' => $context,
+					'order'   => $order,
+				);
 			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Load the account stylesheet on order-pay and order-received too.
+	 * These WooCommerce screens are outside is_account_page(), but need the
+	 * same MTAL booking summary and conditional order cleanup styles.
+	 */
+	public static function enqueue_booking_order_styles() {
+		if ( ! self::get_current_customer_booking_screen() ) {
+			return;
+		}
+
+		$css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-panel.css';
+		wp_enqueue_style(
+			'mtal-my-account-panel',
+			MTAL_PC_URL . 'assets/css/mtal-my-account-panel.css',
+			array(),
+			file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION
+		);
+	}
+
+	/**
+	 * Add page-specific body classes only for the current customer's MTAL order.
+	 *
+	 * @param array $classes Existing body classes.
+	 * @return array
+	 */
+	public static function filter_booking_order_body_classes( $classes ) {
+		$screen = self::get_current_customer_booking_screen();
+		if ( $screen ) {
+			$classes[] = 'mtal-booking-order-' . $screen['context'];
 		}
 
 		return $classes;
