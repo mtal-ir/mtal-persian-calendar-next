@@ -668,6 +668,10 @@ final class MTAL_My_Account_Panel {
 		$editor = wp_get_image_editor( $file_path );
 		if ( ! is_wp_error( $editor ) ) {
 			$editor->resize( 512, 512, false );
+			if ( method_exists( $editor, 'set_quality' ) ) {
+				$editor->set_quality( 82 );
+			}
+
 			$webp_path = trailingslashit( dirname( $file_path ) ) . wp_unique_filename( dirname( $file_path ), pathinfo( $file_path, PATHINFO_FILENAME ) . '.webp' );
 			$webp_result = $editor->save( $webp_path, 'image/webp' );
 			if ( ! is_wp_error( $webp_result ) && ! empty( $webp_result['path'] ) ) {
@@ -676,6 +680,19 @@ final class MTAL_My_Account_Panel {
 				}
 				$file_path = $webp_result['path'];
 				$file_type = 'image/webp';
+			} else {
+				$extension = strtolower( pathinfo( $file_path, PATHINFO_EXTENSION ) );
+				$optimized_path = trailingslashit( dirname( $file_path ) ) . wp_unique_filename(
+					dirname( $file_path ),
+					pathinfo( $file_path, PATHINFO_FILENAME ) . '-optimized.' . $extension
+				);
+				$optimized_result = $editor->save( $optimized_path, $file_type );
+				if ( ! is_wp_error( $optimized_result ) && ! empty( $optimized_result['path'] ) ) {
+					if ( file_exists( $file_path ) ) {
+						wp_delete_file( $file_path );
+					}
+					$file_path = $optimized_result['path'];
+				}
 			}
 		}
 
