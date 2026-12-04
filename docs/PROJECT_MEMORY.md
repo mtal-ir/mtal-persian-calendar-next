@@ -1939,3 +1939,25 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 ### وضعیت
 - اصلاح CSS روی شاخه feature/user-account-endpoint ثبت شد.
 - نتیجه CI و تست ظاهری Staging باید جداگانه بررسی شوند.
+
+## 50) اصلاح انتخابگر پیام پیش‌فرض سفارش با توجه به ساختار واقعی DOM — 2026-12-04
+
+### یافته جدید از HTML واقعی Staging
+- کاربر HTML کامل بخش حساب کاربری را ارائه کرد.
+- پاراگراف پیام پیش‌فرض ووکامرس فرزند مستقیم `.woocommerce-MyAccount-content` نیست؛ داخل `main.mtal-account-content` قرار دارد.
+- ساختار واقعی شامل `.woocommerce-MyAccount-content > main.mtal-account-content > ... > .woocommerce-notices-wrapper + p` است.
+- کلاس بدنه `mtal-booking-order-view` روی صفحه وجود دارد و تشخیص سفارش رزرو MTAL درست عمل می‌کند؛ اشکال فقط در انتخابگر CSS و سطح والد اشتباه بوده است.
+
+### اصلاح
+- انتخابگر قبلی که `.woocommerce-MyAccount-content > p` را هدف می‌گرفت، با انتخابگر دقیق زیر جایگزین شد:
+  `body.mtal-booking-order-view .woocommerce-MyAccount-content main.mtal-account-content > p:has(> mark.order-number):has(> mark.order-date):has(> mark.order-status)`
+- این انتخابگر فقط پاراگراف مستقیم داخل محتوای پنل MTAL را که هر سه نشانگر شماره سفارش، تاریخ و وضعیت ووکامرس را دارد مخفی می‌کند.
+- کارت اختصاصی MTAL و بخش‌های دیگر تغییری نمی‌کنند.
+- هیچ تغییری در PHP، منطق رزرو یا سفارش‌های عادی ووکامرس انجام نشد.
+
+### فایل تغییرکرده
+- assets/css/mtal-my-account-panel.css
+
+### وضعیت
+- اصلاح CSS روی شاخه feature/user-account-endpoint ثبت شد.
+- CI و تست ظاهری Staging باید جداگانه بررسی شوند.
