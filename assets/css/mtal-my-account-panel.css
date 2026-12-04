@@ -890,3 +890,61 @@
 		font-size: 0.92em;
 	}
 }
+
+
+/* Shared MTAL reservation summary on standard WooCommerce order screens */
+.mtal-order-booking-summary {
+	margin: 24px 0;
+	padding: 20px;
+	border: 1px solid rgba(99, 116, 38, .2);
+	border-radius: 14px;
+	background: #f8faf5;
+	direction: rtl;
+}
+.mtal-order-booking-summary h2 {
+	margin: 0 0 16px;
+	font-size: 19px;
+}
+.mtal-order-booking-summary__image {
+	display: block;
+	width: min(100%, 220px);
+	max-height: 170px;
+	margin: 0 0 12px;
+	border-radius: 10px;
+	object-fit: cover;
+}
+.mtal-order-booking-summary__suite {
+	margin: 0 0 14px;
+	font-size: 16px;
+}
+.mtal-order-booking-summary__grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin: 0;
+}
+.mtal-order-booking-summary__item {
+	min-width: 0;
+	padding: 10px 12px;
+	border-radius: 9px;
+	background: #fff;
+}
+.mtal-order-booking-summary__item dt {
+	margin: 0 0 4px;
+	color: #68745c;
+	font-size: 12px;
+}
+.mtal-order-booking-summary__item dd {
+	margin: 0;
+	color: #26321c;
+	font-size: 14px;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+.mtal-order-booking-summary__note {
+	margin: 14px 0 0;
+}
+@media (max-width: 600px) {
+	.mtal-order-booking-summary { padding: 14px; }
+	.mtal-order-booking-summary__grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
