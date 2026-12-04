@@ -19,6 +19,10 @@ final class MTAL_Customer_Account_Bookings {
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ), 40 );
 		add_filter( 'woocommerce_my_account_my_orders_columns', array( __CLASS__, 'add_my_orders_booking_column' ), 20 );
 		add_action( 'woocommerce_my_account_my_orders_column_mtal-booking-info', array( __CLASS__, 'render_my_orders_booking_column' ) );
+		add_action( 'woocommerce_my_account_my_orders_column_order-date', array( __CLASS__, 'render_my_orders_order_date' ) );
+		add_action( 'woocommerce_view_order', array( __CLASS__, 'render_view_order_booking_summary' ), 5 );
+		add_action( 'woocommerce_pay_order_before_payment', array( __CLASS__, 'render_pay_order_booking_summary' ), 5 );
+		add_action( 'woocommerce_thankyou', array( __CLASS__, 'render_thankyou_booking_summary' ), 5 );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_endpoint' ) );
 	}
 
@@ -153,6 +157,127 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<span>مهمانان: ' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span>';
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Render the standard My Account order date in the Jalali calendar.
+	 * The stored WooCommerce date and timezone are never modified.
+	 *
+	 * @param WC_Order $order Order being rendered.
+	 */
+	public static function render_my_orders_order_date( $order ) {
+		if ( ! $order instanceof WC_Order ) {
+			return;
+		}
+
+		$created = $order->get_date_created();
+		if ( ! $created ) {
+			echo '&mdash;';
+			return;
+		}
+
+		$datetime = ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() );
+		$formatted = class_exists( 'MTAL_Persian_Calendar' )
+			? MTAL_Persian_Calendar::format_jalali_datetime( $datetime )
+			: wc_format_datetime( $created, 'Y-m-d' );
+		$date_only = trim( strtok( $formatted, ' ' ) );
+		echo '<time datetime="' . esc_attr( $datetime->format( 'c' ) ) . '">' . esc_html( $date_only ) . '</time>';
+	}
+
+	/**
+	 * Resolve a booking order and render its summary on the standard order details page.
+	 *
+	 * @param int $order_id WooCommerce order ID.
+	 */
+	public static function render_view_order_booking_summary( $order_id ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( self::is_customer_booking( $order ) ) {
+			self::render_booking_summary( $order, 'view' );
+		}
+	}
+
+	/**
+	 * Render booking details before the payment form, only for the logged-in owner.
+	 *
+	 * @param WC_Order $order Order being paid.
+	 */
+	public static function render_pay_order_booking_summary( $order ) {
+		if ( self::is_customer_booking( $order ) ) {
+			self::render_booking_summary( $order, 'pay' );
+		}
+	}
+
+	/**
+	 * Render booking details on the thank-you page, only for the logged-in owner.
+	 *
+	 * @param int $order_id Completed checkout order ID.
+	 */
+	public static function render_thankyou_booking_summary( $order_id ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( self::is_customer_booking( $order ) ) {
+			self::render_booking_summary( $order, 'thankyou' );
+		}
+	}
+
+	/**
+	 * Shared, read-only booking summary for standard WooCommerce order screens.
+	 *
+	 * @param WC_Order $order   Verified customer booking order.
+	 * @param string   $context Current order screen.
+	 */
+	private static function render_booking_summary( $order, $context ) {
+		if ( ! self::is_customer_booking( $order ) ) {
+			return;
+		}
+
+		$suite = self::get_suite_display( absint( $order->get_meta( '_mtal_booking_suite_id' ) ) );
+		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+		$guests = absint( $order->get_meta( '_mtal_booking_guests' ) );
+		$created = $order->get_date_created();
+		$context_titles = array(
+			'view'     => 'اطلاعات رزرو این سفارش',
+			'pay'      => 'اطلاعات رزرو پیش از پرداخت',
+			'thankyou' => 'خلاصه رزرو ثبت‌شده',
+		);
+		$title = isset( $context_titles[ $context ] ) ? $context_titles[ $context ] : $context_titles['view'];
+
+		echo '<section class="mtal-order-booking-summary" aria-labelledby="mtal-order-booking-summary-title">';
+		echo '<h2 id="mtal-order-booking-summary-title">' . esc_html( $title ) . '</h2>';
+		if ( ! empty( $suite['imageUrl'] ) ) {
+			echo '<img class="mtal-order-booking-summary__image" src="' . esc_url( $suite['imageUrl'] ) . '" alt="' . esc_attr( $suite['title'] ) . '" loading="lazy" />';
+		}
+		echo '<h3 class="mtal-order-booking-summary__suite">' . esc_html( $suite['title'] ) . '</h3>';
+		echo '<dl class="mtal-order-booking-summary__grid">';
+		self::render_summary_item( 'شماره سفارش', $order->get_order_number() );
+		self::render_summary_item( 'وضعیت سفارش', wp_strip_all_tags( wc_get_order_status_name( $order->get_status() ) ) );
+		self::render_summary_item( 'تاریخ ورود', $check_in ? self::format_booking_date_with_weekday( $check_in ) : '—' );
+		self::render_summary_item( 'تاریخ خروج', $check_out ? self::format_booking_date_with_weekday( $check_out ) : '—' );
+		self::render_summary_item( 'تعداد مهمانان', $guests ? number_format_i18n( $guests ) . ' نفر' : '—' );
+		self::render_summary_item( 'مبلغ نهایی رزرو', wp_strip_all_tags( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) );
+		if ( $order->get_payment_method_title() ) {
+			self::render_summary_item( 'روش پرداخت', $order->get_payment_method_title() );
+		}
+		if ( $created ) {
+			$created_local = ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() );
+			$created_jalali = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( $created_local ) : wc_format_datetime( $created );
+			self::render_summary_item( 'تاریخ ثبت سفارش', $created_jalali );
+		}
+		echo '</dl>';
+		if ( $order->get_customer_note() ) {
+			echo '<p class="mtal-order-booking-summary__note"><strong>یادداشت سفارش:</strong> ' . esc_html( $order->get_customer_note() ) . '</p>';
+		}
+		echo '</section>';
+	}
+
+	/**
+	 * Output one escaped label/value pair in the shared summary.
+	 *
+	 * @param string $label Item label.
+	 * @param string $value Item value.
+	 */
+	private static function render_summary_item( $label, $value ) {
+		echo '<div class="mtal-order-booking-summary__item"><dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value ) . '</dd></div>';
 	}
 
 	private static function get_suite_display( $suite_id ) {
