@@ -6,11 +6,11 @@
 .woocommerce-account .mtal-account-shell {
 	--mtal-account-sidebar-expanded: 260px;
 	--mtal-account-sidebar-collapsed: 82px;
-	--mtal-account-sidebar-bg: #17243a;
+	--mtal-account-sidebar-bg: #637426;
 	--mtal-account-sidebar-text: #d7dfeb;
-	--mtal-account-sidebar-muted: #93a2b8;
+	--mtal-account-sidebar-muted: #d7dfb4;
 	--mtal-account-sidebar-active: #ffffff;
-	--mtal-account-accent: #4f8cff;
+	--mtal-account-accent: #637426;
 	display: grid;
 	grid-template-columns: var(--mtal-account-sidebar-expanded) minmax(0, 1fr);
 	gap: 24px;
@@ -139,13 +139,13 @@
 }
 
 .woocommerce-account .mtal-account-menu__item.is-active .mtal-account-menu__link {
-	background: rgba(79,140,255,.2);
+	background: rgba(42,54,13,.28);
 	color: var(--mtal-account-sidebar-active);
 	font-weight: 700;
 }
 
 .woocommerce-account .mtal-account-menu__item.is-active .mtal-account-menu__icon {
-	color: #79aaff;
+	color: #f0f5d9;
 }
 
 .woocommerce-account .mtal-account-menu__item.is-logout {
@@ -181,6 +181,41 @@
 .woocommerce-account .mtal-account-backdrop {
 	display: none;
 }
+
+.woocommerce-account .mtal-account-mobile-trigger {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 48px;
+	margin: 0 0 18px;
+	padding: 10px 16px;
+	border: 1px solid rgba(99,116,38,.22);
+	border-radius: 12px;
+	background: #637426;
+	color: #fff;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.5;
+	cursor: pointer;
+	box-shadow: 0 5px 16px rgba(99,116,38,.16);
+	transition: background .2s ease, box-shadow .2s ease;
+}
+
+.woocommerce-account .mtal-account-mobile-trigger:hover,
+.woocommerce-account .mtal-account-mobile-trigger:focus-visible {
+	background: #53621f;
+	color: #fff;
+	box-shadow: 0 7px 20px rgba(99,116,38,.22);
+}
+
+.woocommerce-account .mtal-account-mobile-trigger__icon {
+	width: 21px;
+	height: 21px;
+	flex: 0 0 21px;
+}
+
 
 /* Collapsed desktop mode. Hover expands the sidebar and reallocates content space. */
 @media (min-width: 769px) {
@@ -230,6 +265,10 @@
 
 /* Tablet and mobile use the same sidebar as a right-side drawer. */
 @media (max-width: 768px) {
+	.woocommerce-account .mtal-account-mobile-trigger {
+		display: inline-flex;
+	}
+
 	.woocommerce-account .mtal-account-shell,
 	.woocommerce-account .mtal-account-shell.is-pinned,
 	.woocommerce-account .mtal-account-shell.is-hover-expanded {
