@@ -19,6 +19,7 @@ final class MTAL_My_Account_Panel {
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'normalize_account_menu' ), 999 );
 		add_action( 'wp', array( __CLASS__, 'replace_account_navigation' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
+		add_action( 'admin_post_mtal_update_profile_avatar', array( __CLASS__, 'handle_profile_avatar_upload' ) );
 	}
 
 	/**
@@ -490,10 +491,10 @@ final class MTAL_My_Account_Panel {
 		}
 
 		echo '<div class="mtal-dashboard">';
-		echo '<header class="mtal-dashboard-header"><h2>پیشخوان حساب کاربری</h2><p>خلاصه‌ای از رزروها و دسترسی‌های حساب شما</p></header>';
+		$user = wp_get_current_user();
+		echo '<header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', $user->display_name ) ) . '</h2></header>';
 
-		echo '<section class="mtal-dashboard-personal" aria-labelledby="mtal-dashboard-personal-heading">';
-		echo '<h3 id="mtal-dashboard-personal-heading">بخش مسافر</h3>';
+		echo '<section class="mtal-dashboard-personal" aria-label="اطلاعات رزروهای شخصی">';
 		echo '<div class="mtal-dashboard-stats">';
 		self::render_dashboard_stat( 'رزروهای فعال', $active_count, 'در انتظار ورود یا در حال اقامت' );
 		self::render_dashboard_stat( 'رزروهای در انتظار', $pending_count, 'در انتظار تأیید یا پرداخت' );
@@ -552,6 +553,164 @@ final class MTAL_My_Account_Panel {
 	 */
 	public static function render_content_open() {
 		echo '<main class="mtal-account-content" id="mtal-account-content">';
+		self::render_account_toolbar();
+	}
+
+	/**
+	 * Return the current user's stored profile image URL.
+	 *
+	 * @return string
+	 */
+	private static function get_profile_avatar_url() {
+		$attachment_id = absint( get_user_meta( get_current_user_id(), '_mtal_profile_avatar_attachment_id', true ) );
+		if ( $attachment_id && 'attachment' === get_post_type( $attachment_id ) ) {
+			$owner_id = absint( get_post_meta( $attachment_id, '_mtal_mtal_profile_avatar_owner', true ) );
+			if ( get_current_user_id() === $owner_id ) {
+				$image = wp_get_attachment_image_url( $attachment_id, 'thumbnail' );
+				if ( $image ) {
+					return $image;
+				}
+			}
+		}
+
+		return get_avatar_url( get_current_user_id(), array( 'size' => 160 ) );
+	}
+
+	/**
+	 * Render the shared toolbar and profile-image modal on every account endpoint.
+	 */
+	private static function render_account_toolbar() {
+		$user = wp_get_current_user();
+		$avatar_url = self::get_profile_avatar_url();
+		$home_url = home_url( '/' );
+		$upload_url = admin_url( 'admin-post.php' );
+
+		echo '<div class="mtal-account-toolbar" aria-label="ابزارهای حساب کاربری">';
+		echo '<button class="mtal-account-avatar" type="button" data-mtal-avatar-open aria-label="مشاهده یا تغییر تصویر پروفایل">';
+		echo '<img src="' . esc_url( $avatar_url ) . '" alt="' . esc_attr( 'تصویر پروفایل ' . $user->display_name ) . '" loading="lazy">';
+		echo '</button>';
+		echo '<a class="mtal-account-toolbar__home" href="' . esc_url( $home_url ) . '" aria-label="صفحه اصلی" title="صفحه اصلی">';
+		echo '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"/></svg></a>';
+		echo '<div class="mtal-account-support" data-mtal-support>';
+		echo '<button class="mtal-account-toolbar__support" type="button" aria-expanded="false" aria-controls="mtal-account-support-panel" data-mtal-support-toggle>پشتیبانی</button>';
+		echo '<div class="mtal-account-support__panel" id="mtal-account-support-panel" hidden>';
+		echo '<a href="tel:+989366757131">تماس مستقیم (ایرانسل)</a>';
+		echo '<a href="tel:+989120132501">تماس مستقیم (همراه اول)</a>';
+		echo '</div></div></div>';
+
+		echo '<div class="mtal-account-avatar-modal" data-mtal-avatar-modal aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mtal-avatar-modal-title">';
+		echo '<button class="mtal-account-avatar-modal__backdrop" type="button" data-mtal-avatar-close aria-label="بستن پنجره"></button>';
+		echo '<div class="mtal-account-avatar-modal__dialog">';
+		echo '<button class="mtal-account-avatar-modal__close" type="button" data-mtal-avatar-close aria-label="بستن">×</button>';
+		echo '<h2 id="mtal-avatar-modal-title">تصویر پروفایل</h2>';
+		echo '<img class="mtal-account-avatar-modal__preview" src="' . esc_url( $avatar_url ) . '" alt="پیش‌نمایش تصویر پروفایل" data-mtal-avatar-preview>';
+		echo '<form class="mtal-account-avatar-form" method="post" action="' . esc_url( $upload_url ) . '" enctype="multipart/form-data">';
+		echo '<input type="hidden" name="action" value="mtal_update_profile_avatar">';
+		wp_nonce_field( 'mtal_update_profile_avatar', 'mtal_avatar_nonce' );
+		echo '<label for="mtal-profile-avatar-file">انتخاب تصویر جدید</label>';
+		echo '<input id="mtal-profile-avatar-file" type="file" name="mtal_profile_avatar" accept="image/jpeg,image/png,image/webp,image/gif" required>';
+		echo '<p>حداکثر حجم ۲ مگابایت؛ تصویر برای نمایش پروفایل بهینه می‌شود.</p>';
+		echo '<button type="submit">ذخیره تصویر</button>';
+		echo '</form></div></div>';
+	}
+
+	/**
+	 * Validate, optimize and replace the current user's profile image.
+	 * The old attachment is deleted only after the new image is safely stored.
+	 */
+	public static function handle_profile_avatar_upload() {
+		if ( ! is_user_logged_in() ) {
+			wp_die( esc_html__( 'برای انجام این کار باید وارد حساب کاربری شوید.', 'mtal-persian-calendar' ), 403 );
+		}
+
+		check_admin_referer( 'mtal_update_profile_avatar', 'mtal_avatar_nonce' );
+
+		$user_id = get_current_user_id();
+		if ( empty( $_FILES['mtal_profile_avatar'] ) || ! isset( $_FILES['mtal_profile_avatar']['tmp_name'] ) ) {
+			wp_die( esc_html__( 'فایلی برای بارگذاری انتخاب نشده است.', 'mtal-persian-calendar' ), 400 );
+		}
+
+		$file = $_FILES['mtal_profile_avatar'];
+		if ( ! empty( $file['size'] ) && (int) $file['size'] > 2 * MB_IN_BYTES ) {
+			wp_die( esc_html__( 'حجم تصویر نباید بیشتر از ۲ مگابایت باشد.', 'mtal-persian-calendar' ), 400 );
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+
+		$allowed_mimes = array(
+			'jpg|jpeg|jpe' => 'image/jpeg',
+			'png'          => 'image/png',
+			'webp'         => 'image/webp',
+			'gif'          => 'image/gif',
+		);
+		$checked = wp_check_filetype_and_ext( $file['tmp_name'], $file['name'], $allowed_mimes );
+		if ( empty( $checked['type'] ) || ! in_array( $checked['type'], array_values( $allowed_mimes ), true ) ) {
+			wp_die( esc_html__( 'فرمت تصویر انتخاب‌شده مجاز نیست.', 'mtal-persian-calendar' ), 400 );
+		}
+
+		$upload = wp_handle_upload(
+			$file,
+			array(
+				'test_form' => false,
+				'mimes'     => $allowed_mimes,
+			)
+		);
+		if ( isset( $upload['error'] ) || empty( $upload['file'] ) ) {
+			wp_die( esc_html( isset( $upload['error'] ) ? $upload['error'] : 'بارگذاری تصویر انجام نشد.' ), 400 );
+		}
+
+		$file_path = $upload['file'];
+		$file_type = $upload['type'];
+		$editor = wp_get_image_editor( $file_path );
+		if ( ! is_wp_error( $editor ) ) {
+			$editor->resize( 512, 512, false );
+			$webp_path = trailingslashit( dirname( $file_path ) ) . wp_unique_filename( dirname( $file_path ), pathinfo( $file_path, PATHINFO_FILENAME ) . '.webp' );
+			$webp_result = $editor->save( $webp_path, 'image/webp' );
+			if ( ! is_wp_error( $webp_result ) && ! empty( $webp_result['path'] ) ) {
+				if ( $webp_result['path'] !== $file_path && file_exists( $file_path ) ) {
+					wp_delete_file( $file_path );
+				}
+				$file_path = $webp_result['path'];
+				$file_type = 'image/webp';
+			}
+		}
+
+		$attachment = array(
+			'post_mime_type' => $file_type,
+			'post_title'     => sanitize_file_name( 'mtal-profile-' . $user_id . '-' . wp_date( 'YmdHis' ) ),
+			'post_content'   => '',
+			'post_status'    => 'private',
+			'post_author'    => $user_id,
+		);
+		$attachment_id = wp_insert_attachment( $attachment, $file_path );
+		if ( is_wp_error( $attachment_id ) || ! $attachment_id ) {
+			wp_delete_file( $file_path );
+			wp_die( esc_html__( 'ثبت تصویر پروفایل انجام نشد.', 'mtal-persian-calendar' ), 500 );
+		}
+
+		$metadata = wp_generate_attachment_metadata( $attachment_id, $file_path );
+		if ( is_array( $metadata ) ) {
+			wp_update_attachment_metadata( $attachment_id, $metadata );
+		}
+		update_post_meta( $attachment_id, '_mtal_mtal_profile_avatar_owner', $user_id );
+
+		$old_attachment_id = absint( get_user_meta( $user_id, '_mtal_profile_avatar_attachment_id', true ) );
+		update_user_meta( $user_id, '_mtal_profile_avatar_attachment_id', $attachment_id );
+
+		if ( $old_attachment_id && $old_attachment_id !== $attachment_id ) {
+			$old_owner_id = absint( get_post_meta( $old_attachment_id, '_mtal_mtal_profile_avatar_owner', true ) );
+			if ( 'attachment' === get_post_type( $old_attachment_id ) && $old_owner_id === $user_id ) {
+				wp_delete_attachment( $old_attachment_id, true );
+			}
+		}
+
+		$redirect = wp_get_referer();
+		if ( ! $redirect || false === strpos( wp_parse_url( $redirect, PHP_URL_HOST ), wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ) ) {
+			$redirect = wc_get_page_permalink( 'myaccount' );
+		}
+		wp_safe_redirect( add_query_arg( 'mtal_avatar', 'updated', $redirect ) );
+		exit;
 	}
 
 	/**
