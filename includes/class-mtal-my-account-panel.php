@@ -633,8 +633,11 @@ final class MTAL_My_Account_Panel {
 		echo '<form class="mtal-account-avatar-form" method="post" action="' . esc_url( $upload_url ) . '" enctype="multipart/form-data">';
 		echo '<input type="hidden" name="action" value="mtal_update_profile_avatar">';
 		wp_nonce_field( 'mtal_update_profile_avatar', 'mtal_avatar_nonce' );
-		echo '<label for="mtal-profile-avatar-file">انتخاب تصویر جدید</label>';
-		echo '<input id="mtal-profile-avatar-file" type="file" name="mtal_profile_avatar" accept="image/jpeg,image/png,image/webp,image/gif" required>';
+		echo '<label class="mtal-avatar-upload-control" for="mtal-profile-avatar-file">';
+		echo '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+		echo '<span>آپلود تصویر</span>';
+		echo '<input class="mtal-avatar-file-input" id="mtal-profile-avatar-file" type="file" name="mtal_profile_avatar" accept="image/jpeg,image/png,image/webp,image/gif" required>';
+		echo '</label>';
 		echo '<p>حداکثر حجم ۲ مگابایت؛ تصویر برای نمایش پروفایل بهینه می‌شود.</p>';
 		echo '<button type="submit">ذخیره تصویر</button>';
 		echo '</form></div></div>';
