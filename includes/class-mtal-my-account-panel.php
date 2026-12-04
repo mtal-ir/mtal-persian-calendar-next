@@ -195,8 +195,7 @@ final class MTAL_My_Account_Panel {
 	 */
 	private static function is_active_endpoint( $endpoint ) {
 		if ( 'dashboard' === $endpoint ) {
-			global $wp;
-			$active = is_account_page() && empty( $wp->query_vars );
+			$active = is_account_page() && ! is_wc_endpoint_url();
 			return (bool) apply_filters( 'woocommerce_account_menu_item_is_active', $active, $endpoint );
 		}
 
