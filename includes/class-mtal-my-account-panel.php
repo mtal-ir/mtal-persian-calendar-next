@@ -17,6 +17,7 @@ final class MTAL_My_Account_Panel {
 	 */
 	public static function init() {
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'normalize_account_menu' ), 999 );
+		add_filter( 'get_avatar_data', array( __CLASS__, 'filter_wordpress_avatar_data' ), 20, 2 );
 		add_action( 'wp', array( __CLASS__, 'replace_account_navigation' ), 20 );
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_dashboard_template' ), 10, 3 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
@@ -583,23 +584,97 @@ final class MTAL_My_Account_Panel {
 	}
 
 	/**
-	 * Return the current user's stored profile image URL.
+	 * Resolve a WordPress avatar identifier to a registered user ID.
 	 *
+	 * @param mixed $id_or_email WordPress avatar identifier.
+	 * @return int
+	 */
+	private static function get_avatar_user_id( $id_or_email ) {
+		if ( $id_or_email instanceof WP_User ) {
+			return absint( $id_or_email->ID );
+		}
+
+		if ( $id_or_email instanceof WP_Post ) {
+			return absint( $id_or_email->post_author );
+		}
+
+		if ( $id_or_email instanceof WP_Comment ) {
+			return absint( $id_or_email->user_id );
+		}
+
+		if ( is_numeric( $id_or_email ) ) {
+			return absint( $id_or_email );
+		}
+
+		if ( is_string( $id_or_email ) && is_email( $id_or_email ) ) {
+			$user = get_user_by( 'email', sanitize_email( $id_or_email ) );
+			return $user ? absint( $user->ID ) : 0;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Return the validated MTAL avatar URL for a user, or the branded default.
+	 *
+	 * @param int $user_id User ID.
+	 * @param int $size    Requested avatar size.
 	 * @return string
 	 */
-	private static function get_profile_avatar_url() {
-		$attachment_id = absint( get_user_meta( get_current_user_id(), '_mtal_profile_avatar_attachment_id', true ) );
+	private static function get_user_avatar_url( $user_id, $size = 160 ) {
+		$user_id = absint( $user_id );
+		$size    = max( 1, absint( $size ) );
+		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+			return MTAL_PC_URL . 'assets/images/mtal-default-avatar.svg';
+		}
+
+		$attachment_id = absint( get_user_meta( $user_id, '_mtal_profile_avatar_attachment_id', true ) );
 		if ( $attachment_id && 'attachment' === get_post_type( $attachment_id ) ) {
 			$owner_id = absint( get_post_meta( $attachment_id, '_mtal_mtal_profile_avatar_owner', true ) );
-			if ( get_current_user_id() === $owner_id ) {
-				$image = wp_get_attachment_image_url( $attachment_id, 'thumbnail' );
+			if ( $user_id === $owner_id ) {
+				$image = wp_get_attachment_image_url( $attachment_id, array( $size, $size ) );
 				if ( $image ) {
 					return $image;
 				}
 			}
 		}
 
-		return get_avatar_url( get_current_user_id(), array( 'size' => 160 ) );
+		return MTAL_PC_URL . 'assets/images/mtal-default-avatar.svg';
+	}
+
+	/**
+	 * Make the MTAL profile image the site's standard WordPress avatar.
+	 *
+	 * Users without a custom image receive the gender-neutral MTAL default.
+	 *
+	 * @param array $args        Avatar data.
+	 * @param mixed $id_or_email WordPress avatar identifier.
+	 * @return array
+	 */
+	public static function filter_wordpress_avatar_data( $args, $id_or_email ) {
+		if ( ! is_array( $args ) || ! empty( $args['force_default'] ) ) {
+			return $args;
+		}
+
+		$user_id = self::get_avatar_user_id( $id_or_email );
+		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+			return $args;
+		}
+
+		$size = isset( $args['size'] ) ? absint( $args['size'] ) : 96;
+		$args['url'] = esc_url_raw( self::get_user_avatar_url( $user_id, $size ) );
+		$args['found_avatar'] = true;
+
+		return $args;
+	}
+
+	/**
+	 * Return the current user's profile image for the account toolbar.
+	 *
+	 * @return string
+	 */
+	private static function get_profile_avatar_url() {
+		return self::get_user_avatar_url( get_current_user_id(), 160 );
 	}
 
 	/**
