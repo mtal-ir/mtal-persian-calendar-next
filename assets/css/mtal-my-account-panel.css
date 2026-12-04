@@ -959,7 +959,7 @@
 .mtal-order-booking-summary__note { margin: 14px 0 0; }
 
 /* Hide WooCommerce's duplicate order UI only on this customer's MTAL booking screens. */
-body.mtal-booking-order-view .woocommerce-MyAccount-content > p,
+body.mtal-booking-order-view .woocommerce-MyAccount-content main.mtal-account-content > p:has(> mark.order-number):has(> mark.order-date):has(> mark.order-status),
 body.mtal-booking-order-view .woocommerce-order-details,
 body.mtal-booking-order-view .woocommerce-customer-details,
 body.mtal-booking-order-view form.order-again,
