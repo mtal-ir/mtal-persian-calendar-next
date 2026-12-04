@@ -684,14 +684,19 @@
 	position: absolute;
 	top: 10px;
 	left: 10px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	width: 34px;
 	height: 34px;
+	padding: 0;
 	border: 0;
-	border-radius: 9px;
+	border-radius: 50%;
 	background: #eef2e5;
 	color: #43551d;
 	font-size: 23px;
 	line-height: 1;
+	text-align: center;
 	cursor: pointer;
 }
 .woocommerce-account .mtal-account-avatar-modal__preview {
@@ -724,10 +729,10 @@
 	width: 100%;
 	min-height: 44px;
 	padding: 10px 16px;
-	border: 1px solid #637426;
+	border: 1px solid #d5dfc2;
 	border-radius: 10px;
-	background: #637426;
-	color: #fff;
+	background: #e2e9d6;
+	color: #43551d;
 	font-size: 13px;
 	font-weight: 700;
 	line-height: 1.5;
@@ -735,8 +740,8 @@
 	transition: background .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 .woocommerce-account .mtal-account-avatar-form .mtal-avatar-upload-control:hover {
-	border-color: #53621f;
-	background: #53621f;
+	border-color: #c4d2a8;
+	background: #d7e2c7;
 }
 .woocommerce-account .mtal-account-avatar-form .mtal-avatar-upload-control:focus-within {
 	outline: 3px solid rgba(99, 116, 38, .25);
