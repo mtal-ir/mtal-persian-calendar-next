@@ -173,9 +173,178 @@
 	grid-row: 1;
 	min-width: 0;
 	width: 100%;
-	padding: 4px 0;
+	min-height: 100%;
+	padding: 24px;
+	border-radius: 18px;
+	background: #E2E9D6;
 	direction: rtl;
 	transition: min-width .24s ease;
+	box-sizing: border-box;
+}
+
+/* Let the account area use the available desktop canvas instead of a boxed column. */
+@media (min-width: 769px) {
+	.woocommerce-account .site-main,
+	.woocommerce-account .content-area,
+	.woocommerce-account .woocommerce {
+		width: 100%;
+		max-width: none;
+	}
+
+	.woocommerce-account .woocommerce {
+		margin-left: 0;
+		margin-right: 0;
+	}
+}
+
+/* Dashboard presentation */
+.woocommerce-account .mtal-dashboard {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	width: 100%;
+	color: #26321c;
+}
+
+.woocommerce-account .mtal-dashboard-header h2,
+.woocommerce-account .mtal-dashboard h3 {
+	margin: 0 0 10px;
+	color: #26321c;
+}
+
+.woocommerce-account .mtal-dashboard-header p {
+	margin: 0;
+	color: #59664d;
+}
+
+.woocommerce-account .mtal-dashboard-personal,
+.woocommerce-account .mtal-dashboard-role-section {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.woocommerce-account .mtal-dashboard-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+	gap: 14px;
+}
+
+.woocommerce-account .mtal-dashboard-stat {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	padding: 20px;
+	border: 1px solid rgba(99, 116, 38, .16);
+	border-radius: 15px;
+	background: rgba(255,255,255,.72);
+	box-shadow: 0 5px 16px rgba(38, 50, 28, .045);
+}
+
+.woocommerce-account .mtal-dashboard-stat__label {
+	color: #59664d;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.woocommerce-account .mtal-dashboard-stat__value {
+	color: #43551d;
+	font-size: 30px;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.woocommerce-account .mtal-dashboard-stat__description {
+	color: #75806a;
+	font-size: 12px;
+}
+
+.woocommerce-account .mtal-dashboard-section {
+	padding: 20px;
+	border: 1px solid rgba(99, 116, 38, .14);
+	border-radius: 15px;
+	background: rgba(255,255,255,.58);
+}
+
+.woocommerce-account .mtal-dashboard-section__heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+
+.woocommerce-account .mtal-dashboard-section__heading h3 {
+	margin: 0;
+}
+
+.woocommerce-account .mtal-dashboard-section__heading a,
+.woocommerce-account .mtal-dashboard-bookings__row a,
+.woocommerce-account .mtal-dashboard-quick-links a {
+	color: #52671f;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+.woocommerce-account .mtal-dashboard-section__heading a:hover,
+.woocommerce-account .mtal-dashboard-bookings__row a:hover,
+.woocommerce-account .mtal-dashboard-quick-links a:hover {
+	color: #2f4010;
+	text-decoration: underline;
+}
+
+.woocommerce-account .mtal-dashboard-bookings {
+	overflow-x: auto;
+}
+
+.woocommerce-account .mtal-dashboard-bookings__head,
+.woocommerce-account .mtal-dashboard-bookings__row {
+	display: grid;
+	grid-template-columns: minmax(130px, 1.2fr) minmax(150px, 1.3fr) minmax(110px, 1fr) auto;
+	align-items: center;
+	gap: 14px;
+	min-width: 540px;
+	padding: 12px 8px;
+}
+
+.woocommerce-account .mtal-dashboard-bookings__head {
+	color: #6a755f;
+	font-size: 12px;
+	font-weight: 700;
+	border-bottom: 1px solid rgba(99, 116, 38, .16);
+}
+
+.woocommerce-account .mtal-dashboard-bookings__row {
+	border-bottom: 1px solid rgba(99, 116, 38, .1);
+	font-size: 13px;
+}
+
+.woocommerce-account .mtal-dashboard-bookings__row:last-child {
+	border-bottom: 0;
+}
+
+.woocommerce-account .mtal-dashboard-empty {
+	margin: 0;
+	color: #68745c;
+}
+
+.woocommerce-account .mtal-dashboard-quick-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.woocommerce-account .mtal-dashboard-quick-links a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 42px;
+	padding: 9px 15px;
+	border: 1px solid rgba(99, 116, 38, .2);
+	border-radius: 10px;
+	background: rgba(255,255,255,.6);
+	font-size: 13px;
 }
 
 .woocommerce-account .mtal-account-backdrop {
