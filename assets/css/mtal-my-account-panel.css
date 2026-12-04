@@ -251,9 +251,35 @@
 }
 
 .woocommerce-account .mtal-dashboard-stat__label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
 	color: #59664d;
 	font-size: 13px;
 	font-weight: 600;
+}
+
+.woocommerce-account .mtal-dashboard-stat__icon-wrap {
+	display: inline-flex;
+	flex: 0 0 36px;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: #E7EEDB;
+	color: #52671F;
+}
+
+.woocommerce-account .mtal-dashboard-stat__icon {
+	display: block;
+	width: 20px;
+	height: 20px;
+}
+
+.woocommerce-account .mtal-dashboard-stat__label-text {
+	min-width: 0;
 }
 
 .woocommerce-account .mtal-dashboard-stat__value {
