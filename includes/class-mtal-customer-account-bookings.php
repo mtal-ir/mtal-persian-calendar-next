@@ -198,10 +198,16 @@ final class MTAL_Customer_Account_Bookings {
 
 	/**
 	 * Render booking details before the payment form, only for the logged-in owner.
-	 *
-	 * @param WC_Order $order Order being paid.
+	 * WooCommerce's payment template does not pass arguments to this action,
+	 * so resolve the order from its registered order-pay query variable.
 	 */
-	public static function render_pay_order_booking_summary( $order ) {
+	public static function render_pay_order_booking_summary() {
+		$order_id = absint( get_query_var( 'order-pay' ) );
+		if ( ! $order_id ) {
+			return;
+		}
+
+		$order = wc_get_order( $order_id );
 		if ( self::is_customer_booking( $order ) ) {
 			self::render_booking_summary( $order, 'pay' );
 		}
