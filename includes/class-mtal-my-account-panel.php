@@ -621,11 +621,11 @@ final class MTAL_My_Account_Panel {
 	 * @param int $size    Requested avatar size.
 	 * @return string
 	 */
-	private static function get_user_avatar_url( $user_id, $size = 160 ) {
+	private static function get_user_custom_avatar_url( $user_id, $size = 160 ) {
 		$user_id = absint( $user_id );
 		$size    = max( 1, absint( $size ) );
 		if ( ! $user_id || ! get_userdata( $user_id ) ) {
-			return MTAL_PC_URL . 'assets/images/mtal-default-avatar.svg';
+			return false;
 		}
 
 		$attachment_id = absint( get_user_meta( $user_id, '_mtal_profile_avatar_attachment_id', true ) );
@@ -639,7 +639,19 @@ final class MTAL_My_Account_Panel {
 			}
 		}
 
-		return MTAL_PC_URL . 'assets/images/mtal-default-avatar.svg';
+		return false;
+	}
+
+	/**
+	 * Return the validated MTAL avatar URL for a user, or the branded default.
+	 *
+	 * @param int $user_id User ID.
+	 * @param int $size    Requested size.
+	 * @return string
+	 */
+	private static function get_user_avatar_url( $user_id, $size = 160 ) {
+		$custom_avatar_url = self::get_user_custom_avatar_url( $user_id, $size );
+		return $custom_avatar_url ? $custom_avatar_url : MTAL_PC_URL . 'assets/images/mtal-default-avatar.svg';
 	}
 
 	/**
@@ -662,8 +674,15 @@ final class MTAL_My_Account_Panel {
 		}
 
 		$size = isset( $args['size'] ) ? absint( $args['size'] ) : 96;
-		$args['url'] = esc_url_raw( self::get_user_avatar_url( $user_id, $size ) );
-		$args['found_avatar'] = true;
+		$custom_avatar_url = self::get_user_custom_avatar_url( $user_id, $size );
+
+		if ( $custom_avatar_url ) {
+			$args['url'] = esc_url_raw( $custom_avatar_url );
+			$args['found_avatar'] = true;
+		} elseif ( empty( $args['found_avatar'] ) ) {
+			$args['url'] = esc_url_raw( MTAL_PC_URL . 'assets/images/mtal-default-avatar.svg' );
+			$args['found_avatar'] = true;
+		}
 
 		return $args;
 	}
