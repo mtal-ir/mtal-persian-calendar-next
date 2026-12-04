@@ -10,6 +10,7 @@
 
 		var sidebar = shell.querySelector('[data-mtal-sidebar]');
 		var toggle = shell.querySelector('[data-mtal-toggle]');
+		var drawerOpenButton = shell.querySelector('[data-mtal-drawer-open]');
 		var closeButtons = shell.querySelectorAll('[data-mtal-drawer-close]');
 		var menuLinks = shell.querySelectorAll('.mtal-account-menu__link');
 		var desktopQuery = window.matchMedia('(min-width: 769px)');
@@ -40,6 +41,9 @@
 			closeButtons.forEach(function (button) {
 				button.setAttribute('tabindex', '0');
 			});
+			if (drawerOpenButton) {
+				drawerOpenButton.setAttribute('aria-expanded', 'true');
+			}
 			var closeButton = sidebar.querySelector('.mtal-account-drawer-close');
 			if (closeButton) {
 				closeButton.focus();
@@ -56,9 +60,20 @@
 			closeButtons.forEach(function (button) {
 				button.setAttribute('tabindex', button.classList.contains('mtal-account-backdrop') ? '-1' : '0');
 			});
+			if (drawerOpenButton) {
+				drawerOpenButton.setAttribute('aria-expanded', 'false');
+			}
 			if (returnFocus && toggle) {
 				toggle.focus();
 			}
+		}
+
+		if (drawerOpenButton) {
+			drawerOpenButton.addEventListener('click', function () {
+				if (!isDesktop()) {
+					openDrawer();
+				}
+			});
 		}
 
 		if (toggle) {
