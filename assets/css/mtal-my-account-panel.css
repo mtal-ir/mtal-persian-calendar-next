@@ -157,6 +157,16 @@
 	color: #f0a0a0;
 }
 
+.woocommerce-account .woocommerce-MyAccount-content {
+	grid-column: 2;
+	grid-row: 1;
+	float: none;
+	width: 100%;
+	max-width: none;
+	min-width: 0;
+	margin: 0;
+}
+
 .woocommerce-account .mtal-account-content {
 	grid-column: 2;
 	grid-row: 1;
@@ -293,6 +303,7 @@
 		visibility: visible;
 	}
 
+	.woocommerce-account .woocommerce-MyAccount-content,
 	.woocommerce-account .mtal-account-content {
 		width: 100%;
 		padding: 0;
