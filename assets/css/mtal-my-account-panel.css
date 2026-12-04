@@ -922,7 +922,7 @@
 	max-height: 112px !important;
 	margin: 0 !important;
 	border-radius: 10px;
-	object-fit: cover;
+	object-fit: contain;
 }
 .mtal-order-booking-summary__suite {
 	margin: 0;
