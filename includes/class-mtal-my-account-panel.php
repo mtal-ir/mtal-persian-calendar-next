@@ -18,8 +18,34 @@ final class MTAL_My_Account_Panel {
 	public static function init() {
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'normalize_account_menu' ), 999 );
 		add_action( 'wp', array( __CLASS__, 'replace_account_navigation' ), 20 );
+		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_dashboard_template' ), 10, 3 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
 		add_action( 'admin_post_mtal_update_profile_avatar', array( __CLASS__, 'handle_profile_avatar_upload' ) );
+	}
+
+	/**
+	 * Use a minimal dashboard template so WooCommerce's default welcome text
+	 * does not appear alongside the MTAL dashboard greeting.
+	 *
+	 * @param string $template      Located template path.
+	 * @param string $template_name Requested template name.
+	 * @param string $template_path Template path.
+	 * @return string
+	 */
+	public static function locate_account_dashboard_template( $template, $template_name, $template_path ) {
+		if (
+			'myaccount/dashboard.php' === $template_name
+			&& function_exists( 'is_account_page' )
+			&& is_account_page()
+			&& is_user_logged_in()
+		) {
+			$custom_template = MTAL_PC_PATH . 'templates/myaccount/dashboard.php';
+			if ( file_exists( $custom_template ) ) {
+				return $custom_template;
+			}
+		}
+
+		return $template;
 	}
 
 	/**
