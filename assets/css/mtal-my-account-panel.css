@@ -442,6 +442,15 @@
 @media (max-width: 768px) {
 	.woocommerce-account .mtal-account-mobile-trigger {
 		display: inline-flex;
+		position: fixed;
+		top: max(10px, env(safe-area-inset-top));
+		right: max(10px, env(safe-area-inset-right));
+		left: max(10px, env(safe-area-inset-left));
+		z-index: 100000;
+		width: auto;
+		max-width: calc(100vw - 20px);
+		margin: 0;
+		box-sizing: border-box;
 	}
 
 	.woocommerce-account .mtal-account-shell,
@@ -449,6 +458,8 @@
 	.woocommerce-account .mtal-account-shell.is-hover-expanded {
 		display: block;
 		width: 100%;
+		padding-top: 58px;
+		box-sizing: border-box;
 	}
 
 	.woocommerce-account .mtal-account-sidebar,
@@ -518,10 +529,16 @@
 		visibility: visible;
 	}
 
-	.woocommerce-account .woocommerce-MyAccount-content,
-	.woocommerce-account .mtal-account-content {
+	.woocommerce-account .woocommerce-MyAccount-content {
 		width: 100%;
 		padding: 0;
+		box-sizing: border-box;
+	}
+
+	.woocommerce-account .mtal-account-content {
+		width: 100%;
+		padding: 10px;
+		box-sizing: border-box;
 	}
 
 	/* The active section title is already shown on the mobile drawer trigger. */
