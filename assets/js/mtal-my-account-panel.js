@@ -13,6 +13,14 @@
 		var drawerOpenButton = shell.querySelector('[data-mtal-drawer-open]');
 		var closeButtons = shell.querySelectorAll('[data-mtal-drawer-close]');
 		var menuLinks = shell.querySelectorAll('.mtal-account-menu__link');
+		var avatarOpen = shell.querySelector('[data-mtal-avatar-open]');
+		var avatarModal = shell.querySelector('[data-mtal-avatar-modal]');
+		var avatarCloseButtons = shell.querySelectorAll('[data-mtal-avatar-close]');
+		var avatarFileInput = shell.querySelector('#mtal-profile-avatar-file');
+		var avatarPreview = shell.querySelector('[data-mtal-avatar-preview]');
+		var support = shell.querySelector('[data-mtal-support]');
+		var supportToggle = shell.querySelector('[data-mtal-support-toggle]');
+		var supportPanel = shell.querySelector('#mtal-account-support-panel');
 		var desktopQuery = window.matchMedia('(min-width: 769px)');
 		var pinned = false;
 		var drawerOpen = false;
@@ -144,6 +152,89 @@
 		} else if (desktopQuery.addListener) {
 			desktopQuery.addListener(handleBreakpointChange);
 		}
+
+		if (avatarOpen && avatarModal) {
+			avatarOpen.addEventListener('click', function () {
+				avatarModal.classList.add('is-open');
+				avatarModal.setAttribute('aria-hidden', 'false');
+				var fileLabel = avatarModal.querySelector('#mtal-profile-avatar-file');
+				if (fileLabel) {
+					fileLabel.focus();
+				}
+			});
+		}
+
+		avatarCloseButtons.forEach(function (button) {
+			button.addEventListener('click', function () {
+				avatarModal.classList.remove('is-open');
+				avatarModal.setAttribute('aria-hidden', 'true');
+				if (avatarOpen) {
+					avatarOpen.focus();
+				}
+			});
+		});
+
+		if (avatarFileInput && avatarPreview) {
+			avatarFileInput.addEventListener('change', function () {
+				var file = avatarFileInput.files && avatarFileInput.files[0];
+				if (!file) {
+					return;
+				}
+				if (file.size > 2 * 1024 * 1024) {
+					window.alert('حجم تصویر نباید بیشتر از ۲ مگابایت باشد.');
+					avatarFileInput.value = '';
+					return;
+				}
+				if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+					window.alert('فرمت تصویر باید JPG، PNG، WebP یا GIF باشد.');
+					avatarFileInput.value = '';
+					return;
+				}
+				var reader = new FileReader();
+				reader.onload = function (event) {
+					avatarPreview.src = event.target.result;
+				};
+				reader.readAsDataURL(file);
+			});
+		}
+
+		if (supportToggle && supportPanel) {
+			supportToggle.addEventListener('click', function () {
+				var expanded = supportToggle.getAttribute('aria-expanded') === 'true';
+				supportToggle.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+				supportPanel.hidden = expanded;
+			});
+		}
+
+		document.addEventListener('click', function (event) {
+			if (support && supportPanel && !support.contains(event.target)) {
+				supportPanel.hidden = true;
+				if (supportToggle) {
+					supportToggle.setAttribute('aria-expanded', 'false');
+				}
+			}
+		});
+
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape') {
+				if (drawerOpen) {
+					closeDrawer(true);
+				}
+				if (avatarModal && avatarModal.classList.contains('is-open')) {
+					avatarModal.classList.remove('is-open');
+					avatarModal.setAttribute('aria-hidden', 'true');
+					if (avatarOpen) {
+						avatarOpen.focus();
+					}
+				}
+				if (supportPanel && !supportPanel.hidden) {
+					supportPanel.hidden = true;
+					if (supportToggle) {
+						supportToggle.setAttribute('aria-expanded', 'false');
+					}
+				}
+			}
+		});
 
 		syncToggle();
 	}
