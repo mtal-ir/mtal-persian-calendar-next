@@ -14,10 +14,11 @@
 	display: grid;
 	grid-template-columns: var(--mtal-account-sidebar-expanded) minmax(0, 1fr);
 	gap: 24px;
-	width: 100%;
+	width: calc(100% - 10px);
 	max-width: none;
+	margin-left: 10px;
 	direction: rtl;
-	align-items: start;
+	align-items: stretch;
 	position: relative;
 	transition: grid-template-columns .24s ease;
 }
@@ -26,7 +27,7 @@
 	grid-column: 1;
 	grid-row: 1;
 	position: sticky;
-	top: 24px;
+	top: 0;
 	z-index: 20;
 	width: var(--mtal-account-sidebar-expanded);
 	min-height: min(720px, calc(100vh - 48px));
@@ -457,8 +458,9 @@
 	.woocommerce-account .mtal-account-shell.is-pinned,
 	.woocommerce-account .mtal-account-shell.is-hover-expanded {
 		display: block;
-		width: 100%;
-		padding-top: 58px;
+		width: calc(100% - 10px);
+		margin-left: 10px;
+		padding-top: 68px;
 		box-sizing: border-box;
 	}
 
