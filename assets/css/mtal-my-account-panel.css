@@ -985,3 +985,74 @@ body.mtal-booking-order-thankyou .woocommerce-customer-details {
 	.mtal-order-booking-summary__suite { font-size: 14px; }
 	.mtal-order-booking-summary__grid { grid-template-columns: minmax(0, 1fr) !important; gap: 8px; }
 }
+
+/* Customer booking list action button colors. */
+.woocommerce-account .mtal-customer-booking-card__footer .button,
+.woocommerce-account .mtal-customer-booking-card__footer .button:visited {
+	background: #d2ddbf !important;
+	border-color: #d2ddbf !important;
+	color: #637426 !important;
+}
+
+.woocommerce-account .mtal-customer-booking-card__footer .button:hover,
+.woocommerce-account .mtal-customer-booking-card__footer .button:focus {
+	background: #d2ddbf !important;
+	border-color: #d2ddbf !important;
+	color: #637426 !important;
+}
+
+/* Desktop-only two-row presentation for customer booking detail tables. */
+@media (min-width: 1024px) {
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table {
+		display: block;
+		width: 100%;
+		max-width: 100%;
+		overflow-x: auto;
+		border-collapse: separate;
+		border-spacing: 0;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table tbody {
+		display: flex;
+		align-items: stretch;
+		width: max-content;
+		min-width: 100%;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table tr {
+		display: flex;
+		flex: 1 0 160px;
+		flex-direction: column;
+		min-width: 160px;
+		margin: 0;
+		border: 1px solid #e5e7eb;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table tr + tr {
+		border-right: 0;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table th,
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table td {
+		display: block;
+		width: 100%;
+		box-sizing: border-box;
+		padding: 12px;
+		text-align: right;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		border: 0 !important;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table th {
+		background: #f5f7ef;
+		color: #637426;
+		font-weight: 700;
+		border-bottom: 1px solid #e5e7eb !important;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table td {
+		background: #fff;
+		vertical-align: top;
+	}
+}
