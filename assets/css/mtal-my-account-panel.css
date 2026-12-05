@@ -1300,6 +1300,20 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 	width: 100%;
 }
 
+.woocommerce-account .mtal-account-address .mtal-address-section-title {
+	grid-column: 1 / -1;
+	margin: 4px 0 0;
+	padding-bottom: 8px;
+	border-bottom: 1px solid rgba(99, 116, 38, .22);
+	color: #424e19;
+	font-size: 15px;
+	font-weight: 800;
+}
+
+.woocommerce-account .mtal-account-address #mtal_address_contact_phone_field {
+	grid-column: 1 / -1;
+}
+
 .woocommerce-account .mtal-account-address .woocommerce-address-fields__field-wrapper .form-row {
 	float: none !important;
 	width: auto !important;
