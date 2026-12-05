@@ -1311,7 +1311,7 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 }
 
 .woocommerce-account .mtal-account-address #mtal_address_contact_phone_field {
-	grid-column: 1 / -1;
+	grid-column: auto;
 }
 
 .woocommerce-account .mtal-account-address .woocommerce-address-fields__field-wrapper .form-row {
