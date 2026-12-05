@@ -163,6 +163,10 @@ final class MTAL_Suite_Review_Management {
 				echo '<div class="' . ( $admin_screen ? 'notice notice-success' : 'woocommerce-message' ) . '"><p>نظر با موفقیت تأیید و منتشر شد.</p></div>';
 			} elseif ( 'rejected' === $result ) {
 				echo '<div class="' . ( $admin_screen ? 'notice notice-info' : 'woocommerce-info' ) . '"><p>نظر رد شد و از نمایش عمومی خارج شد؛ نویسنده می‌تواند آن را ویرایش و دوباره ارسال کند.</p></div>';
+			} elseif ( 'approved_revision' === $result ) {
+				echo '<div class="' . ( $admin_screen ? 'notice notice-success' : 'woocommerce-message' ) . '"><p>نسخه ویرایش‌شده تأیید و جایگزین نظر منتشرشده قبلی شد.</p></div>';
+			} elseif ( 'revision_rejected' === $result ) {
+				echo '<div class="' . ( $admin_screen ? 'notice notice-info' : 'woocommerce-info' ) . '"><p>نسخه ویرایش‌شده رد شد؛ نسخه منتشرشده قبلی همچنان در سایت باقی ماند.</p></div>';
 			}
 		}
 		if ( empty( $reviews ) ) {
@@ -195,15 +199,27 @@ final class MTAL_Suite_Review_Management {
 			$suite = MTAL_Suite_Registry::get_display_data( $suite_id );
 			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
 			$rejected = '1' === (string) get_comment_meta( $review->comment_ID, self::REJECTED_META, true );
-			$status = $rejected ? 'رد شده' : ( '1' === (string) $review->comment_approved ? 'منتشرشده' : 'در انتظار بررسی' );
-			$title = (string) get_comment_meta( $review->comment_ID, '_mtal_review_title', true );
-			$ratings = get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_RATINGS, true );
+			$pending_revision = get_comment_meta( $review->comment_ID, '_mtal_review_pending_revision', true );
+			$has_pending_revision = is_array( $pending_revision ) && isset( $pending_revision['content'] );
+			$status = $has_pending_revision
+				? 'ویرایش پیشنهادی در انتظار بررسی؛ نسخه منتشرشده فعلی فعال است'
+				: ( $rejected ? 'رد شده' : ( '1' === (string) $review->comment_approved ? 'منتشرشده' : 'در انتظار بررسی' ) );
+			$title = $has_pending_revision && isset( $pending_revision['title'] )
+				? (string) $pending_revision['title']
+				: (string) get_comment_meta( $review->comment_ID, '_mtal_review_title', true );
+			$ratings = $has_pending_revision && isset( $pending_revision['ratings'] ) && is_array( $pending_revision['ratings'] )
+				? $pending_revision['ratings']
+				: get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_RATINGS, true );
+			$display_content = $has_pending_revision ? (string) $pending_revision['content'] : (string) $review->comment_content;
+			$display_average = $has_pending_revision && isset( $pending_revision['average'] )
+				? $pending_revision['average']
+				: get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_AVERAGE, true );
 
 			echo '<article class="mtal-review-moderation-card">';
 			echo '<h4>' . esc_html( $suite_title ) . '</h4>';
 			echo '<div class="mtal-review-moderation-card__author">' . wp_kses_post( get_avatar( $review, 42, '', get_comment_author( $review ), array( 'class' => 'mtal-review-moderation-card__avatar', 'loading' => 'lazy' ) ) ) . '<span><strong>نویسنده:</strong> ' . esc_html( get_comment_author( $review ) ) . '</span></div>';
 			echo '<p><strong>تاریخ ثبت:</strong> ' . esc_html( MTAL_Suite_Reviews::format_review_date( $review ) ) . '</p>';
-			echo '<p><strong>وضعیت:</strong> ' . esc_html( $status ) . ' | <strong>میانگین:</strong> ' . esc_html( get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_AVERAGE, true ) ) . ' از ۵</p>';
+			echo '<p><strong>وضعیت:</strong> ' . esc_html( $status ) . ' | <strong>میانگین:</strong> ' . esc_html( $display_average ) . ' از ۵</p>';
 			if ( '' !== $title ) {
 				echo '<h5>' . esc_html( $title ) . '</h5>';
 			}
@@ -213,7 +229,10 @@ final class MTAL_Suite_Review_Management {
 				echo '<div><strong>' . esc_html( $label ) . ':</strong> ' . esc_html( $value ) . ' از ۵</div>';
 			}
 			echo '</div>';
-			echo '<div>' . nl2br( esc_html( $review->comment_content ) ) . '</div>';
+			echo '<div>' . nl2br( esc_html( $display_content ) ) . '</div>';
+			if ( $has_pending_revision ) {
+				echo '<p class="description">نسخه منتشرشده قبلی تا زمان تأیید این ویرایش در سایت باقی می‌ماند.</p>';
+			}
 
 			$history = MTAL_Suite_Reviews::get_review_history( $review->comment_ID );
 			if ( ! empty( $history ) ) {
@@ -236,11 +255,16 @@ final class MTAL_Suite_Review_Management {
 			}
 
 			echo '<div class="mtal-review-moderation-card__actions">';
-			if ( '1' !== (string) $review->comment_approved || $rejected ) {
-				self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و انتشار', $admin_screen );
-			}
-			if ( ! $rejected ) {
-				self::render_moderation_form( $review->comment_ID, 'reject', 'رد نظر', $admin_screen );
+			if ( $has_pending_revision ) {
+				self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و جایگزینی نسخه منتشرشده', $admin_screen );
+				self::render_moderation_form( $review->comment_ID, 'reject', 'رد ویرایش پیشنهادی', $admin_screen );
+			} else {
+				if ( '1' !== (string) $review->comment_approved || $rejected ) {
+					self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و انتشار', $admin_screen );
+				}
+				if ( ! $rejected ) {
+					self::render_moderation_form( $review->comment_ID, 'reject', 'رد نظر', $admin_screen );
+				}
 			}
 			echo '</div></article>';
 		}
@@ -300,15 +324,60 @@ final class MTAL_Suite_Review_Management {
 			wp_die( esc_html__( 'درخواست دیگری برای این نظر در حال انجام است. کمی بعد دوباره تلاش کنید.', 'mtal-persian-calendar' ), '', array( 'response' => 409 ) );
 		}
 
+		$pending_revision = get_comment_meta( $comment_id, '_mtal_review_pending_revision', true );
+		$has_pending_revision = is_array( $pending_revision ) && isset( $pending_revision['content'] );
 		if ( 'approve' === $decision ) {
-			$updated = wp_set_comment_status( $comment_id, 'approve' );
-			if ( $updated ) {
-				delete_comment_meta( $comment_id, self::REJECTED_META );
+			if ( $has_pending_revision ) {
+				$history = get_comment_meta( $comment_id, '_mtal_review_history', true );
+				if ( ! is_array( $history ) ) {
+					$history = array();
+				}
+				$previous_ratings = get_comment_meta( $comment_id, MTAL_Suite_Reviews::META_RATINGS, true );
+				$history[] = array(
+					'changed_at' => current_time( 'mysql' ),
+					'changed_by' => get_current_user_id(),
+					'title' => (string) get_comment_meta( $comment_id, '_mtal_review_title', true ),
+					'content' => (string) $review->comment_content,
+					'ratings' => is_array( $previous_ratings ) ? $previous_ratings : array(),
+					'average' => get_comment_meta( $comment_id, MTAL_Suite_Reviews::META_AVERAGE, true ),
+					'previous_status' => (string) $review->comment_approved,
+				);
+				$update_result = wp_update_comment( wp_slash( array(
+					'comment_ID'       => $comment_id,
+					'comment_content'  => (string) $pending_revision['content'],
+					'comment_approved' => 1,
+				) ), true );
+				$updated = ! is_wp_error( $update_result ) && false !== $update_result;
+				if ( $updated ) {
+					update_comment_meta( $comment_id, '_mtal_review_history', $history );
+					update_comment_meta( $comment_id, MTAL_Suite_Reviews::META_RATINGS, isset( $pending_revision['ratings'] ) ? $pending_revision['ratings'] : array() );
+					update_comment_meta( $comment_id, MTAL_Suite_Reviews::META_AVERAGE, isset( $pending_revision['average'] ) ? $pending_revision['average'] : 0 );
+					if ( ! empty( $pending_revision['title'] ) ) {
+						update_comment_meta( $comment_id, '_mtal_review_title', (string) $pending_revision['title'] );
+					} else {
+						delete_comment_meta( $comment_id, '_mtal_review_title' );
+					}
+					delete_comment_meta( $comment_id, '_mtal_review_pending_revision' );
+					delete_comment_meta( $comment_id, self::REJECTED_META );
+					delete_comment_meta( $comment_id, '_mtal_review_revision_rejected' );
+				}
+			} else {
+				$updated = wp_set_comment_status( $comment_id, 'approve' );
+				if ( $updated ) {
+					delete_comment_meta( $comment_id, self::REJECTED_META );
+					delete_comment_meta( $comment_id, '_mtal_review_revision_rejected' );
+				}
 			}
 		} else {
-			$updated = wp_set_comment_status( $comment_id, 'hold' );
-			if ( $updated ) {
-				update_comment_meta( $comment_id, self::REJECTED_META, '1' );
+			if ( $has_pending_revision ) {
+				delete_comment_meta( $comment_id, '_mtal_review_pending_revision' );
+				update_comment_meta( $comment_id, '_mtal_review_revision_rejected', '1' );
+				$updated = true;
+			} else {
+				$updated = wp_set_comment_status( $comment_id, 'hold' );
+				if ( $updated ) {
+					update_comment_meta( $comment_id, self::REJECTED_META, '1' );
+				}
 			}
 		}
 		MTAL_Suite_Reviews::release_lock( $lock_key );
@@ -322,7 +391,10 @@ final class MTAL_Suite_Review_Management {
 				? admin_url( 'admin.php?page=mtal-suite-review-management' )
 				: wc_get_account_endpoint_url( self::ENDPOINT );
 		}
-		wp_safe_redirect( add_query_arg( 'mtal_moderation_result', 'approve' === $decision ? 'approved' : 'rejected', $redirect ) );
+		$result = 'approve' === $decision
+			? ( $has_pending_revision ? 'approved_revision' : 'approved' )
+			: ( $has_pending_revision ? 'revision_rejected' : 'rejected' );
+		wp_safe_redirect( add_query_arg( 'mtal_moderation_result', $result, $redirect ) );
 		exit;
 	}
 }

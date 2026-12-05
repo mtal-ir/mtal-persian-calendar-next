@@ -39,6 +39,7 @@ final class MTAL_Suite_Reviews {
 		add_action( 'init', array( __CLASS__, 'maybe_flush_account_endpoint' ), 99 );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ), 41 );
 		add_action( 'woocommerce_account_mtal-customer-reviews_endpoint', array( __CLASS__, 'render_my_reviews_endpoint' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'maybe_redirect_guest_to_review_form' ), 1 );
 		add_action( 'admin_post_mtal_submit_suite_review', array( __CLASS__, 'handle_submission' ) );
 		add_action( 'admin_post_mtal_update_suite_review', array( __CLASS__, 'handle_review_update' ) );
 		add_action( 'woocommerce_admin_order_data_after_order_details', array( __CLASS__, 'render_admin_eligibility_diagnostics' ) );
@@ -107,83 +108,214 @@ final class MTAL_Suite_Reviews {
 		return $items;
 	}
 
+	public static function get_review_form_url( $order_id ) {
+		if ( ! function_exists( 'wc_get_endpoint_url' ) || ! function_exists( 'wc_get_page_permalink' ) ) {
+			return home_url( '/' );
+		}
+		$order_id = absint( $order_id );
+		if ( ! $order_id && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			return wc_get_account_endpoint_url( 'mtal-customer-reviews' );
+		}
+		return wc_get_endpoint_url( 'mtal-customer-reviews', $order_id, wc_get_page_permalink( 'myaccount' ) );
+	}
+
+	/**
+	 * Require authentication before a guest can open a booking-specific review form.
+	 * WordPress validates the local redirect target after login.
+	 */
+	public static function maybe_redirect_guest_to_review_form() {
+		$order_id = absint( get_query_var( 'mtal-customer-reviews' ) );
+		if ( ! $order_id || is_user_logged_in() || ! function_exists( 'wp_login_url' ) ) {
+			return;
+		}
+		wp_safe_redirect( wp_login_url( self::get_review_form_url( $order_id ) ) );
+		exit;
+	}
+
 	public static function render_my_reviews_endpoint() {
 		if ( ! is_user_logged_in() ) {
-			echo '<div class="woocommerce-info">برای مشاهده نظرات ابتدا وارد حساب کاربری شوید.</div>';
+			echo '<div class="woocommerce-info">برای مشاهده و ثبت نظر ابتدا وارد حساب کاربری شوید.</div>';
 			return;
 		}
-		$reviews = get_comments( array(
-			'type'     => self::COMMENT_TYPE,
-			'status'   => 'all',
-			'user_id'  => get_current_user_id(),
-			'number'   => 100,
-			'orderby'  => 'comment_date',
-			'order'    => 'DESC',
-		) );
+		$order_id = absint( get_query_var( 'mtal-customer-reviews' ) );
+		if ( $order_id ) {
+			self::render_booking_review_form( $order_id );
+			return;
+		}
+		$user_id = get_current_user_id();
+		$orders = function_exists( 'wc_get_orders' ) ? wc_get_orders( array(
+			'type'        => 'shop_order',
+			'customer_id' => $user_id,
+			'status'      => 'any',
+			'limit'       => -1,
+			'orderby'     => 'date',
+			'order'       => 'DESC',
+			'meta_query'  => array(
+				array(
+					'key'     => '_mtal_booking_suite_id',
+					'compare' => 'EXISTS',
+				),
+			),
+		) ) : array();
+
 		echo '<div class="mtal-customer-reviews"><h3>نظرات من</h3>';
+		if ( isset( $_GET['mtal_review_submitted'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_review_submitted'] ) ) ) {
+			echo '<div class="woocommerce-message" role="alert">نظر شما با موفقیت ثبت شد و برای بررسی مدیریت ارسال شد.</div>';
+		}
 		if ( isset( $_GET['mtal_review_updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_review_updated'] ) ) ) {
-			echo '<div class="woocommerce-message" role="alert">ویرایش شما ثبت شد و نظر دوباره برای بررسی مدیر ارسال شد.</div>';
+			echo '<div class="woocommerce-message" role="alert">ویرایش شما ثبت شد و برای بررسی مدیریت ارسال شد.</div>';
 		}
-		if ( empty( $reviews ) ) {
-			echo '<p>هنوز نقد و بررسی ثبت نکرده‌اید. پس از پایان اقامت می‌توانید از بخش رزروها نظر خود را ثبت کنید.</p></div>';
-			return;
-		}
+
+		$rendered = 0;
 		echo '<style>
-			.mtal-customer-reviews__item{margin:18px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px}
-			.mtal-customer-reviews__author{display:flex;align-items:center;gap:12px;margin:0 0 12px}
-			.mtal-customer-reviews__avatar{width:48px;height:48px;border-radius:50%;object-fit:cover}
-			.mtal-customer-reviews__date{margin:0 0 14px;color:#777;font-size:13px}
-			.mtal-customer-reviews__item fieldset{margin:0 0 14px;padding:0 0 12px;border:0;border-bottom:1px solid #eee}
-			.mtal-customer-reviews__ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
-			.mtal-customer-reviews__ratings label{display:flex;align-items:center;gap:8px}
-			.mtal-customer-reviews__item input[type=text],.mtal-customer-reviews__item textarea{width:100%;max-width:100%;box-sizing:border-box}
-			.mtal-customer-reviews__item textarea{min-height:120px}
+			.mtal-customer-reviews__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:18px 0}
+			.mtal-customer-reviews__card{padding:18px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+			.mtal-customer-reviews__card h4{margin:0 0 10px}
+			.mtal-customer-reviews__meta{margin:6px 0;color:#666;font-size:13px}
+			.mtal-customer-reviews__status{display:inline-block;margin:4px 0 10px;padding:5px 10px;border-radius:20px;background:#f3f4f6;color:#374151;font-size:12px}
+			.mtal-customer-reviews__description{line-height:1.9;margin:8px 0 14px}
+			.mtal-customer-reviews__button{display:inline-block;padding:10px 18px;border-radius:7px;color:#fff!important;text-decoration:none!important;font-weight:600}
+			.mtal-customer-reviews__button--submit{background:#637426}
+			.mtal-customer-reviews__button--edit{background:#424E19}
+			.mtal-customer-reviews__form{margin:18px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px}
+			.mtal-customer-reviews__form fieldset{margin:0 0 16px;padding:0 0 14px;border:0;border-bottom:1px solid #eee}
+			.mtal-customer-reviews__form fieldset legend{font-weight:600;margin-bottom:8px}
+			.mtal-customer-reviews__form input[type=text],.mtal-customer-reviews__form textarea{width:100%;max-width:100%;box-sizing:border-box}
+			.mtal-customer-reviews__form textarea{min-height:130px}
+			.mtal-customer-reviews__choices{display:flex;flex-wrap:wrap;gap:12px}
+			.mtal-customer-reviews__choices label{display:inline-flex;align-items:center;gap:5px}
 		</style>';
-		foreach ( $reviews as $review ) {
-			if ( in_array( $review->comment_approved, array( 'spam', 'trash' ), true ) ) {
+		echo '<div class="mtal-customer-reviews__grid">';
+
+		foreach ( $orders as $order ) {
+			if ( ! ( $order instanceof WC_Order ) || ! self::get_eligible_order( $order->get_id() ) ) {
 				continue;
 			}
-			$order_id = absint( get_comment_meta( $review->comment_ID, self::META_ORDER_ID, true ) );
-			$suite_id = absint( get_comment_meta( $review->comment_ID, self::META_SUITE_ID, true ) );
-			$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
-			if ( ! $order || absint( $order->get_customer_id() ) !== get_current_user_id() || absint( $order->get_meta( '_mtal_booking_suite_id' ) ) !== $suite_id ) {
+			$order_id = $order->get_id();
+			$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+			$review_id = self::get_review_id_for_order( $order_id );
+			$review = $review_id ? get_comment( $review_id ) : null;
+			if ( $review && in_array( $review->comment_approved, array( 'spam', 'trash' ), true ) ) {
+				continue;
+			}
+			if ( ! $review && absint( $order->get_meta( self::ORDER_REVIEW_META ) ) ) {
 				continue;
 			}
 			$suite = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_display_data( $suite_id ) : false;
 			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
-			$review_author = get_comment_author( $review );
-			$review_avatar = get_avatar( $review, 48, '', $review_author, array( 'class' => 'mtal-customer-reviews__avatar', 'loading' => 'lazy' ) );
-			$review_date = self::format_review_date( $review );
-			$rejected = '1' === (string) get_comment_meta( $review->comment_ID, '_mtal_review_rejected', true );
-			$status = $rejected ? 'رد شده؛ می‌توانید ویرایش و دوباره ارسال کنید' : ( '1' === (string) $review->comment_approved ? 'منتشرشده' : 'در انتظار بررسی' );
-			$ratings = get_comment_meta( $review->comment_ID, self::META_RATINGS, true );
-			$title = (string) get_comment_meta( $review->comment_ID, '_mtal_review_title', true );
-			echo '<article class="mtal-customer-reviews__item">';
-			echo '<div class="mtal-customer-reviews__author">' . wp_kses_post( $review_avatar ) . '<strong>' . esc_html( $review_author ) . '</strong></div>';
-			echo '<h4>' . esc_html( $suite_title ) . '</h4>';
-			echo '<p class="mtal-customer-reviews__date">تاریخ ثبت: ' . esc_html( $review_date ) . '</p>';
-			echo '<p>وضعیت: <strong>' . esc_html( $status ) . '</strong></p>';
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			echo '<input type="hidden" name="action" value="mtal_update_suite_review" />';
-			echo '<input type="hidden" name="comment_id" value="' . esc_attr( $review->comment_ID ) . '" />';
-			wp_nonce_field( 'mtal_update_suite_review_' . $review->comment_ID, 'mtal_review_edit_nonce' );
-			echo '<p><label for="mtal-review-title-' . esc_attr( $review->comment_ID ) . '">عنوان نظر (اختیاری)</label><input id="mtal-review-title-' . esc_attr( $review->comment_ID ) . '" type="text" name="review_title" maxlength="120" value="' . esc_attr( $title ) . '" /></p>';
-			echo '<fieldset><legend>امتیازهای شما</legend><div class="mtal-customer-reviews__ratings">';
-			foreach ( self::rating_criteria() as $key => $label ) {
-				$current_rating = isset( $ratings[ $key ] ) ? absint( $ratings[ $key ] ) : 0;
-				echo '<label>' . esc_html( $label ) . '<select name="ratings[' . esc_attr( $key ) . ']" required>';
-				echo '<option value="">انتخاب امتیاز</option>';
-				for ( $rating = 1; $rating <= 5; $rating++ ) {
-					echo '<option value="' . esc_attr( $rating ) . '"' . selected( $current_rating, $rating, false ) . '>' . esc_html( $rating ) . ' از ۵</option>';
+			$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+			$button_label = 'ثبت نظر';
+			$button_class = 'mtal-customer-reviews__button--submit';
+			$badge = 'در انتظار ثبت نظر';
+			$description = 'برای اقامت شما در سوئیت «' . $suite_title . '»، از تاریخ ' . $check_in . ' تا ' . $check_out . '، هنوز نظری ثبت نشده است. خوشحال می‌شویم تجربه‌تان را با ما به اشتراک بگذارید.';
+			if ( $review ) {
+				$pending_revision = get_comment_meta( $review_id, '_mtal_review_pending_revision', true );
+				$has_pending_revision = is_array( $pending_revision ) && isset( $pending_revision['content'] );
+				$rejected = '1' === (string) get_comment_meta( $review_id, '_mtal_review_rejected', true )
+					|| '1' === (string) get_comment_meta( $review_id, '_mtal_review_revision_rejected', true );
+				$button_label = 'ویرایش نظر';
+				$button_class = 'mtal-customer-reviews__button--edit';
+				if ( $rejected ) {
+					$badge = 'نیازمند ویرایش';
+					$description = 'نظر یا نسخه ویرایش‌شده شما درباره این اقامت تأیید نشده است. لطفاً آن را بازبینی و اصلاح کنید تا دوباره برای بررسی ارسال شود.';
+				} elseif ( $has_pending_revision || '1' !== (string) $review->comment_approved ) {
+					$badge = 'در حال بررسی';
+					$description = 'نظر یا ویرایش شما با موفقیت ثبت شده و در انتظار بررسی مدیریت است. پس از تأیید، در سایت نمایش داده خواهد شد.';
+				} else {
+					$badge = 'تأیید و منتشر شده';
+					$description = 'نظر شما تأیید شده و در سایت نمایش داده می‌شود. در صورت تمایل می‌توانید آن را ویرایش کنید؛ نسخه جدید پس از بررسی و تأیید مجدد جایگزین خواهد شد.';
 				}
-				echo '</select></label>';
 			}
-			echo '</div></fieldset>';
-			echo '<p><label for="mtal-review-content-' . esc_attr( $review->comment_ID ) . '">متن نقد و بررسی</label><textarea id="mtal-review-content-' . esc_attr( $review->comment_ID ) . '" name="review_content" minlength="10" maxlength="5000" required>' . esc_textarea( $review->comment_content ) . '</textarea></p>';
-			echo '<p><button type="submit" class="woocommerce-button button">ذخیره و ارسال برای بررسی مجدد</button></p>';
-			echo '</form></article>';
+			echo '<article class="mtal-customer-reviews__card">';
+			echo '<h4>' . esc_html( $suite_title ) . '</h4>';
+			echo '<p class="mtal-customer-reviews__meta">شماره رزرو: #' . esc_html( $order->get_order_number() ) . '</p>';
+			echo '<p class="mtal-customer-reviews__meta">تاریخ اقامت: ' . esc_html( $check_in ) . ' تا ' . esc_html( $check_out ) . '</p>';
+			echo '<span class="mtal-customer-reviews__status">' . esc_html( $badge ) . '</span>';
+			echo '<p class="mtal-customer-reviews__description">' . esc_html( $description ) . '</p>';
+			echo '<a class="mtal-customer-reviews__button ' . esc_attr( $button_class ) . '" href="' . esc_url( self::get_review_form_url( $order_id ) ) . '">' . esc_html( $button_label ) . '</a>';
+			echo '</article>';
+			$rendered++;
 		}
 		echo '</div>';
+		if ( ! $rendered ) {
+			echo '<p>در حال حاضر اقامت واجد شرایطی برای ثبت یا ویرایش نقد و بررسی وجود ندارد.</p>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Render the dedicated form for one verified booking.
+	 */
+	private static function render_booking_review_form( $order_id ) {
+		$order = self::get_eligible_order( $order_id );
+		if ( ! $order ) {
+			echo '<div class="woocommerce-error" role="alert">این رزرو واجد شرایط ثبت یا ویرایش نظر نیست.</div>';
+			echo '<p><a href="' . esc_url( self::get_review_form_url( 0 ) ) . '">بازگشت به نظرات من</a></p>';
+			return;
+		}
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$suite = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_display_data( $suite_id ) : false;
+		$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
+		$review_id = self::get_review_id_for_order( $order_id );
+		$review = $review_id ? get_comment( $review_id ) : null;
+		if ( $review && (
+			self::COMMENT_TYPE !== $review->comment_type ||
+			absint( $review->user_id ) !== get_current_user_id() ||
+			absint( get_comment_meta( $review_id, self::META_ORDER_ID, true ) ) !== absint( $order_id ) ||
+			absint( get_comment_meta( $review_id, self::META_SUITE_ID, true ) ) !== $suite_id ||
+			absint( $review->comment_post_ID ) !== $suite_id ||
+			in_array( $review->comment_approved, array( 'spam', 'trash' ), true )
+		) ) {
+			echo '<div class="woocommerce-error" role="alert">ارتباط این نظر با حساب کاربری و رزرو تأیید نشد.</div>';
+			return;
+		}
+		if ( ! $review && absint( $order->get_meta( self::ORDER_REVIEW_META ) ) ) {
+			echo '<div class="woocommerce-error" role="alert">برای این رزرو سابقه ثبت نظر وجود دارد و امکان ثبت دوباره فراهم نیست.</div>';
+			return;
+		}
+		$pending_revision = $review ? get_comment_meta( $review_id, '_mtal_review_pending_revision', true ) : array();
+		$values = is_array( $pending_revision ) ? $pending_revision : array();
+		$ratings = isset( $values['ratings'] ) && is_array( $values['ratings'] )
+			? $values['ratings']
+			: ( $review ? get_comment_meta( $review_id, self::META_RATINGS, true ) : array() );
+		$title = isset( $values['title'] ) ? (string) $values['title'] : ( $review ? (string) get_comment_meta( $review_id, '_mtal_review_title', true ) : '' );
+		$content = isset( $values['content'] ) ? (string) $values['content'] : ( $review ? (string) $review->comment_content : '' );
+		$is_edit = $review instanceof WP_Comment;
+		$action = $is_edit ? 'mtal_update_suite_review' : 'mtal_submit_suite_review';
+
+		echo '<div class="mtal-customer-reviews__form">';
+		echo '<p><a href="' . esc_url( self::get_review_form_url( 0 ) ) . '">بازگشت به فهرست نظرات من</a></p>';
+		echo '<h3>' . ( $is_edit ? 'ویرایش نظر' : 'ثبت نظر' ) . ' برای ' . esc_html( $suite_title ) . '</h3>';
+		echo '<p>شماره رزرو: #' . esc_html( $order->get_order_number() ) . ' | اقامت: ' . esc_html( (string) $order->get_meta( '_mtal_booking_check_in' ) ) . ' تا ' . esc_html( (string) $order->get_meta( '_mtal_booking_check_out' ) ) . '</p>';
+		if ( isset( $_GET['mtal_review_submitted'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_review_submitted'] ) ) ) {
+			echo '<div class="woocommerce-message" role="alert">نظر شما با موفقیت ثبت شد و در انتظار بررسی مدیریت است.</div>';
+		}
+		if ( isset( $_GET['mtal_review_updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_review_updated'] ) ) ) {
+			echo '<div class="woocommerce-message" role="alert">ویرایش شما برای بررسی مدیریت ارسال شد.</div>';
+		}
+		echo '<p>به همه معیارهای امتیازدهی پاسخ دهید. نظر شما پس از بررسی مدیریت منتشر خواهد شد.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '" />';
+		if ( $is_edit ) {
+			echo '<input type="hidden" name="comment_id" value="' . esc_attr( $review_id ) . '" />';
+			wp_nonce_field( 'mtal_update_suite_review_' . $review_id, 'mtal_review_edit_nonce' );
+		} else {
+			echo '<input type="hidden" name="order_id" value="' . esc_attr( $order_id ) . '" />';
+			wp_nonce_field( 'mtal_submit_suite_review', 'mtal_review_nonce' );
+		}
+		echo '<p><label for="mtal-review-title-' . esc_attr( $order_id ) . '">عنوان نظر (اختیاری)</label><input id="mtal-review-title-' . esc_attr( $order_id ) . '" type="text" name="review_title" maxlength="120" value="' . esc_attr( $title ) . '" /></p>';
+		foreach ( self::rating_criteria() as $key => $label ) {
+			$current_rating = isset( $ratings[ $key ] ) ? absint( $ratings[ $key ] ) : 0;
+			echo '<fieldset><legend>' . esc_html( $label ) . ' <span aria-hidden="true">*</span></legend><div class="mtal-customer-reviews__choices">';
+			for ( $rating = 1; $rating <= 5; $rating++ ) {
+				echo '<label><input type="radio" name="ratings[' . esc_attr( $key ) . ']" value="' . esc_attr( $rating ) . '"' . checked( $current_rating, $rating, false ) . ' required /> ' . esc_html( $rating ) . '</label>';
+			}
+			echo '</div></fieldset>';
+		}
+		echo '<p><label for="mtal-review-content-' . esc_attr( $order_id ) . '">متن نقد و بررسی <span aria-hidden="true">*</span></label><textarea id="mtal-review-content-' . esc_attr( $order_id ) . '" name="review_content" minlength="10" maxlength="5000" required>' . esc_textarea( $content ) . '</textarea></p>';
+		echo '<p><button type="submit" class="woocommerce-button button">' . ( $is_edit ? 'ذخیره و ارسال ویرایش برای بررسی' : 'ثبت و ارسال نظر' ) . '</button></p>';
+		echo '</form></div>';
 	}
 
 	/**
@@ -513,12 +645,7 @@ final class MTAL_Suite_Reviews {
 		$order->save();
 		delete_option( $lock_key );
 
-		$redirect = wp_get_referer();
-		if ( ! $redirect ) {
-			$redirect = function_exists( 'wc_get_account_endpoint_url' )
-				? wc_get_account_endpoint_url( 'mtal-customer-bookings' )
-				: home_url( '/' );
-		}
+		$redirect = self::get_review_form_url( $order_id );
 		wp_safe_redirect( add_query_arg( 'mtal_review_submitted', '1', $redirect ) );
 		exit;
 	}
@@ -556,40 +683,58 @@ final class MTAL_Suite_Reviews {
 			$message = is_wp_error( $ratings ) ? $ratings->get_error_message() : 'متن نقد و بررسی باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.';
 			wp_die( esc_html( $message ), '', array( 'response' => 400 ) );
 		}
-		$history = get_comment_meta( $comment_id, '_mtal_review_history', true );
-		if ( ! is_array( $history ) ) {
-			$history = array();
-		}
-		$previous_ratings = get_comment_meta( $comment_id, self::META_RATINGS, true );
-		$history[] = array(
-			'changed_at' => current_time( 'mysql' ),
-			'changed_by' => get_current_user_id(),
-			'title' => (string) get_comment_meta( $comment_id, '_mtal_review_title', true ),
-			'content' => (string) $review->comment_content,
-			'ratings' => is_array( $previous_ratings ) ? $previous_ratings : array(),
-			'average' => get_comment_meta( $comment_id, self::META_AVERAGE, true ),
-			'previous_status' => (string) $review->comment_approved,
-		);
-		$updated = wp_update_comment( wp_slash( array(
-			'comment_ID' => $comment_id,
-			'comment_content' => $body,
-			'comment_approved' => 0,
-		) ), true );
-		if ( is_wp_error( $updated ) || ! $updated ) {
-			delete_option( $lock_key );
-			wp_die( esc_html__( 'ذخیره ویرایش انجام نشد. لطفاً دوباره تلاش کنید.', 'mtal-persian-calendar' ), '', array( 'response' => 500 ) );
-		}
-		update_comment_meta( $comment_id, '_mtal_review_history', $history );
-		update_comment_meta( $comment_id, self::META_RATINGS, $ratings );
-		update_comment_meta( $comment_id, self::META_AVERAGE, round( array_sum( $ratings ) / count( $ratings ), 2 ) );
-		delete_comment_meta( $comment_id, '_mtal_review_rejected' );
-		if ( '' === $title ) {
-			delete_comment_meta( $comment_id, '_mtal_review_title' );
+		$average = round( array_sum( $ratings ) / count( $ratings ), 2 );
+		if ( '1' === (string) $review->comment_approved ) {
+			// Keep the published version public while the proposed revision is moderated.
+			update_comment_meta( $comment_id, '_mtal_review_pending_revision', array(
+				'changed_at' => current_time( 'mysql' ),
+				'changed_by' => get_current_user_id(),
+				'title'      => $title,
+				'content'    => $body,
+				'ratings'    => $ratings,
+				'average'    => $average,
+			) );
+			delete_comment_meta( $comment_id, '_mtal_review_revision_rejected' );
 		} else {
-			update_comment_meta( $comment_id, '_mtal_review_title', $title );
+			$history = get_comment_meta( $comment_id, '_mtal_review_history', true );
+			if ( ! is_array( $history ) ) {
+				$history = array();
+			}
+			$previous_ratings = get_comment_meta( $comment_id, self::META_RATINGS, true );
+			$history[] = array(
+				'changed_at' => current_time( 'mysql' ),
+				'changed_by' => get_current_user_id(),
+				'title' => (string) get_comment_meta( $comment_id, '_mtal_review_title', true ),
+				'content' => (string) $review->comment_content,
+				'ratings' => is_array( $previous_ratings ) ? $previous_ratings : array(),
+				'average' => get_comment_meta( $comment_id, self::META_AVERAGE, true ),
+				'previous_status' => (string) $review->comment_approved,
+			);
+			$updated = wp_update_comment( wp_slash( array(
+				'comment_ID' => $comment_id,
+				'comment_content' => $body,
+				'comment_approved' => 0,
+			) ), true );
+			if ( is_wp_error( $updated ) || false === $updated ) {
+				delete_option( $lock_key );
+				wp_die( esc_html__( 'ذخیره ویرایش انجام نشد. لطفاً دوباره تلاش کنید.', 'mtal-persian-calendar' ), '', array( 'response' => 500 ) );
+			}
+			update_comment_meta( $comment_id, '_mtal_review_history', $history );
+			update_comment_meta( $comment_id, self::META_RATINGS, $ratings );
+			update_comment_meta( $comment_id, self::META_AVERAGE, $average );
+			delete_comment_meta( $comment_id, '_mtal_review_rejected' );
+			delete_comment_meta( $comment_id, '_mtal_review_pending_revision' );
+		}
+		if ( '1' !== (string) $review->comment_approved ) {
+			if ( '' === $title ) {
+				delete_comment_meta( $comment_id, '_mtal_review_title' );
+			} else {
+				update_comment_meta( $comment_id, '_mtal_review_title', $title );
+			}
+			delete_comment_meta( $comment_id, '_mtal_review_revision_rejected' );
 		}
 		delete_option( $lock_key );
-		$url = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'mtal-customer-reviews' ) : home_url( '/' );
+		$url = self::get_review_form_url( $order_id );
 		wp_safe_redirect( add_query_arg( 'mtal_review_updated', '1', $url ) );
 		exit;
 	}
