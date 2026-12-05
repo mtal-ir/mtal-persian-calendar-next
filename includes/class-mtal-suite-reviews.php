@@ -18,6 +18,7 @@ final class MTAL_Suite_Reviews {
 	const META_RATINGS = '_mtal_review_ratings';
 	const META_AVERAGE = '_mtal_review_average';
 	const ORDER_REVIEW_META = '_mtal_suite_review_comment_id';
+	const PER_PAGE = 12;
 
 	/**
 	 * Stable rating keys and their public labels.
@@ -166,27 +167,7 @@ final class MTAL_Suite_Reviews {
 			echo '<div class="woocommerce-message" role="alert">ویرایش شما ثبت شد و برای بررسی مدیریت ارسال شد.</div>';
 		}
 
-		$rendered = 0;
-		echo '<style>
-			.mtal-customer-reviews__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:18px 0}
-			.mtal-customer-reviews__card{padding:18px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
-			.mtal-customer-reviews__card h4{margin:0 0 10px}
-			.mtal-customer-reviews__meta{margin:6px 0;color:#666;font-size:13px}
-			.mtal-customer-reviews__status{display:inline-block;margin:4px 0 10px;padding:5px 10px;border-radius:20px;background:#f3f4f6;color:#374151;font-size:12px}
-			.mtal-customer-reviews__description{line-height:1.9;margin:8px 0 14px}
-			.mtal-customer-reviews__button{display:inline-block;padding:10px 18px;border-radius:7px;color:#fff!important;text-decoration:none!important;font-weight:600}
-			.mtal-customer-reviews__button--submit{background:#637426}
-			.mtal-customer-reviews__button--edit{background:#424E19}
-			.mtal-customer-reviews__form{margin:18px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px}
-			.mtal-customer-reviews__form fieldset{margin:0 0 16px;padding:0 0 14px;border:0;border-bottom:1px solid #eee}
-			.mtal-customer-reviews__form fieldset legend{font-weight:600;margin-bottom:8px}
-			.mtal-customer-reviews__form input[type=text],.mtal-customer-reviews__form textarea{width:100%;max-width:100%;box-sizing:border-box}
-			.mtal-customer-reviews__form textarea{min-height:130px}
-			.mtal-customer-reviews__choices{display:flex;flex-wrap:wrap;gap:12px}
-			.mtal-customer-reviews__choices label{display:inline-flex;align-items:center;gap:5px}
-		</style>';
-		echo '<div class="mtal-customer-reviews__grid">';
-
+		$eligible_reviews = array();
 		foreach ( $orders as $order ) {
 			if ( ! ( $order instanceof WC_Order ) || ! self::get_eligible_order( $order->get_id() ) ) {
 				continue;
@@ -203,12 +184,16 @@ final class MTAL_Suite_Reviews {
 			}
 			$suite = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_display_data( $suite_id ) : false;
 			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
+			$image_url = is_array( $suite ) && ! empty( $suite['imageUrl'] ) ? $suite['imageUrl'] : '';
+			if ( '' === $image_url && function_exists( 'wc_placeholder_img_src' ) ) {
+				$image_url = wc_placeholder_img_src( 'woocommerce_thumbnail' );
+			}
 			$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 			$button_label = 'ثبت نظر';
 			$button_class = 'mtal-customer-reviews__button--submit';
 			$badge = 'در انتظار ثبت نظر';
-			$description = 'برای اقامت شما در سوئیت «' . $suite_title . '»، از تاریخ ' . $check_in . ' تا ' . $check_out . '، هنوز نظری ثبت نشده است. خوشحال می‌شویم تجربه‌تان را با ما به اشتراک بگذارید.';
+			$description = 'برای اقامت شما در واحد «' . $suite_title . '»، از تاریخ ' . $check_in . ' تا ' . $check_out . '، هنوز نظری ثبت نشده است. خوشحال می‌شویم تجربه‌تان را با ما به اشتراک بگذارید.';
 			if ( $review ) {
 				$pending_revision = get_comment_meta( $review_id, '_mtal_review_pending_revision', true );
 				$has_pending_revision = is_array( $pending_revision ) && isset( $pending_revision['content'] );
@@ -227,19 +212,128 @@ final class MTAL_Suite_Reviews {
 					$description = 'نظر شما تأیید شده و در سایت نمایش داده می‌شود. در صورت تمایل می‌توانید آن را ویرایش کنید؛ نسخه جدید پس از بررسی و تأیید مجدد جایگزین خواهد شد.';
 				}
 			}
-			echo '<article class="mtal-customer-reviews__card">';
-			echo '<h4>' . esc_html( $suite_title ) . '</h4>';
-			echo '<p class="mtal-customer-reviews__meta">شماره رزرو: #' . esc_html( $order->get_order_number() ) . '</p>';
-			echo '<p class="mtal-customer-reviews__meta">تاریخ اقامت: ' . esc_html( $check_in ) . ' تا ' . esc_html( $check_out ) . '</p>';
-			echo '<span class="mtal-customer-reviews__status">' . esc_html( $badge ) . '</span>';
-			echo '<p class="mtal-customer-reviews__description">' . esc_html( $description ) . '</p>';
-			echo '<a class="mtal-customer-reviews__button ' . esc_attr( $button_class ) . '" href="' . esc_url( self::get_review_form_url( $order_id ) ) . '">' . esc_html( $button_label ) . '</a>';
-			echo '</article>';
-			$rendered++;
+			$eligible_reviews[] = array(
+				'order'        => $order,
+				'suite_title'  => $suite_title,
+				'image_url'    => $image_url,
+				'check_in'     => $check_in,
+				'check_out'    => $check_out,
+				'button_label' => $button_label,
+				'button_class' => $button_class,
+				'badge'        => $badge,
+				'description'  => $description,
+			);
 		}
-		echo '</div>';
-		if ( ! $rendered ) {
+
+		$total_reviews = count( $eligible_reviews );
+		$total_pages = max( 1, (int) ceil( $total_reviews / self::PER_PAGE ) );
+		$page = isset( $_GET['reviews_page'] ) ? max( 1, absint( wp_unslash( $_GET['reviews_page'] ) ) ) : 1;
+		if ( $page > $total_pages ) {
+			$page = $total_pages;
+		}
+		$offset = ( $page - 1 ) * self::PER_PAGE;
+		$page_reviews = array_slice( $eligible_reviews, $offset, self::PER_PAGE );
+
+		echo '<style>
+			.mtal-customer-reviews__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:18px 0}
+			@media(max-width:1023px){.mtal-customer-reviews__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+			@media(max-width:767px){.mtal-customer-reviews__grid{grid-template-columns:repeat(1,minmax(0,1fr))}}
+			.mtal-customer-reviews__card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.045)}
+			.mtal-customer-reviews__image{display:block;width:100%;height:170px;object-fit:cover;background:#f4f4f4}
+			.mtal-customer-reviews__card-content{display:flex;flex:1;flex-direction:column;padding:16px}
+			.mtal-customer-reviews__card h4{margin:0 0 10px}
+			.mtal-customer-reviews__meta{margin:6px 0;color:#666;font-size:13px}
+			.mtal-customer-reviews__status{display:inline-block;align-self:flex-start;margin:4px 0 10px;padding:5px 10px;border-radius:20px;background:#f3f4f6;color:#374151;font-size:12px}
+			.mtal-customer-reviews__description{flex:1;line-height:1.9;margin:8px 0 14px}
+			.mtal-customer-reviews__button{display:inline-block;align-self:flex-start;padding:10px 18px;border:1px solid transparent;border-radius:7px;text-decoration:none!important;font-weight:600;transition:filter .15s ease}
+			.mtal-customer-reviews__button:hover{filter:brightness(.96)}
+			.mtal-customer-reviews__button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+			.mtal-customer-reviews__button--submit{background:#D2DDBF;color:#637426!important;border-color:#D2DDBF}
+			.mtal-customer-reviews__button--edit{background:#637426;color:#D2DDBF!important;border-color:#637426}
+			.mtal-customer-reviews__pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:24px 0}
+			.mtal-customer-reviews__pagination .mtal-pagination__number{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:#D2DDBF;color:#637426;text-decoration:none;font-weight:600}
+			.mtal-customer-reviews__pagination .mtal-pagination__number.is-current{background:#637426;color:#fff}
+			.mtal-customer-reviews__pagination .mtal-pagination__control{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border-radius:20px;background:#D2DDBF;color:#637426;text-decoration:none;font-size:13px;font-weight:600}
+			.mtal-customer-reviews__pagination .mtal-pagination__control.is-disabled{opacity:.45;cursor:not-allowed}
+			.mtal-customer-reviews__pagination .mtal-pagination__ellipsis{padding:0 3px;color:#637426}
+			.mtal-customer-reviews__summary{margin:12px 0;color:#666;font-size:13px}
+			.mtal-customer-reviews__form{margin:18px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px}
+			.mtal-customer-reviews__form fieldset{margin:0 0 16px;padding:0 0 14px;border:0;border-bottom:1px solid #eee}
+			.mtal-customer-reviews__form fieldset legend{font-weight:600;margin-bottom:8px}
+			.mtal-customer-reviews__form input[type=text],.mtal-customer-reviews__form textarea{width:100%;max-width:100%;box-sizing:border-box}
+			.mtal-customer-reviews__form textarea{min-height:130px}
+			.mtal-customer-reviews__choices{display:flex;flex-wrap:wrap;gap:12px}
+			.mtal-customer-reviews__choices label{display:inline-flex;align-items:center;gap:5px}
+		</style>';
+
+		if ( $total_reviews ) {
+			$first_item = $offset + 1;
+			$last_item = min( $offset + self::PER_PAGE, $total_reviews );
+			echo '<p class="mtal-customer-reviews__summary">نمایش ' . esc_html( number_format_i18n( $first_item ) ) . ' تا ' . esc_html( number_format_i18n( $last_item ) ) . ' از ' . esc_html( number_format_i18n( $total_reviews ) ) . ' اقامت</p>';
+			echo '<div class="mtal-customer-reviews__grid">';
+			foreach ( $page_reviews as $review_card ) {
+				$order = $review_card['order'];
+				echo '<article class="mtal-customer-reviews__card">';
+				if ( ! empty( $review_card['image_url'] ) ) {
+					echo '<img class="mtal-customer-reviews__image" src="' . esc_url( $review_card['image_url'] ) . '" alt="' . esc_attr( $review_card['suite_title'] ) . '" loading="lazy" />';
+				}
+				echo '<div class="mtal-customer-reviews__card-content">';
+				echo '<h4>' . esc_html( $review_card['suite_title'] ) . '</h4>';
+				echo '<p class="mtal-customer-reviews__meta">شماره رزرو: #' . esc_html( $order->get_order_number() ) . '</p>';
+				echo '<p class="mtal-customer-reviews__meta">تاریخ اقامت: ' . esc_html( $review_card['check_in'] ) . ' تا ' . esc_html( $review_card['check_out'] ) . '</p>';
+				echo '<span class="mtal-customer-reviews__status">' . esc_html( $review_card['badge'] ) . '</span>';
+				echo '<p class="mtal-customer-reviews__description">' . esc_html( $review_card['description'] ) . '</p>';
+				echo '<a class="mtal-customer-reviews__button ' . esc_attr( $review_card['button_class'] ) . '" href="' . esc_url( self::get_review_form_url( $order->get_id() ) ) . '">' . esc_html( $review_card['button_label'] ) . '</a>';
+				echo '</div></article>';
+			}
+			echo '</div>';
+		} else {
 			echo '<p>در حال حاضر اقامت واجد شرایطی برای ثبت یا ویرایش نقد و بررسی وجود ندارد.</p>';
+		}
+
+		if ( $total_pages > 1 ) {
+			$base_url = self::get_review_form_url( 0 );
+			$visible_pages = array();
+			if ( $total_pages <= 5 ) {
+				$visible_pages = range( 1, $total_pages );
+			} else {
+				$visible_pages = array( 1 );
+				for ( $i = max( 2, $page - 1 ); $i <= min( $total_pages - 1, $page + 1 ); $i++ ) {
+					$visible_pages[] = $i;
+				}
+				$visible_pages[] = $total_pages;
+			}
+
+			echo '<nav class="woocommerce-pagination mtal-customer-reviews__pagination" aria-label="صفحه‌بندی نظرات من">';
+			if ( 1 < $page ) {
+				echo '<a class="mtal-pagination__control" href="' . esc_url( add_query_arg( 'reviews_page', 1, $base_url ) ) . '" aria-label="رفتن به صفحه ابتدا">ابتدا</a>';
+				echo '<a class="mtal-pagination__control" href="' . esc_url( add_query_arg( 'reviews_page', $page - 1, $base_url ) ) . '" aria-label="رفتن به صفحه قبلی">قبلی</a>';
+			} else {
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">ابتدا</span>';
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">قبلی</span>';
+			}
+
+			$previous_page = 0;
+			foreach ( $visible_pages as $visible_page ) {
+				if ( $previous_page && $visible_page - $previous_page > 1 ) {
+					echo '<span class="mtal-pagination__ellipsis" aria-hidden="true">…</span>';
+				}
+				if ( $visible_page === $page ) {
+					echo '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible_page ) ) . '</span>';
+				} else {
+					echo '<a class="mtal-pagination__number" href="' . esc_url( add_query_arg( 'reviews_page', $visible_page, $base_url ) ) . '" aria-label="رفتن به صفحه ' . esc_attr( number_format_i18n( $visible_page ) ) . '">' . esc_html( number_format_i18n( $visible_page ) ) . '</a>';
+				}
+				$previous_page = $visible_page;
+			}
+
+			if ( $page < $total_pages ) {
+				echo '<a class="mtal-pagination__control" href="' . esc_url( add_query_arg( 'reviews_page', $page + 1, $base_url ) ) . '" aria-label="رفتن به صفحه بعدی">بعدی</a>';
+				echo '<a class="mtal-pagination__control" href="' . esc_url( add_query_arg( 'reviews_page', $total_pages, $base_url ) ) . '" aria-label="رفتن به صفحه انتها">انتها</a>';
+			} else {
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">بعدی</span>';
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">انتها</span>';
+			}
+			echo '</nav>';
 		}
 		echo '</div>';
 	}
