@@ -2444,6 +2444,8 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 - قالب نمایش فرم واحد: e865ad7abb638d34c44b7dda6d81414e17e2762c
 - اصلاح مسیر POST برای تشخیص قطعی نوع Billing در handler ووکامرس: 11f533ce411d35f4af1359b61a718bf8f2dd2d2a
 - قالب فرم با action صریح Endpoint Billing: 1557b1e150dc6edd1ecc9140f7f6914d05635d73
+- یکپارچه‌سازی متن معرفی و wrapper فرم برای نمایش در مسیر اصلی و مسیر مستقیم Billing: b7942e0b5d1b3aa55d27de202d88df35d0626fb8
+- اصلاح قالب فرم برای قرارگیری متن معرفی در تمام حالت‌های نمایش: 1807b2b4b646b9804a894e2067665b44056d2b3e
 
 ### چک‌لیست تست Staging
 1. با ورود به Endpoint «نشانی»، فقط یک فرم نشانی نمایش داده شود و هیچ کارت یا فرم Shipping جداگانه‌ای وجود نداشته باشد.
@@ -2460,5 +2462,5 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 
 ### وضعیت
 - کد روی شاخه مجاز feature/user-account-endpoint ثبت شده است.
-- Commit نهایی کد پیش از به‌روزرسانی این دفترچه: 1557b1e150dc6edd1ecc9140f7f6914d05635d73.
+- Commit نهایی کد پیش از به‌روزرسانی این دفترچه: 1807b2b4b646b9804a894e2067665b44056d2b3e.
 - CI و تست Staging این تغییر هنوز اجرا/تأیید نشده‌اند؛ تا دریافت نتیجه، موفق اعلام نمی‌شوند.
