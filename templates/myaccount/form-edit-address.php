@@ -34,6 +34,44 @@ do_action( 'woocommerce_before_edit_account_address_form' );
 		<?php do_action( "woocommerce_before_edit_address_form_{$load_address}" ); ?>
 
 		<div class="woocommerce-address-fields__field-wrapper">
+			<h3 class="mtal-address-section-title">اطلاعات گیرنده</h3>
+			<?php
+			$recipient_fields = array(
+				'mtal_address_contact_first_name' => array(
+					'type'         => 'text',
+					'label'        => 'نام گیرنده',
+					'required'     => false,
+				'class'        => array( 'form-row-first' ),
+				'autocomplete' => 'off',
+				'priority'     => 10,
+				),
+				'mtal_address_contact_last_name' => array(
+					'type'         => 'text',
+					'label'        => 'نام خانوادگی گیرنده',
+					'required'     => false,
+				'class'        => array( 'form-row-last' ),
+				'autocomplete' => 'off',
+				'priority'     => 20,
+				),
+				'mtal_address_contact_phone' => array(
+					'type'         => 'tel',
+					'label'        => 'شماره تماس گیرنده',
+					'required'     => false,
+				'class'        => array( 'form-row-wide' ),
+				'autocomplete' => 'off',
+				'priority'     => 30,
+				),
+			);
+
+			foreach ( $recipient_fields as $key => $field ) {
+				$meta_key = '_' . $key;
+				$value    = get_user_meta( get_current_user_id(), $meta_key, true );
+				$value    = wc_get_post_data_by_key( $key, $value );
+				woocommerce_form_field( $key, $field, $value );
+			}
+			?>
+
+			<h3 class="mtal-address-section-title">نشانی</h3>
 			<?php
 			foreach ( $address as $key => $field ) {
 				woocommerce_form_field( $key, $field, wc_get_post_data_by_key( $key, $field['value'] ) );
