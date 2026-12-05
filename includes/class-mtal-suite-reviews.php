@@ -423,7 +423,6 @@ final class MTAL_Suite_Reviews {
 			@media(max-width:767px){
 				.mtal-customer-reviews__suite-summary{flex-direction:column;align-items:stretch}
 				.mtal-customer-reviews__suite-image{width:100%;height:190px;flex-basis:auto}
-				.mtal-customer-reviews__form .mtal-review-title-row{align-items:stretch;flex-direction:column;gap:7px}
 				.mtal-customer-reviews__form .mtal-review-ratings{grid-template-columns:minmax(0,1fr)}
 				.mtal-customer-reviews__form .mtal-review-ratings fieldset:last-child{grid-column:1;width:100%}
 			}
