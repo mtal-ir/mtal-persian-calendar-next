@@ -284,6 +284,15 @@ final class MTAL_Suite_Reviews {
 		$is_edit = $review instanceof WP_Comment;
 		$action = $is_edit ? 'mtal_update_suite_review' : 'mtal_submit_suite_review';
 
+		echo '<style>
+			.mtal-customer-reviews__form{margin:18px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px}
+			.mtal-customer-reviews__form fieldset{margin:0 0 16px;padding:0 0 14px;border:0;border-bottom:1px solid #eee}
+			.mtal-customer-reviews__form fieldset legend{font-weight:600;margin-bottom:8px}
+			.mtal-customer-reviews__form input[type=text],.mtal-customer-reviews__form textarea{width:100%;max-width:100%;box-sizing:border-box}
+			.mtal-customer-reviews__form textarea{min-height:130px}
+			.mtal-customer-reviews__choices{display:flex;flex-wrap:wrap;gap:12px}
+			.mtal-customer-reviews__choices label{display:inline-flex;align-items:center;gap:5px}
+		</style>';
 		echo '<div class="mtal-customer-reviews__form">';
 		echo '<p><a href="' . esc_url( self::get_review_form_url( 0 ) ) . '">بازگشت به فهرست نظرات من</a></p>';
 		echo '<h3>' . ( $is_edit ? 'ویرایش نظر' : 'ثبت نظر' ) . ' برای ' . esc_html( $suite_title ) . '</h3>';
