@@ -407,7 +407,7 @@ final class MTAL_Suite_Reviews {
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices{grid-column:2;display:flex;flex-direction:row-reverse;align-items:center;gap:3px;direction:ltr;white-space:nowrap}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices label{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices input[type=radio]{position:absolute;width:1px;height:1px;margin:0;opacity:0}
-			.mtal-customer-reviews__form .mtal-review-star{display:inline-block;color:#EDEDED;font-size:25px;line-height:1;transition:color .12s ease,transform .12s ease}
+			.mtal-customer-reviews__form .mtal-review-star{display:inline-block;color:#CBCBCB;font-size:25px;line-height:1;transition:color .12s ease,transform .12s ease}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:checked) .mtal-review-star,.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:checked) ~ label .mtal-review-star{color:#637426}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices label:hover .mtal-review-star{color:#526120;transform:scale(1.08)}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices input:focus-visible + .mtal-review-star{outline:2px solid #637426;outline-offset:3px;border-radius:3px}
