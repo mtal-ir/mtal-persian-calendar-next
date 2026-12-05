@@ -74,6 +74,11 @@ do_action( 'woocommerce_before_edit_account_address_form' );
 			<h3 class="mtal-address-section-title">نشانی</h3>
 			<?php
 			foreach ( $address as $key => $field ) {
+				// The account address form must not repeat the customer's primary identity fields.
+				if ( in_array( $key, array( 'billing_first_name', 'billing_last_name', 'billing_phone' ), true ) ) {
+					continue;
+				}
+
 				woocommerce_form_field( $key, $field, wc_get_post_data_by_key( $key, $field['value'] ) );
 			}
 			?>
