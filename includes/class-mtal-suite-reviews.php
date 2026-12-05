@@ -402,14 +402,15 @@ final class MTAL_Suite_Reviews {
 			.mtal-customer-reviews__form .mtal-review-title-row label{flex:0 0 auto;margin:0;font-weight:600}
 			.mtal-customer-reviews__form input[type=text]{flex:1;min-width:0;width:100%;max-width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #637426;border-radius:8px;background:#D2DDBF;color:#313A13}
 			.mtal-customer-reviews__form .mtal-review-ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin:0 0 20px}
-			.mtal-customer-reviews__form .mtal-review-ratings fieldset{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:0;padding:12px;border:1px solid #D2DDBF;border-radius:9px;background:#F8F9F4;min-width:0}
+			.mtal-customer-reviews__form .mtal-review-ratings fieldset{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:8px;margin:0;padding:12px;border:1px solid #D2DDBF;border-radius:9px;background:#F8F9F4;min-width:0}
 			.mtal-customer-reviews__form .mtal-review-ratings legend{grid-column:1;margin:0;padding:0;font-weight:600;line-height:1.7}
-			.mtal-customer-reviews__form .mtal-customer-reviews__choices{grid-column:2;display:flex;flex-direction:row-reverse;align-items:center;gap:3px;direction:ltr;white-space:nowrap}
+			.mtal-customer-reviews__form .mtal-review-rating-row{grid-column:1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;min-width:0;direction:ltr}
+			.mtal-customer-reviews__form .mtal-customer-reviews__choices{display:flex;flex:0 0 auto;flex-direction:row-reverse;align-items:center;gap:3px;direction:ltr;white-space:nowrap}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices label{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices input[type=radio]{position:absolute;width:1px;height:1px;margin:0;opacity:0}
 			.mtal-customer-reviews__form .mtal-review-star{display:inline-block;color:#CBCBCB;font-size:25px;line-height:1;transition:color .12s ease,transform .12s ease}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:checked) .mtal-review-star,.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:checked) ~ label .mtal-review-star{color:#637426}
-			.mtal-customer-reviews__form .mtal-review-rating-feedback{display:none}
+			.mtal-customer-reviews__form .mtal-review-rating-feedback{display:block;flex:1;min-width:0;margin:0;color:#526120;font-size:12px;line-height:1.8;text-align:right;direction:rtl}
 			@media (hover:hover) and (pointer:fine){
 				.mtal-customer-reviews__form .mtal-customer-reviews__choices label:hover .mtal-review-star,.mtal-customer-reviews__form .mtal-customer-reviews__choices label:hover ~ label .mtal-review-star{color:#526120}
 				.mtal-customer-reviews__form .mtal-customer-reviews__choices label:hover .mtal-review-star{transform:scale(1.08)}
@@ -432,7 +433,8 @@ final class MTAL_Suite_Reviews {
 				.mtal-customer-reviews__form .mtal-review-ratings fieldset:last-child{grid-column:1;width:100%}
 				.mtal-customer-reviews__form .mtal-customer-reviews__choices{gap:4px}
 				.mtal-customer-reviews__form .mtal-customer-reviews__choices label{min-width:40px;min-height:44px}
-				.mtal-customer-reviews__form .mtal-review-rating-feedback{display:block;grid-column:1/-1;margin:2px 0 0;color:#526120;font-size:12px;line-height:1.8;text-align:center}
+				.mtal-customer-reviews__form .mtal-review-rating-row{flex-direction:column;justify-content:center;gap:2px}
+				.mtal-customer-reviews__form .mtal-review-rating-feedback{flex:0 0 auto;margin:2px 0 0;text-align:center}
 			}
 		</style>';
 		echo '<div class="mtal-customer-reviews__form">';
@@ -472,11 +474,11 @@ final class MTAL_Suite_Reviews {
 		echo '<div class="mtal-review-ratings">';
 		foreach ( self::rating_criteria() as $key => $label ) {
 			$current_rating = isset( $ratings[ $key ] ) ? absint( $ratings[ $key ] ) : 0;
-			echo '<fieldset><legend>' . esc_html( $label ) . ' <span aria-hidden="true">*</span></legend><div class="mtal-customer-reviews__choices">';
+			echo '<fieldset><legend>' . esc_html( $label ) . ' <span aria-hidden="true">*</span></legend><div class="mtal-review-rating-row"><div class="mtal-customer-reviews__choices">';
 			for ( $rating = 1; $rating <= 5; $rating++ ) {
 				echo '<label><input type="radio" name="ratings[' . esc_attr( $key ) . ']" value="' . esc_attr( $rating ) . '"' . checked( $current_rating, $rating, false ) . ' required /><span class="mtal-review-star" aria-hidden="true">&#9733;</span><span class="mtal-review-sr-only">' . esc_html( $rating ) . ' از ۵ ستاره</span></label>';
 			}
-			echo '</div><p class="mtal-review-rating-feedback" aria-live="polite" aria-atomic="true">۱ = خیلی ضعیف | ۵ = عالی</p></fieldset>';
+			echo '</div><p class="mtal-review-rating-feedback" aria-live="polite" aria-atomic="true">۱ = خیلی ضعیف | ۵ = عالی</p></div></fieldset>';
 		}
 		echo '</div>';
 		echo '<p class="mtal-review-content-row"><label for="mtal-review-content-' . esc_attr( $order_id ) . '">متن نقد و بررسی <span aria-hidden="true">*</span></label><textarea id="mtal-review-content-' . esc_attr( $order_id ) . '" name="review_content" minlength="10" maxlength="5000" required>' . esc_textarea( $content ) . '</textarea></p>';
