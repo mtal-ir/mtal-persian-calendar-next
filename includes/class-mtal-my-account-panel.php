@@ -21,6 +21,7 @@ final class MTAL_My_Account_Panel {
 		add_action( 'wp', array( __CLASS__, 'replace_account_navigation' ), 20 );
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_dashboard_template' ), 10, 3 );
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_address_template' ), 10, 3 );
+		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_address_form_template' ), 10, 3 );
 		add_filter( 'woocommerce_billing_fields', array( __CLASS__, 'filter_account_billing_address_fields' ), 999, 2 );
 		add_filter( 'woocommerce_my_account_edit_address_title', array( __CLASS__, 'filter_account_address_title' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
@@ -71,6 +72,34 @@ final class MTAL_My_Account_Panel {
 			&& is_user_logged_in()
 		) {
 			$custom_template = MTAL_PC_PATH . 'templates/myaccount/my-address.php';
+			if ( file_exists( $custom_template ) ) {
+				return $custom_template;
+			}
+		}
+
+		return $template;
+	}
+
+
+	/**
+	 * Keep the standard WooCommerce address form while directing its POST to the
+	 * billing endpoint, where WooCommerce can identify the address type reliably.
+	 *
+	 * @param string $template      Located template path.
+	 * @param string $template_name Requested template name.
+	 * @param string $template_path Template path.
+	 * @return string
+	 */
+	public static function locate_account_address_form_template( $template, $template_name, $template_path ) {
+		if (
+			'myaccount/form-edit-address.php' === $template_name
+			&& function_exists( 'is_account_page' )
+			&& is_account_page()
+			&& function_exists( 'is_wc_endpoint_url' )
+			&& is_wc_endpoint_url( 'edit-address' )
+			&& is_user_logged_in()
+		) {
+			$custom_template = MTAL_PC_PATH . 'templates/myaccount/form-edit-address.php';
 			if ( file_exists( $custom_template ) ) {
 				return $custom_template;
 			}
