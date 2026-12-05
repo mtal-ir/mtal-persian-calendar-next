@@ -1056,3 +1056,95 @@ body.mtal-booking-order-thankyou .woocommerce-customer-details {
 		vertical-align: top;
 	}
 }
+
+/* Customer booking detail header: back link and responsive suite intro. */
+.woocommerce-account .mtal-customer-booking-details__back {
+	margin: 0 0 20px;
+}
+
+.woocommerce-account .mtal-customer-booking-details__back-link,
+.woocommerce-account .mtal-customer-booking-details__back-link:visited {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 10px 16px;
+	border: 1px solid #d2ddbf;
+	border-radius: 8px;
+	background: #d2ddbf;
+	color: #637426 !important;
+	font-weight: 700;
+	line-height: 1.5;
+	text-decoration: none;
+	transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+
+.woocommerce-account .mtal-customer-booking-details__back-link:hover,
+.woocommerce-account .mtal-customer-booking-details__back-link:focus {
+	border-color: #d2ddbf;
+	background: #d2ddbf;
+	color: #637426 !important;
+}
+
+.woocommerce-account .mtal-customer-booking-details__intro {
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	margin: 0 0 22px;
+	direction: rtl;
+}
+
+.woocommerce-account .mtal-customer-booking-details__image {
+	flex: 0 0 320px;
+	width: 320px;
+	max-width: 40%;
+	min-width: 0;
+}
+
+.woocommerce-account .mtal-customer-booking-details__image img {
+	display: block;
+	width: 100%;
+	max-width: 320px;
+	height: auto;
+	object-fit: contain;
+	border-radius: 10px;
+}
+
+.woocommerce-account .mtal-customer-booking-details__intro-content {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.woocommerce-account .mtal-customer-booking-details__intro-content h3 {
+	margin-top: 0;
+}
+
+.woocommerce-account .mtal-customer-booking-details__intro-content h4 {
+	margin: 10px 0;
+}
+
+.woocommerce-account .mtal-customer-booking-details__intro-content p {
+	margin-bottom: 0;
+}
+
+@media (max-width: 767px) {
+	.woocommerce-account .mtal-customer-booking-details__intro {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 14px;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details__image {
+		flex: 0 1 auto;
+		width: 100%;
+		max-width: 320px;
+		margin: 0 auto;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details__intro-content {
+		width: 100%;
+	}
+
+	.woocommerce-account .mtal-customer-booking-details__intro-content h3 {
+		font-size: 1.15em;
+	}
+}
