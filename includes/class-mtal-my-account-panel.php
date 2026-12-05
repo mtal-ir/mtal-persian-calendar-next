@@ -20,6 +20,9 @@ final class MTAL_My_Account_Panel {
 		add_filter( 'get_avatar_data', array( __CLASS__, 'filter_wordpress_avatar_data' ), 20, 2 );
 		add_action( 'wp', array( __CLASS__, 'replace_account_navigation' ), 20 );
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_dashboard_template' ), 10, 3 );
+		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_address_template' ), 10, 3 );
+		add_filter( 'woocommerce_billing_fields', array( __CLASS__, 'filter_account_billing_address_fields' ), 999, 2 );
+		add_filter( 'woocommerce_my_account_edit_address_title', array( __CLASS__, 'filter_account_address_title' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
 		add_action( 'admin_post_mtal_update_profile_avatar', array( __CLASS__, 'handle_profile_avatar_upload' ) );
 	}
@@ -47,6 +50,126 @@ final class MTAL_My_Account_Panel {
 		}
 
 		return $template;
+	}
+
+
+	/**
+	 * Replace WooCommerce's address overview with the single MTAL customer address form.
+	 *
+	 * @param string $template      Located template path.
+	 * @param string $template_name Requested template name.
+	 * @param string $template_path Template path.
+	 * @return string
+	 */
+	public static function locate_account_address_template( $template, $template_name, $template_path ) {
+		if (
+			'myaccount/my-address.php' === $template_name
+			&& function_exists( 'is_account_page' )
+			&& is_account_page()
+			&& function_exists( 'is_wc_endpoint_url' )
+			&& is_wc_endpoint_url( 'edit-address' )
+			&& is_user_logged_in()
+		) {
+			$custom_template = MTAL_PC_PATH . 'templates/myaccount/my-address.php';
+			if ( file_exists( $custom_template ) ) {
+				return $custom_template;
+			}
+		}
+
+		return $template;
+	}
+
+	/**
+	 * Limit the account address form to one optional billing address.
+	 *
+	 * This filter is deliberately scoped to the edit-address account endpoint;
+	 * checkout and other WooCommerce address forms retain their normal fields.
+	 *
+	 * @param array  $fields Billing fields.
+	 * @param string $country Current address country.
+	 * @return array
+	 */
+	public static function filter_account_billing_address_fields( $fields, $country ) {
+		if (
+			! function_exists( 'is_account_page' )
+			|| ! is_account_page()
+			|| ! function_exists( 'is_wc_endpoint_url' )
+			|| ! is_wc_endpoint_url( 'edit-address' )
+			|| ! is_array( $fields )
+		) {
+			return $fields;
+		}
+
+		$allowed_fields = array(
+			'billing_country',
+			'billing_address_1',
+			'billing_address_2',
+			'billing_city',
+			'billing_state',
+			'billing_postcode',
+		);
+
+		foreach ( array_keys( $fields ) as $key ) {
+			if ( ! in_array( $key, $allowed_fields, true ) ) {
+				unset( $fields[ $key ] );
+			}
+		}
+
+		$field_labels = array(
+			'billing_country'   => 'کشور',
+			'billing_address_1' => 'نشانی',
+			'billing_address_2' => 'نشانی تکمیلی',
+			'billing_city'      => 'شهر',
+			'billing_state'     => 'استان',
+			'billing_postcode'  => 'کد پستی',
+		);
+
+		if ( ! isset( $fields['billing_address_2'] ) ) {
+			$fields['billing_address_2'] = array(
+				'type'         => 'text',
+				'label'        => $field_labels['billing_address_2'],
+				'placeholder'  => 'اطلاعات تکمیلی نشانی (اختیاری)',
+				'required'     => false,
+				'class'        => array( 'form-row-wide', 'address-field' ),
+				'autocomplete' => 'section-billing billing address-line2',
+				'priority'     => 60,
+			);
+		}
+
+		foreach ( $fields as $key => $field ) {
+			$fields[ $key ]['required'] = false;
+
+			if ( isset( $field_labels[ $key ] ) ) {
+				$fields[ $key ]['label'] = $field_labels[ $key ];
+			}
+		}
+
+		if ( isset( $fields['billing_address_1'] ) ) {
+			$fields['billing_address_1']['placeholder'] = 'خیابان، کوچه، پلاک و واحد';
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Use an MTAL label for the single customer address form.
+	 *
+	 * @param string $title       Default address title.
+	 * @param string $load_address Address type.
+	 * @return string
+	 */
+	public static function filter_account_address_title( $title, $load_address ) {
+		if (
+			'billing' === $load_address
+			&& function_exists( 'is_account_page' )
+			&& is_account_page()
+			&& function_exists( 'is_wc_endpoint_url' )
+			&& is_wc_endpoint_url( 'edit-address' )
+		) {
+			return 'اطلاعات نشانی';
+		}
+
+		return $title;
 	}
 
 	/**
