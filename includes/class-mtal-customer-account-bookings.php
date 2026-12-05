@@ -626,24 +626,28 @@ final class MTAL_Customer_Account_Bookings {
 		$created = $order->get_date_created();
 
 		echo '<div class="mtal-customer-booking-details">';
-		echo '<p><a href="' . esc_url( wc_get_endpoint_url( self::ENDPOINT, '', wc_get_page_permalink( 'myaccount' ) ) ) . '">بازگشت به فهرست رزروها</a></p>';
-		echo '<h3>جزئیات رزرو شماره ' . esc_html( $order->get_order_number() ) . '</h3>';
+		echo '<p class="mtal-customer-booking-details__back"><a class="mtal-customer-booking-details__back-link" href="' . esc_url( wc_get_endpoint_url( self::ENDPOINT, '', wc_get_page_permalink( 'myaccount' ) ) ) . '">بازگشت به فهرست رزروها</a></p>';
 
 		$suite_url = ! empty( $suite['permalink'] ) ? $suite['permalink'] : '';
 
+		echo '<div class="mtal-customer-booking-details__intro">';
 		if ( ! empty( $suite['imageUrl'] ) ) {
-			$image_html = '<img src="' . esc_url( $suite['imageUrl'] ) . '" alt="' . esc_attr( $suite['title'] ) . '" style="max-width:320px;height:auto;" />';
+			$image_html = '<img src="' . esc_url( $suite['imageUrl'] ) . '" alt="' . esc_attr( $suite['title'] ) . '" />';
 			if ( $suite_url ) {
 				$image_html = '<a href="' . esc_url( $suite_url ) . '" aria-label="' . esc_attr( 'مشاهده صفحه ' . $suite['title'] ) . '">' . $image_html . '</a>';
 			}
-			echo '<p>' . $image_html . '</p>';
+			echo '<div class="mtal-customer-booking-details__image">' . $image_html . '</div>';
 		}
+		echo '<div class="mtal-customer-booking-details__intro-content">';
+		echo '<h3>جزئیات رزرو شماره ' . esc_html( $order->get_order_number() ) . '</h3>';
 		if ( $suite_url ) {
 			echo '<h4><a href="' . esc_url( $suite_url ) . '">' . esc_html( $suite['title'] ) . '</a></h4>';
 			echo '<p><a class="woocommerce-button button" href="' . esc_url( $suite_url ) . '">مشاهده صفحه سوئیت</a></p>';
 		} else {
 			echo '<h4>' . esc_html( $suite['title'] ) . '</h4>';
 		}
+		echo '</div>';
+		echo '</div>';
 		if ( ! empty( $suite['description'] ) ) {
 			echo '<div class="mtal-customer-booking-details__description">' . wp_kses_post( $suite['description'] ) . '</div>';
 		}
