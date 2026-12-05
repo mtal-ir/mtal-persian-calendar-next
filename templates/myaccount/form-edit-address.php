@@ -19,7 +19,14 @@ $form_action = wc_get_endpoint_url( 'edit-address', $load_address, wc_get_page_p
 do_action( 'woocommerce_before_edit_account_address_form' );
 ?>
 
-<form method="post" action="<?php echo esc_url( $form_action ); ?>" novalidate>
+<section class="mtal-account-address">
+	<div class="mtal-account-address__intro">
+		<h2>نشانی مشتری (اختیاری)</h2>
+		<p>ثبت نشانی کاملاً اختیاری است. گاهی ممکن است مسافری وسیله‌ای را در محل اقامت جا بگذارد یا پس از پایان اقامت، نیاز به ارسال وسیله‌ای برای او داشته باشیم. در چنین شرایطی، داشتن نشانی شما به ما کمک می‌کند هماهنگی‌های لازم را راحت‌تر انجام دهیم.</p>
+		<span class="mtal-account-address__optional-note">تکمیل این بخش کاملاً اختیاری است</span>
+	</div>
+
+	<form method="post" action="<?php echo esc_url( $form_action ); ?>" novalidate>
 
 	<h2><?php echo apply_filters( 'woocommerce_my_account_edit_address_title', $page_title, $load_address ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></h2>
 
@@ -46,3 +53,4 @@ do_action( 'woocommerce_before_edit_account_address_form' );
 </form>
 
 <?php do_action( 'woocommerce_after_edit_account_address_form' ); ?>
+</section>
