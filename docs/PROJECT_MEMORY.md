@@ -2514,4 +2514,6 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 
 ### وضعیت
 - تغییرات روی شاخه مجاز `feature/user-account-endpoint` ثبت شده‌اند.
-- CI، بررسی کد PHP و تست Staging هنوز باید اجرا و جداگانه تأیید شوند؛ تا دریافت نتیجه، موفق اعلام نمی‌شوند.
+- GitHub Actions، Workflow با عنوان `Plugin syntax checks`، Run ID `47548690697`، روی Commit کد/دفترچه `aef4494ec0f729a8057a64fdfd811a1b0cf02488` با وضعیت `completed / success` اجرا شد.
+- گام‌های PHP syntax و JavaScript syntax هر دو موفق بودند.
+- تست عملکردی و ظاهری Staging هنوز توسط کاربر انجام و تأیید نشده است؛ موفق اعلام نمی‌شود.
