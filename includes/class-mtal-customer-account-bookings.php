@@ -11,7 +11,7 @@ final class MTAL_Customer_Account_Bookings {
 
 	const ENDPOINT       = 'mtal-customer-bookings';
 	const REWRITE_VERSION = '1';
-	const PER_PAGE       = 10;
+	const PER_PAGE       = 12;
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_endpoint' ) );
@@ -703,8 +703,14 @@ final class MTAL_Customer_Account_Bookings {
 	private static function render_booking_list() {
 		$page = isset( $_GET['booking_page'] ) ? max( 1, absint( wp_unslash( $_GET['booking_page'] ) ) ) : 1;
 		$results = self::get_customer_orders( $page );
-		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
+
+		if ( $page > $total_pages ) {
+			$page = $total_pages;
+			$results = self::get_customer_orders( $page );
+		}
+
+		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 
 		echo '<div class="mtal-customer-bookings">';
 		echo '<h3>رزروهای من</h3>';
@@ -771,15 +777,57 @@ final class MTAL_Customer_Account_Bookings {
 		echo '</div>';
 
 		if ( $total_pages > 1 ) {
-			echo '<nav class="woocommerce-pagination" aria-label="صفحه‌بندی رزروها">';
-			for ( $i = 1; $i <= $total_pages; $i++ ) {
-				$url = add_query_arg( 'booking_page', $i, wc_get_endpoint_url( self::ENDPOINT, '', wc_get_page_permalink( 'myaccount' ) ) );
-				if ( $i === $page ) {
-					echo '<span class="page-numbers current" aria-current="page">' . esc_html( $i ) . '</span> ';
-				} else {
-					echo '<a class="page-numbers" href="' . esc_url( $url ) . '">' . esc_html( $i ) . '</a> ';
+			$base_url = wc_get_endpoint_url( self::ENDPOINT, '', wc_get_page_permalink( 'myaccount' ) );
+			$visible_pages = array();
+
+			if ( $total_pages <= 5 ) {
+				$visible_pages = range( 1, $total_pages );
+			} else {
+				$visible_pages = array( 1 );
+				for ( $i = max( 2, $page - 1 ); $i <= min( $total_pages - 1, $page + 1 ); $i++ ) {
+					$visible_pages[] = $i;
 				}
+				$visible_pages[] = $total_pages;
 			}
+
+			echo '<nav class="woocommerce-pagination mtal-customer-bookings__pagination" aria-label="صفحه‌بندی رزروها">';
+
+			if ( 1 < $page ) {
+				$first_url = add_query_arg( 'booking_page', 1, $base_url );
+				$previous_url = add_query_arg( 'booking_page', $page - 1, $base_url );
+				echo '<a class="mtal-pagination__control" href="' . esc_url( $first_url ) . '" aria-label="رفتن به صفحه ابتدا">ابتدا</a>';
+				echo '<a class="mtal-pagination__control" href="' . esc_url( $previous_url ) . '" aria-label="رفتن به صفحه قبلی">قبلی</a>';
+			} else {
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">ابتدا</span>';
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">قبلی</span>';
+			}
+
+			$previous_page = 0;
+			foreach ( $visible_pages as $visible_page ) {
+				if ( $previous_page && $visible_page - $previous_page > 1 ) {
+					echo '<span class="mtal-pagination__ellipsis" aria-hidden="true">…</span>';
+				}
+
+				if ( $visible_page === $page ) {
+					echo '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible_page ) ) . '</span>';
+				} else {
+					$page_url = add_query_arg( 'booking_page', $visible_page, $base_url );
+					echo '<a class="mtal-pagination__number" href="' . esc_url( $page_url ) . '" aria-label="رفتن به صفحه ' . esc_attr( number_format_i18n( $visible_page ) ) . '">' . esc_html( number_format_i18n( $visible_page ) ) . '</a>';
+				}
+
+				$previous_page = $visible_page;
+			}
+
+			if ( $page < $total_pages ) {
+				$next_url = add_query_arg( 'booking_page', $page + 1, $base_url );
+				$last_url = add_query_arg( 'booking_page', $total_pages, $base_url );
+				echo '<a class="mtal-pagination__control" href="' . esc_url( $next_url ) . '" aria-label="رفتن به صفحه بعدی">بعدی</a>';
+				echo '<a class="mtal-pagination__control" href="' . esc_url( $last_url ) . '" aria-label="رفتن به صفحه انتها">انتها</a>';
+			} else {
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">بعدی</span>';
+				echo '<span class="mtal-pagination__control is-disabled" aria-disabled="true">انتها</span>';
+			}
+
 			echo '</nav>';
 		}
 		echo '</div>';
