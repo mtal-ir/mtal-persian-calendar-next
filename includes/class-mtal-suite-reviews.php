@@ -409,7 +409,12 @@ final class MTAL_Suite_Reviews {
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices input[type=radio]{position:absolute;width:1px;height:1px;margin:0;opacity:0}
 			.mtal-customer-reviews__form .mtal-review-star{display:inline-block;color:#CBCBCB;font-size:25px;line-height:1;transition:color .12s ease,transform .12s ease}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:checked) .mtal-review-star,.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:checked) ~ label .mtal-review-star{color:#637426}
-			.mtal-customer-reviews__form .mtal-customer-reviews__choices label:hover .mtal-review-star{color:#526120;transform:scale(1.08)}
+			.mtal-customer-reviews__form .mtal-review-rating-feedback{display:none}
+			@media (hover:hover) and (pointer:fine){
+				.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:hover) .mtal-review-star,.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:hover) ~ label .mtal-review-star{color:#526120}
+				.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:hover) .mtal-review-star{transform:scale(1.08)}
+			}
+			.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:focus-visible) .mtal-review-star,.mtal-customer-reviews__form .mtal-customer-reviews__choices label:has(input:focus-visible) ~ label .mtal-review-star{color:#526120}
 			.mtal-customer-reviews__form .mtal-customer-reviews__choices input:focus-visible + .mtal-review-star{outline:2px solid #637426;outline-offset:3px;border-radius:3px}
 			.mtal-customer-reviews__form .mtal-review-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 			.mtal-customer-reviews__form .mtal-review-ratings fieldset:last-child{grid-column:1/-1;width:50%;justify-self:center}
@@ -425,6 +430,9 @@ final class MTAL_Suite_Reviews {
 				.mtal-customer-reviews__suite-image{width:100%;height:190px;flex-basis:auto}
 				.mtal-customer-reviews__form .mtal-review-ratings{grid-template-columns:minmax(0,1fr)}
 				.mtal-customer-reviews__form .mtal-review-ratings fieldset:last-child{grid-column:1;width:100%}
+				.mtal-customer-reviews__form .mtal-customer-reviews__choices{gap:4px}
+				.mtal-customer-reviews__form .mtal-customer-reviews__choices label{min-width:40px;min-height:44px}
+				.mtal-customer-reviews__form .mtal-review-rating-feedback{display:block;grid-column:1/-1;margin:2px 0 0;color:#526120;font-size:12px;line-height:1.8;text-align:center}
 			}
 		</style>';
 		echo '<div class="mtal-customer-reviews__form">';
@@ -468,12 +476,13 @@ final class MTAL_Suite_Reviews {
 			for ( $rating = 1; $rating <= 5; $rating++ ) {
 				echo '<label><input type="radio" name="ratings[' . esc_attr( $key ) . ']" value="' . esc_attr( $rating ) . '"' . checked( $current_rating, $rating, false ) . ' required /><span class="mtal-review-star" aria-hidden="true">&#9733;</span><span class="mtal-review-sr-only">' . esc_html( $rating ) . ' از ۵ ستاره</span></label>';
 			}
-			echo '</div></fieldset>';
+			echo '</div><p class="mtal-review-rating-feedback" aria-live="polite" aria-atomic="true">۱ = خیلی ضعیف | ۵ = عالی</p></fieldset>';
 		}
 		echo '</div>';
 		echo '<p class="mtal-review-content-row"><label for="mtal-review-content-' . esc_attr( $order_id ) . '">متن نقد و بررسی <span aria-hidden="true">*</span></label><textarea id="mtal-review-content-' . esc_attr( $order_id ) . '" name="review_content" minlength="10" maxlength="5000" required>' . esc_textarea( $content ) . '</textarea></p>';
 		echo '<p class="mtal-review-submit-row"><button type="submit" class="mtal-review-submit">' . ( $is_edit ? 'ذخیره و ارسال ویرایش برای بررسی' : 'ثبت و ارسال نظر' ) . '</button></p>';
 		echo '</form></div>';
+		echo '<script>(function(){var root=document.querySelector(".mtal-customer-reviews__form");if(!root){return;}var descriptions={"1":"۱ از ۵ — خیلی ضعیف","2":"۲ از ۵ — ضعیف","3":"۳ از ۵ — متوسط","4":"۴ از ۵ — خوب","5":"۵ از ۵ — عالی"};root.querySelectorAll(".mtal-review-ratings fieldset").forEach(function(fieldset){var feedback=fieldset.querySelector(".mtal-review-rating-feedback");var updateFeedback=function(){var selected=fieldset.querySelector("input[type=radio]:checked");feedback.textContent=selected?"انتخاب شما: "+descriptions[selected.value]:"۱ = خیلی ضعیف | ۵ = عالی";};updateFeedback();fieldset.addEventListener("change",function(event){if(event.target.matches("input[type=radio]")){updateFeedback();}});});})();</script>';
 	}
 	/**
 	 * Acquire an option-backed lock and recover automatically from abandoned locks.
