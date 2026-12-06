@@ -21,9 +21,10 @@ final class MTAL_Suite_Admin {
 	}
 
 	public static function register_menu() {
-		add_management_page(
+		add_submenu_page(
+			'mtal-booking',
 			'عیب‌یابی MTAL',
-			'عیب‌یابی MTAL',
+			'عیب‌یابی و گزارش‌ها',
 			'manage_options',
 			'mtal-diagnostics',
 			array( __CLASS__, 'render_diagnostics_page' )
@@ -37,7 +38,7 @@ final class MTAL_Suite_Admin {
 		}
 
 		add_submenu_page(
-			'mtal-booking-management',
+			'mtal-booking',
 			'مدیریت سوئیت‌ها',
 			'مدیریت سوئیت‌ها',
 			'read',
