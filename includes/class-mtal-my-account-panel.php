@@ -24,7 +24,6 @@ final class MTAL_My_Account_Panel {
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_address_form_template' ), 10, 3 );
 		add_filter( 'woocommerce_billing_fields', array( __CLASS__, 'filter_account_billing_address_fields' ), 999, 2 );
 		add_filter( 'woocommerce_my_account_edit_address_title', array( __CLASS__, 'filter_account_address_title' ), 10, 2 );
-		add_action( 'woocommerce_customer_save_address', array( __CLASS__, 'save_address_recipient_fields' ), 20, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
 		add_action( 'admin_post_mtal_update_profile_avatar', array( __CLASS__, 'handle_profile_avatar_upload' ) );
 	}
@@ -178,53 +177,6 @@ final class MTAL_My_Account_Panel {
 		}
 
 		return $fields;
-	}
-
-
-	/**
-	 * Save the independent recipient details submitted with the account address form.
-	 *
-	 * These values are deliberately stored outside WooCommerce billing identity
-	 * fields, so editing the recipient never changes the customer's account name
-	 * or primary phone number.
-	 *
-	 * @param int    $user_id      Customer user ID.
-	 * @param string $load_address Address type.
-	 * @return void
-	 */
-	public static function save_address_recipient_fields( $user_id, $load_address ) {
-		$user_id = absint( $user_id );
-
-		if (
-			'billing' !== $load_address
-			|| ! $user_id
-			|| ! is_user_logged_in()
-			|| $user_id !== get_current_user_id()
-			|| ! function_exists( 'is_account_page' )
-			|| ! is_account_page()
-			|| ! function_exists( 'is_wc_endpoint_url' )
-			|| ! is_wc_endpoint_url( 'edit-address' )
-			|| empty( $_POST['action'] )
-			|| 'edit_address' !== sanitize_key( wp_unslash( $_POST['action'] ) )
-			|| empty( $_POST['woocommerce-edit-address-nonce'] )
-			|| ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['woocommerce-edit-address-nonce'] ) ), 'woocommerce-edit_address' )
-		) {
-			return;
-		}
-
-		$recipient_fields = array(
-			'mtal_address_contact_first_name' => '_mtal_address_contact_first_name',
-			'mtal_address_contact_last_name'  => '_mtal_address_contact_last_name',
-			'mtal_address_contact_phone'      => '_mtal_address_contact_phone',
-		);
-
-		foreach ( $recipient_fields as $post_key => $meta_key ) {
-			$value = isset( $_POST[ $post_key ] ) && is_scalar( $_POST[ $post_key ] )
-				? sanitize_text_field( wp_unslash( $_POST[ $post_key ] ) )
-				: '';
-
-			update_user_meta( $user_id, $meta_key, $value );
-		}
 	}
 
 
