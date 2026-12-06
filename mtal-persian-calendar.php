@@ -664,6 +664,9 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-booking-long-stay-discount.php'
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-periodic-discount.php';
 MTAL_Suite_Registry::init();
 
+require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-identity-provider-interface.php';
+require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-identity-provider.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-integration.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-edit-reservations.php';

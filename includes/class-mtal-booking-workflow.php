@@ -261,6 +261,13 @@ final class MTAL_Booking_Workflow {
 		if ( ! function_exists( 'wc_create_order' ) || ! class_exists( 'MTAL_Persian_Calendar' ) ) {
 			return;
 		}
+		$verified_phone = MTAL_Integration::get_verified_mobile( get_current_user_id() );
+		if ( is_wp_error( $verified_phone ) ) {
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( 'برای ثبت رزرو، شماره موبایل تأییدشده‌ای در حساب کاربری شما در دسترس نیست. لطفاً شماره خود را در سامانه ورود تأیید کنید و دوباره تلاش کنید.' );
+			}
+			return;
+		}
 		$fields = self::extract_fields( $record );
 		$suite_reference_id = isset( $fields['mtal_post_id'] ) ? absint( $fields['mtal_post_id'] ) : 0;
 		$suite_id = $suite_reference_id ? MTAL_Persian_Calendar::resolve_suite_id( $suite_reference_id ) : 0;
@@ -372,14 +379,11 @@ final class MTAL_Booking_Workflow {
 		$order->add_item( $item );
 
 		$name = isset( $fields['fullname'] ) ? $fields['fullname'] : '';
-		$phone = self::find_field_value( $fields, '/(phone|mobile|tel|cell)/i' );
 		$email = self::find_field_value( $fields, '/email/i' );
 		if ( $name ) {
 			$order->set_billing_first_name( sanitize_text_field( $name ) );
 		}
-		if ( $phone ) {
-			$order->set_billing_phone( sanitize_text_field( $phone ) );
-		}
+		$order->set_billing_phone( $verified_phone );
 		if ( $email && is_email( $email ) ) {
 			$order->set_billing_email( sanitize_email( $email ) );
 		}
