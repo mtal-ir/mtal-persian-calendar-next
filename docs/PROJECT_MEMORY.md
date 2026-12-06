@@ -2875,5 +2875,22 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 - کلاس‌های MTAL_Nias_Identity_Provider و MTAL_Nias_SMS_Provider و resolverهای متناظر در کد وجود دارند.
 - این تغییر صرفاً وضعیت فنی integration را نمایش می‌دهد؛ آماده بودن Provider به معنی موفقیت ارسال واقعی یا اعتبارسنجی runtime کامل API نیست.
 
-### وضعیت اجرا
-- پیاده‌سازی این مرحله و آزمون‌های ایستا پس از ثبت باید در همین بخش تکمیل شوند.
+### پیاده‌سازی و بررسی ایستا
+- فایل includes/class-mtal-suite-admin.php به‌روزرسانی شد.
+- در صفحه عیب‌یابی، بخش «وضعیت اتصال به Nias Login (فقط خواندنی)» پیش از گزارش مهاجرت نمایش داده می‌شود.
+- بررسی هویت: وجود کلاس MTAL_Nias_Identity_Provider، توابع nias_user_mobile و nias_normalize_mobile، Provider انتخاب‌شده از resolver و نتیجه is_available().
+- بررسی پیامک: وجود کلاس MTAL_Nias_SMS_Provider، توابع nias_sms_is_configured و nias_sms_send_pattern، Provider انتخاب‌شده از resolver و نتیجه is_available().
+- در این بخش متد send() فراخوانی نمی‌شود؛ شماره موبایل، credential و مقدار تنظیمات نمایش داده نمی‌شود.
+- گزارش مهاجرت قبلی از نظر کد دست‌نخورده باقی مانده و فقط پس از بخش جدید فراخوانی می‌شود.
+- Commit کد: 722ee9d665edd4ca22df18e053e4ba7df031669f — Add read-only Nias integration diagnostics.
+- Commit به‌روزرسانی دفترچه: 856cd3e50daf31413b9c633ed63f3c86c14b2fd3 — Document read-only Nias diagnostics stage.
+- HEAD شاخه پس از این دو commit از GitHub بررسی شد: 856cd3e50daf31413b9c633ed63f3c86c14b2fd3.
+- فایل کد پس از ثبت مجدداً از GitHub خوانده شد؛ محل فراخوانی بخش جدید، وجود دو زیر‌بخش هویت/پیامک، و حفظ تابع گزارش مهاجرت بررسی شد.
+- بررسی ایستا تأیید کرد که در متد عیب‌یابی هیچ فراخوانی به send() وجود ندارد.
+- PHP lint و آزمون runtime وردپرس/Nias در این مرحله اجرا نشده‌اند؛ بنابراین صحت Syntax و خروجی واقعی صفحه هنوز باید در Staging تأیید شود.
+- هیچ تغییری در main انجام نشده است.
+
+### گام بعدی
+- کاربر تغییرات شاخه feature را روی Staging دریافت و صفحه «MTAL Booking ← عیب‌یابی و گزارش‌ها» را باز کند.
+- نتیجه موارد نمایش‌داده‌شده در دو بخش هویت و پیامک گزارش شود.
+- این آزمون صرفاً وضعیت integration را بررسی می‌کند؛ برای تأیید ارسال واقعی SMS، مرحله مستقل با الگوی تست و تأیید صریح هزینه/ارسال لازم است.
