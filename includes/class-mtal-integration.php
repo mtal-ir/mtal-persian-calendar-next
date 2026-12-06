@@ -35,6 +35,28 @@ final class MTAL_Integration {
 	}
 
 	/**
+	 * Resolve the active SMS notification provider.
+	 *
+	 * @return MTAL_Notification_Provider_Interface|WP_Error
+	 */
+	public static function get_sms_provider() {
+		$provider = apply_filters( 'mtal_sms_provider', null );
+
+		if ( null === $provider && class_exists( 'MTAL_Nias_SMS_Provider' ) ) {
+			$provider = new MTAL_Nias_SMS_Provider();
+		}
+
+		if ( ! $provider instanceof MTAL_Notification_Provider_Interface ) {
+			return new WP_Error(
+				'mtal_sms_provider_invalid',
+				'سرویس پیامک پیکربندی‌شده برای MTAL معتبر نیست.'
+			);
+		}
+
+		return $provider;
+	}
+
+	/**
 	 * Return the verified mobile number for a user via the active provider.
 	 *
 	 * @param int $user_id WordPress user ID.
