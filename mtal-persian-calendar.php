@@ -669,6 +669,10 @@ MTAL_Admin_Menu::init();
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-identity-provider-interface.php';
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-identity-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-integration.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-notification-provider-interface.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-notification-storage.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-notification.php';
+MTAL_Notification::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-edit-reservations.php';
@@ -683,6 +687,7 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-accommodation-manager-role.php'
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-review-management.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-github-updater.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-my-account-panel.php';
+register_activation_hook( __FILE__, array( 'MTAL_Notification_Storage', 'create_table' ) );
 register_activation_hook( __FILE__, array( 'MTAL_My_Account_Bookings', 'activate' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Customer_Account_Bookings', 'activate' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Suite_Reviews', 'activate' ) );
