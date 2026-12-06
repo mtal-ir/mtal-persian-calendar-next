@@ -18,17 +18,11 @@ final class MTAL_Integration {
 	 * @return MTAL_Identity_Provider_Interface|WP_Error
 	 */
 	public static function get_identity_provider() {
-		if ( ! class_exists( 'MTAL_Nias_Identity_Provider' ) ) {
-			return new WP_Error(
-				'mtal_identity_adapter_unavailable',
-				'آداپتور سرویس هویت MTAL بارگذاری نشده است.'
-			);
-		}
+		$provider = apply_filters( 'mtal_identity_provider', null );
 
-		$provider = apply_filters(
-			'mtal_identity_provider',
-			new MTAL_Nias_Identity_Provider()
-		);
+		if ( null === $provider && class_exists( 'MTAL_Nias_Identity_Provider' ) ) {
+			$provider = new MTAL_Nias_Identity_Provider();
+		}
 
 		if ( ! $provider instanceof MTAL_Identity_Provider_Interface ) {
 			return new WP_Error(
