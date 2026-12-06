@@ -71,9 +71,7 @@ final class MTAL_Suite_Review_Management {
 			'مدیریت نظرات',
 			'manage_options',
 			'mtal-suite-review-management',
-			array( __CLASS__, 'render_admin_page' ),
-			'dashicons-star-filled',
-			57
+			array( __CLASS__, 'render_admin_page' )
 		);
 	}
 
