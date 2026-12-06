@@ -2761,3 +2761,41 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 ### گام بعدی پیشنهادی، هنوز اجرا نشده
 - بررسی HEAD و فایل‌های مرتبط، سپس طراحی اجرایی Nias SMS Provider Adapter بر پایه قرارداد فعلی.
 - پیش از هر تغییر کد، طرح دقیق باید برای تأیید کاربر ارائه شود.
+
+
+## 71) بررسی کد فعلی و طرح پیشنهادی آداپتور پیامک Nias — 2026-12-06
+
+### وضعیت شاخه هنگام بررسی
+- HEAD شاخه `feature/user-account-endpoint` در GitHub بررسی شد: `0bc8949d456db96213adf25e2b4e576813e925be`.
+- این HEAD شامل قانون به‌روزرسانی هم‌زمان دفترچه و گزارش تست مرحله اول اعلان‌هاست.
+
+### یافته‌های بررسی ایستای کد MTAL
+- `MTAL_Notification_Provider_Interface` در `includes/class-mtal-notification-provider-interface.php` از قبل تعریف شده و دو متد دارد:
+  - `is_available()`
+  - `send( $pattern_id, $params, $recipient )` با خروجی مورد انتظار `true|WP_Error`.
+- `MTAL_Integration` در `includes/class-mtal-integration.php` فعلاً فقط resolver مربوط به Identity Provider را دارد؛ resolver مستقل SMS Provider هنوز وجود ندارد.
+- `MTAL_Nias_Identity_Provider` در `includes/integrations/class-mtal-nias-identity-provider.php` الگوی مناسبی برای جداسازی adapter است، اما خود آداپتور پیامک هنوز ساخته نشده.
+- `MTAL_Notification` در `includes/class-mtal-notification.php` فقط intent و وضعیت اعلان را ثبت/مدیریت می‌کند؛ هنوز dispatcher یا ارسال واقعی ندارد.
+- `MTAL_Notification_Storage` در `includes/class-mtal-notification-storage.php` رکوردهای اعلان را ذخیره می‌کند؛ در طرح فعلی آداپتور پیامک نیازی به تغییر جدول یا schema دیده نشده است.
+- فایل اصلی افزونه interface و کلاس‌های notification را بارگذاری می‌کند؛ برای آداپتور جدید باید ترتیب require و انتخاب Provider بررسی و طراحی شود.
+- این بررسی، بررسی ایستای فایل‌هاست؛ PHP lint و runtime test مستقلی در این مرحله اجرا نشده است.
+
+### API پیامک Nias ثبت‌شده در مستندات بررسی قبلی
+- `nias_sms_is_configured()` برای بررسی پیکربندی سرویس.
+- `nias_sms_send_pattern( $phone, $pattern, $params = array(), $args = array() )` برای ارسال پترنی.
+- خروجی موفق مورد انتظار `true` و خطا `WP_Error` است.
+- اطلاعات محرمانه درگاه پیامک باید فقط در Nias Login بماند و در MTAL ذخیره یا کپی نشود.
+- مخزن Nias Login مستقل و private است؛ snapshot بررسی‌شده در شاخه `feature/mtal-integration-review` با commit `f8e675301fceca76e66259b7639e0540ab7ffb90` قرار دارد. سورس zip در آن snapshot موجود است؛ در این مرحله محتوای zip مجدداً استخراج/بازبینی نشده است، بنابراین پیش از کدنویسی باید امضای دقیق API با همان سورس یا مستندات معتبر دوباره تطبیق داده شود.
+
+### طرح پیشنهادی مرحله بعد — هنوز در انتظار تأیید کاربر
+1. ایجاد فایل `includes/integrations/class-mtal-nias-sms-provider.php` و کلاس `MTAL_Nias_SMS_Provider` که `MTAL_Notification_Provider_Interface` را پیاده‌سازی کند.
+2. در `is_available()` وجود APIهای لازم و آماده‌بودن پیکربندی Nias بررسی شود؛ نبود/غیرفعال‌بودن Nias نباید Fatal Error ایجاد کند.
+3. در `send()` ورودی pattern، پارامترها و شماره گیرنده اعتبارسنجی شوند؛ سپس فقط از API پترنی رسمی Nias استفاده شود و خروجی/خطا به قرارداد داخلی `true|WP_Error` نگاشت شود.
+4. در `MTAL_Integration` یک resolver مستقل مانند `get_sms_provider()` افزوده شود که امکان تزریق Provider جایگزین از طریق فیلتر داخلی را حفظ کند و در نبود آن، Nias adapter را به‌عنوان Provider پیش‌فرض انتخاب کند.
+5. فایل اصلی افزونه، interface و آداپتور را با ترتیب صحیح بارگذاری کند.
+6. هیچ اتصال به رویدادهای رزرو/پرداخت، dispatcher، زمان‌بندی retry، تنظیمات مدیریت، تغییر جدول دیتابیس یا ارسال واقعی ناخواسته در این مرحله اضافه نشود.
+7. تست ایستا/PHP lint و تست‌های کنترل‌شده adapter با mock/stub در محیط مناسب بررسی شوند؛ ارسال واقعی SMS فقط با اطلاع و تأیید جداگانه کاربر و با درنظرگرفتن هزینه انجام شود.
+
+### تصمیم موردنیاز
+- این طرح صرفاً برای بررسی و تصمیم‌گیری ثبت شده و هنوز تأیید اجرایی کاربر را ندارد.
+- تا دریافت تأیید صریح، هیچ فایل کد یا رفتار افزونه برای آداپتور پیامک تغییر نکند.
