@@ -2799,3 +2799,53 @@ if ( ! in_array( $order_status, array( 'processing', 'completed' ), true ) || ( 
 ### تصمیم موردنیاز
 - این طرح صرفاً برای بررسی و تصمیم‌گیری ثبت شده و هنوز تأیید اجرایی کاربر را ندارد.
 - تا دریافت تأیید صریح، هیچ فایل کد یا رفتار افزونه برای آداپتور پیامک تغییر نکند.
+
+
+## 72) پیاده‌سازی Nias SMS Provider Adapter — 2026-12-06
+
+### وضعیت Git
+- شاخه فعال: `feature/user-account-endpoint`.
+- این مرحله پس از تأیید صریح کاربر اجرا شد.
+- Commit ایجاد آداپتور: `e0e25b5af5faa8f7e835ef58fa8dc374803488f9` — `Add Nias SMS notification provider adapter`.
+- Commit افزودن resolver: `96f865d8d283454438c69ecb45feb377d8bb4fdc` — `Add replaceable SMS provider resolver`.
+- Commit بارگذاری کلاس: `7af08fece6761f54b45a6494fc4010629caf5dfc` — `Load Nias SMS notification provider adapter`.
+- فایل‌ها از GitHub پس از ثبت مجدداً خوانده شدند و محتوای آداپتور، resolver و require جدید مشاهده شد.
+- در این مرحله هیچ تغییری در `main` ایجاد نشده است.
+
+### فایل‌ها و رفتارهای اضافه‌شده
+1. فایل جدید `includes/integrations/class-mtal-nias-sms-provider.php`:
+   - کلاس `MTAL_Nias_SMS_Provider` قرارداد `MTAL_Notification_Provider_Interface` را پیاده‌سازی می‌کند.
+   - `is_available()` وجود `nias_sms_is_configured()` و `nias_sms_send_pattern()` و پیکربندی فعال Nias را بررسی می‌کند.
+   - `send()` شناسه Pattern، آرایه پارامترها و شماره گیرنده را اعتبارسنجی می‌کند.
+   - در صورت وجود، شماره از طریق `nias_normalize_mobile()` نرمال می‌شود و سپس با الگوی موبایل ایران `09xxxxxxxxx` اعتبارسنجی می‌شود.
+   - ارسال فقط با `nias_sms_send_pattern( $recipient, $pattern_id, $params )` انجام می‌شود.
+   - `WP_Error` برگشتی Nias حفظ می‌شود؛ خروجی غیر از `true` یا `WP_Error` به خطای داخلی `WP_Error` تبدیل می‌شود.
+   - هیچ credential یا کلید پیامکی در MTAL ذخیره نشده است.
+2. فایل `includes/class-mtal-integration.php`:
+   - متد `get_sms_provider()` افزوده شد.
+   - فیلتر `mtal_sms_provider` امکان تزریق Provider جایگزین را فراهم می‌کند.
+   - در صورت نبود Provider تزریق‌شده، `MTAL_Nias_SMS_Provider` به‌عنوان پیش‌فرض انتخاب می‌شود.
+   - Provider نامعتبر با `WP_Error` گزارش می‌شود.
+3. فایل اصلی `mtal-persian-calendar.php`:
+   - آداپتور پس از interface اعلان‌ها و پیش از استفاده از لایه اعلان require می‌شود.
+
+### محدوده‌ای که عمداً تغییر نکرد
+- هیچ رویداد رزرو، پرداخت یا چرخه اقامت به پیامک متصل نشده است.
+- Notification dispatcher یا retry scheduler ساخته نشده است.
+- ارسال واقعی پیامک به‌صورت خودکار یا در زمان بارگذاری افزونه انجام نمی‌شود.
+- جدول دیتابیس و schema تغییر نکرده است.
+- تنظیمات مدیریتی پیامک و اعلان‌ها ساخته نشده‌اند.
+- ایمیل‌ها، HPOS و lifecycle رزرو/پرداخت تغییر نکرده‌اند.
+
+### وضعیت بررسی و تست
+- بررسی ایستای فایل‌های ثبت‌شده از GitHub انجام شد؛ سه فایل تغییرکرده/جدید دوباره خوانده و محتوای آن‌ها مشاهده شد.
+- PHP lint در محیط اجرایی در دسترس این مرحله اجرا نشده است.
+- تست runtime وردپرس و Nias انجام نشده است.
+- تست Mock/Stub برای Provider اجرا نشده است.
+- ارسال واقعی SMS انجام نشده است.
+- بنابراین این مرحله از نظر ثبت تغییرات در GitHub و بازبینی ایستای محتوا انجام شده، اما هنوز از نظر Syntax و runtime تأیید نهایی نشده است.
+
+### گام بعدی
+- اجرای PHP lint و تست‌های کنترل‌شده برای حالت‌های Nias غیرفعال/فعال، ورودی نامعتبر، خروجی موفق و خطای Provider.
+- سپس کاربر آداپتور را در سایت آزمایشی بررسی کند.
+- اتصال رویدادهای رزرو/پرداخت و ارسال واقعی پیامک همچنان خارج از محدوده این مرحله است و برای هرکدام طرح و تأیید مستقل لازم است.
