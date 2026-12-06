@@ -36,40 +36,36 @@ do_action( 'woocommerce_before_edit_account_address_form' );
 		<div class="woocommerce-address-fields__field-wrapper">
 			<h3 class="mtal-address-section-title">اطلاعات گیرنده</h3>
 			<?php
-			$recipient_fields = array(
-				'mtal_address_contact_first_name' => array(
-					'type'         => 'text',
-					'label'        => 'نام گیرنده',
-					'required'     => false,
-				'class'        => array( 'form-row-first' ),
-				'autocomplete' => 'off',
-				'priority'     => 10,
+			$user_id = get_current_user_id();
+			$readonly_identity_fields = array(
+				'first_name' => array(
+					'label' => 'نام',
+					'value' => get_user_meta( $user_id, 'first_name', true ),
 				),
-				'mtal_address_contact_last_name' => array(
-					'type'         => 'text',
-					'label'        => 'نام خانوادگی گیرنده',
-					'required'     => false,
-				'class'        => array( 'form-row-last' ),
-				'autocomplete' => 'off',
-				'priority'     => 20,
+				'last_name' => array(
+					'label' => 'نام خانوادگی',
+					'value' => get_user_meta( $user_id, 'last_name', true ),
 				),
-				'mtal_address_contact_phone' => array(
-					'type'         => 'tel',
-					'label'        => 'شماره تماس گیرنده',
-					'required'     => false,
-				'class'        => array( 'form-row-wide' ),
-				'autocomplete' => 'off',
-				'priority'     => 30,
+				'phone' => array(
+					'label' => 'شماره تماس',
+					'value' => get_user_meta( $user_id, 'phone', true ),
 				),
 			);
 
-			foreach ( $recipient_fields as $key => $field ) {
-				$meta_key = '_' . $key;
-				$value    = get_user_meta( get_current_user_id(), $meta_key, true );
-				$value    = wc_get_post_data_by_key( $key, $value );
-				woocommerce_form_field( $key, $field, $value );
-			}
-			?>
+			foreach ( $readonly_identity_fields as $key => $field ) :
+				$field_id = 'mtal_account_identity_' . $key;
+				?>
+				<p class="form-row form-row-wide mtal-account-address__readonly-field">
+					<label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $field['label'] ); ?></label>
+					<input
+						type="text"
+						id="<?php echo esc_attr( $field_id ); ?>"
+						value="<?php echo esc_attr( (string) $field['value'] ); ?>"
+						readonly
+						aria-readonly="true"
+					/>
+				</p>
+			<?php endforeach; ?>
 
 			<h3 class="mtal-address-section-title">نشانی</h3>
 			<?php
