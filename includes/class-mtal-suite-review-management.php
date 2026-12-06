@@ -65,7 +65,8 @@ final class MTAL_Suite_Review_Management {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		add_menu_page(
+		add_submenu_page(
+			'mtal-booking',
 			'مدیریت نظرات سوئیت‌ها',
 			'مدیریت نظرات',
 			'manage_options',
