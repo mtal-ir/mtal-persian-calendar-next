@@ -124,7 +124,8 @@ final class MTAL_Booking_Admin {
 			return;
 		}
 
-		add_menu_page(
+		add_submenu_page(
+			'mtal-booking',
 			'مدیریت رزروها',
 			'مدیریت رزروها',
 			'read',
