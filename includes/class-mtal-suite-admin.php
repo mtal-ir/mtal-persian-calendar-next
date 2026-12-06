@@ -497,8 +497,108 @@ JS
 		echo '<div class="wrap" dir="rtl">';
 		echo '<h1>عیب‌یابی MTAL</h1>';
 		echo '<p>این صفحه فقط وضعیت داده‌ها و مهاجرت را نمایش می‌دهد؛ هیچ تنظیم یا داده‌ای را تغییر نمی‌دهد و مقادیر متا یا اطلاعات شخصی مشتریان را نشان نمی‌دهد.</p>';
+		self::render_nias_integration_diagnostics();
 		self::render_migration_diagnostics();
 		echo '</div>';
+	}
+
+	/**
+	 * Show read-only Nias integration diagnostics to site administrators.
+	 *
+	 * This check never sends an SMS or reads customer mobile numbers.
+	 */
+	private static function render_nias_integration_diagnostics() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$identity_functions = array(
+			'nias_user_mobile'      => function_exists( 'nias_user_mobile' ),
+			'nias_normalize_mobile' => function_exists( 'nias_normalize_mobile' ),
+		);
+		$sms_functions = array(
+			'nias_sms_is_configured' => function_exists( 'nias_sms_is_configured' ),
+			'nias_sms_send_pattern'  => function_exists( 'nias_sms_send_pattern' ),
+		);
+
+		$identity_provider = null;
+		$identity_error    = null;
+		if ( class_exists( 'MTAL_Integration' ) && method_exists( 'MTAL_Integration', 'get_identity_provider' ) ) {
+			$identity_provider = MTAL_Integration::get_identity_provider();
+			if ( is_wp_error( $identity_provider ) ) {
+				$identity_error = $identity_provider->get_error_message();
+				$identity_provider = null;
+			}
+		}
+
+		$sms_provider = null;
+		$sms_error    = null;
+		if ( class_exists( 'MTAL_Integration' ) && method_exists( 'MTAL_Integration', 'get_sms_provider' ) ) {
+			$sms_provider = MTAL_Integration::get_sms_provider();
+			if ( is_wp_error( $sms_provider ) ) {
+				$sms_error = $sms_provider->get_error_message();
+				$sms_provider = null;
+			}
+		}
+
+		$identity_available = null;
+		if ( $identity_provider && method_exists( $identity_provider, 'is_available' ) ) {
+			try {
+				$identity_available = (bool) $identity_provider->is_available();
+			} catch ( Throwable $error ) {
+				$identity_error = 'بررسی ارائه‌دهنده هویت با خطا متوقف شد.';
+			}
+		}
+
+		$sms_available = null;
+		if ( $sms_provider && method_exists( $sms_provider, 'is_available' ) ) {
+			try {
+				$sms_available = (bool) $sms_provider->is_available();
+			} catch ( Throwable $error ) {
+				$sms_error = 'بررسی ارائه‌دهنده پیامک با خطا متوقف شد.';
+			}
+		}
+
+		$yes_no = static function ( $value ) {
+			return $value ? 'موجود' : 'ناموجود';
+		};
+		$ready_label = static function ( $value ) {
+			if ( true === $value ) {
+				return 'آماده';
+			}
+			if ( false === $value ) {
+				return 'آماده نیست';
+			}
+			return 'قابل بررسی نیست';
+		};
+
+		echo '<div class="notice notice-info" style="padding:12px 16px;margin:16px 0;">';
+		echo '<h2 style="margin-top:0;">وضعیت اتصال به Nias Login (فقط خواندنی)</h2>';
+		echo '<p>این بررسی فقط وجود اجزای اتصال و وضعیت اعلام‌شده توسط Providerها را می‌سنجد. هیچ پیامکی ارسال نمی‌شود، شماره موبایلی خوانده یا نمایش داده نمی‌شود و هیچ تنظیم یا داده‌ای تغییر نمی‌کند.</p>';
+
+		echo '<h3>سرویس هویت</h3><ul style="list-style:disc;padding-right:20px;">';
+		echo '<li>کلاس آداپتور هویت MTAL: <strong>' . esc_html( $yes_no( class_exists( 'MTAL_Nias_Identity_Provider' ) ) ) . '</strong></li>';
+		foreach ( $identity_functions as $function => $exists ) {
+			echo '<li>تابع <code>' . esc_html( $function ) . '</code>: <strong>' . esc_html( $yes_no( $exists ) ) . '</strong></li>';
+		}
+		echo '<li>Provider انتخاب‌شده: <strong>' . esc_html( $identity_provider ? get_class( $identity_provider ) : 'در دسترس نیست' ) . '</strong></li>';
+		echo '<li>آمادگی Provider هویت: <strong>' . esc_html( $ready_label( $identity_available ) ) . '</strong></li>';
+		if ( $identity_error ) {
+			echo '<li>جزئیات: ' . esc_html( $identity_error ) . '</li>';
+		}
+		echo '</ul>';
+
+		echo '<h3>سرویس پیامک</h3><ul style="list-style:disc;padding-right:20px;">';
+		echo '<li>کلاس آداپتور پیامک MTAL: <strong>' . esc_html( $yes_no( class_exists( 'MTAL_Nias_SMS_Provider' ) ) ) . '</strong></li>';
+		foreach ( $sms_functions as $function => $exists ) {
+			echo '<li>تابع <code>' . esc_html( $function ) . '</code>: <strong>' . esc_html( $yes_no( $exists ) ) . '</strong></li>';
+		}
+		echo '<li>Provider انتخاب‌شده: <strong>' . esc_html( $sms_provider ? get_class( $sms_provider ) : 'در دسترس نیست' ) . '</strong></li>';
+		echo '<li>آمادگی Provider پیامک: <strong>' . esc_html( $ready_label( $sms_available ) ) . '</strong></li>';
+		if ( $sms_error ) {
+			echo '<li>جزئیات: ' . esc_html( $sms_error ) . '</li>';
+		}
+		echo '</ul></div>';
 	}
 
 	/**
