@@ -130,9 +130,7 @@ final class MTAL_Booking_Admin {
 			'مدیریت رزروها',
 			'read',
 			'mtal-booking-management',
-			array( __CLASS__, 'render_page' ),
-			'dashicons-calendar-alt',
-			56
+			array( __CLASS__, 'render_page' )
 		);
 	}
 
