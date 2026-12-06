@@ -657,12 +657,14 @@ final class MTAL_Persian_Calendar {
 	}
 }
 
+require_once MTAL_PC_PATH . 'includes/class-mtal-admin-menu.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-registry.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing-snapshot.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-long-stay-discount.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-periodic-discount.php';
 MTAL_Suite_Registry::init();
+MTAL_Admin_Menu::init();
 
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-identity-provider-interface.php';
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-identity-provider.php';
