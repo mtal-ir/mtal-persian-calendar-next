@@ -69,6 +69,14 @@ final class MTAL_Booking_Notification_Worker {
 			return;
 		}
 
+		// Global lifecycle switches suppress SMS fan-out only. The lifecycle
+		// event itself has already occurred and remains recorded independently.
+		if ( class_exists( 'MTAL_Booking_Lifecycle' )
+			&& ! MTAL_Booking_Lifecycle::is_notification_enabled( $event->event_type ) ) {
+			MTAL_Booking_Event_Dispatcher::complete_event( $event->id, 'SMS notification disabled by global lifecycle settings.' );
+			return;
+		}
+
 		$resolved = MTAL_Booking_Recipient_Resolver::resolve( $order, $event->event_type );
 		if ( is_wp_error( $resolved ) ) {
 			MTAL_Booking_Event_Dispatcher::fail_event( $event->id, $resolved );
@@ -147,6 +155,15 @@ final class MTAL_Booking_Notification_Worker {
 
 		$ids = MTAL_Notification_Storage::get_due_ids( $limit );
 		foreach ( $ids as $notification_id ) {
+			$pending = MTAL_Notification::get( $notification_id );
+			if ( ! $pending ) {
+				continue;
+			}
+			if ( class_exists( 'MTAL_Booking_Lifecycle' )
+				&& ! MTAL_Booking_Lifecycle::is_notification_enabled( $pending->event_type ) ) {
+				MTAL_Notification::mark_cancelled( $notification_id );
+				continue;
+			}
 			$record = MTAL_Notification::mark_processing( $notification_id );
 			if ( ! $record ) {
 				continue;
@@ -176,6 +193,14 @@ final class MTAL_Booking_Notification_Worker {
 					$record->id,
 					is_wp_error( $mobile ) ? $mobile : new WP_Error( 'verified_mobile_invalid', 'شماره تأییدشده گیرنده معتبر نیست.' )
 				);
+				continue;
+			}
+
+			// Recheck immediately before the provider call so a switch disabled
+			// while this item was being prepared prevents delivery.
+			if ( class_exists( 'MTAL_Booking_Lifecycle' )
+				&& ! MTAL_Booking_Lifecycle::is_notification_enabled( $record->event_type ) ) {
+				MTAL_Notification::mark_cancelled( $record->id );
 				continue;
 			}
 
