@@ -56,6 +56,67 @@ final class MTAL_Booking_Notification_Settings {
 	}
 
 	/**
+	 * Persian default templates for every event and recipient audience.
+	 *
+	 * These are presentation and first-use defaults only. They do not enable
+	 * any notification or the global SMS delivery switch.
+	 *
+	 * @return array
+	 */
+	private static function get_default_message_texts() {
+		return array(
+			'mtal_booking_created' => array(
+				'customer' => 'درخواست رزرو شما برای اقامتگاه {mtal_suite_name} با شماره {mtal_booking_number} ثبت شد. پس از بررسی، نتیجه به شما اطلاع داده می‌شود.',
+				'manager'  => 'درخواست رزرو جدید ثبت شد. مسافر: {mtal_customer_name}؛ شماره رزرو: {mtal_booking_number}؛ اقامتگاه: {mtal_suite_name}؛ ورود: {mtal_checkin_date}؛ خروج: {mtal_checkout_date}؛ نفرات: {mtal_guest_count}؛ مبلغ: {mtal_booking_total}',
+			),
+			'mtal_booking_approved' => array(
+				'customer' => 'رزرو شماره {mtal_booking_number} برای اقامتگاه {mtal_suite_name} تأیید شد. تاریخ ورود: {mtal_checkin_date}؛ تاریخ خروج: {mtal_checkout_date}. منتظر دیدار شما هستیم.',
+				'manager'  => 'رزرو شماره {mtal_booking_number} تأیید شد. مسافر: {mtal_customer_name}؛ اقامتگاه: {mtal_suite_name}؛ ورود: {mtal_checkin_date}؛ خروج: {mtal_checkout_date}؛ مبلغ: {mtal_booking_total}',
+			),
+			'mtal_booking_rejected' => array(
+				'customer' => 'متأسفانه درخواست رزرو شماره {mtal_booking_number} برای اقامتگاه {mtal_suite_name} تأیید نشد. برای پیگیری بیشتر با پشتیبانی تماس بگیرید.',
+				'manager'  => 'درخواست رزرو شماره {mtal_booking_number} برای مسافر {mtal_customer_name} رد شد. اقامتگاه: {mtal_suite_name}؛ تاریخ ورود: {mtal_checkin_date}؛ تاریخ خروج: {mtal_checkout_date}',
+			),
+			'mtal_booking_payment_confirmed' => array(
+				'customer' => 'پرداخت رزرو شماره {mtal_booking_number} با موفقیت تأیید شد. اقامتگاه: {mtal_suite_name}؛ مبلغ رزرو: {mtal_booking_total}. از اعتماد شما سپاسگزاریم.',
+				'manager'  => 'پرداخت رزرو شماره {mtal_booking_number} تأیید شد. مسافر: {mtal_customer_name}؛ اقامتگاه: {mtal_suite_name}؛ مبلغ: {mtal_booking_total}',
+			),
+			'mtal_booking_delta_payment' => array(
+				'customer' => 'پرداخت مابه‌التفاوت رزرو شماره {mtal_booking_number} با موفقیت ثبت شد. از همراهی شما سپاسگزاریم.',
+				'manager'  => 'پرداخت مابه‌التفاوت رزرو شماره {mtal_booking_number} توسط مسافر {mtal_customer_name} ثبت شد. اقامتگاه: {mtal_suite_name}',
+			),
+			'mtal_booking_checkin' => array(
+				'customer' => 'اقامت شما در {mtal_suite_name} آغاز شد. شماره رزرو: {mtal_booking_number}؛ تاریخ خروج: {mtal_checkout_date}. اقامت خوشی داشته باشید.',
+				'manager'  => 'ورود مسافر ثبت شد. {mtal_customer_name}؛ رزرو شماره {mtal_booking_number}؛ اقامتگاه: {mtal_suite_name}؛ تعداد نفرات: {mtal_guest_count}',
+			),
+			'mtal_booking_checkout' => array(
+				'customer' => 'امیدواریم از اقامت در {mtal_suite_name} لذت برده باشید. خروج شما برای رزرو شماره {mtal_booking_number} ثبت شد. به امید دیدار دوباره.',
+				'manager'  => 'خروج مسافر ثبت شد. {mtal_customer_name}؛ رزرو شماره {mtal_booking_number}؛ اقامتگاه: {mtal_suite_name}؛ مدت اقامت: {mtal_stay_nights} شب',
+			),
+			'mtal_booking_review_invitation' => array(
+				'customer' => 'از اینکه {mtal_suite_name} را برای اقامت انتخاب کردید سپاسگزاریم. خوشحال می‌شویم تجربه خود را درباره رزرو شماره {mtal_booking_number} ثبت کنید.',
+				'manager'  => 'اقامت {mtal_customer_name} در {mtal_suite_name} پایان یافت. رزرو شماره {mtal_booking_number}؛ لطفاً وضعیت ثبت نظر مسافر را پیگیری کنید.',
+			),
+			'mtal_booking_review_reminder_3' => array(
+				'customer' => 'یادآوری دوستانه: هنوز فرصت دارید تجربه اقامت خود در {mtal_suite_name} را برای رزرو شماره {mtal_booking_number} با ما به اشتراک بگذارید.',
+				'manager'  => 'یادآوری روز سوم ثبت نظر: مسافر {mtal_customer_name} برای رزرو شماره {mtal_booking_number} در {mtal_suite_name} هنوز نظر خود را ثبت نکرده است.',
+			),
+			'mtal_booking_review_reminder_7' => array(
+				'customer' => 'اگر فرصت نکرده‌اید، خوشحال می‌شویم نظر خود را درباره اقامت در {mtal_suite_name} و رزرو شماره {mtal_booking_number} ثبت کنید. نظر شما ارزشمند است.',
+				'manager'  => 'یادآوری روز هفتم ثبت نظر: نظر مسافر {mtal_customer_name} برای رزرو شماره {mtal_booking_number} در {mtal_suite_name} هنوز ثبت نشده است.',
+			),
+			'mtal_booking_cancelled_by_guest' => array(
+				'customer' => 'درخواست لغو رزرو شماره {mtal_booking_number} برای اقامتگاه {mtal_suite_name} ثبت شد. در صورت نیاز به راهنمایی با پشتیبانی تماس بگیرید.',
+				'manager'  => 'مسافر درخواست لغو رزرو را ثبت کرد. مسافر: {mtal_customer_name}؛ شماره رزرو: {mtal_booking_number}؛ اقامتگاه: {mtal_suite_name}؛ دلیل اعلام‌شده: {mtal_cancellation_reason}',
+			),
+			'mtal_booking_cancelled_by_manager' => array(
+				'customer' => 'رزرو شماره {mtal_booking_number} برای اقامتگاه {mtal_suite_name} توسط مدیر لغو شد. در صورت نیاز به توضیحات بیشتر با پشتیبانی تماس بگیرید.',
+				'manager'  => 'رزرو شماره {mtal_booking_number} برای مسافر {mtal_customer_name} توسط مدیر لغو شد. اقامتگاه: {mtal_suite_name}؛ دلیل ثبت‌شده: {mtal_cancellation_reason}',
+			),
+		);
+	}
+
+	/**
 	 * Restrict SMS settings to users with the actual Administrator role.
 	 * A custom role receiving manage_options must not gain access to this section.
 	 *
@@ -113,11 +174,15 @@ final class MTAL_Booking_Notification_Settings {
 			return '';
 		}
 		$texts = get_option( self::TEXTS_OPTION, array() );
-		if ( ! is_array( $texts ) || ! isset( $texts[ $event_type ][ $recipient_type ] )
-			|| ! is_string( $texts[ $event_type ][ $recipient_type ] ) ) {
-			return '';
+		if ( is_array( $texts ) && isset( $texts[ $event_type ][ $recipient_type ] )
+			&& is_string( $texts[ $event_type ][ $recipient_type ] )
+			&& '' !== trim( $texts[ $event_type ][ $recipient_type ] ) ) {
+			return sanitize_textarea_field( $texts[ $event_type ][ $recipient_type ] );
 		}
-		return sanitize_textarea_field( $texts[ $event_type ][ $recipient_type ] );
+		$defaults = self::get_default_message_texts();
+		return isset( $defaults[ $event_type ][ $recipient_type ] )
+			? $defaults[ $event_type ][ $recipient_type ]
+			: '';
 	}
 
 	/**
@@ -269,7 +334,15 @@ final class MTAL_Booking_Notification_Settings {
 				$event_audiences = isset( $audiences[ $event_type ] ) && is_array( $audiences[ $event_type ] ) ? $audiences[ $event_type ] : array();
 				$is_enabled = isset( $event_audiences[ $audience ] ) && 'yes' === $event_audiences[ $audience ];
 				$event_texts = isset( $texts[ $event_type ] ) && is_array( $texts[ $event_type ] ) ? $texts[ $event_type ] : array();
-				$message_text = isset( $event_texts[ $audience ] ) && is_string( $event_texts[ $audience ] ) ? $event_texts[ $audience ] : '';
+				$message_text = isset( $event_texts[ $audience ] ) && is_string( $event_texts[ $audience ] )
+					? $event_texts[ $audience ]
+					: '';
+				if ( '' === trim( $message_text ) ) {
+					$defaults = self::get_default_message_texts();
+					$message_text = isset( $defaults[ $event_type ][ $audience ] )
+						? $defaults[ $event_type ][ $audience ]
+						: '';
+				}
 				echo '<div class="mtal-sms-audience">';
 				echo '<h5>' . esc_html( $audience_label ) . '</h5>';
 				echo '<label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال‌سازی پیامک برای ' . esc_html( $audience_label ) . '</label>';
