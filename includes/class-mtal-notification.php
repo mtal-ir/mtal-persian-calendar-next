@@ -22,8 +22,8 @@ final class MTAL_Notification {
 	}
 
 	/**
-	 * Persist one notification per event/recipient. Payload must contain
-	 * template variables only; phone numbers and identity data are forbidden.
+	 * Persist one notification per event/recipient. Payload contains approved template variables and may include the reserved
+	 * rendered-message snapshot. Phone numbers and identity data are forbidden.
 	 *
 	 * @return int|WP_Error
 	 */
