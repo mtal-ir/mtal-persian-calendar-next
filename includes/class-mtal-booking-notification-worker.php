@@ -250,8 +250,8 @@ final class MTAL_Booking_Notification_Worker {
 				: '';
 			unset( $payload['_mtal_message_text'] );
 
-			// Prefer direct text. Use the Nias pattern only when the selected
-			// gateway explicitly reports that free text is unsupported.
+			// Prefer direct text from the active provider. Pattern fallback remains
+			// available only for a future provider that explicitly supports it.
 			if ( '' !== $message_text && is_callable( array( $provider, 'supports_text' ) )
 				&& $provider->supports_text() && is_callable( array( $provider, 'send_text' ) ) ) {
 				$result = $provider->send_text( $message_text, $mobile );
