@@ -78,6 +78,57 @@ final class MTAL_Notification_Storage {
 	}
 
 	/**
+	 * Encrypt notification template variables at rest.
+	 *
+	 * AES-256-GCM authenticates the payload and keeps order/payment URLs out
+	 * of plaintext database fields. Fail closed if encryption is unavailable.
+	 *
+	 * @param string $plaintext JSON payload.
+	 * @return string|WP_Error
+	 */
+	public static function encrypt_payload( $plaintext ) {
+		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'random_bytes' ) ) {
+			return new WP_Error( 'notification_encryption_unavailable', 'رمزگذاری محتوای اعلان در این سرور در دسترس نیست.' );
+		}
+		try {
+			$iv = random_bytes( 12 );
+		} catch ( Exception $exception ) {
+			return new WP_Error( 'notification_encryption_failed', 'ساخت کلید تصادفی برای محتوای اعلان انجام نشد.' );
+		}
+		$key = hash_hmac( 'sha256', wp_salt( 'auth' ), 'mtal-booking-notification-payload', true );
+		$tag = '';
+		$ciphertext = openssl_encrypt( (string) $plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
+		if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
+			return new WP_Error( 'notification_encryption_failed', 'رمزگذاری محتوای اعلان انجام نشد.' );
+		}
+		return 'gcm:' . base64_encode( $iv . $tag . $ciphertext );
+	}
+
+	/**
+	 * Decrypt a stored notification payload.
+	 *
+	 * @param string $encrypted Encrypted payload envelope.
+	 * @return string|WP_Error
+	 */
+	public static function decrypt_payload( $encrypted ) {
+		if ( 0 !== strpos( (string) $encrypted, 'gcm:' ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return new WP_Error( 'notification_payload_unreadable', 'قالب رمزگذاری محتوای اعلان معتبر یا قابل پشتیبانی نیست.' );
+		}
+		$raw = base64_decode( substr( (string) $encrypted, 4 ), true );
+		if ( false === $raw || strlen( $raw ) < 29 ) {
+			return new WP_Error( 'notification_payload_corrupt', 'محتوای رمزگذاری‌شده اعلان ناقص است.' );
+		}
+		$iv = substr( $raw, 0, 12 );
+		$tag = substr( $raw, 12, 16 );
+		$ciphertext = substr( $raw, 28 );
+		$key = hash_hmac( 'sha256', wp_salt( 'auth' ), 'mtal-booking-notification-payload', true );
+		$plaintext = openssl_decrypt( $ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '' );
+		return false === $plaintext
+			? new WP_Error( 'notification_payload_decryption_failed', 'رمزگشایی محتوای اعلان انجام نشد.' )
+			: $plaintext;
+	}
+
+	/**
 	 * Atomically claim one due notification. A concurrent worker cannot claim it twice.
 	 *
 	 * @return object|false

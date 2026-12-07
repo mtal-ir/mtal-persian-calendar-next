@@ -143,7 +143,8 @@ final class MTAL_Booking_Notification_Worker {
 				continue;
 			}
 
-			$payload = json_decode( (string) $record->payload, true );
+			$decrypted_payload = MTAL_Notification_Storage::decrypt_payload( (string) $record->payload );
+			$payload = is_wp_error( $decrypted_payload ) ? false : json_decode( $decrypted_payload, true );
 			if ( ! is_array( $payload ) || empty( $payload ) ) {
 				MTAL_Notification::mark_failed(
 					$record->id,

@@ -62,6 +62,10 @@ final class MTAL_Notification {
 		if ( ! is_string( $encoded_payload ) || strlen( $encoded_payload ) > 20000 ) {
 			return new WP_Error( 'mtal_notification_payload_too_large', 'حجم پارامترهای اعلان معتبر نیست.' );
 		}
+		$encrypted_payload = MTAL_Notification_Storage::encrypt_payload( $encoded_payload );
+		if ( is_wp_error( $encrypted_payload ) ) {
+			return $encrypted_payload;
+		}
 
 		$existing = MTAL_Notification_Storage::get_by_key( $key );
 		if ( $existing ) {
@@ -77,7 +81,7 @@ final class MTAL_Notification {
 			'recipient_id' => $recipient_id,
 			'channel' => $channel,
 			'pattern_id' => $pattern_id,
-			'payload' => $encoded_payload,
+			'payload' => $encrypted_payload,
 			'status' => self::STATUS_QUEUED,
 			'attempts' => 0,
 			'available_at' => isset( $args['available_at'] ) && is_string( $args['available_at'] ) ? sanitize_text_field( $args['available_at'] ) : $now,
