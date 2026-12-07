@@ -174,10 +174,23 @@ final class MTAL_Notification_Storage {
 		$table = self::table_name();
 		$minutes = max( 2, absint( $minutes ) );
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( $minutes * MINUTE_IN_SECONDS ) );
+		// A crashed SMS worker may have died after Payamito accepted the request.
+		// Never automatically retry that ambiguous delivery outcome.
+		$sms_uncertain = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = 'uncertain', available_at = %s, updated_at = %s,
+				last_error = %s WHERE status = 'processing' AND channel = 'sms' AND updated_at < %s",
+				'9999-12-31 23:59:59',
+				current_time( 'mysql', true ),
+				'Processing lease expired; SMS delivery outcome is uncertain. Automatic retry paused.',
+				$cutoff
+			)
+		);
+		// Preserve the existing retry policy for non-SMS channels.
 		$requeued = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = 'queued', available_at = %s, updated_at = %s,
-				last_error = %s WHERE status = 'processing' AND updated_at < %s AND attempts < %d",
+				last_error = %s WHERE status = 'processing' AND channel <> 'sms' AND updated_at < %s AND attempts < %d",
 				current_time( 'mysql', true ),
 				current_time( 'mysql', true ),
 				'Processing lease expired; queued for retry.',
@@ -188,7 +201,7 @@ final class MTAL_Notification_Storage {
 		$exhausted = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = 'failed', available_at = %s, updated_at = %s,
-				last_error = %s WHERE status = 'processing' AND updated_at < %s AND attempts >= %d",
+				last_error = %s WHERE status = 'processing' AND channel <> 'sms' AND updated_at < %s AND attempts >= %d",
 				'9999-12-31 23:59:59',
 				current_time( 'mysql', true ),
 				'Processing lease expired after maximum attempts.',
@@ -196,6 +209,8 @@ final class MTAL_Notification_Storage {
 				MTAL_Notification::MAX_ATTEMPTS
 			)
 		);
-		return false === $requeued || false === $exhausted ? false : (int) $requeued + (int) $exhausted;
+		return false === $sms_uncertain || false === $requeued || false === $exhausted
+			? false
+			: (int) $sms_uncertain + (int) $requeued + (int) $exhausted;
 	}
 }
