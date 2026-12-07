@@ -672,7 +672,6 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-integration.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-variable-builder.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-recipient-resolver.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-provider-interface.php';
-require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-sms-provider.php';
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-payamito-sms-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-storage.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification.php';
