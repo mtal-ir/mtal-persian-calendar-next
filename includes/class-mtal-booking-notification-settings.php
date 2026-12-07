@@ -414,7 +414,7 @@ final class MTAL_Booking_Notification_Settings {
 
 		echo '<hr><h3>وضعیت سرویس و صف اعلان‌ها</h3>';
 		echo '<p><strong>وضعیت اتصال پیامک:</strong> ' . esc_html( $provider_status ) . '</p>';
-		echo '<p class="description">آماده بودن سرویس فقط وضعیت پیکربندی را نشان می‌دهد و به معنی ارسال موفق پیامک یا اعتبار شناسه الگوها نیست.</p>';
+		echo '<p class="description">آماده بودن سرویس فقط کامل بودن تنظیمات محلی را نشان می‌دهد و به معنی آزمایش زنده API یا ارسال موفق پیامک نیست.</p>';
 
 		if ( ! class_exists( 'MTAL_Notification_Storage' ) ) {
 			echo '<p>اطلاعات صف اعلان‌ها در دسترس نیست.</p>';
