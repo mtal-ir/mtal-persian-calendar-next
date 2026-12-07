@@ -114,7 +114,7 @@ final class MTAL_Booking_Notification_Worker {
 			if ( '' !== $message_template ) {
 				$message_text = self::render_message_template( $message_template, $variables );
 				if ( is_wp_error( $message_text ) ) {
-					$enqueue_failed = true;
+					$recipient_warnings[] = 'template_variable_invalid';
 					continue;
 				}
 			}
