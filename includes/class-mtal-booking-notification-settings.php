@@ -338,8 +338,6 @@ final class MTAL_Booking_Notification_Settings {
 			.mtal-sms-audience{min-width:0;background:#f8f9fa;border:1px solid #e2e4e7;border-radius:5px;padding:12px}
 			.mtal-sms-audience h5{font-size:13px;margin:0 0 10px}
 			.mtal-sms-audience textarea{width:100%;min-height:90px;direction:rtl}
-			.mtal-sms-pattern{margin-top:12px}
-			.mtal-sms-pattern input{width:100%;direction:ltr}
 			@media(max-width:782px){.mtal-sms-audiences{grid-template-columns:1fr}}
 		</style>';
 		echo '<div class="mtal-sms-events">';
@@ -348,8 +346,6 @@ final class MTAL_Booking_Notification_Settings {
 			echo '<h4>' . esc_html( $event['label'] ) . '</h4>';
 			echo '<div class="mtal-sms-audiences">';
 			foreach ( $event['audiences'] as $audience => $audience_label ) {
-				$event_values = isset( $patterns[ $event_type ] ) && is_array( $patterns[ $event_type ] ) ? $patterns[ $event_type ] : array();
-				$value = isset( $event_values[ $audience ] ) ? self::sanitize_pattern_id( $event_values[ $audience ] ) : '';
 				$event_audiences = isset( $audiences[ $event_type ] ) && is_array( $audiences[ $event_type ] ) ? $audiences[ $event_type ] : array();
 				$is_enabled = isset( $event_audiences[ $audience ] ) && 'yes' === $event_audiences[ $audience ];
 				$event_texts = isset( $texts[ $event_type ] ) && is_array( $texts[ $event_type ] ) ? $texts[ $event_type ] : array();
@@ -367,8 +363,6 @@ final class MTAL_Booking_Notification_Settings {
 				echo '<label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال‌سازی پیامک برای ' . esc_html( $audience_label ) . '</label>';
 				echo '<p><label for="mtal-sms-text-' . esc_attr( $event_type . '-' . $audience ) . '">متن پیامک مستقیم</label></p>';
 				echo '<textarea id="mtal-sms-text-' . esc_attr( $event_type . '-' . $audience ) . '" class="large-text" rows="4" name="texts[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" placeholder="متن پیامک؛ متغیرها مانند {mtal_booking_number}">' . esc_textarea( $message_text ) . '</textarea>';
-				echo '<div class="mtal-sms-pattern"><label for="mtal-sms-pattern-' . esc_attr( $event_type . '-' . $audience ) . '">شناسه الگوی جایگزین نیاس</label>';
-				echo '<input id="mtal-sms-pattern-' . esc_attr( $event_type . '-' . $audience ) . '" type="text" class="regular-text" autocomplete="off" maxlength="100" name="patterns[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="' . esc_attr( $value ) . '" placeholder="مثلاً 12345"></div>';
 				echo '</div>';
 			}
 			echo '</div></section>';
