@@ -76,7 +76,8 @@ final class MTAL_Booking_Notification_Settings {
 		}
 		$event_type = sanitize_key( $event_type );
 		$recipient_type = sanitize_key( $recipient_type );
-		if ( ! isset( $patterns[ $event_type ][ $recipient_type ] ) || ! is_string( $patterns[ $event_type ][ $recipient_type ] ) ) {
+		if ( ! isset( $patterns[ $event_type ] ) || ! is_array( $patterns[ $event_type ] )
+			|| ! isset( $patterns[ $event_type ][ $recipient_type ] ) || ! is_string( $patterns[ $event_type ][ $recipient_type ] ) ) {
 			return '';
 		}
 		return self::sanitize_pattern_id( $patterns[ $event_type ][ $recipient_type ] );
@@ -111,7 +112,8 @@ final class MTAL_Booking_Notification_Settings {
 
 		foreach ( $allowed_fields as $event_type => $event ) {
 			foreach ( $event['audiences'] as $audience => $label ) {
-				$raw = isset( $posted[ $event_type ][ $audience ] ) ? $posted[ $event_type ][ $audience ] : '';
+				$event_values = isset( $posted[ $event_type ] ) && is_array( $posted[ $event_type ] ) ? $posted[ $event_type ] : array();
+				$raw = isset( $event_values[ $audience ] ) ? $event_values[ $audience ] : '';
 				$clean_patterns[ $event_type ][ $audience ] = self::sanitize_pattern_id( $raw );
 			}
 		}
@@ -165,7 +167,8 @@ final class MTAL_Booking_Notification_Settings {
 		echo '<table class="widefat striped" style="max-width:1000px"><thead><tr><th>رویداد</th><th>گیرنده</th><th>شناسه الگوی نیاس</th></tr></thead><tbody>';
 		foreach ( $fields as $event_type => $event ) {
 			foreach ( $event['audiences'] as $audience => $audience_label ) {
-				$value = isset( $patterns[ $event_type ][ $audience ] ) ? self::sanitize_pattern_id( $patterns[ $event_type ][ $audience ] ) : '';
+				$event_values = isset( $patterns[ $event_type ] ) && is_array( $patterns[ $event_type ] ) ? $patterns[ $event_type ] : array();
+				$value = isset( $event_values[ $audience ] ) ? self::sanitize_pattern_id( $event_values[ $audience ] ) : '';
 				echo '<tr>';
 				echo '<td>' . esc_html( $event['label'] ) . '</td>';
 				echo '<td>' . esc_html( $audience_label ) . '</td>';
