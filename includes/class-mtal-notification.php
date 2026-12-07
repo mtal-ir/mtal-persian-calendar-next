@@ -135,7 +135,7 @@ final class MTAL_Notification {
 
 	public static function mark_cancelled( $notification_id ) {
 		$record = self::get( $notification_id );
-		if ( ! $record || ! in_array( $record->status, array( self::STATUS_QUEUED, self::STATUS_FAILED ), true ) ) {
+		if ( ! $record || ! in_array( $record->status, array( self::STATUS_QUEUED, self::STATUS_FAILED, self::STATUS_PROCESSING ), true ) ) {
 			return false;
 		}
 		return self::update_processing_record( $notification_id, self::STATUS_CANCELLED, '', null, true );
@@ -144,7 +144,7 @@ final class MTAL_Notification {
 	private static function update_processing_record( $notification_id, $status, $error, $available_at, $allow_unclaimed = false ) {
 		global $wpdb;
 		$table = MTAL_Notification_Storage::table_name();
-		$where_status = $allow_unclaimed ? "status IN ('queued','failed')" : "status = 'processing'";
+		$where_status = $allow_unclaimed ? "status IN ('queued','failed','processing')" : "status = 'processing'";
 		$sql = "UPDATE {$table} SET status = %s, last_error = %s, updated_at = %s";
 		$args = array( $status, $error, current_time( 'mysql', true ) );
 		if ( null !== $available_at ) {
