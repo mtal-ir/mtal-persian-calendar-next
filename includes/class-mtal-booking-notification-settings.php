@@ -309,6 +309,7 @@ final class MTAL_Booking_Notification_Settings {
 		echo '<tr><th scope="row"><label for="mtal-payamito-api-key">کلید API</label></th><td><input id="mtal-payamito-api-key" name="payamito_api_key" type="password" class="regular-text" autocomplete="new-password" value="" placeholder="' . ( $payamito_key_configured ? 'کلید ذخیره شده است؛ برای حفظ آن خالی بگذارید' : 'کلید API را وارد کنید' ) . '"><p class="description">کلید API با AES-256-GCM و با استفاده از کلید مشتق‌شده از WordPress AUTH salt رمزگذاری می‌شود. کلید ذخیره‌شده نمایش داده نمی‌شود؛ برای تغییر، مقدار جدید وارد کنید و برای حفظ آن فیلد را خالی بگذارید. تغییر AUTH salt وردپرس می‌تواند رمزگشایی کلید ذخیره‌شده را ناممکن کند.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="mtal-payamito-sender">شماره فرستنده خدماتی</label></th><td><input id="mtal-payamito-sender" name="payamito_sender" type="text" class="regular-text" dir="ltr" value="' . esc_attr( $payamito_sender ) . '"><p class="description">شماره تأییدشده طبق پاسخ پشتیبانی پیامیتو؛ مقدار پیش‌فرض 9981803271 است.</p></td></tr>';
 		echo '</tbody></table>';
+		echo '<p class="description">وضعیت «پذیرفته‌شده توسط پیامیتو» تأیید پذیرش درخواست از سوی API است و لزوماً رسید تحویل به تلفن همراه نیست. موارد «نتیجه نامشخص» به‌صورت خودکار دوباره ارسال نمی‌شوند؛ پیش از هر اقدام دستی، وضعیت پیام را در پنل پیامیتو بررسی کنید.</p>';
 		echo '<p class="description">موارد «نتیجه نامشخص» به‌صورت خودکار دوباره ارسال نمی‌شوند؛ پیش از هر اقدام دستی، وضعیت پیام را در پنل پیامیتو بررسی کنید.</p>';
 
 
@@ -413,10 +414,11 @@ final class MTAL_Booking_Notification_Settings {
 	 */
 	private static function render_status() {
 		$provider_status = 'اطلاعات اتصال پیامیتو کامل نیست یا سرویس آماده ارسال نیست.';
-		if ( class_exists( 'MTAL_Payamito_SMS_Provider' ) && MTAL_Payamito_SMS_Provider::has_credential_error() ) {
+		$credential_error = class_exists( 'MTAL_Payamito_SMS_Provider' ) && MTAL_Payamito_SMS_Provider::has_credential_error();
+		if ( $credential_error ) {
 			$provider_status = 'کلید ذخیره‌شده پیامیتو قابل رمزگشایی نیست؛ کلید API را دوباره وارد و تنظیمات را ذخیره کنید.';
 		}
-		if ( class_exists( 'MTAL_Integration' ) ) {
+		if ( ! $credential_error && class_exists( 'MTAL_Integration' ) ) {
 			$provider = MTAL_Integration::get_sms_provider();
 			if ( ! is_wp_error( $provider ) && is_object( $provider ) && is_callable( array( $provider, 'is_available' ) ) ) {
 				$provider_status = $provider->is_available()
@@ -448,7 +450,7 @@ final class MTAL_Booking_Notification_Settings {
 		$labels = array(
 			'queued' => 'در انتظار',
 			'processing' => 'در حال پردازش',
-			'sent' => 'ارسال‌شده',
+			'sent' => 'پذیرفته‌شده توسط پیامیتو',
 			'failed' => 'ناموفق / ردشده',
 			'uncertain' => 'نتیجه نامشخص؛ نیازمند بررسی',
 		);
