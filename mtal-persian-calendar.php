@@ -674,6 +674,8 @@ require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-sms-provider.
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-storage.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification.php';
 MTAL_Notification::init();
+require_once MTAL_PC_PATH . 'includes/class-mtal-booking-event-dispatcher.php';
+MTAL_Booking_Event_Dispatcher::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-edit-reservations.php';

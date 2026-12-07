@@ -411,6 +411,9 @@ final class MTAL_Booking_Workflow {
 		}
 		self::release_submission_lock( $submission_lock );
 		$order->update_status( 'mtal-pending', 'درخواست رزرو ثبت شد؛ مهلت تصمیم‌گیری و پرداخت ۳۰ دقیقه است.' );
+		if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+			MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_created', $order->get_id(), array( 'source' => 'booking_submission' ) );
+		}
 		if ( function_exists( 'wp_schedule_single_event' ) ) {
 			wp_schedule_single_event( $expires, self::CRON_HOOK, array( $order->get_id() ) );
 		}
@@ -701,10 +704,16 @@ final class MTAL_Booking_Workflow {
 				$order->update_status( 'cancelled', 'درخواست رزرو توسط مدیر رد شد؛ تاریخ‌ها آزاد شدند.' );
 				self::release_order_holds( $order_id );
 				self::email_booking_decision( $order, false );
+				if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+					MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_rejected', $order_id, array( 'source' => 'manager_decision' ) );
+				}
 			} elseif ( 'approve' === $decision ) {
 				$order->update_status( 'pending', 'درخواست توسط مدیر تأیید شد؛ لینک پرداخت برای مشتری فعال است.' );
 				$order->add_order_note( 'لینک پرداخت: ' . $order->get_checkout_payment_url() );
 				self::email_booking_decision( $order, true );
+				if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+					MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_approved', $order_id, array( 'source' => 'manager_decision' ) );
+				}
 			} else {
 				return new WP_Error( 'mtal_booking_invalid_decision', 'عملیات درخواستی معتبر نیست.' );
 			}
@@ -922,6 +931,9 @@ final class MTAL_Booking_Workflow {
 			$order->delete_meta_data( '_mtal_booking_expires_at' );
 			$order->delete_meta_data( '_mtal_booking_payment_attempt_started_at' );
 			$order->save();
+			if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+				MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_payment_confirmed', $order_id, array( 'source' => 'woocommerce_payment' ) );
+			}
 		} finally {
 			self::release_order_transition_lock( $lock_name );
 		}

@@ -1468,6 +1468,9 @@ final class MTAL_Booking_Edit_Reservations {
 			if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
 				do_action( 'mtal_booking_dates_updated', $parent_id );
 			}
+			if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+				MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_delta_payment', $parent_id, array( 'source' => 'delta_payment', 'delta_order_id' => $delta_order_id ) );
+			}
 		} finally {
 			self::release_locks( $locks );
 		}

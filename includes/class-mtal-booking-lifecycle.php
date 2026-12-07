@@ -180,6 +180,9 @@ final class MTAL_Booking_Lifecycle {
 			if ( $order ) {
 				$order->update_meta_data( self::META_SOURCE, 'manual_completion' );
 				$order->save();
+				if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+					MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_payment_confirmed', $order_id, array( 'source' => 'manual_completion' ) );
+				}
 			}
 			self::schedule_order_events( $order_id );
 		}
@@ -679,6 +682,20 @@ final class MTAL_Booking_Lifecycle {
 				if ( ! self::advance_lifecycle_to( $order, $target, $note ) ) {
 					return;
 				}
+				$dispatch_order = self::get_order( $order->get_id() );
+				if ( $dispatch_order && class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+					$event_map = array(
+						'checkin' => 'mtal_booking_checkin',
+						'checkout' => 'mtal_booking_checkout',
+						'review_ready' => 'mtal_booking_review_invitation',
+					);
+					if ( isset( $event_map[ $event_key ] ) ) {
+						$has_review = class_exists( 'MTAL_Suite_Reviews' ) && MTAL_Suite_Reviews::get_review_id_for_order( $dispatch_order->get_id() );
+						if ( ! $has_review || 'review_ready' !== $event_key ) {
+							MTAL_Booking_Event_Dispatcher::dispatch( $event_map[ $event_key ], $dispatch_order->get_id(), array( 'source' => 'lifecycle' ) );
+						}
+					}
+				}
 			} elseif ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) ) {
 				if ( ! self::advance_lifecycle_to( $order, self::STATUS_CHECKED_OUT, 'اقامت برای اجرای رویداد یادآوری پایان‌یافته تلقی شد.' ) ) {
 					return;
@@ -687,8 +704,15 @@ final class MTAL_Booking_Lifecycle {
 					return;
 				}
 				$day = 'reminder_day_3' === $event_key ? 3 : 7;
-				// Deliberately neutral: this hook sends no email or SMS by itself.
-				do_action( 'mtal_booking_lifecycle_reminder', $order->get_id(), $day, $order );
+				$has_review = class_exists( 'MTAL_Suite_Reviews' ) && MTAL_Suite_Reviews::get_review_id_for_order( $order->get_id() );
+				if ( ! $has_review ) {
+					if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+						$notification_event = 3 === $day ? 'mtal_booking_review_reminder_3' : 'mtal_booking_review_reminder_7';
+						MTAL_Booking_Event_Dispatcher::dispatch( $notification_event, $order->get_id(), array( 'source' => 'lifecycle', 'reminder_day' => $day ) );
+					}
+					// Deliberately neutral: this hook sends no email or SMS by itself.
+					do_action( 'mtal_booking_lifecycle_reminder', $order->get_id(), $day, $order );
+				}
 			} else {
 				return;
 			}
