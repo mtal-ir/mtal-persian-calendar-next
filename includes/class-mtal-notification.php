@@ -12,6 +12,7 @@ final class MTAL_Notification {
 	const STATUS_PROCESSING = 'processing';
 	const STATUS_SENT = 'sent';
 	const STATUS_FAILED = 'failed';
+	const STATUS_UNCERTAIN = 'uncertain';
 	const STATUS_CANCELLED = 'cancelled';
 	const CHANNEL_SMS = 'sms';
 	const CHANNEL_EMAIL = 'email';
@@ -110,9 +111,9 @@ final class MTAL_Notification {
 	}
 
 	/**
-	 * Store a bounded, privacy-filtered error and schedule exponential retry.
+	 * Store a bounded, privacy-filtered error. Retry is opt-in at the call site.
 	 */
-	public static function mark_failed( $notification_id, $error ) {
+	public static function mark_failed( $notification_id, $error, $retryable = true ) {
 		$record = self::get( $notification_id );
 		if ( ! $record || self::STATUS_PROCESSING !== $record->status ) {
 			return false;
@@ -125,12 +126,27 @@ final class MTAL_Notification {
 		$message = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, 1000 ) : substr( $message, 0, 1000 );
 
 		$attempts = absint( $record->attempts );
-		$delay = min( 6 * HOUR_IN_SECONDS, 60 * ( 2 ** max( 0, $attempts - 1 ) ) );
-		$available_at = gmdate( 'Y-m-d H:i:s', time() + $delay );
-		if ( $attempts >= self::MAX_ATTEMPTS ) {
-			$available_at = '9999-12-31 23:59:59';
+		$available_at = '9999-12-31 23:59:59';
+		if ( $retryable && $attempts < self::MAX_ATTEMPTS ) {
+			$delay = min( 6 * HOUR_IN_SECONDS, 60 * ( 2 ** max( 0, $attempts - 1 ) ) );
+			$available_at = gmdate( 'Y-m-d H:i:s', time() + $delay );
 		}
 		return self::update_processing_record( $notification_id, self::STATUS_FAILED, $message, $available_at );
+	}
+
+	/** Stop automatic retries when the provider may already have accepted the SMS. */
+	public static function mark_uncertain( $notification_id, $error ) {
+		$record = self::get( $notification_id );
+		if ( ! $record || self::STATUS_PROCESSING !== $record->status ) {
+			return false;
+		}
+		$code = is_wp_error( $error ) ? sanitize_key( $error->get_error_code() ) : 'delivery_outcome_unknown';
+		$message = is_wp_error( $error ) ? $error->get_error_message() : (string) $error;
+		$message = sanitize_textarea_field( $message );
+		$message = preg_replace( '/(?<!\\d)09\\d{9}(?!\\d)/u', '[شماره حذف شد]', $message );
+		$message = '[' . $code . '] ' . $message;
+		$message = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, 1000 ) : substr( $message, 0, 1000 );
+		return self::update_processing_record( $notification_id, self::STATUS_UNCERTAIN, $message, '9999-12-31 23:59:59' );
 	}
 
 	public static function mark_cancelled( $notification_id ) {
