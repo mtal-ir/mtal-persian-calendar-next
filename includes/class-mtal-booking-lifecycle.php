@@ -611,7 +611,14 @@ final class MTAL_Booking_Lifecycle {
 				continue;
 			}
 			$args = array( absint( $order->get_id() ), $event_key );
-			if ( ! wp_next_scheduled( self::CRON_HOOK, $args ) ) {
+			$scheduled = wp_next_scheduled( self::CRON_HOOK, $args );
+			if ( $scheduled && ! $clear_existing && absint( $scheduled ) !== $datetime->getTimestamp() ) {
+				// Repair stale timestamps when booking dates changed but the
+				// original reschedule hook was interrupted.
+				wp_unschedule_event( $scheduled, self::CRON_HOOK, $args );
+				$scheduled = false;
+			}
+			if ( ! $scheduled ) {
 				wp_schedule_single_event( $datetime->getTimestamp(), self::CRON_HOOK, $args );
 			}
 		}
