@@ -100,6 +100,12 @@ final class MTAL_Booking_Notification_Worker {
 			);
 			$pattern_id = is_scalar( $pattern_id ) ? trim( (string) $pattern_id ) : '';
 
+			// An empty pattern means this event/audience is intentionally disabled.
+			// Do not create a queue row that would later be retried as a delivery failure.
+			if ( '' === $pattern_id ) {
+				continue;
+			}
+
 			$notification_key = 'booking-event:' . absint( $event->id ) . ':user:' . absint( $recipient['user_id'] );
 			$notification_id = MTAL_Notification::enqueue(
 				array(
