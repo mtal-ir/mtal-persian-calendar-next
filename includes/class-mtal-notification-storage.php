@@ -174,7 +174,7 @@ final class MTAL_Notification_Storage {
 		$table = self::table_name();
 		$minutes = max( 2, absint( $minutes ) );
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( $minutes * MINUTE_IN_SECONDS ) );
-		return $wpdb->query(
+		$requeued = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = 'queued', available_at = %s, updated_at = %s,
 				last_error = %s WHERE status = 'processing' AND updated_at < %s AND attempts < %d",
@@ -185,5 +185,17 @@ final class MTAL_Notification_Storage {
 				MTAL_Notification::MAX_ATTEMPTS
 			)
 		);
+		$exhausted = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = 'failed', available_at = %s, updated_at = %s,
+				last_error = %s WHERE status = 'processing' AND updated_at < %s AND attempts >= %d",
+				'9999-12-31 23:59:59',
+				current_time( 'mysql', true ),
+				'Processing lease expired after maximum attempts.',
+				$cutoff,
+				MTAL_Notification::MAX_ATTEMPTS
+			)
+		);
+		return false === $requeued || false === $exhausted ? false : (int) $requeued + (int) $exhausted;
 	}
 }

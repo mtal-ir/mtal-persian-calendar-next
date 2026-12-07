@@ -197,7 +197,7 @@ final class MTAL_Booking_Event_Dispatcher {
 		global $wpdb;
 		$table = self::table_name();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( max( 2, absint( $minutes ) ) * MINUTE_IN_SECONDS ) );
-		return $wpdb->query(
+		$requeued = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = 'queued', available_at = %s, updated_at = %s,
 				last_error = %s WHERE status = 'processing' AND updated_at < %s AND attempts < %d",
@@ -205,6 +205,15 @@ final class MTAL_Booking_Event_Dispatcher {
 				'Processing lease expired; queued for retry.', $cutoff, 5
 			)
 		);
+		$exhausted = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = 'failed', available_at = %s, updated_at = %s,
+				last_error = %s WHERE status = 'processing' AND updated_at < %s AND attempts >= %d",
+				'9999-12-31 23:59:59', current_time( 'mysql', true ),
+				'Processing lease expired after maximum attempts.', $cutoff, 5
+			)
+		);
+		return false === $requeued || false === $exhausted ? false : (int) $requeued + (int) $exhausted;
 	}
 
 	private static function schedule_retry( $event_type, $order_id, $context ) {
