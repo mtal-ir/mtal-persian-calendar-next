@@ -35,6 +35,19 @@ final class MTAL_Booking_Notification_Settings {
 		);
 	}
 
+	/**
+	 * Restrict SMS settings to users with the actual Administrator role.
+	 * A custom role receiving manage_options must not gain access to this section.
+	 *
+	 * @return bool
+	 */
+	private static function current_user_is_site_administrator() {
+		$user = wp_get_current_user();
+		return $user instanceof WP_User
+			&& in_array( 'administrator', (array) $user->roles, true )
+			&& current_user_can( 'manage_options' );
+	}
+
 	public static function init() {
 		add_filter( 'mtal_booking_notification_pattern_id', array( __CLASS__, 'filter_pattern_id' ), 10, 4 );
 		add_action( 'admin_post_mtal_booking_save_sms_settings', array( __CLASS__, 'save' ) );
@@ -82,8 +95,8 @@ final class MTAL_Booking_Notification_Settings {
 	 * Persist settings. This handler never invokes the SMS provider.
 	 */
 	public static function save() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'شما اجازه تغییر تنظیمات پیامک را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		if ( ! self::current_user_is_site_administrator() ) {
+			wp_die( esc_html__( 'فقط مدیر کل سایت اجازه تغییر تنظیمات پیامک را دارد.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'mtal_booking_save_sms_settings', 'mtal_booking_sms_nonce' );
 
@@ -127,8 +140,8 @@ final class MTAL_Booking_Notification_Settings {
 	 * Render the SMS settings tab.
 	 */
 	public static function render() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
+		if ( ! self::current_user_is_site_administrator() ) {
+			wp_die( esc_html__( 'فقط مدیر کل سایت اجازه مشاهده تنظیمات پیامک را دارد.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 
 		$enabled = 'yes' === get_option( self::ENABLE_OPTION, 'no' );
