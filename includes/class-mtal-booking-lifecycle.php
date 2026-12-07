@@ -22,6 +22,10 @@ final class MTAL_Booking_Lifecycle {
 	const META_REMINDER_DAY_7_ENABLED = '_mtal_booking_reminder_day_7_enabled';
 	const SETTINGS_OPTION  = 'mtal_booking_lifecycle_settings';
 	const CRON_HOOK         = 'mtal_booking_lifecycle_event';
+	const RECOVERY_HOOK     = 'mtal_booking_lifecycle_recovery';
+	const RECOVERY_SCHEDULE = 'mtal_booking_lifecycle_recovery_5min';
+	const RECOVERY_PAGE_OPTION = 'mtal_booking_lifecycle_recovery_page';
+	const RECOVERY_BATCH_SIZE = 25;
 
 	const STATUS_AWAITING_CHECKIN = 'awaiting_checkin';
 	const STATUS_IN_STAY          = 'in_stay';
@@ -35,6 +39,9 @@ final class MTAL_Booking_Lifecycle {
 	 * lifecycle metadata; scheduled stay transitions are added separately.
 	 */
 	public static function init() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_recovery_schedule' ) );
+		add_action( 'init', array( __CLASS__, 'schedule_recovery' ), 21 );
+		add_action( self::RECOVERY_HOOK, array( __CLASS__, 'recover_scheduled_events' ) );
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'initialize_paid_booking' ), 20, 1 );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'initialize_paid_booking' ), 20, 1 );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'initialize_completed_booking' ), 20, 1 );
@@ -44,6 +51,102 @@ final class MTAL_Booking_Lifecycle {
 		add_action( 'woocommerce_order_status_refunded', array( __CLASS__, 'mark_booking_cancelled' ), 20, 1 );
 		add_action( 'mtal_booking_dates_updated', array( __CLASS__, 'reschedule_order_events' ), 10, 1 );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'run_scheduled_event' ), 10, 2 );
+	}
+
+	/**
+	 * Register the bounded lifecycle recovery interval.
+	 *
+	 * @param array $schedules Existing cron schedules.
+	 * @return array
+	 */
+	public static function add_recovery_schedule( $schedules ) {
+		$schedules[ self::RECOVERY_SCHEDULE ] = array(
+			'interval' => 5 * MINUTE_IN_SECONDS,
+			'display'  => 'MTAL Booking lifecycle recovery (5 minutes)',
+		);
+		return $schedules;
+	}
+
+	/**
+	 * Keep one recurring recovery task scheduled.
+	 */
+	public static function schedule_recovery() {
+		if ( ! wp_next_scheduled( self::RECOVERY_HOOK ) ) {
+			wp_schedule_event( time() + ( 5 * MINUTE_IN_SECONDS ), self::RECOVERY_SCHEDULE, self::RECOVERY_HOOK );
+		}
+	}
+
+	/**
+	 * Rebuild missing lifecycle cron events in small, paginated batches.
+	 *
+	 * Recovery only reconstructs schedules from persisted lifecycle state and
+	 * booking dates. The normal event handler revalidates every transition,
+	 * review setting, refund and existing review before dispatching anything.
+	 */
+	public static function recover_scheduled_events() {
+		if ( ! function_exists( 'wc_get_orders' ) || ! function_exists( 'wc_get_order_statuses' ) ) {
+			return;
+		}
+
+		$lock_key = 'mtal_booking_lifecycle_recovery_lock';
+		$lock_time = (int) get_option( $lock_key, 0 );
+		if ( $lock_time && ( time() - $lock_time ) > 600 ) {
+			delete_option( $lock_key );
+		}
+		if ( ! add_option( $lock_key, time(), '', false ) ) {
+			return;
+		}
+
+		try {
+			$statuses = array_map(
+				static function ( $status ) {
+					return 0 === strpos( $status, 'wc-' ) ? substr( $status, 3 ) : $status;
+				},
+				array_keys( wc_get_order_statuses() )
+			);
+			$page = max( 1, absint( get_option( self::RECOVERY_PAGE_OPTION, 1 ) ) );
+			$results = wc_get_orders(
+				array(
+					'type'       => 'shop_order',
+					'limit'      => self::RECOVERY_BATCH_SIZE,
+					'page'       => $page,
+					'paginate'   => true,
+					'orderby'    => 'ID',
+					'order'      => 'ASC',
+					'status'     => $statuses,
+					'meta_query' => array(
+						'relation' => 'AND',
+						array(
+							'key'     => '_mtal_booking_suite_id',
+							'compare' => 'EXISTS',
+						),
+						array(
+							'key'     => self::META_STATUS,
+							'compare' => 'EXISTS',
+						),
+					),
+				)
+			);
+
+			if ( ! is_object( $results ) || ! isset( $results->orders, $results->max_num_pages ) ) {
+				update_option( self::RECOVERY_PAGE_OPTION, 1, false );
+				return;
+			}
+
+			foreach ( $results->orders as $order ) {
+				if ( $order instanceof WC_Order && self::is_booking_order( $order ) ) {
+					// Do not clear valid pending hooks during recovery. Missing hooks
+					// are restored; existing hooks and executed-event records survive.
+					self::schedule_order_events( $order->get_id(), false );
+				}
+			}
+
+			$max_pages = absint( $results->max_num_pages );
+			$next_page = ( $max_pages > 0 && $page < $max_pages ) ? $page + 1 : 1;
+			update_option( self::RECOVERY_PAGE_OPTION, $next_page, false );
+		} finally {
+			delete_option( $lock_key );
+		}
 	}
 
 	/**
@@ -76,6 +179,24 @@ final class MTAL_Booking_Lifecycle {
 		$total = (float) $order->get_total();
 		$refunded = (float) $order->get_total_refunded();
 		return $total > 0 && $refunded >= ( $total - 0.00001 );
+	}
+
+	/**
+	 * Reject orders that must never advance or recover a guest-stay lifecycle.
+	 * Partial refunds remain valid and do not interrupt an active stay.
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return bool
+	 */
+	private static function is_lifecycle_order_invalid( $order ) {
+		if ( ! ( $order instanceof WC_Order ) ) {
+			return true;
+		}
+		$status = $order->get_status();
+		return (bool) $order->get_meta( '_mtal_booking_cancelled_at' )
+			|| 'yes' === (string) $order->get_meta( '_mtal_booking_late_payment' )
+			|| in_array( $status, array( 'cancelled', 'failed', 'trash' ), true )
+			|| self::is_fully_refunded( $order );
 	}
 
 	/**
@@ -444,16 +565,17 @@ final class MTAL_Booking_Lifecycle {
 	 * @param int $order_id Order ID.
 	 * @return void
 	 */
-	public static function schedule_order_events( $order_id ) {
+	public static function schedule_order_events( $order_id, $clear_existing = true ) {
 		$order = self::get_order( $order_id );
 		if ( ! $order || ! self::is_booking_order( $order ) || ! self::is_lifecycle_started( $order )
 			|| self::STATUS_CANCELLED === self::get_status( $order )
-			|| 'yes' === (string) $order->get_meta( '_mtal_booking_late_payment' )
-			|| self::is_fully_refunded( $order ) ) {
+			|| self::is_lifecycle_order_invalid( $order ) ) {
 			return;
 		}
 
-		self::clear_scheduled_events( $order->get_id() );
+		if ( $clear_existing ) {
+			self::clear_scheduled_events( $order->get_id() );
+		}
 		$check_in = MTAL_Persian_Calendar::normalize_booking_date( (string) $order->get_meta( '_mtal_booking_check_in' ) );
 		$check_out = MTAL_Persian_Calendar::normalize_booking_date( (string) $order->get_meta( '_mtal_booking_check_out' ) );
 		if ( ! $check_in || ! $check_out || (int) $check_out['jdn'] <= (int) $check_in['jdn'] ) {
@@ -461,18 +583,22 @@ final class MTAL_Booking_Lifecycle {
 		}
 
 		$executed = self::get_executed_events( $order );
+		$current_status = self::get_status( $order );
+		$review_window_expired = self::STATUS_REVIEW_EXPIRED === $current_status;
 		$events = array(
 			'checkin'  => array( 'jdn' => (int) $check_in['jdn'] ),
 			'checkout' => array( 'jdn' => (int) $check_out['jdn'] ),
 		);
-		if ( self::is_event_enabled( $order, 'reminder_day_3' ) ) {
+		if ( ! $review_window_expired && self::is_event_enabled( $order, 'reminder_day_3' ) ) {
 			$events['reminder_day_3'] = array( 'jdn' => (int) $check_out['jdn'] + 3 );
 		}
-		if ( self::is_event_enabled( $order, 'reminder_day_7' ) ) {
+		if ( ! $review_window_expired && self::is_event_enabled( $order, 'reminder_day_7' ) ) {
 			$events['reminder_day_7'] = array( 'jdn' => (int) $check_out['jdn'] + 7 );
 		}
 		if ( self::is_review_enabled( $order ) ) {
-			$events['review_ready'] = array( 'jdn' => (int) $check_out['jdn'] + 1 );
+			if ( ! $review_window_expired ) {
+				$events['review_ready'] = array( 'jdn' => (int) $check_out['jdn'] + 1 );
+			}
 			$events['review_expiry'] = array( 'jdn' => (int) $check_out['jdn'] + 30 );
 		}
 
@@ -648,7 +774,7 @@ final class MTAL_Booking_Lifecycle {
 		if ( ! $order || ! self::is_booking_order( $order )
 			|| self::STATUS_CANCELLED === self::get_status( $order )
 			|| ! self::is_lifecycle_started( $order )
-			|| self::is_fully_refunded( $order )
+			|| self::is_lifecycle_order_invalid( $order )
 			|| ( in_array( $event_key, array( 'review_ready', 'review_expiry' ), true ) && ! self::is_review_enabled( $order ) )
 			|| ( in_array( $event_key, array( 'reminder_day_3', 'reminder_day_7' ), true ) && ! self::is_event_enabled( $order, $event_key ) ) ) {
 			return;
@@ -691,7 +817,9 @@ final class MTAL_Booking_Lifecycle {
 					);
 					if ( isset( $event_map[ $event_key ] ) ) {
 						$has_review = class_exists( 'MTAL_Suite_Reviews' ) && MTAL_Suite_Reviews::get_review_id_for_order( $dispatch_order->get_id() );
-						if ( ! $has_review || 'review_ready' !== $event_key ) {
+						$review_invitation_allowed = 'review_ready' !== $event_key
+							|| ( ! $has_review && self::is_review_window_open( $dispatch_order ) );
+						if ( $review_invitation_allowed ) {
 							MTAL_Booking_Event_Dispatcher::dispatch( $event_map[ $event_key ], $dispatch_order->get_id(), array( 'source' => 'lifecycle' ) );
 						}
 					}
@@ -705,7 +833,7 @@ final class MTAL_Booking_Lifecycle {
 				}
 				$day = 'reminder_day_3' === $event_key ? 3 : 7;
 				$has_review = class_exists( 'MTAL_Suite_Reviews' ) && MTAL_Suite_Reviews::get_review_id_for_order( $order->get_id() );
-				if ( ! $has_review ) {
+				if ( ! $has_review && self::is_review_window_open( $order ) ) {
 					if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
 						$notification_event = 3 === $day ? 'mtal_booking_review_reminder_3' : 'mtal_booking_review_reminder_7';
 						MTAL_Booking_Event_Dispatcher::dispatch( $notification_event, $order->get_id(), array( 'source' => 'lifecycle', 'reminder_day' => $day ) );
