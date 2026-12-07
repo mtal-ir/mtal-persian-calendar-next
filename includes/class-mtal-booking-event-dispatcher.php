@@ -69,6 +69,7 @@ final class MTAL_Booking_Event_Dispatcher {
 			'mtal_booking_checkin', 'mtal_booking_checkout',
 			'mtal_booking_review_invitation', 'mtal_booking_review_reminder_3',
 			'mtal_booking_review_reminder_7',
+			'mtal_booking_cancelled_by_guest', 'mtal_booking_cancelled_by_manager',
 		);
 		if ( ! in_array( $event_type, $allowed, true ) || ! $order_id || ! function_exists( 'wc_get_order' ) ) {
 			return new WP_Error( 'mtal_booking_event_invalid', 'رویداد رزرو یا شناسه سفارش معتبر نیست.' );
