@@ -85,7 +85,7 @@ final class MTAL_Admin_Menu {
 		echo '</nav><div class="mtal-settings-tab" style="padding-top:16px;">';
 		switch ( $active ) {
 			case 'sms':
-				echo '<h2>پیامک و اعلان‌ها</h2><p>زیرساخت تنظیم و مدیریت اعلان‌های پیامکی در مرحله بعدی توسعه اضافه خواهد شد.</p>';
+				MTAL_Booking_Notification_Settings::render();
 				break;
 			case 'lifecycle':
 				echo '<h2>چرخه اقامت و یادآوری‌ها</h2><p>تنظیمات رویدادهای چرخه اقامت و یادآوری‌ها در مرحله بعدی توسعه اضافه خواهد شد.</p>';
@@ -100,3 +100,7 @@ final class MTAL_Admin_Menu {
 		echo '</div></div>';
 	}
 }
+
+
+require_once MTAL_PC_PATH . 'includes/class-mtal-booking-notification-settings.php';
+MTAL_Booking_Notification_Settings::init();
