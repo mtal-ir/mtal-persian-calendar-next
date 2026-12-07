@@ -223,16 +223,30 @@ final class MTAL_Booking_Notification_Settings {
 			? sanitize_text_field( wp_unslash( $_POST['payamito_username'] ) )
 			: '';
 		$api_key = isset( $_POST['payamito_api_key'] ) && is_string( $_POST['payamito_api_key'] )
-			? trim( sanitize_text_field( wp_unslash( $_POST['payamito_api_key'] ) ) )
+			? trim( wp_unslash( $_POST['payamito_api_key'] ) )
 			: '';
 		$sender = isset( $_POST['payamito_sender'] ) && is_string( $_POST['payamito_sender'] )
 			? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['payamito_sender'] ) )
 			: '';
 		$payamito['username'] = $username;
 		$payamito['sender'] = '' !== $sender ? $sender : '9981803271';
-		// An empty password field means keep the existing API key unchanged.
+		// Encrypt new credentials; migrate a legacy plaintext key when the field is left blank.
+		$stored_key = isset( $payamito['api_key'] ) ? (string) $payamito['api_key'] : '';
 		if ( '' !== $api_key ) {
-			$payamito['api_key'] = $api_key;
+			if ( preg_match( '/[\\x00-\\x1F\\x7F]/', $api_key ) ) {
+				wp_die( esc_html__( 'کلید API شامل نویسه نامعتبر است؛ مقدار را بررسی کنید.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
+			}
+			$encrypted_key = MTAL_Payamito_SMS_Provider::encrypt_api_key( $api_key );
+			if ( is_wp_error( $encrypted_key ) ) {
+				wp_die( esc_html( $encrypted_key->get_error_message() ), '', array( 'response' => 500 ) );
+			}
+			$payamito['api_key'] = $encrypted_key;
+		} elseif ( '' !== $stored_key && 0 !== strpos( $stored_key, 'enc:v1:' ) ) {
+			$encrypted_key = MTAL_Payamito_SMS_Provider::encrypt_api_key( $stored_key );
+			if ( is_wp_error( $encrypted_key ) ) {
+				wp_die( esc_html( $encrypted_key->get_error_message() ), '', array( 'response' => 500 ) );
+			}
+			$payamito['api_key'] = $encrypted_key;
 		}
 		update_option( self::PAYAMITO_OPTION, $payamito, false );
 
@@ -286,15 +300,16 @@ final class MTAL_Booking_Notification_Settings {
 		$payamito_settings = is_array( $payamito_settings ) ? $payamito_settings : array();
 		$payamito_username = isset( $payamito_settings['username'] ) ? (string) $payamito_settings['username'] : '';
 		$payamito_sender = isset( $payamito_settings['sender'] ) ? (string) $payamito_settings['sender'] : '9981803271';
-		$payamito_key_configured = ! empty( $payamito_settings['api_key'] );
+		$payamito_key_configured = ! empty( $payamito_settings['api_key'] ) && ! MTAL_Payamito_SMS_Provider::has_credential_error();
 
 		echo '<h3>اتصال مستقیم به پیامیتو</h3>';
 		echo '<p>ارسال متن آزاد از طریق REST API پیامیتو و خط خدماتی تأییدشده انجام می‌شود؛ در این مسیر از Pattern استفاده نمی‌شود.</p>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row"><label for="mtal-payamito-username">نام کاربری پیامیتو</label></th><td><input id="mtal-payamito-username" name="payamito_username" type="text" class="regular-text" autocomplete="off" value="' . esc_attr( $payamito_username ) . '"></td></tr>';
-		echo '<tr><th scope="row"><label for="mtal-payamito-api-key">کلید API</label></th><td><input id="mtal-payamito-api-key" name="payamito_api_key" type="password" class="regular-text" autocomplete="new-password" value="" placeholder="' . ( $payamito_key_configured ? 'کلید ذخیره شده است؛ برای حفظ آن خالی بگذارید' : 'کلید API را وارد کنید' ) . '"><p class="description">کلید ذخیره‌شده نمایش داده نمی‌شود. برای تغییر آن مقدار جدید وارد کنید؛ خالی گذاشتن فیلد، کلید قبلی را حفظ می‌کند.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-payamito-api-key">کلید API</label></th><td><input id="mtal-payamito-api-key" name="payamito_api_key" type="password" class="regular-text" autocomplete="new-password" value="" placeholder="' . ( $payamito_key_configured ? 'کلید ذخیره شده است؛ برای حفظ آن خالی بگذارید' : 'کلید API را وارد کنید' ) . '"><p class="description">کلید API با AES-256-GCM و با استفاده از کلید مشتق‌شده از WordPress AUTH salt رمزگذاری می‌شود. کلید ذخیره‌شده نمایش داده نمی‌شود؛ برای تغییر، مقدار جدید وارد کنید و برای حفظ آن فیلد را خالی بگذارید. تغییر AUTH salt وردپرس می‌تواند رمزگشایی کلید ذخیره‌شده را ناممکن کند.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="mtal-payamito-sender">شماره فرستنده خدماتی</label></th><td><input id="mtal-payamito-sender" name="payamito_sender" type="text" class="regular-text" dir="ltr" value="' . esc_attr( $payamito_sender ) . '"><p class="description">شماره تأییدشده طبق پاسخ پشتیبانی پیامیتو؛ مقدار پیش‌فرض 9981803271 است.</p></td></tr>';
 		echo '</tbody></table>';
+		echo '<p class="description">موارد «نتیجه نامشخص» به‌صورت خودکار دوباره ارسال نمی‌شوند؛ پیش از هر اقدام دستی، وضعیت پیام را در پنل پیامیتو بررسی کنید.</p>';
 
 
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -398,6 +413,9 @@ final class MTAL_Booking_Notification_Settings {
 	 */
 	private static function render_status() {
 		$provider_status = 'اطلاعات اتصال پیامیتو کامل نیست یا سرویس آماده ارسال نیست.';
+		if ( class_exists( 'MTAL_Payamito_SMS_Provider' ) && MTAL_Payamito_SMS_Provider::has_credential_error() ) {
+			$provider_status = 'کلید ذخیره‌شده پیامیتو قابل رمزگشایی نیست؛ کلید API را دوباره وارد و تنظیمات را ذخیره کنید.';
+		}
 		if ( class_exists( 'MTAL_Integration' ) ) {
 			$provider = MTAL_Integration::get_sms_provider();
 			if ( ! is_wp_error( $provider ) && is_object( $provider ) && is_callable( array( $provider, 'is_available' ) ) ) {
@@ -424,14 +442,15 @@ final class MTAL_Booking_Notification_Settings {
 		global $wpdb;
 		$table = MTAL_Notification_Storage::table_name();
 		$counts = array();
-		foreach ( array( 'queued', 'processing', 'sent', 'failed' ) as $status ) {
+		foreach ( array( 'queued', 'processing', 'sent', 'failed', 'uncertain' ) as $status ) {
 			$counts[ $status ] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = %s", $status ) );
 		}
 		$labels = array(
 			'queued' => 'در انتظار',
 			'processing' => 'در حال پردازش',
 			'sent' => 'ارسال‌شده',
-			'failed' => 'ناموفق',
+			'failed' => 'ناموفق / ردشده',
+			'uncertain' => 'نتیجه نامشخص؛ نیازمند بررسی',
 		);
 		echo '<table class="widefat striped" style="max-width:600px"><thead><tr><th>وضعیت</th><th>تعداد</th></tr></thead><tbody>';
 		foreach ( $labels as $status => $label ) {
