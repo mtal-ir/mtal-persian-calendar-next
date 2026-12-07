@@ -461,6 +461,9 @@ final class MTAL_Booking_Workflow {
 				$order->save();
 				$order->update_status( 'cancelled', 'درخواست توسط کاربر از طریق صفحه رزرو لغو شد؛ تاریخ‌ها آزاد شدند.' );
 				self::release_order_holds( $order_id );
+				if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+					MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_cancelled_by_guest', $order_id, array( 'source' => 'customer_cancellation' ) );
+				}
 				$response = array( 'success' => true, 'message' => 'درخواست شما لغو شد و تاریخ‌های انتخابی آزاد شدند.' );
 				$status_code = 200;
 			}
@@ -806,6 +809,9 @@ final class MTAL_Booking_Workflow {
 			$order_note = 'رزرو توسط مدیر لغو شد. مدیر: #' . $cancelled_by . '؛ زمان: ' . wp_date( 'Y-m-d H:i:s', $cancelled_at ) . '؛ دلیل: ' . $reason;
 			$order->update_status( 'cancelled', $order_note );
 			self::release_order_holds( $order_id );
+			if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+				MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_cancelled_by_manager', $order_id, array( 'source' => 'manager_cancellation' ) );
+			}
 
 			return true;
 		} finally {
