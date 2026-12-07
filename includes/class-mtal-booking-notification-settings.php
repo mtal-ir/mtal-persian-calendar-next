@@ -11,6 +11,7 @@ final class MTAL_Booking_Notification_Settings {
 	const ENABLE_OPTION = 'mtal_booking_sms_enabled';
 	const PATTERNS_OPTION = 'mtal_booking_sms_patterns';
 	const AUDIENCES_OPTION = 'mtal_booking_sms_audiences';
+	const TEXTS_OPTION = 'mtal_booking_sms_texts';
 
 	/**
 	 * Events and recipient audiences must stay aligned with the resolver.
@@ -78,6 +79,29 @@ final class MTAL_Booking_Notification_Settings {
 	}
 
 	/**
+	 * Return the direct-text template for an enabled event/audience pair.
+	 *
+	 * @param string $event_type Event key.
+	 * @param string $recipient_type Audience key.
+	 * @return string
+	 */
+	public static function get_message_text( $event_type, $recipient_type ) {
+		$event_type = sanitize_key( $event_type );
+		$recipient_type = sanitize_key( $recipient_type );
+		$enabled = get_option( self::AUDIENCES_OPTION, array() );
+		if ( ! is_array( $enabled ) || empty( $enabled[ $event_type ][ $recipient_type ] )
+			|| 'yes' !== $enabled[ $event_type ][ $recipient_type ] ) {
+			return '';
+		}
+		$texts = get_option( self::TEXTS_OPTION, array() );
+		if ( ! is_array( $texts ) || ! isset( $texts[ $event_type ][ $recipient_type ] )
+			|| ! is_string( $texts[ $event_type ][ $recipient_type ] ) ) {
+			return '';
+		}
+		return sanitize_textarea_field( $texts[ $event_type ][ $recipient_type ] );
+	}
+
+	/**
 	 * Validate and normalize a provider pattern identifier.
 	 */
 	private static function sanitize_pattern_id( $value ) {
@@ -102,9 +126,11 @@ final class MTAL_Booking_Notification_Settings {
 
 		$posted = isset( $_POST['patterns'] ) && is_array( $_POST['patterns'] ) ? wp_unslash( $_POST['patterns'] ) : array();
 		$posted_audiences = isset( $_POST['audiences'] ) && is_array( $_POST['audiences'] ) ? wp_unslash( $_POST['audiences'] ) : array();
+		$posted_texts = isset( $_POST['texts'] ) && is_array( $_POST['texts'] ) ? wp_unslash( $_POST['texts'] ) : array();
 		$allowed_fields = self::get_pattern_fields();
 		$clean_patterns = array();
 		$clean_audiences = array();
+		$clean_texts = array();
 
 		foreach ( $allowed_fields as $event_type => $event ) {
 			foreach ( $event['audiences'] as $audience => $label ) {
@@ -116,12 +142,16 @@ final class MTAL_Booking_Notification_Settings {
 					: '';
 				$clean_patterns[ $event_type ][ $audience ] = self::sanitize_pattern_id( $raw );
 				$clean_audiences[ $event_type ][ $audience ] = 'yes' === $enabled_value ? 'yes' : 'no';
+				$text_values = isset( $posted_texts[ $event_type ] ) && is_array( $posted_texts[ $event_type ] ) ? $posted_texts[ $event_type ] : array();
+				$raw_text = isset( $text_values[ $audience ] ) && is_string( $text_values[ $audience ] ) ? $text_values[ $audience ] : '';
+				$clean_texts[ $event_type ][ $audience ] = sanitize_textarea_field( $raw_text );
 			}
 		}
 		$enabled = isset( $_POST['mtal_booking_sms_enabled'] ) && is_string( $_POST['mtal_booking_sms_enabled'] )
 			&& 'yes' === wp_unslash( $_POST['mtal_booking_sms_enabled'] );
 		update_option( self::PATTERNS_OPTION, $clean_patterns, false );
 		update_option( self::AUDIENCES_OPTION, $clean_audiences, false );
+		update_option( self::TEXTS_OPTION, $clean_texts, false );
 		update_option( self::ENABLE_OPTION, $enabled ? 'yes' : 'no', false );
 
 		$redirect = add_query_arg(
@@ -149,6 +179,8 @@ final class MTAL_Booking_Notification_Settings {
 		$patterns = is_array( $patterns ) ? $patterns : array();
 		$audiences = get_option( self::AUDIENCES_OPTION, array() );
 		$audiences = is_array( $audiences ) ? $audiences : array();
+		$texts = get_option( self::TEXTS_OPTION, array() );
+		$texts = is_array( $texts ) ? $texts : array();
 		$fields = self::get_pattern_fields();
 
 		if ( isset( $_GET['mtal_sms_saved'] ) && is_scalar( $_GET['mtal_sms_saved'] )
@@ -157,7 +189,7 @@ final class MTAL_Booking_Notification_Settings {
 		}
 
 		echo '<h2>پیامک و اعلان‌ها</h2>';
-		echo '<p>برای هر رویداد، ارسال پیامک به مشتری و مدیر اقامتگاه را جداگانه فعال کنید و شناسه الگوی مستقل نیاس را وارد کنید. همه اعلان‌ها به‌صورت پیش‌فرض خاموش هستند؛ ثبت شناسه الگو به‌تنهایی ارسال را فعال نمی‌کند.</p>';
+		echo '<p>برای هر رویداد و گیرنده، متن پیامک را مستقیماً در MTAL بنویسید. در صورت پشتیبانی درگاه، همین متن ارسال می‌شود؛ شناسه الگوی نیاس فقط مسیر جایگزین برای درگاه‌های فاقد ارسال متن آزاد است. همه اعلان‌ها به‌صورت پیش‌فرض خاموش هستند.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_booking_save_sms_settings">';
 		wp_nonce_field( 'mtal_booking_save_sms_settings', 'mtal_booking_sms_nonce' );
@@ -168,24 +200,27 @@ final class MTAL_Booking_Notification_Settings {
 		echo '<p class="description">این گزینه به‌صورت پیش‌فرض خاموش است. تا زمانی که آن را فعال نکنید، Worker پیامکی ارسال نخواهد کرد. ذخیره این فرم به‌تنهایی هیچ پیامکی نمی‌فرستد.</p>';
 		echo '</td></tr></tbody></table>';
 
-		echo '<h3>شناسه الگوهای پیامک نیاس</h3>';
-		echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>رویداد</th><th>گیرنده</th><th>فعال‌سازی این اعلان</th><th>شناسه الگوی نیاس</th></tr></thead><tbody>';
+		echo '<h3>متن پیامک و الگوی جایگزین</h3>';
+		echo '<table class="widefat striped" style="max-width:1200px"><thead><tr><th>رویداد</th><th>گیرنده</th><th>فعال‌سازی</th><th>متن پیامک مستقیم</th><th>شناسه الگوی جایگزین نیاس</th></tr></thead><tbody>';
 		foreach ( $fields as $event_type => $event ) {
 			foreach ( $event['audiences'] as $audience => $audience_label ) {
 				$event_values = isset( $patterns[ $event_type ] ) && is_array( $patterns[ $event_type ] ) ? $patterns[ $event_type ] : array();
 				$value = isset( $event_values[ $audience ] ) ? self::sanitize_pattern_id( $event_values[ $audience ] ) : '';
 				$event_audiences = isset( $audiences[ $event_type ] ) && is_array( $audiences[ $event_type ] ) ? $audiences[ $event_type ] : array();
 				$is_enabled = isset( $event_audiences[ $audience ] ) && 'yes' === $event_audiences[ $audience ];
+				$event_texts = isset( $texts[ $event_type ] ) && is_array( $texts[ $event_type ] ) ? $texts[ $event_type ] : array();
+				$message_text = isset( $event_texts[ $audience ] ) && is_string( $event_texts[ $audience ] ) ? $event_texts[ $audience ] : '';
 				echo '<tr>';
 				echo '<td>' . esc_html( $event['label'] ) . '</td>';
 				echo '<td>' . esc_html( $audience_label ) . '</td>';
 				echo '<td><label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال</label></td>';
+				echo '<td><textarea class="large-text" rows="3" name="texts[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" placeholder="متن پیامک؛ متغیرها مانند {mtal_booking_number}">' . esc_textarea( $message_text ) . '</textarea></td>';
 				echo '<td><input type="text" class="regular-text" dir="ltr" autocomplete="off" maxlength="100" name="patterns[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="' . esc_attr( $value ) . '" placeholder="مثلاً 12345"></td>';
 				echo '</tr>';
 			}
 		}
 		echo '</tbody></table>';
-		echo '<p class="description">شناسه‌ها فقط حروف انگلیسی، اعداد، خط تیره و زیرخط می‌پذیرند. هر اعلان فقط زمانی در صف قرار می‌گیرد که کلید سراسری ارسال و کلید مستقل همان گیرنده روشن باشد.</p>';
+		echo '<p class="description">متغیرها را با قالب {نام_متغیر} در متن قرار دهید. متن مستقیم اولویت دارد؛ شناسه الگو فقط در صورت پشتیبانی‌نشدن متن آزاد توسط درگاه استفاده می‌شود. برای فعال‌شدن ارسال، کلید سراسری و کلید همان گیرنده باید روشن باشند.</p>';
 		submit_button( 'ذخیره تنظیمات پیامک' );
 		echo '</form>';
 
