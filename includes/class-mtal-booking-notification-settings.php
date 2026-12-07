@@ -37,6 +37,25 @@ final class MTAL_Booking_Notification_Settings {
 	}
 
 	/**
+	 * Return the variable tokens supported by the selected event.
+	 *
+	 * @param string $event_type Event key.
+	 * @return string[]
+	 */
+	private static function get_event_variable_tokens( $event_type ) {
+		$tokens = array(
+			'mtal_suite_name', 'mtal_checkin_date', 'mtal_checkout_date',
+			'mtal_guest_count', 'mtal_stay_nights', 'mtal_booking_total',
+			'mtal_booking_status', 'mtal_booking_link', 'mtal_payment_link',
+			'mtal_event_date', 'mtal_booking_number', 'mtal_customer_name',
+		);
+		if ( in_array( $event_type, array( 'mtal_booking_cancelled_by_guest', 'mtal_booking_cancelled_by_manager' ), true ) ) {
+			$tokens[] = 'mtal_cancellation_reason';
+		}
+		return $tokens;
+	}
+
+	/**
 	 * Restrict SMS settings to users with the actual Administrator role.
 	 * A custom role receiving manage_options must not gain access to this section.
 	 *
@@ -210,11 +229,13 @@ final class MTAL_Booking_Notification_Settings {
 				$is_enabled = isset( $event_audiences[ $audience ] ) && 'yes' === $event_audiences[ $audience ];
 				$event_texts = isset( $texts[ $event_type ] ) && is_array( $texts[ $event_type ] ) ? $texts[ $event_type ] : array();
 				$message_text = isset( $event_texts[ $audience ] ) && is_string( $event_texts[ $audience ] ) ? $event_texts[ $audience ] : '';
+				$variable_tokens = implode( ', ', array_map( 'strval', self::get_event_variable_tokens( $event_type ) ) );
 				echo '<tr>';
 				echo '<td>' . esc_html( $event['label'] ) . '</td>';
 				echo '<td>' . esc_html( $audience_label ) . '</td>';
 				echo '<td><label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال</label></td>';
 				echo '<td><textarea class="large-text" rows="3" name="texts[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" placeholder="متن پیامک؛ متغیرها مانند {mtal_booking_number}">' . esc_textarea( $message_text ) . '</textarea></td>';
+				echo '<p class="description" dir="ltr">' . esc_html( $variable_tokens ) . '</p>';
 				echo '<td><input type="text" class="regular-text" dir="ltr" autocomplete="off" maxlength="100" name="patterns[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="' . esc_attr( $value ) . '" placeholder="مثلاً 12345"></td>';
 				echo '</tr>';
 			}
