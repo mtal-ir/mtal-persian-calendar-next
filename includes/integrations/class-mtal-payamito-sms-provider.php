@@ -13,6 +13,65 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 	const DEFAULT_SENDER = '9981803271';
 
 	/**
+	 * Encrypt a Payamito API key using a key derived for this credential only.
+	 *
+	 * @param string $api_key Plain API key.
+	 * @return string|WP_Error Versioned encrypted envelope.
+	 */
+	public static function encrypt_api_key( $api_key ) {
+		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'random_bytes' ) ) {
+			return new WP_Error( 'mtal_payamito_encryption_unavailable', 'رمزگذاری کلید پیامیتو در این سرور در دسترس نیست.' );
+		}
+		try {
+			$iv = random_bytes( 12 );
+		} catch ( Throwable $exception ) {
+			return new WP_Error( 'mtal_payamito_encryption_failed', 'ساخت داده تصادفی برای رمزگذاری کلید پیامیتو انجام نشد.' );
+		}
+		$key = hash_hmac( 'sha256', wp_salt( 'auth' ), 'mtal-payamito-api-credentials-v1', true );
+		$tag = '';
+		$ciphertext = openssl_encrypt( (string) $api_key, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
+		if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
+			return new WP_Error( 'mtal_payamito_encryption_failed', 'رمزگذاری کلید پیامیتو انجام نشد.' );
+		}
+		return 'enc:v1:' . base64_encode( $iv . $tag . $ciphertext );
+	}
+
+	/**
+	 * Decrypt a stored API key. Plain legacy values are returned for migration.
+	 *
+	 * @param string $stored Stored key envelope or legacy plaintext.
+	 * @return string|WP_Error
+	 */
+	public static function decrypt_api_key( $stored ) {
+		$stored = (string) $stored;
+		if ( 0 !== strpos( $stored, 'enc:v1:' ) ) {
+			return $stored;
+		}
+		if ( ! function_exists( 'openssl_decrypt' ) ) {
+			return new WP_Error( 'mtal_payamito_decryption_unavailable', 'امکان رمزگشایی کلید ذخیره‌شده پیامیتو وجود ندارد.' );
+		}
+		$raw = base64_decode( substr( $stored, 7 ), true );
+		if ( false === $raw || strlen( $raw ) < 29 ) {
+			return new WP_Error( 'mtal_payamito_credential_corrupt', 'ساختار کلید رمزگذاری‌شده پیامیتو معتبر نیست.' );
+		}
+		$iv = substr( $raw, 0, 12 );
+		$tag = substr( $raw, 12, 16 );
+		$ciphertext = substr( $raw, 28 );
+		$key = hash_hmac( 'sha256', wp_salt( 'auth' ), 'mtal-payamito-api-credentials-v1', true );
+		$plaintext = openssl_decrypt( $ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '' );
+		return false === $plaintext
+			? new WP_Error( 'mtal_payamito_credential_decryption_failed', 'کلید ذخیره‌شده پیامیتو قابل رمزگشایی نیست؛ کلید API را دوباره ثبت کنید.' )
+			: $plaintext;
+	}
+
+	/** True when the configured key is encrypted but cannot be decrypted. */
+	public static function has_credential_error() {
+		$settings = get_option( self::OPTION_NAME, array() );
+		$stored = is_array( $settings ) && isset( $settings['api_key'] ) ? (string) $settings['api_key'] : '';
+		return '' !== $stored && is_wp_error( self::decrypt_api_key( $stored ) );
+	}
+
+	/**
 	 * Read credentials without exposing the API key to callers or logs.
 	 *
 	 * @return array
@@ -20,10 +79,12 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 	private function get_credentials() {
 		$settings = get_option( self::OPTION_NAME, array() );
 		$settings = is_array( $settings ) ? $settings : array();
+		$stored_key = isset( $settings['api_key'] ) ? (string) $settings['api_key'] : '';
+		$api_key = self::decrypt_api_key( $stored_key );
 
 		return array(
 			'username' => isset( $settings['username'] ) ? trim( (string) $settings['username'] ) : '',
-			'api_key'  => isset( $settings['api_key'] ) ? trim( (string) $settings['api_key'] ) : '',
+			'api_key'  => is_wp_error( $api_key ) ? '' : trim( $api_key ),
 			'sender'   => isset( $settings['sender'] ) ? trim( (string) $settings['sender'] ) : self::DEFAULT_SENDER,
 		);
 	}
@@ -61,16 +122,16 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 	 */
 	public function send_text( $text, $recipient ) {
 		if ( ! $this->is_available() ) {
-			return new WP_Error( 'mtal_payamito_not_configured', 'اطلاعات اتصال پیامیتو کامل نیست.' );
+			return new WP_Error( 'mtal_payamito_not_configured', 'اطلاعات اتصال پیامیتو کامل نیست.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 		}
 
 		$text = is_string( $text ) ? trim( $text ) : '';
 		$recipient = is_string( $recipient ) ? trim( $recipient ) : '';
 		if ( '' === $text || strlen( $text ) > 4000 ) {
-			return new WP_Error( 'mtal_sms_text_invalid', 'متن پیامک خالی یا بیش از اندازه مجاز است.' );
+			return new WP_Error( 'mtal_sms_text_invalid', 'متن پیامک خالی یا بیش از اندازه مجاز است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 		}
 		if ( ! preg_match( '/^09[0-9]{9}$/', $recipient ) ) {
-			return new WP_Error( 'mtal_sms_invalid_recipient', 'شماره گیرنده پیامک معتبر نیست.' );
+			return new WP_Error( 'mtal_sms_invalid_recipient', 'شماره گیرنده پیامک معتبر نیست.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 		}
 
 		$credentials = $this->get_credentials();
@@ -97,27 +158,37 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 		);
 
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'mtal_payamito_http_error', 'ارتباط با سرویس پیامیتو برقرار نشد.' );
+			// The request may have reached Payamito before the connection failed.
+			return new WP_Error( 'mtal_payamito_http_error', 'ارتباط با سرویس پیامیتو قطع شد؛ نتیجه ارسال نامشخص است.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
 		}
 
 		$status_code = (int) wp_remote_retrieve_response_code( $response );
 		$response_body = wp_remote_retrieve_body( $response );
-		if ( $status_code < 200 || $status_code >= 300 ) {
-			return new WP_Error( 'mtal_payamito_http_status', 'سرویس پیامیتو پاسخ HTTP موفقی برنگرداند.' );
-		}
-
 		$result = json_decode( $response_body, true );
+		if ( is_array( $result ) && isset( $result['RetStatus'] ) && 1 !== (int) $result['RetStatus'] ) {
+			// An explicit provider rejection confirms that this request was not accepted.
+			$ret_status = (int) $result['RetStatus'];
+			return new WP_Error(
+				'mtal_payamito_send_rejected',
+				'پیامیتو درخواست ارسال را نپذیرفت. کد وضعیت: ' . $ret_status,
+				array( 'delivery_state' => 'rejected', 'retryable' => false, 'provider_code' => $ret_status )
+			);
+		}
+		if ( $status_code < 200 || $status_code >= 300 ) {
+			return new WP_Error( 'mtal_payamito_http_status', 'پاسخ HTTP پیامیتو ناموفق است؛ نتیجه ارسال نامشخص است.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
+		}
 		if ( ! is_array( $result ) || ! isset( $result['RetStatus'] ) ) {
-			return new WP_Error( 'mtal_payamito_invalid_response', 'پاسخ سرویس پیامیتو معتبر نیست.' );
+			return new WP_Error( 'mtal_payamito_invalid_response', 'پاسخ پیامیتو معتبر نیست؛ نتیجه ارسال نامشخص است.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
 		}
 
 		$ret_status = (int) $result['RetStatus'];
 		$value = isset( $result['Value'] ) ? trim( (string) $result['Value'] ) : '';
 		if ( 1 !== $ret_status || '' === $value || '-' === substr( $value, 0, 1 ) ) {
-			// Do not persist the raw provider response: it may contain sensitive data.
+			// RetStatus=1 without a usable provider reference is not safe to retry.
 			return new WP_Error(
-				'mtal_payamito_send_rejected',
-				'پیامیتو ارسال پیامک را تأیید نکرد. کد وضعیت: ' . $ret_status
+				'mtal_payamito_acceptance_unconfirmed',
+				'پاسخ پیامیتو پذیرش پیامک را به‌طور قطعی تأیید نمی‌کند؛ نتیجه نامشخص است.',
+				array( 'delivery_state' => 'unknown', 'retryable' => false )
 			);
 		}
 
@@ -133,6 +204,6 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 	 * @return WP_Error
 	 */
 	public function send( $pattern_id, $params, $recipient ) {
-		return new WP_Error( 'mtal_payamito_pattern_unsupported', 'ارسال پیامک پیامیتو در MTAL از طریق متن مستقیم انجام می‌شود و الگو پشتیبانی نمی‌شود.' );
+		return new WP_Error( 'mtal_payamito_pattern_unsupported', 'ارسال پیامک پیامیتو در MTAL از طریق متن مستقیم انجام می‌شود و الگو پشتیبانی نمی‌شود.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 	}
 }
