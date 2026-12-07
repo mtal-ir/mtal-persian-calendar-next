@@ -154,8 +154,9 @@ final class MTAL_Booking_Event_Dispatcher {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", absint( $event_id ) ) );
 	}
 
-	public static function complete_event( $event_id ) {
-		return self::update_processing_event( $event_id, self::STATUS_COMPLETED, '', null );
+	public static function complete_event( $event_id, $warning = '' ) {
+		$warning = sanitize_textarea_field( (string) $warning );
+		return self::update_processing_event( $event_id, self::STATUS_COMPLETED, $warning, null );
 	}
 
 	public static function fail_event( $event_id, $error ) {

@@ -82,6 +82,14 @@ final class MTAL_Booking_Notification_Worker {
 		}
 
 		$enqueue_failed = false;
+		$recipient_warnings = array();
+		if ( ! empty( $resolved['errors'] ) ) {
+			foreach ( $resolved['errors'] as $recipient_error ) {
+				if ( ! empty( $recipient_error['code'] ) ) {
+					$recipient_warnings[] = sanitize_key( $recipient_error['code'] );
+				}
+			}
+		}
 		foreach ( $resolved['recipients'] as $recipient ) {
 			$pattern_id = apply_filters(
 				'mtal_booking_notification_pattern_id',
@@ -119,7 +127,10 @@ final class MTAL_Booking_Notification_Worker {
 			);
 			return;
 		}
-		MTAL_Booking_Event_Dispatcher::complete_event( $event->id );
+		$warning = empty( $recipient_warnings )
+			? ''
+			: 'Some recipients were skipped: ' . implode( ', ', array_unique( $recipient_warnings ) );
+		MTAL_Booking_Event_Dispatcher::complete_event( $event->id, $warning );
 	}
 
 	private static function deliver_due_notifications( $limit ) {
