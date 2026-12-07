@@ -34,6 +34,7 @@ final class MTAL_Booking_Notification_Settings {
 			'mtal_booking_cancelled_by_manager' => array( 'label' => 'لغو رزرو توسط مدیر', 'audiences' => $audiences ),
 		);
 	}
+
 	public static function init() {
 		add_filter( 'mtal_booking_notification_pattern_id', array( __CLASS__, 'filter_pattern_id' ), 10, 4 );
 		add_action( 'admin_post_mtal_booking_save_sms_settings', array( __CLASS__, 'save' ) );
@@ -43,16 +44,19 @@ final class MTAL_Booking_Notification_Settings {
 	 * Supply the configured Nias pattern for an event/audience pair.
 	 */
 	public static function filter_pattern_id( $pattern_id, $event_type, $recipient_type, $order ) {
+		$event_type = sanitize_key( $event_type );
+		$recipient_type = sanitize_key( $recipient_type );
 		$enabled_audiences = get_option( self::AUDIENCES_OPTION, array() );
-		if ( ! is_array( $enabled_audiences ) || empty( $enabled_audiences[ $event_type ][ $recipient_type ] ) || 'yes' !== $enabled_audiences[ $event_type ][ $recipient_type ] ) {
+		if ( ! is_array( $enabled_audiences ) || ! isset( $enabled_audiences[ $event_type ] )
+			|| ! is_array( $enabled_audiences[ $event_type ] )
+			|| ! isset( $enabled_audiences[ $event_type ][ $recipient_type ] )
+			|| 'yes' !== $enabled_audiences[ $event_type ][ $recipient_type ] ) {
 			return '';
 		}
 		$patterns = get_option( self::PATTERNS_OPTION, array() );
 		if ( ! is_array( $patterns ) ) {
 			return '';
 		}
-		$event_type = sanitize_key( $event_type );
-		$recipient_type = sanitize_key( $recipient_type );
 		if ( ! isset( $patterns[ $event_type ] ) || ! is_array( $patterns[ $event_type ] )
 			|| ! isset( $patterns[ $event_type ][ $recipient_type ] ) || ! is_string( $patterns[ $event_type ][ $recipient_type ] ) ) {
 			return '';
