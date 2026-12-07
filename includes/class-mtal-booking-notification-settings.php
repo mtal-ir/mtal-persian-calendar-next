@@ -133,6 +133,7 @@ final class MTAL_Booking_Notification_Settings {
 	public static function init() {
 		add_filter( 'mtal_booking_notification_pattern_id', array( __CLASS__, 'filter_pattern_id' ), 10, 4 );
 		add_action( 'admin_post_mtal_booking_save_sms_settings', array( __CLASS__, 'save' ) );
+		add_action( 'wp_ajax_mtal_booking_send_test_sms', array( __CLASS__, 'send_test_sms' ) );
 	}
 
 	/**
@@ -188,6 +189,57 @@ final class MTAL_Booking_Notification_Settings {
 	/**
 	 * Persist settings. This handler never invokes the SMS provider.
 	 */
+
+	/**
+	 * Send one administrator-requested test SMS directly through the provider.
+	 * Test values are request-only and are never persisted.
+	 */
+	public static function send_test_sms() {
+		if ( ! self::current_user_is_site_administrator() ) {
+			wp_send_json_error( array( 'message' => 'فقط مدیر کل سایت اجازه ارسال پیامک آزمایشی را دارد.' ), 403 );
+		}
+		if ( false === check_ajax_referer( 'mtal_booking_test_sms', 'nonce', false ) ) {
+			wp_send_json_error( array( 'message' => 'اعتبار درخواست منقضی شده است؛ صفحه را تازه‌سازی کنید.' ), 403 );
+		}
+		$user_id = get_current_user_id();
+		$lock_key = 'mtal_sms_test_lock_' . $user_id;
+		if ( get_transient( $lock_key ) ) {
+			wp_send_json_error( array( 'message' => 'برای جلوگیری از ارسال تکراری، لطفاً پیش از ارسال بعدی کمی صبر کنید.' ), 429 );
+		}
+		$recipient = isset( $_POST['recipient'] ) && is_string( $_POST['recipient'] ) ? trim( wp_unslash( $_POST['recipient'] ) ) : '';
+		$recipient = strtr( $recipient, array(
+			'۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+			'٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+		) );
+		$text = isset( $_POST['message'] ) && is_string( $_POST['message'] ) ? trim( sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) ) : '';
+		if ( ! preg_match( '/^09[0-9]{9}$/', $recipient ) ) {
+			wp_send_json_error( array( 'message' => 'شماره مقصد معتبر نیست؛ شماره موبایل ایران را با ۰۹ وارد کنید.' ), 400 );
+		}
+		if ( '' === $text || strlen( $text ) > 4000 ) {
+			wp_send_json_error( array( 'message' => 'متن پیامک نباید خالی یا بیش از ۴۰۰۰ بایت باشد.' ), 400 );
+		}
+		$provider = class_exists( 'MTAL_Integration' ) ? MTAL_Integration::get_sms_provider() : new WP_Error( 'mtal_sms_provider_missing', 'سرویس پیامک در دسترس نیست.' );
+		if ( is_wp_error( $provider ) || ! is_object( $provider ) || ! is_callable( array( $provider, 'send_text' ) ) ) {
+			wp_send_json_error( array( 'message' => is_wp_error( $provider ) ? $provider->get_error_message() : 'درگاه پیامک امکان ارسال متن مستقیم را ندارد.' ), 503 );
+		}
+		// Lock before the network call. The test tool never retries a request.
+		set_transient( $lock_key, 1, MINUTE_IN_SECONDS );
+		$result = $provider->send_text( $text, $recipient );
+		if ( is_wp_error( $result ) ) {
+			$data = $result->get_error_data();
+			$state = is_array( $data ) && isset( $data['delivery_state'] ) ? $data['delivery_state'] : 'not_sent';
+			$message = $result->get_error_message();
+			if ( 'unknown' === $state ) {
+				$message .= ' برای جلوگیری از ارسال تکراری، دوباره تلاش نکنید و ابتدا پنل پیامیتو را بررسی کنید.';
+			}
+			wp_send_json_error( array( 'message' => $message, 'delivery_state' => $state ), 502 );
+		}
+		wp_send_json_success( array(
+			'message' => 'درخواست ارسال با موفقیت توسط API پیامیتو پذیرفته شد؛ این نتیجه لزوماً به معنی تحویل پیامک به تلفن همراه نیست.',
+			'delivery_state' => 'accepted',
+		) );
+	}
+
 	public static function save() {
 		if ( ! self::current_user_is_site_administrator() ) {
 			wp_die( esc_html__( 'فقط مدیر کل سایت اجازه تغییر تنظیمات پیامک را دارد.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -406,7 +458,53 @@ final class MTAL_Booking_Notification_Settings {
 		submit_button( 'ذخیره تنظیمات پیامک' );
 		echo '</form>';
 
+		self::render_test_sms_tool();
 		self::render_status();
+	}
+
+
+	/**
+	 * Render a non-persistent, single-recipient Payamito test sender.
+	 */
+	private static function render_test_sms_tool() {
+		$nonce = wp_create_nonce( 'mtal_booking_test_sms' );
+		$default_message = "این یک پیام آزمایشی از سامانه MTAL Booking است.\n\nدر صورت دریافت این پیام، مسیر ارسال پیامک از طریق پیامیتو با موفقیت آزمایش شده است.";
+		echo '<hr><h3>ارسال پیامک آزمایشی</h3>';
+		echo '<p>این ابزار مستقل از صف اعلان‌ها و سوئیچ‌های ارسال عمومی است. هر بار ارسال فقط یک پیامک به یک شماره می‌فرستد؛ شماره و متن ذخیره نمی‌شوند و ارسال خودکار مجدد انجام نخواهد شد.</p>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row"><label for="mtal-test-sms-recipient">شماره موبایل مقصد</label></th><td><input id="mtal-test-sms-recipient" type="tel" class="regular-text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="09123456789" maxlength="11"><p class="description">شماره موبایل ایران با ۰۹؛ این مقدار ذخیره نمی‌شود.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-test-sms-message">متن پیامک</label></th><td><textarea id="mtal-test-sms-message" class="large-text" rows="4" maxlength="4000">' . esc_textarea( $default_message ) . '</textarea><p class="description">متن قابل ویرایش است و پس از ارسال ذخیره نمی‌شود.</p></td></tr>';
+		echo '</tbody></table>';
+		echo '<p><button type="button" class="button button-secondary" id="mtal-test-sms-send">ارسال پیامک آزمایشی</button> <span id="mtal-test-sms-result" role="status" aria-live="polite"></span></p>';
+		echo '<script>
+		(function(){
+			var button=document.getElementById("mtal-test-sms-send");
+			var result=document.getElementById("mtal-test-sms-result");
+			if(!button||!result){return;}
+			button.addEventListener("click",function(){
+				if(button.disabled){return;}
+				var recipient=document.getElementById("mtal-test-sms-recipient").value;
+				var message=document.getElementById("mtal-test-sms-message").value;
+				if(!recipient.trim()||!message.trim()){result.textContent="شماره مقصد و متن پیامک را وارد کنید.";return;}
+				if(!window.confirm("فقط یک پیامک به شماره واردشده ارسال شود؟")){return;}
+				button.disabled=true;
+				result.textContent="در حال ارسال درخواست به پیامیتو…";
+				var body=new URLSearchParams();
+				body.append("action","mtal_booking_send_test_sms");
+				body.append("nonce","' . esc_js( $nonce ) . '");
+				body.append("recipient",recipient);
+				body.append("message",message);
+				window.fetch("' . esc_url( admin_url( 'admin-ajax.php' ) ) . '",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"},body:body.toString()})
+				.then(function(response){return response.json().then(function(data){return {ok:response.ok,data:data};});})
+				.then(function(response){
+					var payload=response.data&&response.data.data?response.data.data:{};
+					result.textContent=payload.message||(response.data&&response.data.message)||"پاسخ قابل‌خواندن از سرور دریافت نشد.";
+				})
+				.catch(function(){result.textContent="ارتباط با سرور قطع شد؛ نتیجه ممکن است نامشخص باشد. پیش از تلاش دوباره پنل پیامیتو را بررسی کنید.";})
+				.finally(function(){button.disabled=false;});
+			});
+		})();
+		</script>';
 	}
 
 	/**
