@@ -168,10 +168,17 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 		if ( is_array( $result ) && isset( $result['RetStatus'] ) && 1 !== (int) $result['RetStatus'] ) {
 			// An explicit provider rejection confirms that this request was not accepted.
 			$ret_status = (int) $result['RetStatus'];
+			// Credit, daily/volume limits and daily API quota may clear without changing the request.
+			$temporary_codes = array( 2, 3, 4, 19 );
+			$is_temporary = in_array( $ret_status, $temporary_codes, true );
 			return new WP_Error(
-				'mtal_payamito_send_rejected',
+				$is_temporary ? 'mtal_payamito_temporary_rejection' : 'mtal_payamito_send_rejected',
 				'پیامیتو درخواست ارسال را نپذیرفت. کد وضعیت: ' . $ret_status,
-				array( 'delivery_state' => 'rejected', 'retryable' => false, 'provider_code' => $ret_status )
+				array(
+					'delivery_state' => $is_temporary ? 'not_sent' : 'rejected',
+					'retryable' => $is_temporary,
+					'provider_code' => $ret_status,
+				)
 			);
 		}
 		if ( $status_code < 200 || $status_code >= 300 ) {
