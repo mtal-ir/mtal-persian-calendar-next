@@ -13,6 +13,7 @@ final class MTAL_Admin_Menu {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 5 );
+		add_action( 'admin_post_mtal_booking_save_lifecycle_settings', array( __CLASS__, 'save_lifecycle_settings' ) );
 	}
 
 	public static function register_menu() {
@@ -57,6 +58,67 @@ final class MTAL_Admin_Menu {
 		echo '<p>برای مدیریت رزروها و سوئیت‌های منتسب به خود از زیرمنوهای همین بخش استفاده کنید.</p></div>';
 	}
 
+	/**
+	 * Save global lifecycle SMS notification preferences.
+	 * These switches do not alter the booking lifecycle or scheduled transitions.
+	 */
+	public static function save_lifecycle_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه تغییر تنظیمات چرخه اقامت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_booking_save_lifecycle_settings', 'mtal_booking_lifecycle_nonce' );
+		$posted = isset( $_POST['notifications'] ) && is_array( $_POST['notifications'] ) ? wp_unslash( $_POST['notifications'] ) : array();
+		MTAL_Booking_Lifecycle::update_notification_settings( $posted );
+		$redirect = add_query_arg(
+			array(
+				'page' => self::SETTINGS_SLUG,
+				'tab' => 'lifecycle',
+				'mtal_lifecycle_saved' => '1',
+			),
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Render notification-only switches for lifecycle events.
+	 */
+	private static function render_lifecycle_settings() {
+		if ( ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			echo '<h2>چرخه اقامت و یادآوری‌ها</h2><div class="notice notice-error"><p>سرویس چرخه اقامت در دسترس نیست.</p></div>';
+			return;
+		}
+		$settings = MTAL_Booking_Lifecycle::get_settings();
+		$fields = array(
+			'enable_checkin' => array( 'ورود به اقامت', 'اعلان پیامکی هنگام آغاز اقامت برای مشتری و مدیر اقامتگاه.' ),
+			'enable_checkout' => array( 'خروج از اقامت', 'اعلان پیامکی هنگام پایان اقامت برای مشتری و مدیر اقامتگاه.' ),
+			'enable_review_ready' => array( 'دعوت به ثبت نقد و بررسی', 'اعلان پیامکی آغاز مهلت ثبت نظر، در صورت فعال بودن امکان ثبت نظر برای رزرو.' ),
+			'enable_reminder_day_3' => array( 'یادآوری روز سوم', 'اعلان پیامکی سه روز پس از خروج، فقط در صورت ثبت‌نشدن نظر.' ),
+			'enable_reminder_day_7' => array( 'یادآوری روز هفتم', 'اعلان پیامکی هفت روز پس از خروج، مستقل از یادآوری روز سوم و فقط در صورت ثبت‌نشدن نظر.' ),
+		);
+		if ( isset( $_GET['mtal_lifecycle_saved'] ) && is_scalar( $_GET['mtal_lifecycle_saved'] )
+			&& '1' === (string) wp_unslash( $_GET['mtal_lifecycle_saved'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>تنظیمات اعلان‌های چرخه اقامت ذخیره شد. هیچ پیامکی ارسال نشده و زمان‌بندی یا وضعیت رزروها تغییر نکرده است.</p></div>';
+		}
+		echo '<h2>چرخه اقامت و یادآوری‌ها</h2>';
+		echo '<p>این گزینه‌ها فقط ارسال اعلان پیامکی رویدادها را کنترل می‌کنند. غیرفعال‌کردن هر گزینه، زمان‌بندی رویداد، تغییر وضعیت چرخه اقامت یا مهلت ثبت نقد و بررسی را متوقف نمی‌کند. لغو رزرو از بخش مدیریت رزروها انجام می‌شود.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_booking_save_lifecycle_settings">';
+		wp_nonce_field( 'mtal_booking_save_lifecycle_settings', 'mtal_booking_lifecycle_nonce' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		foreach ( $fields as $key => $field ) {
+			$enabled = ! empty( $settings[ $key ] );
+			echo '<tr><th scope="row">' . esc_html( $field[0] ) . '</th><td>';
+			echo '<label><input type="checkbox" name="notifications[' . esc_attr( $key ) . ']" value="yes" ' . checked( $enabled, true, false ) . '> فعال بودن اعلان پیامکی</label>';
+			echo '<p class="description">' . esc_html( $field[1] ) . '</p>';
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+		submit_button( 'ذخیره تنظیمات چرخه اقامت' );
+		echo '</form>';
+	}
+
 	public static function render_settings() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -88,7 +150,7 @@ final class MTAL_Admin_Menu {
 				MTAL_Booking_Notification_Settings::render();
 				break;
 			case 'lifecycle':
-				echo '<h2>چرخه اقامت و یادآوری‌ها</h2><p>تنظیمات رویدادهای چرخه اقامت و یادآوری‌ها در مرحله بعدی توسعه اضافه خواهد شد.</p>';
+				self::render_lifecycle_settings();
 				break;
 			case 'integrations':
 				echo '<h2>وضعیت سرویس‌های اتصال</h2><p>نمایش وضعیت سرویس‌های هویت و پیامک در مرحله بعدی توسعه تکمیل خواهد شد.</p>';
