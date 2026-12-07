@@ -107,11 +107,29 @@ final class MTAL_Booking_Notification_Worker {
 				$order
 			);
 			$pattern_id = is_scalar( $pattern_id ) ? trim( (string) $pattern_id ) : '';
+			$message_template = class_exists( 'MTAL_Booking_Notification_Settings' )
+				? MTAL_Booking_Notification_Settings::get_message_text( $event->event_type, $recipient['recipient_type'] )
+				: '';
+			$message_text = '';
+			if ( '' !== $message_template ) {
+				$message_text = self::render_message_template( $message_template, $variables );
+				if ( is_wp_error( $message_text ) ) {
+					$enqueue_failed = true;
+					continue;
+				}
+			}
 
-			// An empty pattern means this event/audience is intentionally disabled.
-			// Do not create a queue row that would later be retried as a delivery failure.
-			if ( '' === $pattern_id ) {
+			// Queue only an enabled audience with either a direct-text template
+			// or a configured pattern fallback.
+			if ( '' === $pattern_id && '' === $message_text ) {
 				continue;
+			}
+
+			$queue_payload = $variables;
+			if ( '' !== $message_text ) {
+				// This rendered snapshot is encrypted with the rest of the payload,
+				// so later template edits cannot alter already queued notifications.
+				$queue_payload['_mtal_message_text'] = $message_text;
 			}
 
 			$notification_key = 'booking-event:' . absint( $event->id ) . ':user:' . absint( $recipient['user_id'] );
@@ -124,7 +142,7 @@ final class MTAL_Booking_Notification_Worker {
 					'recipient_id' => absint( $recipient['user_id'] ),
 					'channel' => MTAL_Notification::CHANNEL_SMS,
 					'pattern_id' => $pattern_id,
-					'payload' => $variables,
+					'payload' => $queue_payload,
 				)
 			);
 			if ( is_wp_error( $notification_id ) ) {
@@ -147,6 +165,37 @@ final class MTAL_Booking_Notification_Worker {
 		MTAL_Booking_Event_Dispatcher::complete_event( $event->id, $warning );
 	}
 
+	/**
+	 * Replace only known MTAL variable tokens in a saved message template.
+	 * Unknown or unavailable variables fail closed instead of leaking tokens.
+	 *
+	 * @param string $template Message template.
+	 * @param array  $variables Prepared variables.
+	 * @return string|WP_Error
+	 */
+	private static function render_message_template( $template, $variables ) {
+		$unknown = array();
+		preg_match_all( '/\\{([a-zA-Z0-9_]+)\\}/', $template, $matches );
+		foreach ( array_unique( $matches[1] ) as $key ) {
+			if ( ! array_key_exists( $key, $variables ) ) {
+				$unknown[] = $key;
+			}
+		}
+		if ( ! empty( $unknown ) ) {
+			return new WP_Error( 'mtal_sms_template_variable_unknown', 'متغیر نامعتبر یا ناموجود در متن پیامک: ' . implode( ', ', $unknown ) );
+		}
+		$replace = array();
+		foreach ( $variables as $key => $value ) {
+			$replace[ '{' . $key . '}' ] = (string) $value;
+		}
+		$rendered = strtr( $template, $replace );
+		$rendered = trim( preg_replace( '/[ \\t]+/u', ' ', $rendered ) );
+		if ( '' === $rendered || strlen( $rendered ) > 4000 ) {
+			return new WP_Error( 'mtal_sms_template_invalid_length', 'متن نهایی پیامک خالی یا بیش از اندازه مجاز است.' );
+		}
+		return $rendered;
+	}
+
 	private static function deliver_due_notifications( $limit ) {
 		$provider = MTAL_Integration::get_sms_provider();
 		if ( is_wp_error( $provider ) || ! $provider->is_available() ) {
@@ -166,14 +215,6 @@ final class MTAL_Booking_Notification_Worker {
 			}
 			$record = MTAL_Notification::mark_processing( $notification_id );
 			if ( ! $record ) {
-				continue;
-			}
-
-			if ( '' === trim( (string) $record->pattern_id ) ) {
-				MTAL_Notification::mark_failed(
-					$record->id,
-					new WP_Error( 'nias_pattern_not_configured', 'شناسه الگوی پیامک برای این رویداد و گیرنده تنظیم نشده است.' )
-				);
 				continue;
 			}
 
@@ -204,7 +245,21 @@ final class MTAL_Booking_Notification_Worker {
 				continue;
 			}
 
-			$result = $provider->send( (string) $record->pattern_id, $payload, $mobile );
+			$message_text = isset( $payload['_mtal_message_text'] ) && is_string( $payload['_mtal_message_text'] )
+				? $payload['_mtal_message_text']
+				: '';
+			unset( $payload['_mtal_message_text'] );
+
+			// Prefer direct text. Use the Nias pattern only when the selected
+			// gateway explicitly reports that free text is unsupported.
+			if ( '' !== $message_text && is_callable( array( $provider, 'supports_text' ) )
+				&& $provider->supports_text() && is_callable( array( $provider, 'send_text' ) ) ) {
+				$result = $provider->send_text( $message_text, $mobile );
+			} elseif ( '' !== trim( (string) $record->pattern_id ) ) {
+				$result = $provider->send( (string) $record->pattern_id, $payload, $mobile );
+			} else {
+				$result = new WP_Error( 'mtal_sms_no_delivery_method', 'درگاه فعال از ارسال متن آزاد پشتیبانی نمی‌کند و الگوی جایگزین نیز تنظیم نشده است.' );
+			}
 			if ( is_wp_error( $result ) ) {
 				MTAL_Notification::mark_failed( $record->id, $result );
 				continue;
