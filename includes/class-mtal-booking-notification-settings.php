@@ -12,6 +12,7 @@ final class MTAL_Booking_Notification_Settings {
 	const PATTERNS_OPTION = 'mtal_booking_sms_patterns';
 	const AUDIENCES_OPTION = 'mtal_booking_sms_audiences';
 	const TEXTS_OPTION = 'mtal_booking_sms_texts';
+	const PAYAMITO_OPTION = 'mtal_payamito_sms_credentials';
 
 	/**
 	 * Events and recipient audiences must stay aligned with the resolver.
@@ -138,24 +139,9 @@ final class MTAL_Booking_Notification_Settings {
 	 * Supply the configured Nias pattern for an event/audience pair.
 	 */
 	public static function filter_pattern_id( $pattern_id, $event_type, $recipient_type, $order ) {
-		$event_type = sanitize_key( $event_type );
-		$recipient_type = sanitize_key( $recipient_type );
-		$enabled_audiences = get_option( self::AUDIENCES_OPTION, array() );
-		if ( ! is_array( $enabled_audiences ) || ! isset( $enabled_audiences[ $event_type ] )
-			|| ! is_array( $enabled_audiences[ $event_type ] )
-			|| ! isset( $enabled_audiences[ $event_type ][ $recipient_type ] )
-			|| 'yes' !== $enabled_audiences[ $event_type ][ $recipient_type ] ) {
-			return '';
-		}
-		$patterns = get_option( self::PATTERNS_OPTION, array() );
-		if ( ! is_array( $patterns ) ) {
-			return '';
-		}
-		if ( ! isset( $patterns[ $event_type ] ) || ! is_array( $patterns[ $event_type ] )
-			|| ! isset( $patterns[ $event_type ][ $recipient_type ] ) || ! is_string( $patterns[ $event_type ][ $recipient_type ] ) ) {
-			return '';
-		}
-		return self::sanitize_pattern_id( $patterns[ $event_type ][ $recipient_type ] );
+		// MTAL now sends free text through the approved Payamito service line.
+		// Legacy pattern IDs remain stored but are deliberately not dispatched.
+		return '';
 	}
 
 	/**
@@ -231,6 +217,25 @@ final class MTAL_Booking_Notification_Settings {
 				$clean_texts[ $event_type ][ $audience ] = sanitize_textarea_field( $raw_text );
 			}
 		}
+		$payamito = get_option( self::PAYAMITO_OPTION, array() );
+		$payamito = is_array( $payamito ) ? $payamito : array();
+		$username = isset( $_POST['payamito_username'] ) && is_string( $_POST['payamito_username'] )
+			? sanitize_text_field( wp_unslash( $_POST['payamito_username'] ) )
+			: '';
+		$api_key = isset( $_POST['payamito_api_key'] ) && is_string( $_POST['payamito_api_key'] )
+			? trim( sanitize_text_field( wp_unslash( $_POST['payamito_api_key'] ) ) )
+			: '';
+		$sender = isset( $_POST['payamito_sender'] ) && is_string( $_POST['payamito_sender'] )
+			? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['payamito_sender'] ) )
+			: '';
+		$payamito['username'] = $username;
+		$payamito['sender'] = '' !== $sender ? $sender : '9981803271';
+		// An empty password field means keep the existing API key unchanged.
+		if ( '' !== $api_key ) {
+			$payamito['api_key'] = $api_key;
+		}
+		update_option( self::PAYAMITO_OPTION, $payamito, false );
+
 		$enabled = isset( $_POST['mtal_booking_sms_enabled'] ) && is_string( $_POST['mtal_booking_sms_enabled'] )
 			&& 'yes' === wp_unslash( $_POST['mtal_booking_sms_enabled'] );
 		update_option( self::PATTERNS_OPTION, $clean_patterns, false );
@@ -273,10 +278,24 @@ final class MTAL_Booking_Notification_Settings {
 		}
 
 		echo '<h2>پیامک و اعلان‌ها</h2>';
-		echo '<p>برای هر رویداد و گیرنده، متن پیامک را مستقیماً در MTAL بنویسید. در صورت پشتیبانی درگاه، همین متن ارسال می‌شود؛ شناسه الگوی نیاس فقط مسیر جایگزین برای درگاه‌های فاقد ارسال متن آزاد است. همه اعلان‌ها به‌صورت پیش‌فرض خاموش هستند.</p>';
+		echo '<p>برای هر رویداد و گیرنده، متن خدماتی را مستقیماً در MTAL بنویسید. متن از طریق خط خدماتی پیامیتو ارسال می‌شود و به Pattern نیاز ندارد. فقط پیام‌های تراکنشی مرتبط با رزرو مجازند؛ همه اعلان‌ها به‌صورت پیش‌فرض خاموش هستند.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_booking_save_sms_settings">';
 		wp_nonce_field( 'mtal_booking_save_sms_settings', 'mtal_booking_sms_nonce' );
+		$payamito_settings = get_option( self::PAYAMITO_OPTION, array() );
+		$payamito_settings = is_array( $payamito_settings ) ? $payamito_settings : array();
+		$payamito_username = isset( $payamito_settings['username'] ) ? (string) $payamito_settings['username'] : '';
+		$payamito_sender = isset( $payamito_settings['sender'] ) ? (string) $payamito_settings['sender'] : '9981803271';
+		$payamito_key_configured = ! empty( $payamito_settings['api_key'] );
+
+		echo '<h3>اتصال مستقیم به پیامیتو</h3>';
+		echo '<p>ارسال متن آزاد از طریق REST API پیامیتو و خط خدماتی تأییدشده انجام می‌شود؛ در این مسیر از Pattern استفاده نمی‌شود.</p>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row"><label for="mtal-payamito-username">نام کاربری پیامیتو</label></th><td><input id="mtal-payamito-username" name="payamito_username" type="text" class="regular-text" autocomplete="off" value="' . esc_attr( $payamito_username ) . '"></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-payamito-api-key">کلید API</label></th><td><input id="mtal-payamito-api-key" name="payamito_api_key" type="password" class="regular-text" autocomplete="new-password" value="" placeholder="' . ( $payamito_key_configured ? 'کلید ذخیره شده است؛ برای حفظ آن خالی بگذارید' : 'کلید API را وارد کنید' ) . '"><p class="description">کلید ذخیره‌شده نمایش داده نمی‌شود. برای تغییر آن مقدار جدید وارد کنید؛ خالی گذاشتن فیلد، کلید قبلی را حفظ می‌کند.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-payamito-sender">شماره فرستنده خدماتی</label></th><td><input id="mtal-payamito-sender" name="payamito_sender" type="text" class="regular-text" dir="ltr" value="' . esc_attr( $payamito_sender ) . '"><p class="description">شماره تأییدشده طبق پاسخ پشتیبانی پیامیتو؛ مقدار پیش‌فرض 9981803271 است.</p></td></tr>';
+		echo '</tbody></table>';
+
 
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row">ارسال پیامک</th><td>';
@@ -384,17 +403,17 @@ final class MTAL_Booking_Notification_Settings {
 	 * Read-only integration and queue status; this does not send a test SMS.
 	 */
 	private static function render_status() {
-		$provider_status = 'سرویس نیاس در دسترس نیست یا پیکربندی نشده است.';
+		$provider_status = 'اطلاعات اتصال پیامیتو کامل نیست یا سرویس آماده ارسال نیست.';
 		if ( class_exists( 'MTAL_Integration' ) ) {
 			$provider = MTAL_Integration::get_sms_provider();
 			if ( ! is_wp_error( $provider ) && is_object( $provider ) && is_callable( array( $provider, 'is_available' ) ) ) {
 				$provider_status = $provider->is_available()
-					? 'سرویس پیامک نیاس آماده گزارش شده است.'
-					: 'سرویس نیاس در دسترس نیست یا پیکربندی نشده است.';
+					? 'اطلاعات اتصال پیامیتو کامل است؛ این بررسی به معنی آزمایش زنده API نیست.'
+					: 'اطلاعات اتصال پیامیتو کامل نیست یا سرویس آماده ارسال نیست.';
 				if ( $provider->is_available() && is_callable( array( $provider, 'supports_text' ) ) ) {
 					$provider_status .= $provider->supports_text()
-						? ' درگاه انتخاب‌شده از ارسال متن مستقیم پشتیبانی می‌کند.'
-						: ' درگاه انتخاب‌شده فقط از الگوی پیامک پشتیبانی می‌کند؛ برای ارسال، الگوی جایگزین لازم است.';
+						? ' ارسال متن مستقیم از طریق پیامیتو فعال است.'
+						: ' ارسال پیامک پیامیتو پیکربندی نشده است.';
 				}
 			}
 		}
