@@ -77,7 +77,17 @@ final class MTAL_Nias_SMS_Provider implements MTAL_Notification_Provider_Interfa
 			);
 		}
 
-		$result = nias_sms_send_pattern( $recipient, $pattern_id, $params );
+		// Keep MTAL booking messages identifiable in Nias's shared message log.
+		// Nias accepts an optional fourth argument for log metadata; it does not
+		// alter the selected gateway, pattern, recipient, or pattern parameters.
+		$result = nias_sms_send_pattern(
+			$recipient,
+			$pattern_id,
+			$params,
+			array(
+				'label' => 'MTAL Booking',
+			)
+		);
 
 		if ( is_wp_error( $result ) ) {
 			return $result;
