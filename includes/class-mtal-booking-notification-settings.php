@@ -220,17 +220,49 @@ final class MTAL_Booking_Notification_Settings {
 		echo '</td></tr></tbody></table>';
 
 		echo '<h3>متن پیامک و الگوی جایگزین</h3>';
-		$common_tokens = array(
-			'mtal_suite_name', 'mtal_checkin_date', 'mtal_checkout_date',
-			'mtal_guest_count', 'mtal_stay_nights', 'mtal_booking_total',
-			'mtal_booking_status', 'mtal_booking_link', 'mtal_payment_link',
-			'mtal_event_date', 'mtal_booking_number', 'mtal_customer_name',
+		$variable_labels = array(
+			'mtal_suite_name' => 'نام اقامتگاه',
+			'mtal_checkin_date' => 'تاریخ ورود',
+			'mtal_checkout_date' => 'تاریخ خروج',
+			'mtal_guest_count' => 'تعداد مسافران',
+			'mtal_stay_nights' => 'تعداد شب‌های اقامت',
+			'mtal_booking_total' => 'مبلغ کل رزرو',
+			'mtal_booking_status' => 'وضعیت رزرو',
+			'mtal_booking_link' => 'پیوند مشاهده رزرو',
+			'mtal_payment_link' => 'پیوند پرداخت',
+			'mtal_event_date' => 'تاریخ رویداد',
+			'mtal_booking_number' => 'شماره رزرو',
+			'mtal_customer_name' => 'نام و نام خانوادگی مسافر',
+			'mtal_cancellation_reason' => 'دلیل لغو رزرو',
 		);
-		echo '<p class="description">متغیرهای عمومی قابل استفاده در متن پیامک (برای همه رویدادها):</p>';
-		echo '<p class="description" dir="ltr">' . esc_html( implode( ', ', $common_tokens ) ) . '</p>';
-		echo '<p class="description">متغیر اختصاصی رویدادهای لغو: <code dir="ltr">mtal_cancellation_reason</code> (فقط برای لغو توسط مسافر یا مدیر).</p>';
-		echo '<table class="widefat striped" style="max-width:1200px"><thead><tr><th>رویداد</th><th>گیرنده</th><th>فعال‌سازی</th><th>متن پیامک مستقیم</th><th>شناسه الگوی جایگزین نیاس</th></tr></thead><tbody>';
+		echo '<div class="mtal-sms-variables"><p class="description">برای کپی‌کردن کد هر متغیر روی آن کلیک کنید؛ سپس آن را در متن پیامک قرار دهید.</p><div class="mtal-sms-variable-list">';
+		foreach ( $variable_labels as $token => $label ) {
+			if ( 'mtal_cancellation_reason' === $token ) {
+				echo '<button type="button" class="button button-small mtal-sms-variable" data-token="{mtal_cancellation_reason}" title="فقط برای رویدادهای لغو">دلیل لغو رزرو <code>{mtal_cancellation_reason}</code></button>';
+				continue;
+			}
+			echo '<button type="button" class="button button-small mtal-sms-variable" data-token="{' . esc_attr( $token ) . '}">' . esc_html( $label ) . ' <code>{' . esc_html( $token ) . '}</code></button>';
+		}
+		echo '</div></div>';
+		echo '<style>
+			.mtal-sms-variable-list{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
+			.mtal-sms-variable{display:inline-flex!important;align-items:center;gap:6px;max-width:100%;height:auto!important;white-space:normal!important;padding:5px 9px!important}
+			.mtal-sms-variable code{direction:ltr;unicode-bidi:embed}
+			.mtal-sms-event{border:1px solid #dcdcde;background:#fff;border-radius:6px;margin:16px 0;padding:14px}
+			.mtal-sms-event h4{font-size:14px;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #eee}
+			.mtal-sms-audiences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+			.mtal-sms-audience{min-width:0;background:#f8f9fa;border:1px solid #e2e4e7;border-radius:5px;padding:12px}
+			.mtal-sms-audience h5{font-size:13px;margin:0 0 10px}
+			.mtal-sms-audience textarea{width:100%;min-height:90px;direction:rtl}
+			.mtal-sms-pattern{margin-top:12px}
+			.mtal-sms-pattern input{width:100%;direction:ltr}
+			@media(max-width:782px){.mtal-sms-audiences{grid-template-columns:1fr}}
+		</style>';
+		echo '<div class="mtal-sms-events">';
 		foreach ( $fields as $event_type => $event ) {
+			echo '<section class="mtal-sms-event">';
+			echo '<h4>' . esc_html( $event['label'] ) . '</h4>';
+			echo '<div class="mtal-sms-audiences">';
 			foreach ( $event['audiences'] as $audience => $audience_label ) {
 				$event_values = isset( $patterns[ $event_type ] ) && is_array( $patterns[ $event_type ] ) ? $patterns[ $event_type ] : array();
 				$value = isset( $event_values[ $audience ] ) ? self::sanitize_pattern_id( $event_values[ $audience ] ) : '';
@@ -238,17 +270,37 @@ final class MTAL_Booking_Notification_Settings {
 				$is_enabled = isset( $event_audiences[ $audience ] ) && 'yes' === $event_audiences[ $audience ];
 				$event_texts = isset( $texts[ $event_type ] ) && is_array( $texts[ $event_type ] ) ? $texts[ $event_type ] : array();
 				$message_text = isset( $event_texts[ $audience ] ) && is_string( $event_texts[ $audience ] ) ? $event_texts[ $audience ] : '';
-				echo '<tr>';
-				echo '<td>' . esc_html( $event['label'] ) . '</td>';
-				echo '<td>' . esc_html( $audience_label ) . '</td>';
-				echo '<td><label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال</label></td>';
-				echo '<td><textarea class="large-text" rows="3" name="texts[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" placeholder="متن پیامک؛ متغیرها مانند {mtal_booking_number}">' . esc_textarea( $message_text ) . '</textarea></td>';
-				echo '<td><input type="text" class="regular-text" dir="ltr" autocomplete="off" maxlength="100" name="patterns[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="' . esc_attr( $value ) . '" placeholder="مثلاً 12345"></td>';
-				echo '</tr>';
+				echo '<div class="mtal-sms-audience">';
+				echo '<h5>' . esc_html( $audience_label ) . '</h5>';
+				echo '<label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال‌سازی پیامک برای ' . esc_html( $audience_label ) . '</label>';
+				echo '<p><label for="mtal-sms-text-' . esc_attr( $event_type . '-' . $audience ) . '">متن پیامک مستقیم</label></p>';
+				echo '<textarea id="mtal-sms-text-' . esc_attr( $event_type . '-' . $audience ) . '" class="large-text" rows="4" name="texts[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" placeholder="متن پیامک؛ متغیرها مانند {mtal_booking_number}">' . esc_textarea( $message_text ) . '</textarea>';
+				echo '<div class="mtal-sms-pattern"><label for="mtal-sms-pattern-' . esc_attr( $event_type . '-' . $audience ) . '">شناسه الگوی جایگزین نیاس</label>';
+				echo '<input id="mtal-sms-pattern-' . esc_attr( $event_type . '-' . $audience ) . '" type="text" class="regular-text" autocomplete="off" maxlength="100" name="patterns[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="' . esc_attr( $value ) . '" placeholder="مثلاً 12345"></div>';
+				echo '</div>';
 			}
+			echo '</div></section>';
 		}
-		echo '</tbody></table>';
-		echo '<p class="description">متغیرها را با قالب {نام_متغیر} در متن قرار دهید. متن مستقیم اولویت دارد؛ شناسه الگو فقط در صورت پشتیبانی‌نشدن متن آزاد توسط درگاه استفاده می‌شود. برای فعال‌شدن ارسال، کلید سراسری و کلید همان گیرنده باید روشن باشند.</p>';
+		echo '</div>';
+		echo '<script>
+			(function(){
+				var buttons=document.querySelectorAll(".mtal-sms-variable");
+				buttons.forEach(function(button){
+					button.addEventListener("click",function(){
+						var token=button.getAttribute("data-token");
+						if(!token){return;}
+						var done=function(){var old=button.getAttribute("data-original-label");if(!old){old=button.textContent;button.setAttribute("data-original-label",old);}button.setAttribute("aria-label","کد متغیر کپی شد");};
+						if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(token).then(done).catch(function(){fallbackCopy(token,done);});}
+						else{fallbackCopy(token,done);}
+					});
+				});
+				function fallbackCopy(value,callback){
+					var field=document.createElement("textarea");field.value=value;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
+					try{if(document.execCommand("copy")){callback();}}finally{document.body.removeChild(field);}
+				}
+			})();
+		</script>';
+
 		submit_button( 'ذخیره تنظیمات پیامک' );
 		echo '</form>';
 
