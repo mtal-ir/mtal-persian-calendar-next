@@ -223,7 +223,8 @@ final class MTAL_Booking_Notification_Worker {
 			if ( ! is_array( $payload ) || empty( $payload ) ) {
 				MTAL_Notification::mark_failed(
 					$record->id,
-					new WP_Error( 'notification_payload_invalid', 'پارامترهای ذخیره‌شده اعلان معتبر نیستند.' )
+					new WP_Error( 'notification_payload_invalid', 'پارامترهای ذخیره‌شده اعلان معتبر نیستند.' ),
+					false
 				);
 				continue;
 			}
@@ -232,7 +233,8 @@ final class MTAL_Booking_Notification_Worker {
 			if ( is_wp_error( $mobile ) || ! is_string( $mobile ) || ! preg_match( '/^09[0-9]{9}$/', $mobile ) ) {
 				MTAL_Notification::mark_failed(
 					$record->id,
-					is_wp_error( $mobile ) ? $mobile : new WP_Error( 'verified_mobile_invalid', 'شماره تأییدشده گیرنده معتبر نیست.' )
+					is_wp_error( $mobile ) ? $mobile : new WP_Error( 'verified_mobile_invalid', 'شماره تأییدشده گیرنده معتبر نیست.' ),
+					false
 				);
 				continue;
 			}
@@ -258,18 +260,36 @@ final class MTAL_Booking_Notification_Worker {
 			} elseif ( '' !== trim( (string) $record->pattern_id ) ) {
 				$result = $provider->send( (string) $record->pattern_id, $payload, $mobile );
 			} else {
-				$result = new WP_Error( 'mtal_sms_no_delivery_method', 'درگاه فعال از ارسال متن آزاد پشتیبانی نمی‌کند و الگوی جایگزین نیز تنظیم نشده است.' );
+				$result = new WP_Error( 'mtal_sms_no_delivery_method', 'درگاه فعال از ارسال متن آزاد پشتیبانی نمی‌کند و الگوی جایگزین نیز تنظیم نشده است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 			}
 			if ( is_wp_error( $result ) ) {
-				MTAL_Notification::mark_failed( $record->id, $result );
+				$error_data = $result->get_error_data();
+				$delivery_state = is_array( $error_data ) && isset( $error_data['delivery_state'] )
+					? sanitize_key( $error_data['delivery_state'] )
+					: 'unknown';
+				if ( 'unknown' === $delivery_state ) {
+					MTAL_Notification::mark_uncertain( $record->id, $result );
+				} elseif ( 'rejected' === $delivery_state ) {
+					MTAL_Notification::mark_failed( $record->id, $result, false );
+				} else {
+					$retryable = is_array( $error_data ) && ! empty( $error_data['retryable'] );
+					MTAL_Notification::mark_failed( $record->id, $result, $retryable );
+				}
 				continue;
 			}
-			if ( true !== $result || ! MTAL_Notification::mark_sent( $record->id ) ) {
-				// An ambiguous provider response can be retried; Nias does not
-				// currently expose an idempotency key in this adapter contract.
-				MTAL_Notification::mark_failed(
+			if ( true !== $result ) {
+				MTAL_Notification::mark_uncertain(
 					$record->id,
 					new WP_Error( 'notification_delivery_unconfirmed', 'نتیجه ارسال پیامک به‌طور قطعی تأیید نشد.' )
+				);
+				continue;
+			}
+			if ( ! MTAL_Notification::mark_sent( $record->id ) ) {
+				// Payamito accepted the request, but the local state update failed.
+				// Retrying here could send a duplicate, so pause for manual review.
+				MTAL_Notification::mark_uncertain(
+					$record->id,
+					new WP_Error( 'notification_state_update_failed', 'پیامیتو درخواست را پذیرفت اما ثبت وضعیت محلی انجام نشد؛ نتیجه نیازمند بررسی است.' )
 				);
 			}
 		}
