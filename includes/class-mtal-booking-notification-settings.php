@@ -118,7 +118,8 @@ final class MTAL_Booking_Notification_Settings {
 			}
 		}
 
-		$enabled = isset( $_POST['mtal_booking_sms_enabled'] ) && 'yes' === sanitize_text_field( wp_unslash( $_POST['mtal_booking_sms_enabled'] ) );
+		$enabled = isset( $_POST['mtal_booking_sms_enabled'] ) && is_string( $_POST['mtal_booking_sms_enabled'] )
+			&& 'yes' === wp_unslash( $_POST['mtal_booking_sms_enabled'] );
 		update_option( self::PATTERNS_OPTION, $clean_patterns, false );
 		update_option( self::ENABLE_OPTION, $enabled ? 'yes' : 'no', false );
 
@@ -147,7 +148,8 @@ final class MTAL_Booking_Notification_Settings {
 		$patterns = is_array( $patterns ) ? $patterns : array();
 		$fields = self::get_pattern_fields();
 
-		if ( isset( $_GET['mtal_sms_saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_sms_saved'] ) ) ) {
+		if ( isset( $_GET['mtal_sms_saved'] ) && is_scalar( $_GET['mtal_sms_saved'] )
+			&& '1' === (string) wp_unslash( $_GET['mtal_sms_saved'] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>تنظیمات پیامک با موفقیت ذخیره شد. با ذخیره تنظیمات هیچ پیامکی ارسال نشده است.</p></div>';
 		}
 
