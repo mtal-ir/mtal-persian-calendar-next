@@ -42,8 +42,8 @@ final class MTAL_Integration {
 	public static function get_sms_provider() {
 		$provider = apply_filters( 'mtal_sms_provider', null );
 
-		if ( null === $provider && class_exists( 'MTAL_Nias_SMS_Provider' ) ) {
-			$provider = new MTAL_Nias_SMS_Provider();
+		if ( null === $provider && class_exists( 'MTAL_Payamito_SMS_Provider' ) ) {
+			$provider = new MTAL_Payamito_SMS_Provider();
 		}
 
 		if ( ! $provider instanceof MTAL_Notification_Provider_Interface ) {
