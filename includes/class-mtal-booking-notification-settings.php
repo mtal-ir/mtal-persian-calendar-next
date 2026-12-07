@@ -136,7 +136,7 @@ final class MTAL_Booking_Notification_Settings {
 	}
 
 	/**
-	 * Supply the configured Nias pattern for an event/audience pair.
+	 * Disable legacy pattern dispatch; Payamito uses direct text.
 	 */
 	public static function filter_pattern_id( $pattern_id, $event_type, $recipient_type, $order ) {
 		// MTAL now sends free text through the approved Payamito service line.
