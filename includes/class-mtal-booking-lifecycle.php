@@ -437,12 +437,59 @@ final class MTAL_Booking_Lifecycle {
 	}
 
 	/**
-	 * Public read-only view of global lifecycle automation settings.
+	 * Public read-only view of global lifecycle notification settings.
 	 *
 	 * @return array
 	 */
 	public static function get_settings() {
 		return self::get_event_settings();
+	}
+
+	/**
+	 * Check whether the SMS notification for a lifecycle event is enabled.
+	 * This never controls scheduling, lifecycle transitions or review windows.
+	 *
+	 * @param string $event_type Booking notification event.
+	 * @return bool
+	 */
+	public static function is_notification_enabled( $event_type ) {
+		$setting_map = array(
+			'mtal_booking_checkin' => 'enable_checkin',
+			'mtal_booking_checkout' => 'enable_checkout',
+			'mtal_booking_review_invitation' => 'enable_review_ready',
+			'mtal_booking_review_reminder_3' => 'enable_reminder_day_3',
+			'mtal_booking_review_reminder_7' => 'enable_reminder_day_7',
+		);
+		$event_type = sanitize_key( $event_type );
+		if ( ! isset( $setting_map[ $event_type ] ) ) {
+			return true;
+		}
+		$settings = self::get_event_settings();
+		return ! empty( $settings[ $setting_map[ $event_type ] ] );
+	}
+
+	/**
+	 * Persist global SMS notification switches without rebuilding lifecycle jobs.
+	 *
+	 * @param array $input Submitted checkbox values.
+	 * @return bool
+	 */
+	public static function update_notification_settings( $input ) {
+		if ( ! is_array( $input ) ) {
+			return false;
+		}
+		$settings = self::get_event_settings();
+		$allowed = array(
+			'enable_checkin',
+			'enable_checkout',
+			'enable_review_ready',
+			'enable_reminder_day_3',
+			'enable_reminder_day_7',
+		);
+		foreach ( $allowed as $key ) {
+			$settings[ $key ] = isset( $input[ $key ] ) && is_string( $input[ $key ] ) && 'yes' === $input[ $key ];
+		}
+		return update_option( self::SETTINGS_OPTION, $settings, false );
 	}
 
 	/**
