@@ -17,16 +17,18 @@ final class MTAL_Booking_Recipient_Resolver {
 	 */
 	private static function get_event_audiences() {
 		return array(
-			'mtal_booking_created'            => array( 'customer', 'managers' ),
-			'mtal_booking_approved'           => array( 'customer' ),
-			'mtal_booking_rejected'           => array( 'customer' ),
-			'mtal_booking_payment_confirmed'  => array( 'customer', 'managers' ),
-			'mtal_booking_delta_payment'      => array( 'customer' ),
-			'mtal_booking_checkin'             => array( 'customer', 'managers' ),
-			'mtal_booking_checkout'            => array( 'customer', 'managers' ),
-			'mtal_booking_review_invitation'   => array( 'customer' ),
-			'mtal_booking_review_reminder_3'   => array( 'customer' ),
-			'mtal_booking_review_reminder_7'   => array( 'customer' ),
+			'mtal_booking_created' => array( 'customer', 'managers' ),
+			'mtal_booking_approved' => array( 'customer', 'managers' ),
+			'mtal_booking_rejected' => array( 'customer', 'managers' ),
+			'mtal_booking_payment_confirmed' => array( 'customer', 'managers' ),
+			'mtal_booking_delta_payment' => array( 'customer', 'managers' ),
+			'mtal_booking_checkin' => array( 'customer', 'managers' ),
+			'mtal_booking_checkout' => array( 'customer', 'managers' ),
+			'mtal_booking_review_invitation' => array( 'customer', 'managers' ),
+			'mtal_booking_review_reminder_3' => array( 'customer', 'managers' ),
+			'mtal_booking_review_reminder_7' => array( 'customer', 'managers' ),
+			'mtal_booking_cancelled_by_guest' => array( 'customer', 'managers' ),
+			'mtal_booking_cancelled_by_manager' => array( 'customer', 'managers' ),
 		);
 	}
 
