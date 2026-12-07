@@ -238,6 +238,11 @@ final class MTAL_Booking_Notification_Settings {
 				$provider_status = $provider->is_available()
 					? 'سرویس پیامک نیاس آماده گزارش شده است.'
 					: 'سرویس نیاس در دسترس نیست یا پیکربندی نشده است.';
+				if ( $provider->is_available() && is_callable( array( $provider, 'supports_text' ) ) ) {
+					$provider_status .= $provider->supports_text()
+						? ' درگاه انتخاب‌شده از ارسال متن مستقیم پشتیبانی می‌کند.'
+						: ' درگاه انتخاب‌شده فقط از الگوی پیامک پشتیبانی می‌کند؛ برای ارسال، الگوی جایگزین لازم است.';
+				}
 			}
 		}
 
