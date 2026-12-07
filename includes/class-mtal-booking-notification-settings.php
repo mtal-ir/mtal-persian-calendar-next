@@ -10,6 +10,7 @@ final class MTAL_Booking_Notification_Settings {
 
 	const ENABLE_OPTION = 'mtal_booking_sms_enabled';
 	const PATTERNS_OPTION = 'mtal_booking_sms_patterns';
+	const AUDIENCES_OPTION = 'mtal_booking_sms_audiences';
 
 	/**
 	 * Events and recipient audiences must stay aligned with the resolver.
@@ -17,50 +18,22 @@ final class MTAL_Booking_Notification_Settings {
 	 * @return array
 	 */
 	private static function get_pattern_fields() {
+		$audiences = array( 'customer' => 'مشتری', 'manager' => 'مدیر اقامتگاه' );
 		return array(
-			'mtal_booking_created' => array(
-				'label' => 'ایجاد رزرو',
-				'audiences' => array( 'customer' => 'مشتری', 'manager' => 'مدیر اقامتگاه' ),
-			),
-			'mtal_booking_approved' => array(
-				'label' => 'تأیید رزرو',
-				'audiences' => array( 'customer' => 'مشتری' ),
-			),
-			'mtal_booking_rejected' => array(
-				'label' => 'رد رزرو',
-				'audiences' => array( 'customer' => 'مشتری' ),
-			),
-			'mtal_booking_payment_confirmed' => array(
-				'label' => 'تأیید پرداخت',
-				'audiences' => array( 'customer' => 'مشتری', 'manager' => 'مدیر اقامتگاه' ),
-			),
-			'mtal_booking_delta_payment' => array(
-				'label' => 'پرداخت مابه‌التفاوت',
-				'audiences' => array( 'customer' => 'مشتری' ),
-			),
-			'mtal_booking_checkin' => array(
-				'label' => 'ورود به اقامت',
-				'audiences' => array( 'customer' => 'مشتری', 'manager' => 'مدیر اقامتگاه' ),
-			),
-			'mtal_booking_checkout' => array(
-				'label' => 'خروج از اقامت',
-				'audiences' => array( 'customer' => 'مشتری', 'manager' => 'مدیر اقامتگاه' ),
-			),
-			'mtal_booking_review_invitation' => array(
-				'label' => 'دعوت به ثبت نظر',
-				'audiences' => array( 'customer' => 'مشتری' ),
-			),
-			'mtal_booking_review_reminder_3' => array(
-				'label' => 'یادآوری ثبت نظر؛ روز سوم',
-				'audiences' => array( 'customer' => 'مشتری' ),
-			),
-			'mtal_booking_review_reminder_7' => array(
-				'label' => 'یادآوری ثبت نظر؛ روز هفتم',
-				'audiences' => array( 'customer' => 'مشتری' ),
-			),
+			'mtal_booking_created' => array( 'label' => 'ثبت درخواست رزرو', 'audiences' => $audiences ),
+			'mtal_booking_approved' => array( 'label' => 'تأیید رزرو', 'audiences' => $audiences ),
+			'mtal_booking_rejected' => array( 'label' => 'رد رزرو', 'audiences' => $audiences ),
+			'mtal_booking_payment_confirmed' => array( 'label' => 'تأیید پرداخت', 'audiences' => $audiences ),
+			'mtal_booking_delta_payment' => array( 'label' => 'پرداخت مابه‌التفاوت', 'audiences' => $audiences ),
+			'mtal_booking_checkin' => array( 'label' => 'ورود به اقامت', 'audiences' => $audiences ),
+			'mtal_booking_checkout' => array( 'label' => 'خروج از اقامت', 'audiences' => $audiences ),
+			'mtal_booking_review_invitation' => array( 'label' => 'دعوت به ثبت نظر', 'audiences' => $audiences ),
+			'mtal_booking_review_reminder_3' => array( 'label' => 'یادآوری ثبت نظر؛ روز سوم', 'audiences' => $audiences ),
+			'mtal_booking_review_reminder_7' => array( 'label' => 'یادآوری ثبت نظر؛ روز هفتم', 'audiences' => $audiences ),
+			'mtal_booking_cancelled_by_guest' => array( 'label' => 'لغو رزرو توسط مسافر', 'audiences' => $audiences ),
+			'mtal_booking_cancelled_by_manager' => array( 'label' => 'لغو رزرو توسط مدیر', 'audiences' => $audiences ),
 		);
 	}
-
 	public static function init() {
 		add_filter( 'mtal_booking_notification_pattern_id', array( __CLASS__, 'filter_pattern_id' ), 10, 4 );
 		add_action( 'admin_post_mtal_booking_save_sms_settings', array( __CLASS__, 'save' ) );
@@ -70,6 +43,10 @@ final class MTAL_Booking_Notification_Settings {
 	 * Supply the configured Nias pattern for an event/audience pair.
 	 */
 	public static function filter_pattern_id( $pattern_id, $event_type, $recipient_type, $order ) {
+		$enabled_audiences = get_option( self::AUDIENCES_OPTION, array() );
+		if ( ! is_array( $enabled_audiences ) || empty( $enabled_audiences[ $event_type ][ $recipient_type ] ) || 'yes' !== $enabled_audiences[ $event_type ][ $recipient_type ] ) {
+			return '';
+		}
 		$patterns = get_option( self::PATTERNS_OPTION, array() );
 		if ( ! is_array( $patterns ) ) {
 			return '';
@@ -107,20 +84,27 @@ final class MTAL_Booking_Notification_Settings {
 		check_admin_referer( 'mtal_booking_save_sms_settings', 'mtal_booking_sms_nonce' );
 
 		$posted = isset( $_POST['patterns'] ) && is_array( $_POST['patterns'] ) ? wp_unslash( $_POST['patterns'] ) : array();
+		$posted_audiences = isset( $_POST['audiences'] ) && is_array( $_POST['audiences'] ) ? wp_unslash( $_POST['audiences'] ) : array();
 		$allowed_fields = self::get_pattern_fields();
 		$clean_patterns = array();
+		$clean_audiences = array();
 
 		foreach ( $allowed_fields as $event_type => $event ) {
 			foreach ( $event['audiences'] as $audience => $label ) {
 				$event_values = isset( $posted[ $event_type ] ) && is_array( $posted[ $event_type ] ) ? $posted[ $event_type ] : array();
+				$audience_values = isset( $posted_audiences[ $event_type ] ) && is_array( $posted_audiences[ $event_type ] ) ? $posted_audiences[ $event_type ] : array();
 				$raw = isset( $event_values[ $audience ] ) ? $event_values[ $audience ] : '';
+				$enabled_value = isset( $audience_values[ $audience ] ) && is_string( $audience_values[ $audience ] )
+					? wp_unslash( $audience_values[ $audience ] )
+					: '';
 				$clean_patterns[ $event_type ][ $audience ] = self::sanitize_pattern_id( $raw );
+				$clean_audiences[ $event_type ][ $audience ] = 'yes' === $enabled_value ? 'yes' : 'no';
 			}
 		}
-
 		$enabled = isset( $_POST['mtal_booking_sms_enabled'] ) && is_string( $_POST['mtal_booking_sms_enabled'] )
 			&& 'yes' === wp_unslash( $_POST['mtal_booking_sms_enabled'] );
 		update_option( self::PATTERNS_OPTION, $clean_patterns, false );
+		update_option( self::AUDIENCES_OPTION, $clean_audiences, false );
 		update_option( self::ENABLE_OPTION, $enabled ? 'yes' : 'no', false );
 
 		$redirect = add_query_arg(
@@ -146,6 +130,8 @@ final class MTAL_Booking_Notification_Settings {
 		$enabled = 'yes' === get_option( self::ENABLE_OPTION, 'no' );
 		$patterns = get_option( self::PATTERNS_OPTION, array() );
 		$patterns = is_array( $patterns ) ? $patterns : array();
+		$audiences = get_option( self::AUDIENCES_OPTION, array() );
+		$audiences = is_array( $audiences ) ? $audiences : array();
 		$fields = self::get_pattern_fields();
 
 		if ( isset( $_GET['mtal_sms_saved'] ) && is_scalar( $_GET['mtal_sms_saved'] )
@@ -154,7 +140,7 @@ final class MTAL_Booking_Notification_Settings {
 		}
 
 		echo '<h2>پیامک و اعلان‌ها</h2>';
-		echo '<p>شناسه الگوها را مطابق الگوهای تعریف‌شده در سرویس نیاس وارد کنید. خالی گذاشتن هر فیلد، ارسال همان اعلان برای آن گیرنده را غیرفعال می‌کند.</p>';
+		echo '<p>برای هر رویداد، ارسال پیامک به مشتری و مدیر اقامتگاه را جداگانه فعال کنید و شناسه الگوی مستقل نیاس را وارد کنید. همه اعلان‌ها به‌صورت پیش‌فرض خاموش هستند؛ ثبت شناسه الگو به‌تنهایی ارسال را فعال نمی‌کند.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_booking_save_sms_settings">';
 		wp_nonce_field( 'mtal_booking_save_sms_settings', 'mtal_booking_sms_nonce' );
@@ -166,20 +152,23 @@ final class MTAL_Booking_Notification_Settings {
 		echo '</td></tr></tbody></table>';
 
 		echo '<h3>شناسه الگوهای پیامک نیاس</h3>';
-		echo '<table class="widefat striped" style="max-width:1000px"><thead><tr><th>رویداد</th><th>گیرنده</th><th>شناسه الگوی نیاس</th></tr></thead><tbody>';
+		echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>رویداد</th><th>گیرنده</th><th>فعال‌سازی این اعلان</th><th>شناسه الگوی نیاس</th></tr></thead><tbody>';
 		foreach ( $fields as $event_type => $event ) {
 			foreach ( $event['audiences'] as $audience => $audience_label ) {
 				$event_values = isset( $patterns[ $event_type ] ) && is_array( $patterns[ $event_type ] ) ? $patterns[ $event_type ] : array();
 				$value = isset( $event_values[ $audience ] ) ? self::sanitize_pattern_id( $event_values[ $audience ] ) : '';
+				$event_audiences = isset( $audiences[ $event_type ] ) && is_array( $audiences[ $event_type ] ) ? $audiences[ $event_type ] : array();
+				$is_enabled = isset( $event_audiences[ $audience ] ) && 'yes' === $event_audiences[ $audience ];
 				echo '<tr>';
 				echo '<td>' . esc_html( $event['label'] ) . '</td>';
 				echo '<td>' . esc_html( $audience_label ) . '</td>';
+				echo '<td><label><input type="checkbox" name="audiences[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="yes" ' . checked( $is_enabled, true, false ) . '> فعال</label></td>';
 				echo '<td><input type="text" class="regular-text" dir="ltr" autocomplete="off" maxlength="100" name="patterns[' . esc_attr( $event_type ) . '][' . esc_attr( $audience ) . ']" value="' . esc_attr( $value ) . '" placeholder="مثلاً 12345"></td>';
 				echo '</tr>';
 			}
 		}
 		echo '</tbody></table>';
-		echo '<p class="description">شناسه‌ها فقط حروف انگلیسی، اعداد، خط تیره و زیرخط می‌پذیرند. برای هر رویداد و گیرنده، الگوی مستقل قابل تعریف است.</p>';
+		echo '<p class="description">شناسه‌ها فقط حروف انگلیسی، اعداد، خط تیره و زیرخط می‌پذیرند. هر اعلان فقط زمانی در صف قرار می‌گیرد که کلید سراسری ارسال و کلید مستقل همان گیرنده روشن باشد.</p>';
 		submit_button( 'ذخیره تنظیمات پیامک' );
 		echo '</form>';
 
