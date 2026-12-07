@@ -1,9 +1,6 @@
 <?php
 /**
- * Central notification registry and delivery-state manager.
- *
- * This class records notification intent only. It deliberately does not send
- * email or SMS and is not connected to booking or lifecycle events yet.
+ * Notification queue and delivery-state manager.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -11,193 +8,148 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Notification {
 
-	const STATUS_QUEUED     = 'queued';
+	const STATUS_QUEUED = 'queued';
 	const STATUS_PROCESSING = 'processing';
-	const STATUS_SENT       = 'sent';
-	const STATUS_FAILED     = 'failed';
-	const STATUS_CANCELLED  = 'cancelled';
-
-	const CHANNEL_SMS   = 'sms';
+	const STATUS_SENT = 'sent';
+	const STATUS_FAILED = 'failed';
+	const STATUS_CANCELLED = 'cancelled';
+	const CHANNEL_SMS = 'sms';
 	const CHANNEL_EMAIL = 'email';
+	const MAX_ATTEMPTS = 5;
 
-	/**
-	 * Register storage upgrade checks.
-	 *
-	 * @return void
-	 */
 	public static function init() {
 		add_action( 'init', array( 'MTAL_Notification_Storage', 'maybe_upgrade' ), 1 );
 	}
 
 	/**
-	 * Register one notification request exactly once per stable key.
+	 * Persist one notification per event/recipient. Payload must contain
+	 * template variables only; phone numbers and identity data are forbidden.
 	 *
-	 * Required args: notification_key, event_type, recipient_type, channel.
-	 * Optional args: order_id, recipient_id, available_at.
-	 *
-	 * @param array $args Notification request.
-	 * @return int|WP_Error Existing or newly created record ID.
+	 * @return int|WP_Error
 	 */
 	public static function enqueue( $args ) {
 		if ( ! is_array( $args ) ) {
 			return new WP_Error( 'mtal_notification_invalid_request', 'درخواست اعلان معتبر نیست.' );
 		}
+		$key = isset( $args['notification_key'] ) ? sanitize_text_field( $args['notification_key'] ) : '';
+		$event = isset( $args['event_type'] ) ? sanitize_key( $args['event_type'] ) : '';
+		$type = isset( $args['recipient_type'] ) ? sanitize_key( $args['recipient_type'] ) : '';
+		$channel = isset( $args['channel'] ) ? sanitize_key( $args['channel'] ) : '';
+		$recipient_id = isset( $args['recipient_id'] ) ? absint( $args['recipient_id'] ) : 0;
+		$pattern_id = isset( $args['pattern_id'] ) && is_scalar( $args['pattern_id'] ) ? sanitize_text_field( (string) $args['pattern_id'] ) : '';
+		$payload = isset( $args['payload'] ) && is_array( $args['payload'] ) ? $args['payload'] : array();
 
-		$notification_key = isset( $args['notification_key'] ) ? sanitize_text_field( $args['notification_key'] ) : '';
-		$event_type       = isset( $args['event_type'] ) ? sanitize_key( $args['event_type'] ) : '';
-		$recipient_type   = isset( $args['recipient_type'] ) ? sanitize_key( $args['recipient_type'] ) : '';
-		$channel          = isset( $args['channel'] ) ? sanitize_key( $args['channel'] ) : '';
-
-		if ( '' === $notification_key || strlen( $notification_key ) > 191
-			|| '' === $event_type || strlen( $event_type ) > 100
-			|| ! in_array( $recipient_type, array( 'customer', 'manager', 'admin', 'system' ), true )
-			|| ! in_array( $channel, array( self::CHANNEL_SMS, self::CHANNEL_EMAIL ), true ) ) {
+		if ( '' === $key || strlen( $key ) > 191 || '' === $event || strlen( $event ) > 100
+			|| ! in_array( $type, array( 'customer', 'manager', 'admin', 'system' ), true )
+			|| ! in_array( $channel, array( self::CHANNEL_SMS, self::CHANNEL_EMAIL ), true )
+			|| ! $recipient_id || empty( $payload ) ) {
 			return new WP_Error( 'mtal_notification_invalid_request', 'مشخصات اعلان یا گیرنده معتبر نیست.' );
 		}
 
-		$existing = MTAL_Notification_Storage::get_by_key( $notification_key );
+		// Reject obvious personal/contact fields; the verified mobile is resolved only at send time.
+		foreach ( array( 'mobile', 'phone', 'recipient', 'email', 'password', 'token' ) as $forbidden_key ) {
+			if ( array_key_exists( $forbidden_key, $payload ) ) {
+				return new WP_Error( 'mtal_notification_sensitive_payload', 'اطلاعات تماس یا هویتی نباید در محتوای ذخیره‌شده اعلان باشد.' );
+			}
+		}
+		foreach ( $payload as $value ) {
+			if ( ! is_scalar( $value ) ) {
+				return new WP_Error( 'mtal_notification_invalid_payload', 'پارامترهای اعلان باید مقادیر ساده داشته باشند.' );
+			}
+		}
+
+		$encoded_payload = wp_json_encode( $payload );
+		if ( ! is_string( $encoded_payload ) || strlen( $encoded_payload ) > 20000 ) {
+			return new WP_Error( 'mtal_notification_payload_too_large', 'حجم پارامترهای اعلان معتبر نیست.' );
+		}
+
+		$existing = MTAL_Notification_Storage::get_by_key( $key );
 		if ( $existing ) {
 			return absint( $existing->id );
 		}
 
 		$now = current_time( 'mysql', true );
-		$available_at = isset( $args['available_at'] ) && is_string( $args['available_at'] )
-			? sanitize_text_field( $args['available_at'] )
-			: $now;
-
 		$data = array(
-			'notification_key' => $notification_key,
-			'order_id'         => isset( $args['order_id'] ) ? absint( $args['order_id'] ) : 0,
-			'event_type'       => $event_type,
-			'recipient_type'   => $recipient_type,
-			'recipient_id'     => isset( $args['recipient_id'] ) ? absint( $args['recipient_id'] ) : 0,
-			'channel'          => $channel,
-			'status'           => self::STATUS_QUEUED,
-			'attempts'         => 0,
-			'available_at'     => $available_at,
-			'last_error'       => '',
-			'created_at'       => $now,
-			'updated_at'       => $now,
+			'notification_key' => $key,
+			'order_id' => isset( $args['order_id'] ) ? absint( $args['order_id'] ) : 0,
+			'event_type' => $event,
+			'recipient_type' => $type,
+			'recipient_id' => $recipient_id,
+			'channel' => $channel,
+			'pattern_id' => $pattern_id,
+			'payload' => $encoded_payload,
+			'status' => self::STATUS_QUEUED,
+			'attempts' => 0,
+			'available_at' => isset( $args['available_at'] ) && is_string( $args['available_at'] ) ? sanitize_text_field( $args['available_at'] ) : $now,
+			'last_error' => '',
+			'created_at' => $now,
+			'updated_at' => $now,
 		);
-
-		$inserted_id = MTAL_Notification_Storage::insert( $data );
-		if ( false !== $inserted_id ) {
-			return $inserted_id;
+		$inserted = MTAL_Notification_Storage::insert( $data );
+		if ( false !== $inserted ) {
+			return $inserted;
 		}
-
-		// A concurrent request may have inserted the same unique key.
-		$existing = MTAL_Notification_Storage::get_by_key( $notification_key );
-		if ( $existing ) {
-			return absint( $existing->id );
-		}
-
-		return new WP_Error( 'mtal_notification_storage_error', 'ثبت اعلان در پایگاه داده انجام نشد.' );
+		$existing = MTAL_Notification_Storage::get_by_key( $key );
+		return $existing ? absint( $existing->id ) : new WP_Error( 'mtal_notification_storage_error', 'ثبت اعلان در پایگاه داده انجام نشد.' );
 	}
 
-	/**
-	 * Retrieve a notification record.
-	 *
-	 * @param int $notification_id Record ID.
-	 * @return object|null
-	 */
 	public static function get( $notification_id ) {
 		return MTAL_Notification_Storage::get( $notification_id );
 	}
 
-	/**
-	 * Move a queued/failed record into processing and increment attempts.
-	 *
-	 * @param int $notification_id Record ID.
-	 * @return bool
-	 */
 	public static function mark_processing( $notification_id ) {
-		$record = self::get( $notification_id );
-		if ( ! $record || ! in_array( $record->status, array( self::STATUS_QUEUED, self::STATUS_FAILED ), true ) ) {
-			return false;
-		}
-
-		$result = MTAL_Notification_Storage::update(
-			$notification_id,
-			array(
-				'status'      => self::STATUS_PROCESSING,
-				'attempts'    => absint( $record->attempts ) + 1,
-				'last_error'  => '',
-				'updated_at'  => current_time( 'mysql', true ),
-			)
-		);
-
-		return false !== $result && 1 === (int) $result;
+		return MTAL_Notification_Storage::claim( $notification_id );
 	}
 
-	/**
-	 * Mark a notification as successfully sent.
-	 *
-	 * @param int $notification_id Record ID.
-	 * @return bool
-	 */
 	public static function mark_sent( $notification_id ) {
-		return self::update_terminal_status( $notification_id, self::STATUS_SENT, '' );
+		return self::update_processing_record( $notification_id, self::STATUS_SENT, '', null );
 	}
 
 	/**
-	 * Mark a notification as failed and retain a bounded error message.
-	 *
-	 * @param int          $notification_id Record ID.
-	 * @param string|WP_Error $error        Failure details.
-	 * @return bool
+	 * Store a bounded, privacy-filtered error and schedule exponential retry.
 	 */
 	public static function mark_failed( $notification_id, $error ) {
+		$record = self::get( $notification_id );
+		if ( ! $record || self::STATUS_PROCESSING !== $record->status ) {
+			return false;
+		}
+		$code = is_wp_error( $error ) ? sanitize_key( $error->get_error_code() ) : 'delivery_failed';
 		$message = is_wp_error( $error ) ? $error->get_error_message() : (string) $error;
 		$message = sanitize_textarea_field( $message );
-		if ( function_exists( 'mb_substr' ) ) {
-			$message = mb_substr( $message, 0, 2000 );
-		} else {
-			$message = substr( $message, 0, 2000 );
+		$message = preg_replace( '/(?<!\d)09\d{9}(?!\d)/u', '[شماره حذف شد]', $message );
+		$message = '[' . $code . '] ' . $message;
+		$message = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, 1000 ) : substr( $message, 0, 1000 );
+
+		$attempts = absint( $record->attempts );
+		$delay = min( 6 * HOUR_IN_SECONDS, 60 * ( 2 ** max( 0, $attempts - 1 ) ) );
+		$available_at = gmdate( 'Y-m-d H:i:s', time() + $delay );
+		if ( $attempts >= self::MAX_ATTEMPTS ) {
+			$available_at = '9999-12-31 23:59:59';
 		}
-		return self::update_terminal_status( $notification_id, self::STATUS_FAILED, $message );
+		return self::update_processing_record( $notification_id, self::STATUS_FAILED, $message, $available_at );
 	}
 
-	/**
-	 * Cancel a notification that has not entered processing.
-	 *
-	 * @param int $notification_id Record ID.
-	 * @return bool
-	 */
 	public static function mark_cancelled( $notification_id ) {
 		$record = self::get( $notification_id );
 		if ( ! $record || ! in_array( $record->status, array( self::STATUS_QUEUED, self::STATUS_FAILED ), true ) ) {
 			return false;
 		}
-		return self::update_terminal_status( $notification_id, self::STATUS_CANCELLED, '' );
+		return self::update_processing_record( $notification_id, self::STATUS_CANCELLED, '', null, true );
 	}
 
-	/**
-	 * Apply a terminal delivery state to a processing record.
-	 *
-	 * @param int    $notification_id Record ID.
-	 * @param string $status          Target state.
-	 * @param string $error           Error message.
-	 * @return bool
-	 */
-	private static function update_terminal_status( $notification_id, $status, $error ) {
-		$record = self::get( $notification_id );
-		if ( ! $record ) {
-			return false;
+	private static function update_processing_record( $notification_id, $status, $error, $available_at, $allow_unclaimed = false ) {
+		global $wpdb;
+		$table = MTAL_Notification_Storage::table_name();
+		$where_status = $allow_unclaimed ? "status IN ('queued','failed')" : "status = 'processing'";
+		$sql = "UPDATE {$table} SET status = %s, last_error = %s, updated_at = %s";
+		$args = array( $status, $error, current_time( 'mysql', true ) );
+		if ( null !== $available_at ) {
+			$sql .= ", available_at = %s";
+			$args[] = $available_at;
 		}
-
-		if ( self::STATUS_CANCELLED !== $status && self::STATUS_PROCESSING !== $record->status ) {
-			return false;
-		}
-
-		$result = MTAL_Notification_Storage::update(
-			$notification_id,
-			array(
-				'status'     => $status,
-				'last_error' => $error,
-				'updated_at' => current_time( 'mysql', true ),
-			)
-		);
-
-		return false !== $result && 1 === (int) $result;
+		$sql .= " WHERE id = %d AND {$where_status}";
+		$args[] = absint( $notification_id );
+		$result = $wpdb->query( $wpdb->prepare( $sql, $args ) );
+		return 1 === (int) $result;
 	}
 }
