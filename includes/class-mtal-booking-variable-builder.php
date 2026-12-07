@@ -171,7 +171,10 @@ final class MTAL_Booking_Variable_Builder {
 		$timezone = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
 
 		if ( $event_time instanceof DateTimeInterface ) {
-			$datetime = DateTimeImmutable::createFromInterface( $event_time );
+			$datetime = new DateTimeImmutable(
+				$event_time->format( 'Y-m-d H:i:s.u' ),
+				$event_time->getTimezone()
+			);
 			return $datetime->setTimezone( $timezone );
 		}
 
