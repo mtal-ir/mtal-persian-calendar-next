@@ -420,16 +420,16 @@ final class MTAL_Booking_Lifecycle {
 
 
 	/**
-	 * Independent lifecycle event configuration. All stages default to enabled
-	 * until the management screen exposes these switches.
+	 * Independent lifecycle event configuration. SMS notification switches default off;
+	 * operational lifecycle scheduling and transitions remain independent.
 	 */
 	private static function get_event_settings() {
 		$defaults = array(
-			'enable_checkin'         => true,
-			'enable_checkout'        => true,
-			'enable_review_ready'    => true,
-			'enable_reminder_day_3'  => true,
-			'enable_reminder_day_7'  => true,
+			'enable_checkin'         => false,
+			'enable_checkout'        => false,
+			'enable_review_ready'    => false,
+			'enable_reminder_day_3'  => false,
+			'enable_reminder_day_7'  => false,
 			'enable_review_expiry'   => true,
 		);
 		$saved = get_option( self::SETTINGS_OPTION, array() );
