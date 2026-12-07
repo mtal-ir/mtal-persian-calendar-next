@@ -39,10 +39,11 @@ final class MTAL_Booking_Variable_Builder {
 	 * the server's Gregorian timezone.
 	 *
 	 * @param WC_Order|int $order      Booking order or ID.
-	 * @param string       $event_type Booking event identifier.
+	 * @param string                 $event_type Booking event identifier.
+	 * @param DateTimeInterface|string|null $event_time Event occurrence time (UTC MySQL string or date object).
 	 * @return array|WP_Error
 	 */
-	public static function build( $order, $event_type ) {
+	public static function build( $order, $event_type, $event_time = null ) {
 		if ( is_numeric( $order ) ) {
 			$order = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $order ) ) : false;
 		}
@@ -105,7 +106,7 @@ final class MTAL_Booking_Variable_Builder {
 			$payment_link = $order->get_checkout_payment_url();
 		}
 
-		$event_datetime = function_exists( 'current_datetime' ) ? current_datetime() : null;
+		$event_datetime = self::normalize_event_datetime( $event_time );
 		$event_date = $event_datetime instanceof DateTimeInterface
 			? MTAL_Persian_Calendar::format_jalali_datetime( $event_datetime )
 			: '';
@@ -155,6 +156,38 @@ final class MTAL_Booking_Variable_Builder {
 		}
 
 		return $variables;
+	}
+
+	/**
+	 * Normalize the persisted event timestamp into the WordPress site timezone.
+	 *
+	 * The event outbox stores UTC MySQL timestamps. Using that timestamp keeps
+	 * the message date stable across retries instead of showing worker time.
+	 *
+	 * @param DateTimeInterface|string|null $event_time Event occurrence time.
+	 * @return DateTimeInterface|null
+	 */
+	private static function normalize_event_datetime( $event_time ) {
+		$timezone = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+
+		if ( $event_time instanceof DateTimeInterface ) {
+			$datetime = DateTimeImmutable::createFromInterface( $event_time );
+			return $datetime->setTimezone( $timezone );
+		}
+
+		if ( is_string( $event_time ) && '' !== trim( $event_time ) ) {
+			$datetime = DateTimeImmutable::createFromFormat(
+				'!Y-m-d H:i:s',
+				trim( $event_time ),
+				new DateTimeZone( 'UTC' )
+			);
+			if ( $datetime instanceof DateTimeImmutable ) {
+				return $datetime->setTimezone( $timezone );
+			}
+			return null;
+		}
+
+		return function_exists( 'current_datetime' ) ? current_datetime() : null;
 	}
 
 	/**
