@@ -28,6 +28,8 @@ final class MTAL_Booking_Variable_Builder {
 			'mtal_booking_review_invitation',
 			'mtal_booking_review_reminder_3',
 			'mtal_booking_review_reminder_7',
+			'mtal_booking_cancelled_by_guest',
+			'mtal_booking_cancelled_by_manager',
 		);
 	}
 
@@ -132,7 +134,13 @@ final class MTAL_Booking_Variable_Builder {
 			'mtal_booking_link'    => esc_url_raw( (string) $booking_link ),
 			'mtal_payment_link'    => esc_url_raw( (string) $payment_link ),
 			'mtal_event_date'      => self::to_persian_digits( $event_date ),
+			'mtal_booking_number'  => sanitize_text_field( (string) $order->get_order_number() ),
+			'mtal_customer_name'   => sanitize_text_field( (string) $order->get_formatted_billing_full_name() ),
 		);
+
+		if ( in_array( $event_type, array( 'mtal_booking_cancelled_by_guest', 'mtal_booking_cancelled_by_manager' ), true ) ) {
+			$variables['mtal_cancellation_reason'] = sanitize_textarea_field( (string) $order->get_meta( '_mtal_booking_cancel_reason' ) );
+		}
 
 		/**
 		 * Filter the completed, whitelisted variables for a booking event.
