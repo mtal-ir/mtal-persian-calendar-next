@@ -166,8 +166,30 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 		$response_body = wp_remote_retrieve_body( $response );
 		$result = json_decode( $response_body, true );
 		if ( is_array( $result ) && isset( $result['RetStatus'] ) && 1 !== (int) $result['RetStatus'] ) {
-			// An explicit provider rejection confirms that this request was not accepted.
 			$ret_status = (int) $result['RetStatus'];
+			$str_ret_status = isset( $result['StrRetStatus'] ) && is_scalar( $result['StrRetStatus'] )
+				? self::sanitize_diagnostic_value( $result['StrRetStatus'], 300 )
+				: '';
+			$provider_value = isset( $result['Value'] ) && is_scalar( $result['Value'] )
+				? self::sanitize_diagnostic_value( $result['Value'], 120 )
+				: '';
+
+			// Status 35 is not classified as a definite rejection until its meaning is verified.
+			if ( 35 === $ret_status ) {
+				return new WP_Error(
+					'mtal_payamito_status_unconfirmed',
+					'پیامیتو کد وضعیت ۳۵ را برگرداند؛ تا روشن‌شدن معنای دقیق آن، نتیجه ارسال نامشخص است.',
+					array(
+						'delivery_state' => 'unknown',
+						'retryable' => false,
+						'provider_code' => $ret_status,
+						'provider_ret_status' => $ret_status,
+						'provider_ret_message' => $str_ret_status,
+						'provider_value' => $provider_value,
+					)
+				);
+			}
+
 			// Credit, daily/volume limits and daily API quota may clear without changing the request.
 			$temporary_codes = array( 2, 3, 4, 19 );
 			$is_temporary = in_array( $ret_status, $temporary_codes, true );
@@ -178,6 +200,9 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 					'delivery_state' => $is_temporary ? 'not_sent' : 'rejected',
 					'retryable' => $is_temporary,
 					'provider_code' => $ret_status,
+					'provider_ret_status' => $ret_status,
+					'provider_ret_message' => $str_ret_status,
+					'provider_value' => $provider_value,
 				)
 			);
 		}
@@ -190,22 +215,54 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 
 		$ret_status = (int) $result['RetStatus'];
 		$value = isset( $result['Value'] ) ? trim( (string) $result['Value'] ) : '';
+		$str_ret_status = isset( $result['StrRetStatus'] ) && is_scalar( $result['StrRetStatus'] )
+			? self::sanitize_diagnostic_value( $result['StrRetStatus'], 300 )
+			: '';
+		$diagnostic_value = self::sanitize_diagnostic_value( $value, 120 );
 		if ( 1 !== $ret_status || '' === $value || '-' === substr( $value, 0, 1 ) ) {
 			// RetStatus=1 without a usable provider reference is not safe to retry.
 			return new WP_Error(
 				'mtal_payamito_acceptance_unconfirmed',
 				'پاسخ پیامیتو پذیرش پیامک را به‌طور قطعی تأیید نمی‌کند؛ نتیجه نامشخص است.',
-				array( 'delivery_state' => 'unknown', 'retryable' => false )
+				array(
+					'delivery_state' => 'unknown',
+					'retryable' => false,
+					'provider_ret_status' => $ret_status,
+					'provider_ret_message' => $str_ret_status,
+					'provider_value' => $diagnostic_value,
+				)
 			);
 		}
 
 		return array(
 			'provider_message_id' => $value,
 			'provider_ret_status' => $ret_status,
-			'provider_ret_message' => isset( $result['StrRetStatus'] ) && is_scalar( $result['StrRetStatus'] )
-				? sanitize_text_field( (string) $result['StrRetStatus'] )
-				: '',
+			'provider_ret_message' => $str_ret_status,
+			'provider_diagnostics' => array(
+				'ret_status' => $ret_status,
+				'str_ret_status' => $str_ret_status,
+				'value' => $diagnostic_value,
+			),
 		);
+	}
+
+	/**
+	 * Sanitize a small provider response field for temporary administrator diagnostics.
+	 * This data is returned only to the requesting admin and is never persisted.
+	 *
+	 * @param mixed $value  Provider response value.
+	 * @param int   $length Maximum output length.
+	 * @return string
+	 */
+	private static function sanitize_diagnostic_value( $value, $length ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$value = sanitize_text_field( (string) $value );
+		$value = preg_replace( '/(?<!\d)(?:\+98|0098|98)?0?9\d{9}(?!\d)/u', '[شماره حذف شد]', $value );
+		return function_exists( 'mb_substr' )
+			? mb_substr( $value, 0, $length, 'UTF-8' )
+			: substr( $value, 0, $length );
 	}
 
 	/**
