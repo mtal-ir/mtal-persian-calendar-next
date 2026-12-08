@@ -1478,3 +1478,26 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 .woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm .woocommerce-Input {
 	background-color: #D2DDBF !important;
 }
+
+/* Account details: full-width primary save action. */
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm button[name="save_account"] {
+	display: block;
+	width: 100%;
+	min-height: 48px;
+	padding: 12px 20px;
+	border: 1px solid #637426;
+	border-radius: 9px;
+	background: #637426 !important;
+	color: #F3F6EC !important;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 800;
+	cursor: pointer;
+}
+
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm button[name="save_account"]:hover,
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm button[name="save_account"]:focus {
+	border-color: #424E19;
+	background: #424E19 !important;
+	color: #F3F6EC !important;
+}
