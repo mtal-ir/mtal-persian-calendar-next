@@ -930,6 +930,7 @@ final class MTAL_My_Account_Bookings {
 			}
 			echo '<input type="hidden" name="' . esc_attr( sanitize_key( $key ) ) . '" value="' . esc_attr( wp_unslash( $value ) ) . '">';
 		}
+		echo '<input type="hidden" name="mtal_booking_status" value="' . esc_attr( $status ) . '">';
 		echo '<div class="mtal-account-bookings-filter__controls">';
 		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite">';
 		echo '<option value="0"' . selected( 0, $suite_id, false ) . '>همه سوئیت‌های مجاز</option>';
