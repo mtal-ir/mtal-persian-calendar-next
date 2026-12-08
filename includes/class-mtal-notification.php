@@ -163,7 +163,7 @@ final class MTAL_Notification {
 		$code = is_wp_error( $error ) ? sanitize_key( $error->get_error_code() ) : 'delivery_failed';
 		$message = is_wp_error( $error ) ? $error->get_error_message() : (string) $error;
 		$message = sanitize_textarea_field( $message );
-		$message = preg_replace( '/(?<!\\d)09\\d{9}(?!\\d)/u', '[شماره حذف شد]', $message );
+		$message = preg_replace( '/(?<!\\d)(?:\\+98|0098|98)?0?9\\d{9}(?!\\d)/u', '[شماره حذف شد]', $message );
 		$message = '[' . $code . '] ' . $message;
 		$message = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, 1000 ) : substr( $message, 0, 1000 );
 
@@ -185,7 +185,7 @@ final class MTAL_Notification {
 		$code = is_wp_error( $error ) ? sanitize_key( $error->get_error_code() ) : 'delivery_outcome_unknown';
 		$message = is_wp_error( $error ) ? $error->get_error_message() : (string) $error;
 		$message = sanitize_textarea_field( $message );
-		$message = preg_replace( '/(?<!\\d)09\\d{9}(?!\\d)/u', '[شماره حذف شد]', $message );
+		$message = preg_replace( '/(?<!\\d)(?:\\+98|0098|98)?0?9\\d{9}(?!\\d)/u', '[شماره حذف شد]', $message );
 		$message = '[' . $code . '] ' . $message;
 		$message = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, 1000 ) : substr( $message, 0, 1000 );
 		return self::update_processing_record( $notification_id, self::STATUS_UNCERTAIN, $message, '9999-12-31 23:59:59' );
