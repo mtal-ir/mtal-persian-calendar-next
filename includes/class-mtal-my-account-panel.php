@@ -609,27 +609,7 @@ final class MTAL_My_Account_Panel {
 			return 0;
 		}
 
-		$args = array(
-			'type'   => MTAL_Suite_Reviews::COMMENT_TYPE,
-			'status' => 'hold',
-			'count'  => true,
-		);
-
-		if ( is_array( $suite_ids ) ) {
-			if ( empty( $suite_ids ) ) {
-				return 0;
-			}
-			$args['meta_query'] = array(
-				array(
-					'key'     => MTAL_Suite_Reviews::META_SUITE_ID,
-					'value'   => array_map( 'absint', $suite_ids ),
-					'compare' => 'IN',
-					'type'    => 'NUMERIC',
-				),
-			);
-		}
-
-		return (int) get_comments( $args );
+		return count( self::get_dashboard_pending_reviews( $suite_ids ) );
 	}
 
 	/**
@@ -778,10 +758,11 @@ final class MTAL_My_Account_Panel {
 			$revision = get_comment_meta( $comment->comment_ID, '_mtal_review_pending_revision', true );
 			$has_revision = is_array( $revision ) && isset( $revision['content'] );
 			$rejected = '1' === (string) get_comment_meta( $comment->comment_ID, '_mtal_review_rejected', true );
-			if ( in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) || ( 'hold' === $comment->comment_approved && $rejected ) ) {
+			$is_pending = in_array( (string) $comment->comment_approved, array( '0', 'hold' ), true );
+			if ( in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) || ( $is_pending && $rejected ) ) {
 				continue;
 			}
-			if ( 'hold' === $comment->comment_approved || $has_revision ) {
+			if ( $is_pending || $has_revision ) {
 				$pending[] = $comment;
 			}
 		}
