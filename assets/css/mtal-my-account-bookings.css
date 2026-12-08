@@ -926,3 +926,26 @@
 .mtal-account-bookings-page [aria-busy="true"] {
     cursor: progress;
 }
+
+
+/* Booking manager responsive cards and search guidance. */
+.mtal-account-bookings-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mtal-account-bookings-filter__help {
+    margin: 8px 0 12px;
+    color: #647048;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.8;
+}
+.mtal-account-bookings-filter__field select:disabled,
+.mtal-account-bookings-filter__option:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+@media (max-width: 1024px) {
+    .mtal-account-bookings-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
