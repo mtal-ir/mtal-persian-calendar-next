@@ -1588,3 +1588,6 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 
 .mtal-dashboard-modal__details{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-top:18px}
 .mtal-dashboard-modal__details p{margin:0;padding:10px 0;border-bottom:1px solid #E2E9D6;line-height:1.8}
+
+.mtal-dashboard-bookings__row--interactive{cursor:pointer}
+.mtal-dashboard-bookings__row--interactive:focus-visible{outline:2px solid #637426;outline-offset:2px}
