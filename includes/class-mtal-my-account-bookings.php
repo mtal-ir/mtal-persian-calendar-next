@@ -270,6 +270,26 @@ final class MTAL_My_Account_Bookings {
 			return (object) array( 'orders' => array(), 'total' => 0, 'max_num_pages' => 1 );
 		}
 
+		if ( 0 === strpos( $status, 'lifecycle:' ) ) {
+			$results = wc_get_orders(
+				array(
+					'type'       => 'shop_order',
+					'limit'      => $limit,
+					'page'       => $page,
+					'paginate'   => true,
+					'orderby'    => 'date',
+					'order'      => 'DESC',
+					'status'     => $query_statuses,
+					'meta_query' => $meta_query,
+				)
+			);
+			return is_object( $results ) ? $results : (object) array(
+				'orders'        => array(),
+				'total'         => 0,
+				'max_num_pages' => 1,
+			);
+		}
+
 		$orders = wc_get_orders(
 			array(
 				'type'       => 'shop_order',
