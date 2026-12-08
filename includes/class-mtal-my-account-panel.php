@@ -849,6 +849,7 @@ final class MTAL_My_Account_Panel {
 			$lifecycle = class_exists( 'MTAL_Booking_Lifecycle' ) ? MTAL_Booking_Lifecycle::get_status_label( $order ) : '';
 			$status_label = $lifecycle ? $lifecycle : wc_get_order_status_name( $order->get_status() );
 			$detail_url = $detail_endpoint ? wc_get_endpoint_url( $detail_endpoint, $order->get_id(), wc_get_page_permalink( 'myaccount' ) ) : '';
+			$modal_id = 'mtal-dashboard-booking-' . absint( $order->get_id() );
 
 			echo '<div class="mtal-dashboard-bookings__row">';
 			echo '<strong>' . esc_html( $suite_title ) . '</strong>';
@@ -857,7 +858,17 @@ final class MTAL_My_Account_Panel {
 			if ( $detail_url ) {
 				echo '<a href="' . esc_url( $detail_url ) . '">جزئیات</a>';
 			} else {
-				echo '<span>—</span>';
+				echo '<button type="button" class="mtal-dashboard-action" data-mtal-booking-open="' . esc_attr( $modal_id ) . '">جزئیات</button>';
+				echo '<div class="mtal-dashboard-modal" id="' . esc_attr( $modal_id ) . '" aria-hidden="true" data-mtal-booking-modal><div class="mtal-dashboard-modal__backdrop" data-mtal-booking-close></div><section class="mtal-dashboard-modal__panel" role="dialog" aria-modal="true" aria-labelledby="' . esc_attr( $modal_id . '-title' ) . '"><button type="button" class="mtal-dashboard-modal__close" aria-label="بستن" data-mtal-booking-close>×</button><h3 id="' . esc_attr( $modal_id . '-title' ) . '">جزئیات رزرو شماره ' . esc_html( $order->get_order_number() ) . '</h3>';
+				echo '<div class="mtal-dashboard-modal__details">';
+				echo '<p><strong>سوئیت:</strong> ' . esc_html( $suite_title ) . '</p>';
+				echo '<p><strong>تاریخ اقامت:</strong> ' . esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) . '</p>';
+				echo '<p><strong>وضعیت رزرو:</strong> ' . esc_html( $status_label ) . '</p>';
+				echo '<p><strong>نام رزروکننده:</strong> ' . esc_html( $order->get_formatted_billing_full_name() ? $order->get_formatted_billing_full_name() : '—' ) . '</p>';
+				echo '<p><strong>شماره تماس:</strong> ' . esc_html( $order->get_billing_phone() ? $order->get_billing_phone() : '—' ) . '</p>';
+				echo '<p><strong>مبلغ سفارش:</strong> ' . wp_kses_post( $order->get_formatted_order_total() ) . '</p>';
+				echo '<p><strong>تاریخ ثبت:</strong> ' . esc_html( wc_format_datetime( $order->get_date_created() ) ) . '</p>';
+				echo '</div></section></div>';
 			}
 			echo '</div>';
 		}
