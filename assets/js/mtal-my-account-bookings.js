@@ -30,7 +30,10 @@
             form.querySelectorAll('button[name="mtal_booking_status"]').forEach((button) => {
                 button.disabled = searchActive;
             });
-            if (searchActive) setStatusButtons('all');
+            if (searchActive) {
+                suite.value = '0';
+                setStatusButtons('all');
+            }
         }
 
         function buildUrl(submitter) {
