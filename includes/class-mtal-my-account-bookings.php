@@ -112,6 +112,16 @@ final class MTAL_My_Account_Bookings {
 			MTAL_PC_VERSION,
 			true
 		);
+		$bookings_js_path = MTAL_PC_PATH . 'assets/js/mtal-my-account-bookings.js';
+		$bookings_js_version = file_exists( $bookings_js_path ) ? (string) filemtime( $bookings_js_path ) : MTAL_PC_VERSION;
+		wp_enqueue_script(
+			'mtal-my-account-bookings',
+			MTAL_PC_URL . 'assets/js/mtal-my-account-bookings.js',
+			array(),
+			$bookings_js_version,
+			true
+		);
+
 		wp_enqueue_script(
 			'mtal-booking-edit',
 			MTAL_PC_URL . 'assets/js/booking-edit.js',
@@ -945,7 +955,6 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '</select></label>';
 		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..."></label>';
-		echo '<button type="submit" class="mtal-account-bookings-filter__submit">اعمال فیلتر و جست‌وجو</button>';
 		echo '</div>';
 		echo '<span class="mtal-account-bookings-filter__label">فیلتر وضعیت</span>';
 		echo '<div class="mtal-account-bookings-filter__scroll" role="group" aria-label="فیلتر وضعیت رزروها">';
@@ -955,6 +964,7 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '</div></form>';
 
+		echo '<div class="mtal-account-bookings-results" aria-live="polite" aria-busy="false">';
 		$results = self::get_orders( $status, $page, $suite_filter_id, $search );
 		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
@@ -1091,6 +1101,7 @@ final class MTAL_My_Account_Bookings {
 			echo '</nav>';
 		}
 
+		echo '</div>';
 		echo '</div>';
 	}
 }

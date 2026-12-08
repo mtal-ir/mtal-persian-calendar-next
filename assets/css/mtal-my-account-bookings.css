@@ -866,7 +866,7 @@
 /* Combined booking status, suite and search controls. */
 .mtal-account-bookings-filter__controls {
     display: grid;
-    grid-template-columns: minmax(180px, .8fr) minmax(260px, 1.6fr) auto;
+    grid-template-columns: minmax(180px, .8fr) minmax(260px, 1.6fr);
     gap: 12px;
     align-items: end;
     width: 100%;
@@ -914,5 +914,15 @@
 }
 @media (max-width: 700px) {
     .mtal-account-bookings-filter__controls { grid-template-columns: 1fr; gap: 9px; }
-    .mtal-account-bookings-filter__submit { width: 100%; }
+    
+}
+
+/* AJAX feedback for booking filters and live search. */
+.mtal-account-bookings-results.is-loading {
+    opacity: .55;
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+.mtal-account-bookings-page [aria-busy="true"] {
+    cursor: progress;
 }
