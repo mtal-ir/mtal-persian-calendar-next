@@ -1131,3 +1131,11 @@
     width: max-content;
     max-width: 100%;
 }
+
+.mtal-account-booking-row__suite-image-wrap img {
+    display: block;
+    width: 100%;
+    height: 64px;
+    max-height: 64px;
+    object-fit: cover;
+}
