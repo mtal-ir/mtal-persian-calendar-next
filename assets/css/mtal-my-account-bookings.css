@@ -1099,3 +1099,35 @@
         grid-template-rows: repeat(4, auto) !important;
     }
 }
+
+
+/* Clearly separate WooCommerce booking/payment filters from stay lifecycle filters. */
+.mtal-account-bookings-filter__scroll {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+}
+.mtal-account-bookings-filter__group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+    width: max-content;
+    max-width: 100%;
+}
+.mtal-account-bookings-filter__group-label {
+    display: block;
+    color: #526120;
+    font-size: 12px;
+    font-weight: 800;
+}
+.mtal-account-bookings-filter__group-options {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: 100%;
+}
