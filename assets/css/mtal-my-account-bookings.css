@@ -1074,9 +1074,9 @@
 .mtal-lifecycle-rail__steps li:not(:first-child)::before {
     content: "";
     position: absolute;
-    top: 7px;
+    top: 6px;
     left: calc(50% + 7px);
-    right: -8px;
+    right: calc(-50% - 1px);
     height: 2px;
     background: #cbd5e1;
     z-index: 0;
