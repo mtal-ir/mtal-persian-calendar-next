@@ -97,6 +97,65 @@
 	margin-top: 16px;
 }
 
+/* Manager/admin account navigation: separate personal and accommodation sections. */
+.woocommerce-account .mtal-account-menu__group {
+	margin: 0 0 10px;
+	padding: 0;
+}
+
+.woocommerce-account .mtal-account-menu__group-title {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 42px;
+	padding: 8px 12px;
+	border: 1px solid rgba(255,255,255,.16);
+	border-radius: 10px;
+	color: #fff;
+	font-size: 13px;
+	font-weight: 800;
+	list-style: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+.woocommerce-account .mtal-account-menu__group-title::-webkit-details-marker {
+	display: none;
+}
+
+.woocommerce-account .mtal-account-menu__group-title::marker {
+	content: "";
+}
+
+.woocommerce-account .mtal-account-menu__group-title:hover {
+	background: rgba(255,255,255,.08);
+}
+
+.woocommerce-account .mtal-account-menu__group-chevron {
+	font-size: 18px;
+	line-height: 1;
+	transition: transform .2s ease;
+}
+
+.woocommerce-account .mtal-account-menu__group[open] .mtal-account-menu__group-chevron {
+	transform: rotate(180deg);
+}
+
+.woocommerce-account .mtal-account-menu__group > ul {
+	margin-top: 7px;
+}
+
+.woocommerce-account .mtal-account-menu__logout {
+	margin-top: 12px !important;
+	padding-top: 12px !important;
+	border-top: 1px solid rgba(255,255,255,.1);
+}
+
+.woocommerce-account .mtal-account-menu__logout .mtal-account-menu__item {
+	margin: 0;
+}
+
 .woocommerce-account .mtal-account-menu ul {
 	display: flex;
 	flex-direction: column;
