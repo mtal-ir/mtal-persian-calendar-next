@@ -473,7 +473,7 @@ final class MTAL_My_Account_Panel {
 		if ( $site_logo_id ) {
 			$site_logo_html = wp_get_attachment_image(
 				$site_logo_id,
-				'thumbnail',
+				'full',
 				false,
 				array(
 					'class'    => 'mtal-account-sidebar__logo-image',
