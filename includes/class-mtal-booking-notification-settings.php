@@ -232,11 +232,24 @@ final class MTAL_Booking_Notification_Settings {
 			if ( 'unknown' === $state ) {
 				$message .= ' برای جلوگیری از ارسال تکراری، دوباره تلاش نکنید و ابتدا پنل پیامیتو را بررسی کنید.';
 			}
-			wp_send_json_error( array( 'message' => $message, 'delivery_state' => $state ), 502 );
+			$diagnostics = array(
+				'ret_status' => isset( $data['provider_ret_status'] ) ? (int) $data['provider_ret_status'] : null,
+				'str_ret_status' => isset( $data['provider_ret_message'] ) ? (string) $data['provider_ret_message'] : '',
+				'value' => isset( $data['provider_value'] ) ? (string) $data['provider_value'] : '',
+			);
+			wp_send_json_error( array(
+				'message' => $message,
+				'delivery_state' => $state,
+				'provider_diagnostics' => $diagnostics,
+			), 502 );
 		}
+		$diagnostics = isset( $result['provider_diagnostics'] ) && is_array( $result['provider_diagnostics'] )
+			? $result['provider_diagnostics']
+			: array();
 		wp_send_json_success( array(
 			'message' => 'درخواست ارسال با موفقیت توسط API پیامیتو پذیرفته شد؛ این نتیجه لزوماً به معنی تحویل پیامک به تلفن همراه نیست.',
 			'delivery_state' => 'accepted',
+			'provider_diagnostics' => $diagnostics,
 		) );
 	}
 
@@ -498,7 +511,13 @@ final class MTAL_Booking_Notification_Settings {
 				.then(function(response){return response.json().then(function(data){return {ok:response.ok,data:data};});})
 				.then(function(response){
 					var payload=response.data&&response.data.data?response.data.data:{};
-					result.textContent=payload.message||(response.data&&response.data.message)||"پاسخ قابل‌خواندن از سرور دریافت نشد.";
+					var message=payload.message||(response.data&&response.data.message)||"پاسخ قابل‌خواندن از سرور دریافت نشد.";
+					var diagnostics=payload.provider_diagnostics||{};
+					var details=[];
+					if(diagnostics.ret_status!==undefined&&diagnostics.ret_status!==null){details.push("RetStatus: "+String(diagnostics.ret_status));}
+					if(diagnostics.str_ret_status){details.push("StrRetStatus: "+String(diagnostics.str_ret_status));}
+					if(diagnostics.value){details.push("Value: "+String(diagnostics.value));}
+					result.textContent=message+(details.length?"\\n\\nجزئیات پاسخ پیامیتو:\\n"+details.join("\\n"):"");
 				})
 				.catch(function(){result.textContent="ارتباط با سرور قطع شد؛ نتیجه ممکن است نامشخص باشد. پیش از تلاش دوباره پنل پیامیتو را بررسی کنید.";})
 				.finally(function(){button.disabled=false;});
