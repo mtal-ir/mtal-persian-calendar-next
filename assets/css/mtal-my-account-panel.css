@@ -1473,3 +1473,8 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 		width: 100%;
 	}
 }
+
+/* Account details: match editable fields to the MTAL light-green field surface. */
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm .woocommerce-Input {
+	background-color: #D2DDBF !important;
+}
