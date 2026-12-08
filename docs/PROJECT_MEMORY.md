@@ -4688,7 +4688,7 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 ### فایل‌ها و Commitها
 - `includes/class-mtal-my-account-bookings.php` — `e8bd7260af82d4c92e8bf82dc88609dc541ede95`
 - `assets/js/mtal-my-account-bookings.js` — `40f99d4a71bf47de831b72ab343de6cf1b1b00c7`
-- `assets/css/mtal-my-account-bookings.css` — `bc82c4e58a0bbe6728c82ad9a03f4a54d7f9c731` و `CSS pagination style commit pending`
+- `assets/css/mtal-my-account-bookings.css` — `bc82c4e58a0bbe6728c82ad9a03f4a54d7f9c731` و `9f16fa789f79fd780341738f5ec082942a678b4a`
 
 ### بررسی و تست
 - GitHub Actions با نام «Plugin syntax checks» برای commitهای PHP و JavaScript و CSS تا این مرحله با نتیجه `success` گزارش شده است.
