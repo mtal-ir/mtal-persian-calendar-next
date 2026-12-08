@@ -482,7 +482,7 @@ final class MTAL_Booking_Notification_Settings {
 	 */
 	private static function render_test_sms_tool() {
 		$nonce = wp_create_nonce( 'mtal_booking_test_sms' );
-		$default_message = "این یک پیام آزمایشی از سامانه MTAL Booking است.\n\nدر صورت دریافت این پیام، مسیر ارسال پیامک از طریق پیامیتو با موفقیت آزمایش شده است.";
+		$default_message = "این یک پیام آزمایشی از سامانه ام‌تی‌ای‌ال است.\n\nدر صورت دریافت این پیام، مسیر ارسال پیامک از طریق پیامیتو با موفقیت آزمایش شده است.";
 		echo '<hr><h3>ارسال پیامک آزمایشی</h3>';
 		echo '<p>این ابزار مستقل از صف اعلان‌ها و سوئیچ‌های ارسال عمومی است. هر بار ارسال فقط یک پیامک به یک شماره می‌فرستد؛ شماره و متن ذخیره نمی‌شوند و ارسال خودکار مجدد انجام نخواهد شد.</p>';
 		echo '<table class="form-table" role="presentation"><tbody>';
