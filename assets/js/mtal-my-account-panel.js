@@ -245,6 +245,36 @@
 			}
 		});
 
+
+		// Dashboard review dialogs use delegated events for all dynamically rendered review rows.
+		function closeReviewModal(modal) {
+			if (!modal) return;
+			modal.classList.remove('is-open');
+			modal.setAttribute('aria-hidden', 'true');
+		}
+		document.addEventListener('click', function (event) {
+			var openButton = event.target.closest('[data-mtal-review-open]');
+			if (openButton) {
+				var modal = document.getElementById(openButton.getAttribute('data-mtal-review-open'));
+				if (modal) {
+					modal.classList.add('is-open');
+					modal.setAttribute('aria-hidden', 'false');
+					var closeButton = modal.querySelector('[data-mtal-review-close]');
+					if (closeButton) closeButton.focus();
+				}
+				return;
+			}
+			var closeButton = event.target.closest('[data-mtal-review-close]');
+			if (closeButton) {
+				closeReviewModal(closeButton.closest('[data-mtal-review-modal]'));
+			}
+		});
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape') {
+				document.querySelectorAll('[data-mtal-review-modal].is-open').forEach(closeReviewModal);
+			}
+		});
+
 		syncToggle();
 	}
 
