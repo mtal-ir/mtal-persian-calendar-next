@@ -244,6 +244,10 @@ final class MTAL_My_Account_Bookings {
 			$booking_search_meta_keys = static function ( $keys ) {
 				$keys = is_array( $keys ) ? $keys : array();
 				$mtal_keys = array(
+					'_billing_first_name',
+					'_billing_last_name',
+					'_billing_phone',
+					'_billing_email',
 					'_mtal_booking_suite_id',
 					'_mtal_booking_check_in',
 					'_mtal_booking_check_out',
