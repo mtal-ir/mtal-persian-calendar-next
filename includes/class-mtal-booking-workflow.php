@@ -800,8 +800,10 @@ final class MTAL_Booking_Workflow {
 			}
 			$cancelled_at = time();
 			$cancelled_by = get_current_user_id();
+			$cancelled_from_status = $order->get_status();
 
 			$order->update_meta_data( '_mtal_booking_cancelled_at', $cancelled_at );
+			$order->update_meta_data( '_mtal_booking_cancelled_from_status', $cancelled_from_status );
 			$order->update_meta_data( '_mtal_booking_cancelled_by', $cancelled_by );
 			$order->update_meta_data( '_mtal_booking_cancel_reason', $reason );
 			$order->save();
