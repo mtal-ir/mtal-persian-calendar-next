@@ -1591,3 +1591,5 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 
 .mtal-dashboard-bookings__row--interactive{cursor:pointer}
 .mtal-dashboard-bookings__row--interactive:focus-visible{outline:2px solid #637426;outline-offset:2px}
+
+.mtal-dashboard-header{flex-direction:row-reverse}
