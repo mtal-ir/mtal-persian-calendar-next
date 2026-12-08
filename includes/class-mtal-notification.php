@@ -106,8 +106,27 @@ final class MTAL_Notification {
 		return MTAL_Notification_Storage::claim( $notification_id );
 	}
 
-	public static function mark_sent( $notification_id ) {
-		return self::update_processing_record( $notification_id, self::STATUS_SENT, '', null );
+	public static function mark_sent( $notification_id, $provider_data = array() ) {
+		global $wpdb;
+		$table = MTAL_Notification_Storage::table_name();
+		$data = array(
+			'status' => self::STATUS_SENT,
+			'last_error' => '',
+			'updated_at' => current_time( 'mysql', true ),
+		);
+		if ( is_array( $provider_data ) ) {
+			if ( isset( $provider_data['provider_message_id'] ) && is_scalar( $provider_data['provider_message_id'] ) ) {
+				$data['provider_message_id'] = sanitize_text_field( (string) $provider_data['provider_message_id'] );
+			}
+			if ( isset( $provider_data['provider_ret_status'] ) && is_numeric( $provider_data['provider_ret_status'] ) ) {
+				$data['provider_ret_status'] = (int) $provider_data['provider_ret_status'];
+			}
+			if ( isset( $provider_data['provider_ret_message'] ) && is_scalar( $provider_data['provider_ret_message'] ) ) {
+				$data['provider_ret_message'] = sanitize_text_field( (string) $provider_data['provider_ret_message'] );
+			}
+		}
+		$result = $wpdb->update( $table, $data, array( 'id' => absint( $notification_id ), 'status' => self::STATUS_PROCESSING ) );
+		return 1 === (int) $result;
 	}
 
 	/**
