@@ -675,6 +675,7 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-notification-provider-interface
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-payamito-sms-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-sms-log-storage.php';
 add_action( 'init', array( 'MTAL_SMS_Log_Storage', 'maybe_upgrade' ), 1 );
+require_once MTAL_PC_PATH . 'includes/class-mtal-sms-log-admin.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-storage.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification.php';
 MTAL_Notification::init();
