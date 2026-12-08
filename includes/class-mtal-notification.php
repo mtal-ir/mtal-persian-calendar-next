@@ -212,6 +212,32 @@ final class MTAL_Notification {
 		$sql .= " WHERE id = %d AND {$where_status}";
 		$args[] = absint( $notification_id );
 		$result = $wpdb->query( $wpdb->prepare( $sql, $args ) );
-		return 1 === (int) $result;
+		$success = 1 === (int) $result;
+		if ( $success && class_exists( 'MTAL_SMS_Log_Storage' ) ) {
+			$record = self::get( $notification_id );
+			if ( $record && self::CHANNEL_SMS === $record->channel ) {
+				$event_type = self::STATUS_FAILED === $status ? 'provider_failed' : ( self::STATUS_UNCERTAIN === $status ? 'notification_uncertain' : 'notification_cancelled' );
+				$error_code = '';
+				$error_message = '';
+				if ( '' !== (string) $error ) {
+					if ( preg_match( '/^\\[([^\\]]+)\\]\\s*(.*)$/us', (string) $error, $matches ) ) {
+						$error_code = sanitize_key( $matches[1] );
+						$error_message = $matches[2];
+					} else {
+						$error_message = (string) $error;
+					}
+				}
+				MTAL_SMS_Log_Storage::record( array(
+					'notification_id' => $record->id,
+					'order_id' => $record->order_id,
+					'event_type' => $event_type,
+					'recipient_type' => $record->recipient_type,
+					'notification_status' => $status,
+					'error_code' => $error_code,
+					'error_message' => $error_message,
+				) );
+			}
+		}
+		return $success;
 	}
 }
