@@ -1039,7 +1039,7 @@ final class MTAL_My_Account_Bookings {
 		}
 
 		$options = self::get_status_options();
-		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'mtal-pending';
+		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'mtal-pending';
 		if ( ! isset( $options[ $status ] ) ) {
 			$status = 'mtal-pending';
 		}
@@ -1161,32 +1161,28 @@ final class MTAL_My_Account_Bookings {
 			echo '<option value="' . esc_attr( $available_suite_id ) . '"' . selected( $available_suite_id, $suite_filter_id, false ) . '>' . esc_html( $suite_label ? $suite_label : 'سوئیت #' . $available_suite_id ) . '</option>';
 		}
 		echo '</select></label>';
-		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
-		echo '</div>';
-		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">برای استفاده از فیلترهای وضعیت و سوئیت، ابتدا عبارت جست‌وجو را پاک کنید.</p>';
-		echo '<span class="mtal-account-bookings-filter__label">فیلتر وضعیت</span>';
-		echo '<div class="mtal-account-bookings-filter__scroll" role="group" aria-label="فیلتر وضعیت رزروها">';
-		echo '<div class="mtal-account-bookings-filter__group"><span class="mtal-account-bookings-filter__group-label">وضعیت‌های رزرو و پرداخت</span><div class="mtal-account-bookings-filter__group-options">';
+		$selected_booking_status = 0 === strpos( $status, 'lifecycle:' ) ? 'all' : $status;
+		$selected_lifecycle_status = 0 === strpos( $status, 'lifecycle:' ) ? $status : 'all';
+		echo '<label class="mtal-account-bookings-filter__field"><span>وضعیت رزرو و پرداخت</span><select name="mtal_booking_status_select"' . ( $search_active ? ' disabled' : '' ) . '>';
 		foreach ( $options as $value => $label ) {
 			if ( 0 === strpos( $value, 'lifecycle:' ) ) {
 				continue;
 			}
-			$is_selected = $status === $value;
-			echo '<button type="submit" name="mtal_booking_status" value="' . esc_attr( $value ) . '" class="mtal-account-bookings-filter__option mtal-account-bookings-filter__option--' . esc_attr( sanitize_html_class( $value ) ) . ( $is_selected ? ' is-active' : '' ) . '" aria-pressed="' . ( $is_selected ? 'true' : 'false' ) . '"' . ( $search_active ? ' disabled' : '' ) . '>' . esc_html( $label ) . '</button>';
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $selected_booking_status, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
-		echo '</div></div>';
-		if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
-			echo '<div class="mtal-account-bookings-filter__group"><span class="mtal-account-bookings-filter__group-label">چرخه اقامت</span><div class="mtal-account-bookings-filter__group-options">';
-			foreach ( $options as $value => $label ) {
-				if ( 0 !== strpos( $value, 'lifecycle:' ) ) {
-					continue;
-				}
-				$is_selected = $status === $value;
-				echo '<button type="submit" name="mtal_booking_status" value="' . esc_attr( $value ) . '" class="mtal-account-bookings-filter__option mtal-account-bookings-filter__option--' . esc_attr( sanitize_html_class( $value ) ) . ( $is_selected ? ' is-active' : '' ) . '" aria-pressed="' . ( $is_selected ? 'true' : 'false' ) . '"' . ( $search_active ? ' disabled' : '' ) . '>' . esc_html( $label ) . '</button>';
+		echo '</select></label>';
+		echo '<label class="mtal-account-bookings-filter__field"><span>چرخه اقامت</span><select name="mtal_booking_lifecycle_select"' . ( $search_active ? ' disabled' : '' ) . '>';
+		echo '<option value="all"' . selected( 'all', $selected_lifecycle_status, false ) . '>همه وضعیت‌های چرخه</option>';
+		foreach ( $options as $value => $label ) {
+			if ( 0 !== strpos( $value, 'lifecycle:' ) ) {
+				continue;
 			}
-			echo '</div></div>';
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $selected_lifecycle_status, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
-		echo '</div></form>';
+		echo '</select></label>';
+		echo '</div>';
+		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
+		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">جست‌وجو در همه رزروهای مجاز انجام می‌شود و هنگام جست‌وجو، فیلترهای سوئیت و وضعیت غیرفعال می‌شوند.</p>';
 
 		echo '<div class="mtal-account-bookings-results" aria-live="polite" aria-busy="false">';
 		$results = self::get_orders( $status, $page, $suite_filter_id, $search );
