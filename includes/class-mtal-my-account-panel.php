@@ -23,6 +23,7 @@ final class MTAL_My_Account_Panel {
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_address_template' ), 10, 3 );
 		add_filter( 'woocommerce_locate_template', array( __CLASS__, 'locate_account_address_form_template' ), 10, 3 );
 		add_filter( 'woocommerce_billing_fields', array( __CLASS__, 'filter_account_billing_address_fields' ), 999, 2 );
+		add_filter( 'woocommerce_customer_get_billing_country', array( __CLASS__, 'default_account_billing_country' ), 10, 2 );
 		add_filter( 'woocommerce_my_account_edit_address_title', array( __CLASS__, 'filter_account_address_title' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ), 30 );
 		add_action( 'admin_post_mtal_update_profile_avatar', array( __CLASS__, 'handle_profile_avatar_upload' ) );
@@ -179,6 +180,32 @@ final class MTAL_My_Account_Panel {
 		return $fields;
 	}
 
+
+
+	/**
+	 * Default an unset account billing country to Iran without overriding saved data.
+	 *
+	 * This is scoped to the MTAL account address endpoint; checkout and other
+	 * billing contexts keep WooCommerce's normal customer country behavior.
+	 *
+	 * @param string    $country Current billing country.
+	 * @param WC_Customer $customer Customer object.
+	 * @return string
+	 */
+	public static function default_account_billing_country( $country, $customer ) {
+		if (
+			! $country
+			&& function_exists( 'is_account_page' )
+			&& is_account_page()
+			&& function_exists( 'is_wc_endpoint_url' )
+			&& is_wc_endpoint_url( 'edit-address' )
+			&& is_user_logged_in()
+		) {
+			return 'IR';
+		}
+
+		return $country;
+	}
 
 	/**
 	 * Use an MTAL label for the single customer address form.
