@@ -482,7 +482,6 @@ final class MTAL_My_Account_Panel {
 			}
 
 			if ( ! empty( $management_items ) ) {
-				echo '<div class="mtal-account-menu__section-title">مدیریت اقامتگاه</div>';
 				echo '<ul class="mtal-account-menu__management">';
 				foreach ( $management_items as $endpoint => $label ) {
 					self::render_account_menu_item( $endpoint, $label );
