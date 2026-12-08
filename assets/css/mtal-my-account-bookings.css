@@ -862,3 +862,57 @@
 		min-height: 28px;
 	}
 }
+
+/* Combined booking status, suite and search controls. */
+.mtal-account-bookings-filter__controls {
+    display: grid;
+    grid-template-columns: minmax(180px, .8fr) minmax(260px, 1.6fr) auto;
+    gap: 12px;
+    align-items: end;
+    width: 100%;
+    direction: rtl;
+}
+.mtal-account-bookings-filter__field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+}
+.mtal-account-bookings-filter__field select,
+.mtal-account-bookings-filter__field input {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    border: 1px solid #d2ddbF;
+    border-radius: 9px;
+    padding: 9px 12px;
+    background: #f8f9f4;
+    color: #313a13;
+    font: inherit;
+    font-size: 14px;
+}
+.mtal-account-bookings-filter__field input { direction: rtl; }
+.mtal-account-bookings-filter__submit {
+    min-height: 44px;
+    border: 0;
+    border-radius: 9px;
+    padding: 9px 18px;
+    background: #637426;
+    color: #f3f6ec;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-account-bookings-filter__submit:hover,
+.mtal-account-bookings-filter__submit:focus-visible {
+    background: #424e19;
+    color: #f3f6ec;
+}
+@media (max-width: 700px) {
+    .mtal-account-bookings-filter__controls { grid-template-columns: 1fr; gap: 9px; }
+    .mtal-account-bookings-filter__submit { width: 100%; }
+}
