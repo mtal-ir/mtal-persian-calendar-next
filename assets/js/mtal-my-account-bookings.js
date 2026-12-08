@@ -102,7 +102,7 @@
 
         search.addEventListener('input', function () {
             const currentSearch = search.value.trim();
-            if (!previousSearch && currentSearch) {
+            if ((!previousSearch && currentSearch) || (previousSearch && !currentSearch)) {
                 suite.value = '0';
             }
             previousSearch = currentSearch;
