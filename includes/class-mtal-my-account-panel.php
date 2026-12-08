@@ -209,12 +209,36 @@ final class MTAL_My_Account_Panel {
 			return;
 		}
 
+		// The MTAL account has one optional billing address, not separate billing and shipping forms.
+		// WooCommerce passes an empty endpoint value for /edit-address/, which would otherwise
+		// create address fields with an "_" prefix and bypass the billing-field whitelist.
+		if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'edit-address' ) ) {
+			remove_action( 'woocommerce_account_edit-address_endpoint', 'woocommerce_account_edit_address', 10 );
+			add_action( 'woocommerce_account_edit-address_endpoint', array( __CLASS__, 'render_account_edit_address_endpoint' ), 10, 1 );
+		}
+
 		remove_action( 'woocommerce_account_navigation', 'woocommerce_account_navigation' );
 		remove_action( 'woocommerce_account_dashboard', 'woocommerce_account_dashboard' );
 		add_action( 'woocommerce_account_dashboard', array( __CLASS__, 'render_dashboard' ), 5 );
 		add_action( 'woocommerce_account_navigation', array( __CLASS__, 'render_account_shell_navigation' ), 10 );
 		add_action( 'woocommerce_account_content', array( __CLASS__, 'render_content_open' ), 1 );
 		add_action( 'woocommerce_account_content', array( __CLASS__, 'render_content_close' ), 9999 );
+	}
+
+	/**
+	 * Render the single MTAL account address form as a billing address.
+	 *
+	 * The core endpoint callback passes an empty type for /edit-address/.
+	 * Always normalize this account-only endpoint to billing so WooCommerce
+	 * builds billing_* field names and its standard save handler stores them
+	 * under the matching billing user-meta keys.
+	 *
+	 * @param string $type Requested address type from the endpoint.
+	 */
+	public static function render_account_edit_address_endpoint( $type ) {
+		if ( class_exists( 'WC_Shortcode_My_Account' ) ) {
+			WC_Shortcode_My_Account::edit_address( 'billing' );
+		}
 	}
 
 	/**
