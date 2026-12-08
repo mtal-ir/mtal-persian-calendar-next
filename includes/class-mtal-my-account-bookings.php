@@ -141,7 +141,62 @@ final class MTAL_My_Account_Bookings {
 		);
 	}
 
-	private static function get_booking_meta_query() {
+	/**
+	 * Return suite IDs the current manager is allowed to view.
+	 *
+	 * @return int[]
+	 */
+	private static function get_manageable_suite_ids() {
+		if ( ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Admin' ) ) {
+			return array();
+		}
+
+		if ( current_user_can( 'manage_options' ) ) {
+			$query = new WP_Query(
+				array(
+					'post_type'              => MTAL_Suite_Registry::POST_TYPE,
+					'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+					'posts_per_page'         => -1,
+					'fields'                 => 'ids',
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+				)
+			);
+			$suite_ids = $query->posts;
+		} else {
+			$suite_ids = MTAL_Suite_Registry::get_assigned_suite_ids();
+		}
+
+		$suite_ids = array_values( array_unique( array_filter( array_map( 'absint', $suite_ids ) ) ) );
+		return array_values(
+			array_filter(
+				$suite_ids,
+				static function ( $suite_id ) {
+					return MTAL_Suite_Registry::is_suite( $suite_id )
+						&& MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Normalize Persian and Arabic numerals so numeric searches work consistently.
+	 */
+	private static function normalize_search_term( $term ) {
+		$term = sanitize_text_field( (string) $term );
+		return strtr(
+			$term,
+			array(
+				'۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+				'۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+				'٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+				'٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+			)
+		);
+	}
+
+	private static function get_booking_meta_query( $suite_id = 0 ) {
 		$meta_query = array(
 			array(
 				'key'     => '_mtal_booking_suite_id',
@@ -157,24 +212,57 @@ final class MTAL_My_Account_Bookings {
 				'type'    => 'NUMERIC',
 			);
 		}
+		if ( $suite_id ) {
+			$meta_query[] = array(
+				'key'     => '_mtal_booking_suite_id',
+				'value'   => absint( $suite_id ),
+				'compare' => '=',
+				'type'    => 'NUMERIC',
+			);
+		}
 		return $meta_query;
 	}
 
-	private static function get_orders( $status, $page, $limit = 10 ) {
+	private static function get_orders( $status, $page, $suite_id = 0, $search = '', $limit = 10 ) {
 		$statuses = array_keys( self::get_status_options() );
 		$statuses = array_values( array_diff( $statuses, array( 'all' ) ) );
-		return wc_get_orders(
-			array(
-				'type'       => 'shop_order',
-				'limit'      => $limit,
-				'page'       => max( 1, absint( $page ) ),
-				'paginate'   => true,
-				'orderby'    => 'date',
-				'order'      => 'DESC',
-				'status'     => 'all' === $status ? $statuses : array( $status ),
-				'meta_query' => self::get_booking_meta_query(),
-			)
+		$args = array(
+			'type'       => 'shop_order',
+			'limit'      => $limit,
+			'page'       => max( 1, absint( $page ) ),
+			'paginate'   => true,
+			'orderby'    => 'date',
+			'order'      => 'DESC',
+			'status'     => 'all' === $status ? $statuses : array( $status ),
+			'meta_query' => self::get_booking_meta_query( $suite_id ),
 		);
+
+		if ( '' !== $search ) {
+			$args['s'] = $search;
+			$args['search_filter'] = 'all';
+
+			$booking_search_meta_keys = static function ( $keys ) {
+				$keys = is_array( $keys ) ? $keys : array();
+				$mtal_keys = array(
+					'_mtal_booking_suite_id',
+					'_mtal_booking_check_in',
+					'_mtal_booking_check_out',
+					'_mtal_booking_guests',
+					'_mtal_booking_total',
+					'_mtal_booking_manual_discount_per_night',
+					'_mtal_booking_expires_at',
+				);
+				return array_values( array_unique( array_merge( $keys, $mtal_keys ) ) );
+			};
+			add_filter( 'woocommerce_order_table_search_query_meta_keys', $booking_search_meta_keys );
+			add_filter( 'woocommerce_shop_order_search_fields', $booking_search_meta_keys );
+			$results = wc_get_orders( $args );
+			remove_filter( 'woocommerce_order_table_search_query_meta_keys', $booking_search_meta_keys );
+			remove_filter( 'woocommerce_shop_order_search_fields', $booking_search_meta_keys );
+			return $results;
+		}
+
+		return wc_get_orders( $args );
 	}
 
 	private static function render_field( $label, $value ) {
@@ -736,10 +824,16 @@ final class MTAL_My_Account_Bookings {
 		}
 
 		$options = self::get_status_options();
-		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'all';
+		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'mtal-pending';
 		if ( ! isset( $options[ $status ] ) ) {
-			$status = 'all';
+			$status = 'mtal-pending';
 		}
+		$manageable_suite_ids = self::get_manageable_suite_ids();
+		$suite_id = isset( $_GET['mtal_booking_suite'] ) ? absint( $_GET['mtal_booking_suite'] ) : 0;
+		if ( $suite_id && ! in_array( $suite_id, $manageable_suite_ids, true ) ) {
+			$suite_id = 0;
+		}
+		$search = isset( $_GET['mtal_booking_search'] ) ? self::normalize_search_term( wp_unslash( $_GET['mtal_booking_search'] ) ) : '';
 		$page = isset( $_GET['mtal_booking_page'] ) ? max( 1, absint( $_GET['mtal_booking_page'] ) ) : 1;
 
 		$pending = wc_get_orders(
@@ -831,11 +925,23 @@ final class MTAL_My_Account_Bookings {
 
 		echo '<form method="get" class="mtal-account-bookings-filter">';
 		foreach ( $_GET as $key => $value ) {
-			if ( in_array( $key, array( 'mtal_booking_status', 'mtal_booking_page', 'mtal_booking_notice' ), true ) || ! is_scalar( $value ) ) {
+			if ( in_array( $key, array( 'mtal_booking_status', 'mtal_booking_page', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_notice', 'mtal_booking_edit_notice', 'mtal_booking_discount_notice', 'mtal_refund_notice', 'mtal_lifecycle_setting' ), true ) || ! is_scalar( $value ) ) {
 				continue;
 			}
 			echo '<input type="hidden" name="' . esc_attr( sanitize_key( $key ) ) . '" value="' . esc_attr( wp_unslash( $value ) ) . '">';
 		}
+		echo '<div class="mtal-account-bookings-filter__controls">';
+		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite">';
+		echo '<option value="0"' . selected( 0, $suite_id, false ) . '>همه سوئیت‌های مجاز</option>';
+		foreach ( $manageable_suite_ids as $available_suite_id ) {
+			$suite_display = MTAL_Suite_Registry::get_display_data( $available_suite_id );
+			$suite_label = is_array( $suite_display ) && ! empty( $suite_display['title'] ) ? $suite_display['title'] : get_the_title( $available_suite_id );
+			echo '<option value="' . esc_attr( $available_suite_id ) . '"' . selected( $available_suite_id, $suite_id, false ) . '>' . esc_html( $suite_label ? $suite_label : 'سوئیت #' . $available_suite_id ) . '</option>';
+		}
+		echo '</select></label>';
+		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..."></label>';
+		echo '<button type="submit" class="mtal-account-bookings-filter__submit">اعمال فیلتر و جست‌وجو</button>';
+		echo '</div>';
 		echo '<span class="mtal-account-bookings-filter__label">فیلتر وضعیت</span>';
 		echo '<div class="mtal-account-bookings-filter__scroll" role="group" aria-label="فیلتر وضعیت رزروها">';
 		foreach ( $options as $value => $label ) {
@@ -844,7 +950,7 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '</div></form>';
 
-		$results = self::get_orders( $status, $page );
+		$results = self::get_orders( $status, $page, $suite_id, $search );
 		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
 
@@ -963,7 +1069,14 @@ final class MTAL_My_Account_Bookings {
 		if ( $total_pages > 1 ) {
 			echo '<nav class="woocommerce-pagination mtal-account-bookings-pagination" aria-label="صفحه‌بندی رزروها">';
 			for ( $i = 1; $i <= $total_pages; $i++ ) {
-				$url = add_query_arg( array( 'mtal_booking_status' => $status, 'mtal_booking_page' => $i ) );
+				$url = add_query_arg(
+					array(
+						'mtal_booking_status' => $status,
+						'mtal_booking_suite'  => $suite_id,
+						'mtal_booking_search' => $search,
+						'mtal_booking_page'   => $i,
+					)
+				);
 				if ( $i === $page ) {
 					echo '<span class="page-numbers current" aria-current="page">' . esc_html( $i ) . '</span> ';
 				} else {
