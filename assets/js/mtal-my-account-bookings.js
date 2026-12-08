@@ -30,6 +30,10 @@
             if (submitter && submitter.name && submitter.value) {
                 params.set(submitter.name, submitter.value);
             }
+            // A non-empty search always spans every booking status.
+            if ((params.get('mtal_booking_search') || '').trim() !== '') {
+                params.set('mtal_booking_status', 'all');
+            }
             ['mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search'].forEach((key) => {
                 if (params.has(key)) url.searchParams.set(key, params.get(key));
             });
