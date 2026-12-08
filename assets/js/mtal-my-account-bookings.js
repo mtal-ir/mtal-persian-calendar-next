@@ -68,6 +68,9 @@
                 const nextResults = parsed.querySelector('.mtal-account-bookings-results');
                 if (!nextResults) throw new Error('Results container missing');
                 oldResults.replaceWith(nextResults);
+                if (typeof window.MTALBookingEditBoot === 'function') {
+                    window.MTALBookingEditBoot(nextResults);
+                }
                 syncControls(url);
                 if (updateHistory) window.history.pushState({ mtalBookings: true }, '', url.href);
             } catch (error) {

@@ -218,6 +218,8 @@
 		}
 	}
 
+	window.MTALBookingEditBoot = boot;
+
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', () => boot(document));
 	} else {
