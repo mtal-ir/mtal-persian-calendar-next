@@ -236,12 +236,14 @@ final class MTAL_My_Account_Bookings {
 	private static function get_orders( $status, $page, $suite_id = 0, $search = '', $limit = 12 ) {
 		$statuses = array_keys( self::get_status_options() );
 		$statuses = array_values( array_diff( $statuses, array( 'all' ) ) );
+		$page = max( 1, absint( $page ) );
+		$limit = max( 1, absint( $limit ) );
 		$args = array(
 			'type'       => 'shop_order',
 			'limit'      => $limit,
-			'page'       => max( 1, absint( $page ) ),
+			'page'       => $page,
 			'paginate'   => true,
-			'orderby'    => 'date',
+		'orderby'    => 'date',
 			'order'      => 'DESC',
 			'status'     => 'all' === $status ? $statuses : array( $status ),
 			'meta_query' => self::get_booking_meta_query( $suite_id ),
@@ -250,6 +252,12 @@ final class MTAL_My_Account_Bookings {
 		if ( '' !== $search ) {
 			$args['s'] = $search;
 			$args['search_filter'] = 'all';
+		}
+
+		$query_orders = static function ( $query_args ) use ( $search ) {
+			if ( '' === $search ) {
+				return wc_get_orders( $query_args );
+			}
 
 			$booking_search_meta_keys = static function ( $keys ) {
 				$keys = is_array( $keys ) ? $keys : array();
@@ -270,13 +278,79 @@ final class MTAL_My_Account_Bookings {
 			};
 			add_filter( 'woocommerce_order_table_search_query_meta_keys', $booking_search_meta_keys );
 			add_filter( 'woocommerce_shop_order_search_fields', $booking_search_meta_keys );
-			$results = wc_get_orders( $args );
+			$results = wc_get_orders( $query_args );
 			remove_filter( 'woocommerce_order_table_search_query_meta_keys', $booking_search_meta_keys );
 			remove_filter( 'woocommerce_shop_order_search_fields', $booking_search_meta_keys );
 			return $results;
+		};
+
+		$manager_finalized_cancellation = array(
+			'relation' => 'AND',
+			array(
+				'key'     => '_mtal_booking_cancelled_by',
+				'value'   => 0,
+				'compare' => '>',
+				'type'    => 'NUMERIC',
+			),
+			array(
+				'key'     => '_mtal_booking_cancelled_from_status',
+				'value'   => 'completed',
+				'compare' => '=',
+			),
+		);
+
+		if ( 'cancelled' === $status ) {
+			$args['meta_query'][] = $manager_finalized_cancellation;
+			return $query_orders( $args );
 		}
 
-		return wc_get_orders( $args );
+		if ( 'all' !== $status ) {
+			return $query_orders( $args );
+		}
+
+		// Fetch active/non-cancelled statuses and eligible manager cancellations separately,
+		// then merge by creation date so pagination remains correct across both result sets.
+		$fetch_limit = $page * $limit;
+		$regular_args = $args;
+		$regular_args['status'] = array_values( array_diff( $statuses, array( 'cancelled' ) ) );
+		$regular_args['limit'] = $fetch_limit;
+		$regular_args['page'] = 1;
+
+		$cancelled_args = $args;
+		$cancelled_args['status'] = array( 'cancelled' );
+		$cancelled_args['limit'] = $fetch_limit;
+		$cancelled_args['page'] = 1;
+		$cancelled_args['meta_query'][] = $manager_finalized_cancellation;
+
+		$regular_results = $query_orders( $regular_args );
+		$cancelled_results = $query_orders( $cancelled_args );
+		$regular_orders = is_object( $regular_results ) && isset( $regular_results->orders ) ? $regular_results->orders : array();
+		$cancelled_orders = is_object( $cancelled_results ) && isset( $cancelled_results->orders ) ? $cancelled_results->orders : array();
+		$orders = array_merge( $regular_orders, $cancelled_orders );
+
+		usort(
+			$orders,
+			static function ( $left, $right ) {
+				$left_date = $left instanceof WC_Order ? $left->get_date_created() : null;
+				$right_date = $right instanceof WC_Order ? $right->get_date_created() : null;
+				$left_timestamp = $left_date ? $left_date->getTimestamp() : 0;
+				$right_timestamp = $right_date ? $right_date->getTimestamp() : 0;
+				if ( $left_timestamp === $right_timestamp ) {
+					return $right->get_id() <=> $left->get_id();
+				}
+				return $right_timestamp <=> $left_timestamp;
+			}
+		);
+
+		$regular_total = is_object( $regular_results ) && isset( $regular_results->total ) ? absint( $regular_results->total ) : count( $regular_orders );
+		$cancelled_total = is_object( $cancelled_results ) && isset( $cancelled_results->total ) ? absint( $cancelled_results->total ) : count( $cancelled_orders );
+		$total = $regular_total + $cancelled_total;
+
+		return (object) array(
+			'orders'        => array_slice( $orders, ( $page - 1 ) * $limit, $limit ),
+			'total'         => $total,
+			'max_num_pages' => max( 1, (int) ceil( $total / $limit ) ),
+		);
 	}
 
 	private static function render_field( $label, $value ) {
