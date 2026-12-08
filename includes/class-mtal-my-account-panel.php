@@ -476,7 +476,9 @@ final class MTAL_My_Account_Panel {
 
 		if ( $is_grouped_navigation ) {
 			if ( isset( $personal_items['dashboard'] ) ) {
+				echo '<ul class="mtal-account-menu__dashboard">';
 				self::render_account_menu_item( 'dashboard', $personal_items['dashboard'] );
+				echo '</ul>';
 				unset( $personal_items['dashboard'] );
 			}
 
