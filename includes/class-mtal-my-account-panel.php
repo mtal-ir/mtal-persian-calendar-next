@@ -468,27 +468,6 @@ final class MTAL_My_Account_Panel {
 		echo '</button>';
 		echo '<aside class="mtal-account-sidebar" id="mtal-account-sidebar" aria-label="منوی حساب کاربری" data-mtal-sidebar>';
 		echo '<div class="mtal-account-sidebar__top">';
-		$site_logo_id   = absint( get_theme_mod( 'custom_logo' ) );
-		$site_logo_html = '';
-		if ( $site_logo_id ) {
-			$site_logo_html = wp_get_attachment_image(
-				$site_logo_id,
-				'full',
-				false,
-				array(
-					'class'    => 'mtal-account-sidebar__logo-image',
-					'alt'      => get_bloginfo( 'name' ),
-					'decoding' => 'async',
-				)
-			);
-		}
-		if ( empty( $site_logo_html ) ) {
-			$site_icon_url = get_site_icon_url( 96 );
-			if ( $site_icon_url ) {
-				$site_logo_html = '<img class="mtal-account-sidebar__logo-image" src="' . esc_url( $site_icon_url ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '" width="48" height="48" loading="eager" decoding="async">';
-			}
-		}
-		echo '<a class="mtal-account-sidebar__brand" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( 'رفتن به صفحه اصلی سایت' ) . '">' . $site_logo_html . '</a>';
 		echo '<button class="mtal-account-toggle" type="button" aria-label="باز یا بسته کردن منو" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-toggle><span aria-hidden="true">‹</span></button>';
 		echo '<button class="mtal-account-drawer-close" type="button" aria-label="بستن منو" data-mtal-drawer-close><span aria-hidden="true">×</span></button>';
 		echo '</div>';
@@ -1156,10 +1135,10 @@ final class MTAL_My_Account_Panel {
 		$upload_url = admin_url( 'admin-post.php' );
 
 		echo '<div class="mtal-account-toolbar" aria-label="ابزارهای حساب کاربری">';
-		$toolbar_role_label = current_user_can( 'manage_options' )
-			? 'مدیر کل سایت'
-			: ( self::is_accommodation_manager() ? 'مدیر اقامتگاه' : 'میهمان' );
-		echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+		if ( ! self::is_accommodation_manager() ) {
+			$toolbar_role_label = current_user_can( 'manage_options' ) ? 'مدیر کل سایت' : 'میهمان';
+			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+		}
 		echo '<button class="mtal-account-avatar" type="button" data-mtal-avatar-open aria-label="مشاهده یا تغییر تصویر پروفایل">';
 		echo '<img src="' . esc_url( $avatar_url ) . '" alt="' . esc_attr( 'تصویر پروفایل ' . $user->display_name ) . '" loading="lazy">';
 		echo '</button>';
