@@ -829,9 +829,9 @@ final class MTAL_My_Account_Bookings {
 			$status = 'mtal-pending';
 		}
 		$manageable_suite_ids = self::get_manageable_suite_ids();
-		$suite_id = isset( $_GET['mtal_booking_suite'] ) ? absint( $_GET['mtal_booking_suite'] ) : 0;
-		if ( $suite_id && ! in_array( $suite_id, $manageable_suite_ids, true ) ) {
-			$suite_id = 0;
+		$suite_filter_id = isset( $_GET['mtal_booking_suite'] ) ? absint( $_GET['mtal_booking_suite'] ) : 0;
+		if ( $suite_filter_id && ! in_array( $suite_filter_id, $manageable_suite_ids, true ) ) {
+			$suite_filter_id = 0;
 		}
 		$search = isset( $_GET['mtal_booking_search'] ) ? self::normalize_search_term( wp_unslash( $_GET['mtal_booking_search'] ) ) : '';
 		$page = isset( $_GET['mtal_booking_page'] ) ? max( 1, absint( $_GET['mtal_booking_page'] ) ) : 1;
@@ -933,11 +933,11 @@ final class MTAL_My_Account_Bookings {
 		echo '<input type="hidden" name="mtal_booking_status" value="' . esc_attr( $status ) . '">';
 		echo '<div class="mtal-account-bookings-filter__controls">';
 		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite">';
-		echo '<option value="0"' . selected( 0, $suite_id, false ) . '>همه سوئیت‌های مجاز</option>';
+		echo '<option value="0"' . selected( 0, $suite_filter_id, false ) . '>همه سوئیت‌های مجاز</option>';
 		foreach ( $manageable_suite_ids as $available_suite_id ) {
 			$suite_display = MTAL_Suite_Registry::get_display_data( $available_suite_id );
 			$suite_label = is_array( $suite_display ) && ! empty( $suite_display['title'] ) ? $suite_display['title'] : get_the_title( $available_suite_id );
-			echo '<option value="' . esc_attr( $available_suite_id ) . '"' . selected( $available_suite_id, $suite_id, false ) . '>' . esc_html( $suite_label ? $suite_label : 'سوئیت #' . $available_suite_id ) . '</option>';
+			echo '<option value="' . esc_attr( $available_suite_id ) . '"' . selected( $available_suite_id, $suite_filter_id, false ) . '>' . esc_html( $suite_label ? $suite_label : 'سوئیت #' . $available_suite_id ) . '</option>';
 		}
 		echo '</select></label>';
 		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..."></label>';
@@ -951,7 +951,7 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '</div></form>';
 
-		$results = self::get_orders( $status, $page, $suite_id, $search );
+		$results = self::get_orders( $status, $page, $suite_filter_id, $search );
 		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
 
@@ -1073,7 +1073,7 @@ final class MTAL_My_Account_Bookings {
 				$url = add_query_arg(
 					array(
 						'mtal_booking_status' => $status,
-						'mtal_booking_suite'  => $suite_id,
+						'mtal_booking_suite'  => $suite_filter_id,
 						'mtal_booking_search' => $search,
 						'mtal_booking_page'   => $i,
 					)
