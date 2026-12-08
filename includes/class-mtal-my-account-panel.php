@@ -702,6 +702,141 @@ final class MTAL_My_Account_Panel {
 		echo '</article>';
 	}
 
+
+	/**
+	 * Render horizontal suite shortcuts for a manager or site administrator.
+	 *
+	 * @param int[]|null $suite_ids Null means all registered suites.
+	 */
+	private static function render_dashboard_suite_shortcuts( $suite_ids ) {
+		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			return;
+		}
+		if ( null === $suite_ids ) {
+			$query = new WP_Query( array(
+				'post_type'              => MTAL_Suite_Registry::POST_TYPE,
+				'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'orderby'                => 'menu_order title',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+			) );
+			$suite_ids = $query->posts;
+		}
+		$suite_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $suite_ids ) ) ) );
+		echo '<section class="mtal-dashboard-suites" aria-label="سوئیت‌های قابل مدیریت"><h4>سوئیت‌های من</h4>';
+		if ( empty( $suite_ids ) ) {
+			echo '<p class="mtal-dashboard-empty">سوئیتی برای نمایش وجود ندارد.</p>';
+		} else {
+			echo '<div class="mtal-dashboard-suites__list">';
+			foreach ( $suite_ids as $suite_id ) {
+				$title = get_the_title( $suite_id );
+				if ( $title ) {
+					echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">' . esc_html( $title ) . '</a>';
+				}
+			}
+			echo '</div>';
+		}
+		echo '</section>';
+	}
+
+	/**
+	 * Return pending reviews in the current manager/admin scope.
+	 *
+	 * @param int[]|null $suite_ids Null for site-wide scope.
+	 * @return WP_Comment[]
+	 */
+	private static function get_dashboard_pending_reviews( $suite_ids ) {
+		if ( ! class_exists( 'MTAL_Suite_Reviews' ) || ( is_array( $suite_ids ) && empty( $suite_ids ) ) ) {
+			return array();
+		}
+		$args = array(
+			'type'    => MTAL_Suite_Reviews::COMMENT_TYPE,
+			'status'  => array( 'hold', 'approve' ),
+			'number'  => 100,
+			'orderby' => 'comment_date',
+			'order'   => 'DESC',
+		);
+		if ( is_array( $suite_ids ) ) {
+			$args['meta_query'] = array(
+				array(
+					'key'     => MTAL_Suite_Reviews::META_SUITE_ID,
+					'value'   => array_map( 'absint', $suite_ids ),
+					'compare' => 'IN',
+					'type'    => 'NUMERIC',
+				),
+			);
+		}
+		$comments = get_comments( $args );
+		$pending = array();
+		foreach ( $comments as $comment ) {
+			$suite_id = absint( get_comment_meta( $comment->comment_ID, MTAL_Suite_Reviews::META_SUITE_ID, true ) );
+			if ( ! $suite_id || absint( $comment->comment_post_ID ) !== $suite_id || ! MTAL_Suite_Reviews::can_manage_suite_reviews( $suite_id ) ) {
+				continue;
+			}
+			$revision = get_comment_meta( $comment->comment_ID, '_mtal_review_pending_revision', true );
+			$has_revision = is_array( $revision ) && isset( $revision['content'] );
+			$rejected = '1' === (string) get_comment_meta( $comment->comment_ID, '_mtal_review_rejected', true );
+			if ( in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) || ( 'hold' === $comment->comment_approved && $rejected ) ) {
+				continue;
+			}
+			if ( 'hold' === $comment->comment_approved || $has_revision ) {
+				$pending[] = $comment;
+			}
+		}
+		return $pending;
+	}
+
+	/**
+	 * Render dashboard pending reviews with full-content modal and existing moderation handler.
+	 *
+	 * @param int[]|null $suite_ids Null for site-wide scope.
+	 */
+	private static function render_dashboard_pending_reviews( $suite_ids ) {
+		if ( ! class_exists( 'MTAL_Suite_Reviews' ) || ! class_exists( 'MTAL_Suite_Review_Management' ) || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			return;
+		}
+		$reviews = self::get_dashboard_pending_reviews( $suite_ids );
+		echo '<section class="mtal-dashboard-section mtal-dashboard-reviews"><div class="mtal-dashboard-section__heading"><h3>آخرین نظرات در انتظار بررسی</h3><a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت همه نظرات</a></div>';
+		if ( empty( $reviews ) ) {
+			echo '<p class="mtal-dashboard-empty">نظر در انتظار بررسی وجود ندارد.</p></section>';
+			return;
+		}
+		echo '<div class="mtal-dashboard-bookings"><div class="mtal-dashboard-bookings__head"><span>سوئیت</span><span>عنوان نظر</span><span>ثبت‌کننده</span><span>عملیات</span></div>';
+		foreach ( $reviews as $review ) {
+			$id = absint( $review->comment_ID );
+			$suite_id = absint( get_comment_meta( $id, MTAL_Suite_Reviews::META_SUITE_ID, true ) );
+			$suite = MTAL_Suite_Registry::get_display_data( $suite_id );
+			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
+			$revision = get_comment_meta( $id, '_mtal_review_pending_revision', true );
+			$has_revision = is_array( $revision ) && isset( $revision['content'] );
+			$title = $has_revision && isset( $revision['title'] ) ? (string) $revision['title'] : (string) get_comment_meta( $id, '_mtal_review_title', true );
+			$content = $has_revision ? (string) $revision['content'] : (string) $review->comment_content;
+			$ratings = $has_revision && isset( $revision['ratings'] ) && is_array( $revision['ratings'] ) ? $revision['ratings'] : get_comment_meta( $id, MTAL_Suite_Reviews::META_RATINGS, true );
+			$modal_id = 'mtal-dashboard-review-' . $id;
+			echo '<div class="mtal-dashboard-bookings__row"><strong>' . esc_html( $suite_title ) . '</strong><span>' . esc_html( $title ? $title : 'بدون عنوان' ) . '</span><span>' . esc_html( $review->comment_author ) . '</span><button type="button" class="mtal-dashboard-action" data-mtal-review-open="' . esc_attr( $modal_id ) . '">مشاهده نظر</button></div>';
+			echo '<div class="mtal-dashboard-modal" id="' . esc_attr( $modal_id ) . '" aria-hidden="true" data-mtal-review-modal><div class="mtal-dashboard-modal__backdrop" data-mtal-review-close></div><section class="mtal-dashboard-modal__panel" role="dialog" aria-modal="true" aria-labelledby="' . esc_attr( $modal_id . '-title' ) . '"><button type="button" class="mtal-dashboard-modal__close" aria-label="بستن" data-mtal-review-close>×</button><h3 id="' . esc_attr( $modal_id . '-title' ) . '">' . esc_html( $title ? $title : 'نظر ثبت‌شده' ) . '</h3><p class="mtal-dashboard-modal__meta">' . esc_html( $suite_title . ' · ' . $review->comment_author . ' · ' . MTAL_Suite_Reviews::format_review_date( $review ) ) . '</p><div class="mtal-dashboard-modal__content">' . wp_kses_post( wpautop( $content ) ) . '</div>';
+			if ( is_array( $ratings ) ) {
+				echo '<div class="mtal-dashboard-modal__ratings">';
+				foreach ( MTAL_Suite_Reviews::rating_criteria() as $key => $label ) {
+					if ( isset( $ratings[ $key ] ) ) {
+						echo '<span><strong>' . esc_html( $label ) . '</strong> ' . esc_html( number_format_i18n( (float) $ratings[ $key ], 1 ) ) . ' از ۵</span>';
+					}
+				}
+				echo '</div>';
+			}
+			echo '<div class="mtal-dashboard-modal__actions">';
+			foreach ( array( 'approve' => 'تأیید نظر', 'reject' => 'رد نظر' ) as $decision => $label ) {
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_moderate_suite_review"><input type="hidden" name="comment_id" value="' . $id . '"><input type="hidden" name="decision" value="' . esc_attr( $decision ) . '">';
+				wp_nonce_field( 'mtal_moderate_suite_review_' . $id . '_' . $decision, 'mtal_review_moderation_nonce' );
+				echo '<button type="submit" class="mtal-dashboard-action' . ( 'approve' === $decision ? ' is-primary' : '' ) . '">' . esc_html( $label ) . '</button></form>';
+			}
+			echo '</div></section></div>';
+		}
+		echo '</div></section>';
+	}
+
 	/**
 	 * Render a short list of booking orders without cancelled/failed/refunded items.
 	 *
@@ -787,7 +922,11 @@ final class MTAL_My_Account_Panel {
 
 		echo '<div class="mtal-dashboard">';
 		$user = wp_get_current_user();
-		echo '<header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', $user->display_name ) ) . '</h2></header>';
+		echo '<header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', $user->display_name ) ) . '</h2>';
+		if ( $is_site_admin || $is_manager ) {
+			echo '<span class="mtal-dashboard-role-badge">' . esc_html( $is_site_admin ? 'مدیر کل سایت' : 'مدیر اقامتگاه' ) . '</span>';
+		}
+		echo '</header>';
 
 		if ( $is_customer ) {
 			echo '<section class="mtal-dashboard-personal" aria-label="اطلاعات رزروهای شخصی">';
@@ -827,12 +966,15 @@ final class MTAL_My_Account_Panel {
 			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی شما' );
 			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( $suite_ids ) );
 			self::render_dashboard_stat( 'رزروهای اخیر', count( $manager_orders ), 'آخرین رزروهای غیرلغوشده' );
-			echo '</div><nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر اقامتگاه">';
+			echo '</div>';
+			self::render_dashboard_suite_shortcuts( $suite_ids );
+			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر اقامتگاه">';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '</nav>';
 			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
+			self::render_dashboard_pending_reviews( $suite_ids );
 			echo '</section>';
 		}
 
@@ -845,13 +987,16 @@ final class MTAL_My_Account_Panel {
 			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی' );
 			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( null ) );
 			self::render_dashboard_stat( 'رزروهای اخیر', count( $admin_orders ), 'آخرین رزروهای غیرلغوشده' );
-			echo '</div><nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر سایت">';
+			echo '</div>';
+			self::render_dashboard_suite_shortcuts( null );
+			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر سایت">';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
 			echo '</nav>';
 			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
+			self::render_dashboard_pending_reviews( null );
 			echo '</section>';
 		}
 
