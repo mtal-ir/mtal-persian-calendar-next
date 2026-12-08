@@ -468,7 +468,27 @@ final class MTAL_My_Account_Panel {
 		echo '</button>';
 		echo '<aside class="mtal-account-sidebar" id="mtal-account-sidebar" aria-label="منوی حساب کاربری" data-mtal-sidebar>';
 		echo '<div class="mtal-account-sidebar__top">';
-		echo '<span class="mtal-account-sidebar__brand" aria-hidden="true">MTAL</span>';
+		$site_logo_id   = absint( get_theme_mod( 'custom_logo' ) );
+		$site_logo_html = '';
+		if ( $site_logo_id ) {
+			$site_logo_html = wp_get_attachment_image(
+				$site_logo_id,
+				'thumbnail',
+				false,
+				array(
+					'class'    => 'mtal-account-sidebar__logo-image',
+					'alt'      => get_bloginfo( 'name' ),
+					'decoding' => 'async',
+				)
+			);
+		}
+		if ( empty( $site_logo_html ) ) {
+			$site_icon_url = get_site_icon_url( 96 );
+			if ( $site_icon_url ) {
+				$site_logo_html = '<img class="mtal-account-sidebar__logo-image" src="' . esc_url( $site_icon_url ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '" width="48" height="48" loading="eager" decoding="async">';
+			}
+		}
+		echo '<a class="mtal-account-sidebar__brand" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( 'رفتن به صفحه اصلی سایت' ) . '">' . $site_logo_html . '</a>';
 		echo '<button class="mtal-account-toggle" type="button" aria-label="باز یا بسته کردن منو" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-toggle><span aria-hidden="true">‹</span></button>';
 		echo '<button class="mtal-account-drawer-close" type="button" aria-label="بستن منو" data-mtal-drawer-close><span aria-hidden="true">×</span></button>';
 		echo '</div>';
@@ -482,6 +502,15 @@ final class MTAL_My_Account_Panel {
 				unset( $personal_items['dashboard'] );
 			}
 
+			if ( ! empty( $management_items ) ) {
+				echo '<div class="mtal-account-menu__section-title">مدیریت اقامتگاه</div>';
+				echo '<ul class="mtal-account-menu__management">';
+				foreach ( $management_items as $endpoint => $label ) {
+					self::render_account_menu_item( $endpoint, $label );
+				}
+				echo '</ul>';
+			}
+
 			echo '<details class="mtal-account-menu__group mtal-account-menu__group--personal">';
 			echo '<summary class="mtal-account-menu__group-title"><span>حساب شخصی</span><span class="mtal-account-menu__group-chevron" aria-hidden="true">⌄</span></summary>';
 			echo '<ul>';
@@ -489,16 +518,6 @@ final class MTAL_My_Account_Panel {
 				self::render_account_menu_item( $endpoint, $label );
 			}
 			echo '</ul></details>';
-
-			if ( ! empty( $management_items ) ) {
-				echo '<details class="mtal-account-menu__group mtal-account-menu__group--management" open>';
-				echo '<summary class="mtal-account-menu__group-title"><span>مدیریت اقامتگاه</span><span class="mtal-account-menu__group-chevron" aria-hidden="true">⌄</span></summary>';
-				echo '<ul>';
-				foreach ( $management_items as $endpoint => $label ) {
-					self::render_account_menu_item( $endpoint, $label );
-				}
-				echo '</ul></details>';
-			}
 		} else {
 			echo '<ul>';
 			foreach ( $personal_items as $endpoint => $label ) {
