@@ -1081,7 +1081,10 @@
     background: #cbd5e1;
     z-index: 0;
 }
-.mtal-lifecycle-rail__steps li.is-done + li::before {
+.mtal-lifecycle-rail__steps--woo li.is-done + li.is-done::before {
+    background: #16a34a;
+}
+.mtal-lifecycle-rail__steps--stay li.is-done:not(.is-current) + li.is-done::before {
     background: #16a34a;
 }
 .mtal-lifecycle-rail__steps li .mtal-lifecycle-rail__dot {
