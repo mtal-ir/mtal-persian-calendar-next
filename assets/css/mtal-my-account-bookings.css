@@ -949,3 +949,54 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+
+/* Numbered MTAL pagination for the manager booking list. */
+.mtal-account-bookings-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 24px 0 8px;
+    direction: rtl;
+}
+.mtal-account-bookings-pagination .page-numbers {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid #d2ddbf;
+    border-radius: 50%;
+    background: #d2ddbf;
+    color: #637426 !important;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none !important;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.mtal-account-bookings-pagination .page-numbers.current,
+.mtal-account-bookings-pagination .page-numbers:hover,
+.mtal-account-bookings-pagination .page-numbers:focus-visible {
+    border-color: #637426;
+    background: #637426;
+    color: #fff !important;
+}
+.mtal-account-bookings-pagination .page-numbers.current {
+    cursor: default;
+}
+@media (max-width: 480px) {
+    .mtal-account-bookings-pagination {
+        gap: 6px;
+    }
+    .mtal-account-bookings-pagination .page-numbers {
+        width: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+}
