@@ -963,8 +963,8 @@ final class MTAL_My_Account_Panel {
 			$suite_ids = MTAL_Suite_Registry::get_assigned_suite_ids( $user_id );
 			$manager_orders = self::get_dashboard_orders( $suite_ids, array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold' ), 5 );
 			$pending_requests = self::get_dashboard_orders( $suite_ids, array( 'mtal-pending' ), -1 );
-			echo '<section class="mtal-dashboard-role-section" aria-labelledby="mtal-dashboard-manager-heading">';
-			echo '<h3 id="mtal-dashboard-manager-heading">مدیریت اقامتگاه</h3><div class="mtal-dashboard-stats">';
+			echo '<section class="mtal-dashboard-role-section" aria-label="اطلاعات مدیریتی مدیر اقامتگاه">';
+			echo '<div class="mtal-dashboard-stats">';
 			self::render_dashboard_stat( 'سوئیت‌های تخصیص‌یافته', self::get_dashboard_suite_count( $suite_ids ) );
 			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی شما' );
 			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( $suite_ids ) );
@@ -984,8 +984,8 @@ final class MTAL_My_Account_Panel {
 		if ( $is_site_admin && class_exists( 'MTAL_Suite_Registry' ) ) {
 			$admin_orders = self::get_dashboard_orders( null, array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold' ), 5 );
 			$pending_requests = self::get_dashboard_orders( null, array( 'mtal-pending' ), -1 );
-			echo '<section class="mtal-dashboard-role-section" aria-labelledby="mtal-dashboard-admin-heading">';
-			echo '<h3 id="mtal-dashboard-admin-heading">مدیریت کل سایت</h3><div class="mtal-dashboard-stats">';
+			echo '<section class="mtal-dashboard-role-section" aria-label="اطلاعات مدیریتی مدیر کل سایت">';
+			echo '<div class="mtal-dashboard-stats">';
 			self::render_dashboard_stat( 'مجموع سوئیت‌ها', self::get_dashboard_suite_count( null ) );
 			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی' );
 			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( null ) );
