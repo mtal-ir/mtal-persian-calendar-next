@@ -851,7 +851,7 @@ final class MTAL_My_Account_Bookings {
 			: 0;
 		$nonce = wp_create_nonce( 'mtal_booking_edit_' . $order_id );
 
-		echo '<details class="mtal-booking-edit"><summary class="mtal-account-booking-row__details">ویرایش رزرو</summary>';
+		echo '<section class="mtal-booking-edit"><h4 class="mtal-booking-edit__title">ویرایش رزرو</h4>';
 		echo '<form class="mtal-booking-edit__form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-order-id="' . esc_attr( $order_id ) . '" data-nonce="' . esc_attr( $nonce ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_booking_edit_save">';
 		echo '<input type="hidden" name="order_id" value="' . esc_attr( $order_id ) . '">';
@@ -879,7 +879,7 @@ final class MTAL_My_Account_Bookings {
 		echo '<p class="mtal-booking-edit__price" data-saved-price="1" aria-live="polite">' . wp_kses_post( $price_summary ) . '</p>';
 		echo '<p class="mtal-booking-edit__message" role="status"></p>';
 		echo '<button type="submit" class="mtal-booking-edit__submit" disabled>ثبت تغییرات رزرو</button>';
-		echo '</form></details>';
+		echo '</form></section>';
 	}
 
 
@@ -1283,10 +1283,10 @@ final class MTAL_My_Account_Bookings {
 				echo '<div class="mtal-account-booking-modal__layout"><div class="mtal-account-booking-modal__sticky-head">';
 				echo '<div class="mtal-account-booking-modal__title"><h3>جزئیات رزرو #' . esc_html( $order->get_order_number() ) . '</h3></div>';
 				echo '<div class="mtal-account-booking-modal__tabs-row"><div class="mtal-account-booking-modal__tabs" role="tablist" aria-label="بخش‌های جزئیات رزرو">';
-				echo '<button type="button" class="mtal-account-booking-modal__tab is-active" id="' . esc_attr( $template_id ) . '-tab-details" role="tab" aria-selected="true" aria-controls="' . esc_attr( $template_id ) . '-panel-details" data-mtal-booking-tab="details">جزئیات رزرو</button>';
-				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-lifecycle" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-lifecycle" tabindex="-1" data-mtal-booking-tab="lifecycle">چرخه عملیاتی</button>';
-				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-edit" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-edit" tabindex="-1" data-mtal-booking-tab="edit">ویرایش و تخفیف</button>';
-				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-finance" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-finance" tabindex="-1" data-mtal-booking-tab="finance">امور مالی</button>';
+				echo '<button type="button" class="mtal-account-booking-modal__tab is-active" id="' . esc_attr( $template_id ) . '-tab-details" role="tab" aria-selected="true" aria-controls="' . esc_attr( $template_id ) . '-panel-details" data-mtal-booking-tab="details"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span class="mtal-account-booking-modal__tab-label">جزئیات رزرو</span></button>';
+				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-lifecycle" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-lifecycle" tabindex="-1" data-mtal-booking-tab="lifecycle"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h5a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3h1"/></svg><span class="mtal-account-booking-modal__tab-label">چرخه عملیاتی</span></button>';
+				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-edit" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-edit" tabindex="-1" data-mtal-booking-tab="edit"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg><span class="mtal-account-booking-modal__tab-label">ویرایش و تخفیف</span></button>';
+				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-finance" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-finance" tabindex="-1" data-mtal-booking-tab="finance"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="mtal-account-booking-modal__tab-label">امور مالی</span></button>';
 				echo '</div><button type="button" class="mtal-account-booking-modal__close" onclick="this.closest(\'dialog\').close();" aria-label="بستن مودال">✕</button></div></div>';
 				echo '<div class="mtal-account-booking-modal__body">';
 				echo '<section class="mtal-account-booking-modal__panel is-active" id="' . esc_attr( $template_id ) . '-panel-details" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-details" data-mtal-booking-panel="details">';
@@ -1312,7 +1312,7 @@ final class MTAL_My_Account_Bookings {
 				echo '<section class="mtal-account-booking-modal__panel" id="' . esc_attr( $template_id ) . '-panel-lifecycle" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-lifecycle" data-mtal-booking-panel="lifecycle" hidden>';
 				self::render_lifecycle_details( $order ); echo '</section>';
 				echo '<section class="mtal-account-booking-modal__panel" id="' . esc_attr( $template_id ) . '-panel-edit" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-edit" data-mtal-booking-panel="edit" hidden>';
-				self::render_manual_discount_section( $order ); self::render_edit_form( $order ); self::render_edit_payment_status( $order ); echo '</section>';
+				self::render_edit_form( $order ); self::render_edit_payment_status( $order ); self::render_manual_discount_section( $order ); echo '</section>';
 				echo '<section class="mtal-account-booking-modal__panel" id="' . esc_attr( $template_id ) . '-panel-finance" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-finance" data-mtal-booking-panel="finance" hidden>';
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) { MTAL_Booking_Refunds::render_order_section( $order, false ); }
 				self::render_edit_credit_section( $order );
