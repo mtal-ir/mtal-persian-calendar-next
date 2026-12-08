@@ -851,7 +851,11 @@ final class MTAL_My_Account_Panel {
 			$detail_url = $detail_endpoint ? wc_get_endpoint_url( $detail_endpoint, $order->get_id(), wc_get_page_permalink( 'myaccount' ) ) : '';
 			$modal_id = 'mtal-dashboard-booking-' . absint( $order->get_id() );
 
-			echo '<div class="mtal-dashboard-bookings__row">';
+			if ( ! $detail_url ) {
+				echo '<div class="mtal-dashboard-bookings__row mtal-dashboard-bookings__row--interactive" data-mtal-booking-row="' . esc_attr( $modal_id ) . '" tabindex="0" role="button" aria-label="' . esc_attr( 'مشاهده جزئیات رزرو شماره ' . $order->get_order_number() ) . '">';
+			} else {
+				echo '<div class="mtal-dashboard-bookings__row">';
+			}
 			echo '<strong>' . esc_html( $suite_title ) . '</strong>';
 			echo '<span>' . esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) . '</span>';
 			echo '<span>' . esc_html( $status_label ) . '</span>';
