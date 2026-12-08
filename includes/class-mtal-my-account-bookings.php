@@ -138,7 +138,7 @@ final class MTAL_My_Account_Bookings {
 
 
 	private static function get_status_options() {
-		return array(
+		$options = array(
 			'all'          => 'همه وضعیت‌ها',
 			'mtal-pending' => 'در انتظار تأیید مدیر',
 			'pending'      => 'در انتظار پرداخت',
@@ -148,7 +148,16 @@ final class MTAL_My_Account_Bookings {
 			'cancelled'    => 'لغوشده',
 			'failed'       => 'ناموفق',
 			'refunded'     => 'مستردشده',
+			'delta-pending' => 'در انتظار پرداخت مابه‌التفاوت',
 		);
+		if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			foreach ( MTAL_Booking_Lifecycle::get_status_labels() as $key => $label ) {
+				if ( MTAL_Booking_Lifecycle::STATUS_CANCELLED !== $key ) {
+					$options[ 'lifecycle:' . $key ] = $label;
+				}
+			}
+		}
+		return $options;
 	}
 
 	/**
@@ -233,8 +242,106 @@ final class MTAL_My_Account_Bookings {
 		return $meta_query;
 	}
 
+	private static function get_special_status_orders( $status, $page, $suite_id, $limit ) {
+		$page = max( 1, absint( $page ) );
+		$limit = max( 1, absint( $limit ) );
+		$meta_query = self::get_booking_meta_query( $suite_id );
+		$query_statuses = array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold', 'failed', 'refunded' );
+
+		if ( 'delta-pending' === $status ) {
+			$meta_query[] = array(
+				'key'     => '_mtal_booking_edit_pending',
+				'value'   => 'yes',
+				'compare' => '=',
+			);
+		} elseif ( 0 === strpos( $status, 'lifecycle:' ) && class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			$lifecycle_status = substr( $status, strlen( 'lifecycle:' ) );
+			$allowed_lifecycle = array_keys( MTAL_Booking_Lifecycle::get_status_labels() );
+			$allowed_lifecycle = array_diff( $allowed_lifecycle, array( MTAL_Booking_Lifecycle::STATUS_CANCELLED ) );
+			if ( ! in_array( $lifecycle_status, $allowed_lifecycle, true ) ) {
+				return (object) array( 'orders' => array(), 'total' => 0, 'max_num_pages' => 1 );
+			}
+			$meta_query[] = array(
+				'key'     => MTAL_Booking_Lifecycle::META_STATUS,
+				'value'   => $lifecycle_status,
+				'compare' => '=',
+			);
+		} else {
+			return (object) array( 'orders' => array(), 'total' => 0, 'max_num_pages' => 1 );
+		}
+
+		$orders = wc_get_orders(
+			array(
+				'type'       => 'shop_order',
+				'limit'      => -1,
+				'paginate'   => false,
+				'orderby'    => 'date',
+				'order'      => 'DESC',
+				'status'     => $query_statuses,
+				'meta_query' => $meta_query,
+			)
+		);
+		$orders = is_array( $orders ) ? $orders : array();
+
+		if ( 'delta-pending' === $status ) {
+			$orders = array_values(
+				array_filter(
+					$orders,
+					static function ( $parent ) {
+						if ( ! $parent instanceof WC_Order || 'yes' !== $parent->get_meta( '_mtal_booking_edit_pending' ) ) {
+							return false;
+						}
+					$delta_id = absint( $parent->get_meta( '_mtal_booking_edit_pending_delta_order_id' ) );
+					$delta = $delta_id ? wc_get_order( $delta_id ) : false;
+					return $delta instanceof WC_Order
+						&& 'mtal-delta-pay' === $delta->get_status()
+						&& absint( $delta->get_meta( '_mtal_booking_edit_delta_for' ) ) === $parent->get_id();
+					}
+				)
+			);
+		} else {
+			$orders = array_values(
+				array_filter(
+					$orders,
+					static function ( $order ) {
+						if ( ! $order instanceof WC_Order ) {
+							return false;
+						}
+					if ( 'cancelled' !== $order->get_status() ) {
+						return true;
+					}
+					return absint( $order->get_meta( '_mtal_booking_cancelled_by' ) ) > 0
+						&& 'completed' === $order->get_meta( '_mtal_booking_cancelled_from_status' );
+					}
+				)
+			);
+		}
+
+		usort(
+			$orders,
+			static function ( $left, $right ) {
+				$left_date = $left->get_date_created();
+				$right_date = $right->get_date_created();
+				$left_timestamp = $left_date ? $left_date->getTimestamp() : 0;
+				$right_timestamp = $right_date ? $right_date->getTimestamp() : 0;
+				return $left_timestamp === $right_timestamp
+					? $right->get_id() <=> $left->get_id()
+					: $right_timestamp <=> $left_timestamp;
+			}
+		);
+		$total = count( $orders );
+		return (object) array(
+			'orders'        => array_slice( $orders, ( $page - 1 ) * $limit, $limit ),
+			'total'         => $total,
+			'max_num_pages' => max( 1, (int) ceil( $total / $limit ) ),
+		);
+	}
+
 	private static function get_orders( $status, $page, $suite_id = 0, $search = '', $limit = 12 ) {
-		$statuses = array_keys( self::get_status_options() );
+		if ( 'delta-pending' === $status || 0 === strpos( $status, 'lifecycle:' ) ) {
+			return self::get_special_status_orders( $status, $page, $suite_id, $limit );
+		}
+		$statuses = array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold', 'cancelled', 'failed', 'refunded' );
 		$statuses = array_values( array_diff( $statuses, array( 'all' ) ) );
 		$page = max( 1, absint( $page ) );
 		$limit = max( 1, absint( $limit ) );
@@ -1102,7 +1209,7 @@ final class MTAL_My_Account_Bookings {
 				$suite_image = $suite_image_id
 					? wp_get_attachment_image(
 						$suite_image_id,
-						'thumbnail',
+						'large',
 						false,
 						array(
 							'class'   => 'mtal-account-booking-row__suite-image',
@@ -1112,7 +1219,7 @@ final class MTAL_My_Account_Bookings {
 					)
 					: '';
 				if ( '' === $suite_image && function_exists( 'wc_placeholder_img' ) ) {
-					$suite_image = wc_placeholder_img( 'thumbnail' );
+					$suite_image = wc_placeholder_img( 'large' );
 				}
 				echo '<header class="mtal-account-booking-row__suite-head">';
 				if ( $suite_image ) {
