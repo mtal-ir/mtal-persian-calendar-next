@@ -1585,3 +1585,6 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 .mtal-dashboard-modal__actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 .mtal-dashboard-modal__actions form{margin:0}
 @media(max-width:600px){.mtal-dashboard-modal{padding:10px}.mtal-dashboard-modal__panel{padding:22px 16px}.mtal-dashboard-modal__actions form,.mtal-dashboard-modal__actions button{flex:1}}
+
+.mtal-dashboard-modal__details{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-top:18px}
+.mtal-dashboard-modal__details p{margin:0;padding:10px 0;border-bottom:1px solid #E2E9D6;line-height:1.8}
