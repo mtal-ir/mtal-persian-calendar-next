@@ -118,7 +118,7 @@ final class MTAL_SMS_Log_Storage {
 	}
 
 	private static function redact_sensitive_text( $text ) {
-		$text = preg_replace( '/(?<!\d)(?:\+98|0098|98)?9\d{9}(?!\d)/u', '[شماره حذف شد]', (string) $text );
+		$text = preg_replace( '/(?<!\d)(?:\+98|0098|98)?0?9\d{9}(?!\d)/u', '[شماره حذف شد]', (string) $text );
 		$text = preg_replace( '/https?:\/\/\S+/iu', '[پیوند حذف شد]', $text );
 		$text = preg_replace( '/(?:api[_ -]?key|password|token|authorization)\s*[:=]\s*\S+/iu', '[اطلاعات محرمانه حذف شد]', $text );
 		return $text;
