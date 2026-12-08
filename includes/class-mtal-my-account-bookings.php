@@ -1019,15 +1019,24 @@ final class MTAL_My_Account_Bookings {
 				$template_id = 'mtal-booking-details-' . absint( $order_id );
 
 				echo '<article class="mtal-account-booking-row">';
-				$suite_image = get_the_post_thumbnail(
-					$suite_id,
-					'thumbnail',
-					array(
-						'class'   => 'mtal-account-booking-row__suite-image',
-						'alt'     => $suite_name,
-						'loading' => 'lazy',
+				$suite_display = class_exists( 'MTAL_Suite_Registry' )
+					? MTAL_Suite_Registry::get_display_data( $suite_id )
+					: false;
+				$suite_image_id = is_array( $suite_display ) && ! empty( $suite_display['imageId'] )
+					? absint( $suite_display['imageId'] )
+					: 0;
+				$suite_image = $suite_image_id
+					? wp_get_attachment_image(
+						$suite_image_id,
+						'thumbnail',
+						false,
+						array(
+							'class'   => 'mtal-account-booking-row__suite-image',
+							'alt'     => $suite_name,
+							'loading' => 'lazy',
+						)
 					)
-				);
+					: '';
 				if ( '' === $suite_image && function_exists( 'wc_placeholder_img' ) ) {
 					$suite_image = wc_placeholder_img( 'thumbnail' );
 				}
