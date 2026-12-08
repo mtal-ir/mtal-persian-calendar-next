@@ -118,7 +118,7 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 	 *
 	 * @param string $text      Rendered message body.
 	 * @param string $recipient Verified Iranian mobile number.
-	 * @return true|WP_Error
+	 * @return array|WP_Error Structured provider acceptance data.
 	 */
 	public function send_text( $text, $recipient ) {
 		if ( ! $this->is_available() ) {
@@ -199,7 +199,13 @@ final class MTAL_Payamito_SMS_Provider implements MTAL_Notification_Provider_Int
 			);
 		}
 
-		return true;
+		return array(
+			'provider_message_id' => $value,
+			'provider_ret_status' => $ret_status,
+			'provider_ret_message' => isset( $result['StrRetStatus'] ) && is_scalar( $result['StrRetStatus'] )
+				? sanitize_text_field( (string) $result['StrRetStatus'] )
+				: '',
+		);
 	}
 
 	/**
