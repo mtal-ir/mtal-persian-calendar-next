@@ -475,6 +475,11 @@ final class MTAL_My_Account_Panel {
 		echo '<nav class="mtal-account-menu" aria-label="بخش‌های حساب کاربری">';
 
 		if ( $is_grouped_navigation ) {
+			if ( isset( $personal_items['dashboard'] ) ) {
+				self::render_account_menu_item( 'dashboard', $personal_items['dashboard'] );
+				unset( $personal_items['dashboard'] );
+			}
+
 			echo '<details class="mtal-account-menu__group mtal-account-menu__group--personal">';
 			echo '<summary class="mtal-account-menu__group-title"><span>حساب شخصی</span><span class="mtal-account-menu__group-chevron" aria-hidden="true">⌄</span></summary>';
 			echo '<ul>';
