@@ -277,14 +277,22 @@ final class MTAL_Booking_Notification_Worker {
 				}
 				continue;
 			}
-			if ( true !== $result ) {
+			$provider_data = array();
+			if ( is_array( $result )
+				&& isset( $result['provider_message_id'], $result['provider_ret_status'] )
+				&& is_scalar( $result['provider_message_id'] )
+				&& '' !== trim( (string) $result['provider_message_id'] )
+				&& is_numeric( $result['provider_ret_status'] )
+				&& 1 === (int) $result['provider_ret_status'] ) {
+				$provider_data = $result;
+			} elseif ( true !== $result ) {
 				MTAL_Notification::mark_uncertain(
 					$record->id,
 					new WP_Error( 'notification_delivery_unconfirmed', 'نتیجه ارسال پیامک به‌طور قطعی تأیید نشد.' )
 				);
 				continue;
 			}
-			if ( ! MTAL_Notification::mark_sent( $record->id ) ) {
+			if ( ! MTAL_Notification::mark_sent( $record->id, $provider_data ) ) {
 				// Payamito accepted the request, but the local state update failed.
 				// Retrying here could send a duplicate, so pause for manual review.
 				MTAL_Notification::mark_uncertain(
