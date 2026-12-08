@@ -92,6 +92,15 @@ final class MTAL_Notification {
 		);
 		$inserted = MTAL_Notification_Storage::insert( $data );
 		if ( false !== $inserted ) {
+			if ( self::CHANNEL_SMS === $channel && class_exists( 'MTAL_SMS_Log_Storage' ) ) {
+				MTAL_SMS_Log_Storage::record( array(
+					'notification_id' => $inserted,
+					'order_id' => isset( $args['order_id'] ) ? absint( $args['order_id'] ) : 0,
+					'event_type' => 'notification_created',
+					'recipient_type' => $type,
+					'notification_status' => self::STATUS_QUEUED,
+				) );
+			}
 			return $inserted;
 		}
 		$existing = MTAL_Notification_Storage::get_by_key( $key );
@@ -125,8 +134,22 @@ final class MTAL_Notification {
 				$data['provider_ret_message'] = sanitize_text_field( (string) $provider_data['provider_ret_message'] );
 			}
 		}
+		$before = self::get( $notification_id );
 		$result = $wpdb->update( $table, $data, array( 'id' => absint( $notification_id ), 'status' => self::STATUS_PROCESSING ) );
-		return 1 === (int) $result;
+		$success = 1 === (int) $result;
+		if ( $success && $before && self::CHANNEL_SMS === $before->channel && class_exists( 'MTAL_SMS_Log_Storage' ) ) {
+			MTAL_SMS_Log_Storage::record( array(
+				'notification_id' => $before->id,
+				'order_id' => $before->order_id,
+				'event_type' => 'provider_accepted',
+				'recipient_type' => $before->recipient_type,
+				'notification_status' => self::STATUS_SENT,
+				'provider_message_id' => isset( $data['provider_message_id'] ) ? $data['provider_message_id'] : '',
+				'provider_ret_status' => isset( $data['provider_ret_status'] ) ? $data['provider_ret_status'] : null,
+				'provider_ret_message' => isset( $data['provider_ret_message'] ) ? $data['provider_ret_message'] : '',
+			) );
+		}
+		return $success;
 	}
 
 	/**
