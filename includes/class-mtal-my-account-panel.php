@@ -520,6 +520,7 @@ final class MTAL_My_Account_Panel {
 		$active   = self::is_active_endpoint( $endpoint );
 		$classes  = 'mtal-account-menu__item';
 		$classes .= $active ? ' is-active' : '';
+		$classes .= 'customer-logout' === $endpoint ? ' is-logout' : '';
 		$label    = wp_strip_all_tags( (string) $label );
 
 		echo '<li class="' . esc_attr( $classes ) . '">';
