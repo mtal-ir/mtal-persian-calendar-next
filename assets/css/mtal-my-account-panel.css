@@ -1562,3 +1562,26 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 	background: #424E19 !important;
 	color: #F3F6EC !important;
 }
+
+/* Manager/admin dashboard enhancements */
+.mtal-dashboard-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.mtal-dashboard-role-badge{display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:#F3F6EC;color:#637426;font-size:13px;font-weight:700}
+.mtal-dashboard-suites{margin:18px 0}
+.mtal-dashboard-suites h4{margin:0 0 10px;color:#424E19;font-size:15px}
+.mtal-dashboard-suites__list{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:2px 2px 10px;scrollbar-width:thin}
+.mtal-dashboard-suites__list a{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:10px;background:#E2E9D6;color:#424E19;text-decoration:none;font-weight:600;transition:background .2s,color .2s}
+.mtal-dashboard-suites__list a:hover,.mtal-dashboard-suites__list a:focus{background:#637426;color:#F3F6EC}
+.mtal-dashboard-action{display:inline-flex;align-items:center;justify-content:center;border:1px solid #637426;border-radius:8px;padding:7px 12px;background:#F3F6EC;color:#424E19;font:inherit;font-size:13px;cursor:pointer;text-decoration:none}
+.mtal-dashboard-action.is-primary{background:#637426;color:#F3F6EC}
+.mtal-dashboard-modal{display:none;position:fixed;inset:0;z-index:100000;align-items:center;justify-content:center;padding:20px}
+.mtal-dashboard-modal.is-open{display:flex}
+.mtal-dashboard-modal__backdrop{position:absolute;inset:0;background:rgba(20,25,12,.62)}
+.mtal-dashboard-modal__panel{position:relative;z-index:1;width:min(680px,100%);max-height:min(85vh,760px);overflow:auto;padding:26px;border-radius:16px;background:#F8F9F4;box-shadow:0 18px 60px rgba(0,0,0,.24)}
+.mtal-dashboard-modal__close{position:absolute;top:10px;left:12px;border:0;background:transparent;color:#424E19;font-size:28px;cursor:pointer}
+.mtal-dashboard-modal__meta{color:#637426;font-size:13px}
+.mtal-dashboard-modal__content{line-height:2;white-space:normal}
+.mtal-dashboard-modal__ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:18px}
+.mtal-dashboard-modal__ratings span{padding:9px;border-radius:8px;background:#E2E9D6;font-size:13px}
+.mtal-dashboard-modal__actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.mtal-dashboard-modal__actions form{margin:0}
+@media(max-width:600px){.mtal-dashboard-modal{padding:10px}.mtal-dashboard-modal__panel{padding:22px 16px}.mtal-dashboard-modal__actions form,.mtal-dashboard-modal__actions button{flex:1}}
