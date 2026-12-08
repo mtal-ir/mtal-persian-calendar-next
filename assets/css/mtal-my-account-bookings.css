@@ -1204,3 +1204,9 @@
 .mtal-account-booking-row__suite-title {
     flex: 1 1 auto;
 }
+
+
+/* Keep booking action buttons in two columns at every viewport size. */
+.mtal-account-booking-row > .mtal-account-booking-row__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
