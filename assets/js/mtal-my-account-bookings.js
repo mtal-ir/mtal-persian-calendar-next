@@ -4,35 +4,41 @@
     function init() {
         const page = document.querySelector('.mtal-account-bookings-page');
         if (!page || page.dataset.mtalAjaxReady === '1') return;
+
         const form = page.querySelector('.mtal-account-bookings-filter');
         const suite = form && form.querySelector('[name="mtal_booking_suite"]');
+        const bookingStatus = form && form.querySelector('[name="mtal_booking_status_select"]');
+        const lifecycleStatus = form && form.querySelector('[name="mtal_booking_lifecycle_select"]');
         const search = form && form.querySelector('[name="mtal_booking_search"]');
         const statusInput = form && form.querySelector('input[name="mtal_booking_status"]');
-        if (!form || !suite || !search || !statusInput) return;
-        page.dataset.mtalAjaxReady = '1';
+        if (!form || !suite || !bookingStatus || !lifecycleStatus || !search || !statusInput) return;
 
+        page.dataset.mtalAjaxReady = '1';
         let debounceTimer = null;
         let requestSequence = 0;
         let previousSearch = search.value.trim();
 
-        function setStatusButtons(value) {
-            form.querySelectorAll('button[name="mtal_booking_status"]').forEach((button) => {
-                const active = button.value === value;
-                button.classList.toggle('is-active', active);
-                button.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-            statusInput.value = value;
+        function setStatusValue(value) {
+            statusInput.value = value || 'all';
+            if (String(value).indexOf('lifecycle:') === 0) {
+                lifecycleStatus.value = value;
+                bookingStatus.value = 'all';
+            } else {
+                bookingStatus.value = value || 'all';
+                lifecycleStatus.value = 'all';
+            }
         }
 
         function updateFilterAvailability() {
             const searchActive = search.value.trim() !== '';
             suite.disabled = searchActive;
-            form.querySelectorAll('button[name="mtal_booking_status"]').forEach((button) => {
-                button.disabled = searchActive;
-            });
+            bookingStatus.disabled = searchActive;
+            lifecycleStatus.disabled = searchActive;
             if (searchActive) {
                 suite.value = '0';
-                setStatusButtons('all');
+                bookingStatus.value = 'all';
+                lifecycleStatus.value = 'all';
+                statusInput.value = 'all';
             }
         }
 
@@ -42,13 +48,15 @@
             if (submitter && submitter.name && submitter.value) {
                 params.set(submitter.name, submitter.value);
             }
-            // A non-empty search spans all accessible statuses and suites.
             if ((params.get('mtal_booking_search') || '').trim() !== '') {
                 params.set('mtal_booking_status', 'all');
                 params.set('mtal_booking_suite', '0');
+            } else {
+                params.set('mtal_booking_status', statusInput.value || 'all');
             }
             ['mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search'].forEach((key) => {
                 if (params.has(key)) url.searchParams.set(key, params.get(key));
+                else url.searchParams.delete(key);
             });
             url.searchParams.set('mtal_booking_page', '1');
             return url;
@@ -58,7 +66,7 @@
             const params = url.searchParams;
             if (params.has('mtal_booking_suite')) suite.value = params.get('mtal_booking_suite');
             if (params.has('mtal_booking_search')) search.value = params.get('mtal_booking_search');
-            if (params.has('mtal_booking_status')) setStatusButtons(params.get('mtal_booking_status'));
+            if (params.has('mtal_booking_status')) setStatusValue(params.get('mtal_booking_status'));
             previousSearch = search.value.trim();
             updateFilterAvailability();
         }
@@ -110,14 +118,27 @@
         form.addEventListener('submit', function (event) {
             event.preventDefault();
             clearTimeout(debounceTimer);
-            const url = buildUrl(event.submitter || null);
-            loadResults(url, true);
+            loadResults(buildUrl(event.submitter || null), true);
         });
 
         suite.addEventListener('change', function () {
             clearTimeout(debounceTimer);
-            const url = buildUrl(null);
-            loadResults(url, true);
+            loadResults(buildUrl(null), true);
+        });
+
+        bookingStatus.addEventListener('change', function () {
+            lifecycleStatus.value = 'all';
+            statusInput.value = bookingStatus.value || 'all';
+            clearTimeout(debounceTimer);
+            loadResults(buildUrl(null), true);
+        });
+
+        lifecycleStatus.addEventListener('change', function () {
+            statusInput.value = lifecycleStatus.value !== 'all'
+                ? lifecycleStatus.value
+                : (bookingStatus.value || 'all');
+            clearTimeout(debounceTimer);
+            loadResults(buildUrl(null), true);
         });
 
         search.addEventListener('input', function () {
@@ -129,8 +150,7 @@
             updateFilterAvailability();
             clearTimeout(debounceTimer);
             debounceTimer = window.setTimeout(function () {
-                const url = buildUrl(null);
-                loadResults(url, true);
+                loadResults(buildUrl(null), true);
             }, 400);
         });
 
@@ -143,7 +163,9 @@
         });
 
         window.addEventListener('popstate', function () {
-            loadResults(new URL(window.location.href), false);
+            const url = new URL(window.location.href);
+            syncControls(url);
+            loadResults(url, false);
         });
     }
 
