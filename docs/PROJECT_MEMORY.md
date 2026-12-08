@@ -4713,3 +4713,10 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - فایل CSS کارت‌ها و چرخه: `assets/css/mtal-my-account-bookings.css`
 - تغییرات صرفاً نمایشی هستند؛ هیچ تغییری در `main` یا Production انجام نمی‌شود.
 - تست مرورگر در Staging پس از نصب نسخه جدید بر عهده کاربر است و تا دریافت گزارش، موفقیت runtime تأییدشده محسوب نمی‌شود.
+
+### ثبت Git و بررسی خودکار
+- Commit افزودن سربرگ تصویر و عنوان سوئیت: `5a561258d428c269c5ccfcc210dcef141e292203`
+- Commit چیدمان یکسان کارت‌ها و خطوط اتصال سبز چرخه: `a29ac85a53c315675ae5b5c8ac366176003b4927`
+- Commit ثبت این تصمیم در دفترچه: `ad41ad46880fc64d49d0a6c7ccbb615109abd1dd`
+- GitHub Actions با نام `Plugin syntax checks` برای هر سه commit با نتیجه موفق پایان یافت.
+- فایل‌های هر سه بخش پس از ثبت مجدداً از شاخه فعال خوانده شدند و وجود تغییرات تأیید شد.
