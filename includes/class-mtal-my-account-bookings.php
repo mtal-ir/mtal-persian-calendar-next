@@ -1146,9 +1146,25 @@ final class MTAL_My_Account_Bookings {
 		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">برای استفاده از فیلترهای وضعیت و سوئیت، ابتدا عبارت جست‌وجو را پاک کنید.</p>';
 		echo '<span class="mtal-account-bookings-filter__label">فیلتر وضعیت</span>';
 		echo '<div class="mtal-account-bookings-filter__scroll" role="group" aria-label="فیلتر وضعیت رزروها">';
+		echo '<div class="mtal-account-bookings-filter__group"><span class="mtal-account-bookings-filter__group-label">وضعیت‌های رزرو و پرداخت</span><div class="mtal-account-bookings-filter__group-options">';
 		foreach ( $options as $value => $label ) {
+			if ( 0 === strpos( $value, 'lifecycle:' ) ) {
+				continue;
+			}
 			$is_selected = $status === $value;
 			echo '<button type="submit" name="mtal_booking_status" value="' . esc_attr( $value ) . '" class="mtal-account-bookings-filter__option mtal-account-bookings-filter__option--' . esc_attr( sanitize_html_class( $value ) ) . ( $is_selected ? ' is-active' : '' ) . '" aria-pressed="' . ( $is_selected ? 'true' : 'false' ) . '"' . ( $search_active ? ' disabled' : '' ) . '>' . esc_html( $label ) . '</button>';
+		}
+		echo '</div></div>';
+		if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			echo '<div class="mtal-account-bookings-filter__group"><span class="mtal-account-bookings-filter__group-label">چرخه اقامت</span><div class="mtal-account-bookings-filter__group-options">';
+			foreach ( $options as $value => $label ) {
+				if ( 0 !== strpos( $value, 'lifecycle:' ) ) {
+					continue;
+				}
+				$is_selected = $status === $value;
+				echo '<button type="submit" name="mtal_booking_status" value="' . esc_attr( $value ) . '" class="mtal-account-bookings-filter__option mtal-account-bookings-filter__option--' . esc_attr( sanitize_html_class( $value ) ) . ( $is_selected ? ' is-active' : '' ) . '" aria-pressed="' . ( $is_selected ? 'true' : 'false' ) . '"' . ( $search_active ? ' disabled' : '' ) . '>' . esc_html( $label ) . '</button>';
+			}
+			echo '</div></div>';
 		}
 		echo '</div></form>';
 
