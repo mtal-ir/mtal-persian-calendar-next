@@ -520,8 +520,7 @@
 	}
 
 	.woocommerce-account .mtal-account-shell:not(.is-pinned) .mtal-account-menu__label,
-	.woocommerce-account .mtal-account-shell:not(.is-pinned) .mtal-account-menu__group-title > span:first-child,
-	.woocommerce-account .mtal-account-shell:not(.is-pinned) .mtal-account-menu__section-title {
+	.woocommerce-account .mtal-account-shell:not(.is-pinned) .mtal-account-menu__group-title > span:first-child {
 		width: 0;
 		opacity: 0;
 		overflow: hidden;
@@ -533,7 +532,11 @@
 	}
 
 	.woocommerce-account .mtal-account-shell:not(.is-pinned) .mtal-account-toggle {
+		display: none;
 		transform: rotate(180deg);
+	}
+	.woocommerce-account .mtal-account-shell:not(.is-pinned) .mtal-account-menu__section-title {
+		display: none;
 	}
 
 	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded {
@@ -545,8 +548,7 @@
 	}
 
 	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-menu__label,
-	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-menu__group-title > span:first-child,
-	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-menu__section-title {
+	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-menu__group-title > span:first-child {
 		width: auto;
 		opacity: 1;
 		pointer-events: auto;
@@ -554,6 +556,12 @@
 
 	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-sidebar__top {
 		justify-content: initial;
+	}
+	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-toggle {
+		display: inline-flex;
+	}
+	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-menu__section-title {
+		display: block;
 	}
 }
 
