@@ -155,6 +155,26 @@
         });
 
         page.addEventListener('click', function (event) {
+            const tab = event.target.closest('.mtal-account-booking-modal__tab[data-mtal-booking-tab]');
+            if (!tab || !page.contains(tab)) return;
+            const dialog = tab.closest('.mtal-account-booking-dialog');
+            if (!dialog) return;
+            const target = tab.dataset.mtalBookingTab;
+            dialog.querySelectorAll('.mtal-account-booking-modal__tab').forEach((item) => {
+                const active = item === tab;
+                item.classList.toggle('is-active', active);
+                item.setAttribute('aria-selected', active ? 'true' : 'false');
+                item.tabIndex = active ? 0 : -1;
+            });
+            dialog.querySelectorAll('.mtal-account-booking-modal__panel[data-mtal-booking-panel]').forEach((panel) => {
+                const active = panel.dataset.mtalBookingPanel === target;
+                panel.hidden = !active;
+                panel.classList.toggle('is-active', active);
+            });
+            tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        });
+
+        page.addEventListener('click', function (event) {
             const link = event.target.closest('.mtal-account-bookings-pagination a.page-numbers');
             if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
