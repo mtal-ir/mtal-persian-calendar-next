@@ -227,7 +227,8 @@ final class MTAL_Booking_Notification_Settings {
 		$result = $provider->send_text( $text, $recipient );
 		if ( is_wp_error( $result ) ) {
 			$data = $result->get_error_data();
-			$state = is_array( $data ) && isset( $data['delivery_state'] ) ? $data['delivery_state'] : 'not_sent';
+			$data = is_array( $data ) ? $data : array();
+			$state = isset( $data['delivery_state'] ) ? $data['delivery_state'] : 'not_sent';
 			$message = $result->get_error_message();
 			if ( 'unknown' === $state ) {
 				$message .= ' برای جلوگیری از ارسال تکراری، دوباره تلاش نکنید و ابتدا پنل پیامیتو را بررسی کنید.';
