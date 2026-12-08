@@ -848,6 +848,10 @@ final class MTAL_My_Account_Bookings {
 			$suite_filter_id = 0;
 		}
 		$search = isset( $_GET['mtal_booking_search'] ) ? self::normalize_search_term( wp_unslash( $_GET['mtal_booking_search'] ) ) : '';
+		// Searching is global across booking statuses; status chips apply only when search is empty.
+		if ( '' !== trim( $search ) ) {
+			$status = 'all';
+		}
 		$page = isset( $_GET['mtal_booking_page'] ) ? max( 1, absint( $_GET['mtal_booking_page'] ) ) : 1;
 
 		$pending = wc_get_orders(
