@@ -489,7 +489,7 @@ final class MTAL_Booking_Notification_Settings {
 		echo '<tr><th scope="row"><label for="mtal-test-sms-recipient">شماره موبایل مقصد</label></th><td><input id="mtal-test-sms-recipient" type="tel" class="regular-text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="09123456789" maxlength="11"><p class="description">شماره موبایل ایران با ۰۹؛ این مقدار ذخیره نمی‌شود.</p></td></tr>';
 		echo '<tr><th scope="row"><label for="mtal-test-sms-message">متن پیامک</label></th><td><textarea id="mtal-test-sms-message" class="large-text" rows="4" maxlength="4000">' . esc_textarea( $default_message ) . '</textarea><p class="description">متن قابل ویرایش است و پس از ارسال ذخیره نمی‌شود.</p></td></tr>';
 		echo '</tbody></table>';
-		echo '<p><button type="button" class="button button-secondary" id="mtal-test-sms-send">ارسال پیامک آزمایشی</button> <span id="mtal-test-sms-result" role="status" aria-live="polite"></span></p>';
+		echo '<p><button type="button" class="button button-secondary" id="mtal-test-sms-send">ارسال پیامک آزمایشی</button> <span id="mtal-test-sms-result" role="status" aria-live="polite" style="white-space:pre-line"></span></p>';
 		echo '<script>
 		(function(){
 			var button=document.getElementById("mtal-test-sms-send");
