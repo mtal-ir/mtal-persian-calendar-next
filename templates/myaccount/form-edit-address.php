@@ -75,7 +75,15 @@ do_action( 'woocommerce_before_edit_account_address_form' );
 					continue;
 				}
 
-				woocommerce_form_field( $key, $field, wc_get_post_data_by_key( $key, $field['value'] ) );
+				$field_value = wc_get_post_data_by_key( $key, $field['value'] );
+
+				// Default only an unset billing country in this MTAL account form.
+				// Keep any saved country or submitted value unchanged.
+				if ( 'billing_country' === $key && '' === (string) $field_value ) {
+					$field_value = 'IR';
+				}
+
+				woocommerce_form_field( $key, $field, $field_value );
 			}
 			?>
 		</div>
