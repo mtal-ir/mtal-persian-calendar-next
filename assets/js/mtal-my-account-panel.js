@@ -276,6 +276,12 @@
 		});
 
 
+		document.addEventListener('submit', function (event) {
+			var decisionForm = event.target.closest('[data-mtal-booking-decision-form="reject"]');
+			if (decisionForm && !window.confirm('از رد این درخواست و آزاد شدن تاریخ‌های رزرو مطمئن هستید؟')) {
+				event.preventDefault();
+			}
+		});
 		document.addEventListener('click', function (event) {
 			var bookingRow = event.target.closest('[data-mtal-booking-row]');
 			var openButton = event.target.closest('[data-mtal-booking-open]');
