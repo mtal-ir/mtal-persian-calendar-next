@@ -872,7 +872,18 @@ final class MTAL_My_Account_Panel {
 				echo '<p><strong>شماره تماس:</strong> ' . esc_html( $order->get_billing_phone() ? $order->get_billing_phone() : '—' ) . '</p>';
 				echo '<p><strong>مبلغ سفارش:</strong> ' . wp_kses_post( $order->get_formatted_order_total() ) . '</p>';
 				echo '<p><strong>تاریخ ثبت:</strong> ' . esc_html( wc_format_datetime( $order->get_date_created() ) ) . '</p>';
-				echo '</div></section></div>';
+				echo '</div>';
+				if ( 'mtal-pending' === $order->get_status() && ! $order->is_paid() && ! $order->get_meta( '_mtal_booking_cancelled_at' ) && class_exists( 'MTAL_Booking_Admin' ) && MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+					echo '<div class="mtal-dashboard-modal__actions mtal-dashboard-booking-decisions">';
+					foreach ( array( 'approve' => 'تأیید رزرو', 'reject' => 'رد رزرو' ) as $decision => $label ) {
+						echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-booking-decision-form="' . esc_attr( $decision ) . '">';
+						echo '<input type="hidden" name="action" value="mtal_my_account_booking_decision"><input type="hidden" name="order_id" value="' . absint( $order->get_id() ) . '"><input type="hidden" name="decision" value="' . esc_attr( $decision ) . '">';
+						wp_nonce_field( 'mtal_my_account_booking_decision_' . absint( $order->get_id() ) );
+						echo '<button type="submit" class="mtal-dashboard-action' . ( 'approve' === $decision ? ' is-primary' : ' is-danger' ) . '">' . esc_html( $label ) . '</button></form>';
+					}
+					echo '</div>';
+				}
+				echo '</section></div>';
 			}
 			echo '</div>';
 		}
@@ -918,11 +929,7 @@ final class MTAL_My_Account_Panel {
 
 		echo '<div class="mtal-dashboard">';
 		$user = wp_get_current_user();
-		echo '<header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', $user->display_name ) ) . '</h2>';
-		if ( $is_site_admin || $is_manager ) {
-			echo '<span class="mtal-dashboard-role-badge">' . esc_html( $is_site_admin ? 'مدیر کل سایت' : 'مدیر اقامتگاه' ) . '</span>';
-		}
-		echo '</header>';
+		echo '<header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', $user->display_name ) ) . '</h2></header>';
 
 		if ( $is_customer ) {
 			echo '<section class="mtal-dashboard-personal" aria-label="اطلاعات رزروهای شخصی">';
@@ -1130,6 +1137,9 @@ final class MTAL_My_Account_Panel {
 		$upload_url = admin_url( 'admin-post.php' );
 
 		echo '<div class="mtal-account-toolbar" aria-label="ابزارهای حساب کاربری">';
+		if ( current_user_can( 'manage_options' ) || self::is_accommodation_manager() ) {
+			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( current_user_can( 'manage_options' ) ? 'مدیر کل سایت' : 'مدیر اقامتگاه' ) . '</span>';
+		}
 		echo '<button class="mtal-account-avatar" type="button" data-mtal-avatar-open aria-label="مشاهده یا تغییر تصویر پروفایل">';
 		echo '<img src="' . esc_url( $avatar_url ) . '" alt="' . esc_attr( 'تصویر پروفایل ' . $user->display_name ) . '" loading="lazy">';
 		echo '</button>';
