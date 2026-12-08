@@ -157,13 +157,13 @@ final class MTAL_SMS_Log_Admin {
 		}
 		if ( '' !== $filters['date_from'] ) {
 			$where[] = 'created_at >= %s';
-			$args[] = $filters['date_from'] . ' 00:00:00';
+			$args[] = get_gmt_from_date( $filters['date_from'] . ' 00:00:00' );
 		}
 		if ( '' !== $filters['date_to'] ) {
-			$end = new DateTime( $filters['date_to'], new DateTimeZone( 'UTC' ) );
+			$end = DateTime::createFromFormat( '!Y-m-d', $filters['date_to'], wp_timezone() );
 			$end->modify( '+1 day' );
 			$where[] = 'created_at < %s';
-			$args[] = $end->format( 'Y-m-d 00:00:00' );
+			$args[] = get_gmt_from_date( $end->format( 'Y-m-d' ) . ' 00:00:00' );
 		}
 		$clause = implode( ' AND ', $where );
 		$count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$clause}";
