@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Notification_Storage {
 
-	const DB_VERSION = '2';
+	const DB_VERSION = '3';
 	const DB_VERSION_OPTION = 'mtal_notifications_db_version';
 
 	public static function table_name() {
@@ -42,6 +42,13 @@ final class MTAL_Notification_Storage {
 			attempts int(10) unsigned NOT NULL DEFAULT 0,
 			available_at datetime NOT NULL,
 			last_error text NULL,
+			provider_message_id varchar(191) NOT NULL DEFAULT '',
+			provider_ret_status int(11) NULL,
+			provider_ret_message varchar(191) NOT NULL DEFAULT '',
+			delivery_status varchar(30) NOT NULL DEFAULT '',
+			delivery_code int(11) NULL,
+			delivery_message varchar(191) NOT NULL DEFAULT '',
+			delivery_checked_at datetime NULL,
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),
