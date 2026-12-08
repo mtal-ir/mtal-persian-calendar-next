@@ -1480,7 +1480,7 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 }
 
 /* Account details: full-width primary save action. */
-.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm button[name="save_account"] {
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm > p > button[name="save_account_details"] {
 	display: block;
 	width: 100%;
 	min-height: 48px;
@@ -1495,8 +1495,8 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 	cursor: pointer;
 }
 
-.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm button[name="save_account"]:hover,
-.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm button[name="save_account"]:focus {
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm > p > button[name="save_account_details"]:hover,
+.woocommerce-account .woocommerce-MyAccount-content .woocommerce-EditAccountForm > p > button[name="save_account_details"]:focus {
 	border-color: #424E19;
 	background: #424E19 !important;
 	color: #F3F6EC !important;
