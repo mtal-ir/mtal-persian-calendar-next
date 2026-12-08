@@ -24,15 +24,25 @@
             statusInput.value = value;
         }
 
+        function updateFilterAvailability() {
+            const searchActive = search.value.trim() !== '';
+            suite.disabled = searchActive;
+            form.querySelectorAll('button[name="mtal_booking_status"]').forEach((button) => {
+                button.disabled = searchActive;
+            });
+            if (searchActive) setStatusButtons('all');
+        }
+
         function buildUrl(submitter) {
             const url = new URL(window.location.href);
             const params = new URLSearchParams(new FormData(form));
             if (submitter && submitter.name && submitter.value) {
                 params.set(submitter.name, submitter.value);
             }
-            // A non-empty search always spans every booking status.
+            // A non-empty search spans all accessible statuses and suites.
             if ((params.get('mtal_booking_search') || '').trim() !== '') {
                 params.set('mtal_booking_status', 'all');
+                params.set('mtal_booking_suite', '0');
             }
             ['mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search'].forEach((key) => {
                 if (params.has(key)) url.searchParams.set(key, params.get(key));
@@ -47,6 +57,7 @@
             if (params.has('mtal_booking_search')) search.value = params.get('mtal_booking_search');
             if (params.has('mtal_booking_status')) setStatusButtons(params.get('mtal_booking_status'));
             previousSearch = search.value.trim();
+            updateFilterAvailability();
         }
 
         async function loadResults(url, updateHistory) {
@@ -91,6 +102,8 @@
             }
         }
 
+        updateFilterAvailability();
+
         form.addEventListener('submit', function (event) {
             event.preventDefault();
             clearTimeout(debounceTimer);
@@ -110,6 +123,7 @@
                 suite.value = '0';
             }
             previousSearch = currentSearch;
+            updateFilterAvailability();
             clearTimeout(debounceTimer);
             debounceTimer = window.setTimeout(function () {
                 const url = buildUrl(null);
