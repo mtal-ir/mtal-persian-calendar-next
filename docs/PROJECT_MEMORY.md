@@ -4777,3 +4777,11 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - assets/css/mtal-my-account-bookings.css: تصویر سربرگ تمام‌عرض با ارتفاع ثابت ۶۴ پیکسل.
 - این تغییر روی شاخه feature/user-account-endpoint انجام می‌شود؛ main و Production دست‌نخورده می‌مانند.
 - تست Staging پس از نصب لازم است؛ نتیجه مرورگر تا گزارش کاربر تأییدشده محسوب نمی‌شود.
+
+### Commitهای این مرحله
+- PHP فیلترهای چرخه و مابه‌التفاوت: `1f948485cc91b62b03ac10f7ffbd7ebdb8371df4`
+- CSS تصویر تمام‌عرض: `da6ae3881dd5a7923f927b0afee8d093d06326da`
+- گروه‌بندی فیلترها در PHP: `3ed0133c663af8554b9de498ecec6e99a7a4f333`
+- CSS گروه‌بندی فیلترها: `8d6d60f7734bfff3b2e78b51cd1fd132b45529ef`
+- CSS محدودسازی تصویر جایگزین: `ff693553bf8af13f185d90297c7f32ee5a2437e3`
+- ثبت این بخش در دفترچه: `4cda7e0a1257611d2f6ff13d87e17f0a925ab971`
