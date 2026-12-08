@@ -4785,3 +4785,5 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - CSS گروه‌بندی فیلترها: `8d6d60f7734bfff3b2e78b51cd1fd132b45529ef`
 - CSS محدودسازی تصویر جایگزین: `ff693553bf8af13f185d90297c7f32ee5a2437e3`
 - ثبت این بخش در دفترچه: `4cda7e0a1257611d2f6ff13d87e17f0a925ab971`
+
+- بهینه‌سازی query چرخه برای صفحه‌بندی مستقیم در WooCommerce به‌جای دریافت همه سفارش‌های چرخه: `d1f0c2bbe18852f0a287e911d2485eab55dd3c51`
