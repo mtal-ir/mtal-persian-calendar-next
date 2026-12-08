@@ -1239,3 +1239,121 @@
  .mtal-account-booking-modal__close { min-width:40px; min-height:40px; }
  .mtal-account-booking-modal__body { padding:14px 12px 18px; }
 }
+
+
+/* Booking modal tabs: icon-led controls with clear hover/active states. */
+.mtal-account-booking-modal__tab {
+    gap: 8px;
+    background: #e2e9d6;
+    color: #424e19;
+    transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.mtal-account-booking-modal__tab:hover,
+.mtal-account-booking-modal__tab:focus-visible,
+.mtal-account-booking-modal__tab.is-active {
+    background: #637426;
+    color: #fff;
+}
+.mtal-account-booking-modal__tab:focus-visible {
+    outline: 2px solid #313a13;
+    outline-offset: 2px;
+}
+.mtal-account-booking-modal__tab-icon {
+    display: block;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.mtal-account-booking-modal__tab-label {
+    display: inline-block;
+}
+
+/* Edit booking is always expanded above the manual discount section. */
+.mtal-booking-edit {
+    display: block;
+    margin: 0 0 20px;
+    padding: 16px;
+    border: 1px solid #d2ddbF;
+    border-radius: 12px;
+    background: #f8f9f4;
+    direction: rtl;
+}
+.mtal-booking-edit__title {
+    margin: 0 0 14px;
+    color: #313a13;
+    font-size: 16px;
+    font-weight: 800;
+}
+.mtal-booking-edit__form {
+    display: grid;
+    gap: 10px;
+}
+.mtal-booking-edit__form label {
+    margin-top: 4px;
+    color: #424e19;
+    font-weight: 700;
+}
+.mtal-booking-edit__form select,
+.mtal-booking-edit__form input[type="number"] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 420px;
+    min-height: 42px;
+    padding: 8px 11px;
+    border: 1px solid #cbd5b8;
+    border-radius: 8px;
+    background: #fff;
+    color: #26320f;
+    font: inherit;
+}
+.mtal-booking-edit__calendar {
+    min-width: 0;
+    margin-top: 6px;
+}
+.mtal-booking-edit__price {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #e2e9d6;
+    color: #313a13;
+    line-height: 1.9;
+}
+.mtal-booking-edit__submit {
+    justify-self: start;
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #637426;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+}
+.mtal-booking-edit__submit:disabled {
+    opacity: .48;
+    cursor: not-allowed;
+}
+.mtal-booking-edit__message {
+    margin: 0;
+}
+.mtal-booking-manual-discount {
+    margin-top: 0;
+    border-color: #d2ddbF;
+    background: #f3f6ec;
+}
+.mtal-booking-manual-discount h4 {
+    color: #313a13;
+}
+@media (max-width: 600px) {
+    .mtal-booking-edit {
+        padding: 12px;
+    }
+    .mtal-booking-edit__submit {
+        width: 100%;
+    }
+}
