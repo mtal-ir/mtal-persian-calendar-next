@@ -1287,7 +1287,7 @@ final class MTAL_My_Account_Bookings {
 				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-lifecycle" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-lifecycle" tabindex="-1" data-mtal-booking-tab="lifecycle">چرخه عملیاتی</button>';
 				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-edit" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-edit" tabindex="-1" data-mtal-booking-tab="edit">ویرایش و تخفیف</button>';
 				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-finance" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-finance" tabindex="-1" data-mtal-booking-tab="finance">امور مالی</button>';
-				echo '</div><button type="button" class="mtal-account-booking-modal__close" onclick="this.closest(\\'dialog\\').close();" aria-label="بستن مودال">✕</button></div></div>';
+				echo '</div><button type="button" class="mtal-account-booking-modal__close" onclick="this.closest(\'dialog\').close();" aria-label="بستن مودال">✕</button></div></div>';
 				echo '<div class="mtal-account-booking-modal__body">';
 				echo '<section class="mtal-account-booking-modal__panel is-active" id="' . esc_attr( $template_id ) . '-panel-details" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-details" data-mtal-booking-panel="details">';
 				echo '<div class="mtal-account-booking__table-wrap"><table class="mtal-account-booking__table"><tbody>';
