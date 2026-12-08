@@ -277,7 +277,18 @@
 
 
 		document.addEventListener('click', function (event) {
+			var bookingRow = event.target.closest('[data-mtal-booking-row]');
 			var openButton = event.target.closest('[data-mtal-booking-open]');
+			if (bookingRow && !openButton && !event.target.closest('a,button')) {
+				var rowModal = document.getElementById(bookingRow.getAttribute('data-mtal-booking-row'));
+				if (rowModal) {
+					rowModal.classList.add('is-open');
+					rowModal.setAttribute('aria-hidden', 'false');
+					var rowClose = rowModal.querySelector('[data-mtal-booking-close]');
+					if (rowClose) rowClose.focus();
+				}
+				return;
+			}
 			if (openButton) {
 				var modal = document.getElementById(openButton.getAttribute('data-mtal-booking-open'));
 				if (modal) {
@@ -298,6 +309,17 @@
 			}
 		});
 		document.addEventListener('keydown', function (event) {
+			var bookingRow = event.target.closest('[data-mtal-booking-row]');
+			if (bookingRow && (event.key === 'Enter' || event.key === ' ')) {
+				event.preventDefault();
+				var rowModal = document.getElementById(bookingRow.getAttribute('data-mtal-booking-row'));
+				if (rowModal) {
+					rowModal.classList.add('is-open');
+					rowModal.setAttribute('aria-hidden', 'false');
+					var rowClose = rowModal.querySelector('[data-mtal-booking-close]');
+					if (rowClose) rowClose.focus();
+				}
+			}
 			if (event.key === 'Escape') {
 				document.querySelectorAll('[data-mtal-booking-modal].is-open').forEach(function (modal) {
 					modal.classList.remove('is-open');
