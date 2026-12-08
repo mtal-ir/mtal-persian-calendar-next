@@ -233,7 +233,7 @@ final class MTAL_My_Account_Bookings {
 		return $meta_query;
 	}
 
-	private static function get_orders( $status, $page, $suite_id = 0, $search = '', $limit = 10 ) {
+	private static function get_orders( $status, $page, $suite_id = 0, $search = '', $limit = 12 ) {
 		$statuses = array_keys( self::get_status_options() );
 		$statuses = array_values( array_diff( $statuses, array( 'all' ) ) );
 		$args = array(
@@ -848,9 +848,11 @@ final class MTAL_My_Account_Bookings {
 			$suite_filter_id = 0;
 		}
 		$search = isset( $_GET['mtal_booking_search'] ) ? self::normalize_search_term( wp_unslash( $_GET['mtal_booking_search'] ) ) : '';
-		// Searching is global across booking statuses; status chips apply only when search is empty.
-		if ( '' !== trim( $search ) ) {
+		$search_active = '' !== trim( $search );
+		// Search spans every status and every suite the current manager may access.
+		if ( $search_active ) {
 			$status = 'all';
+			$suite_filter_id = 0;
 		}
 		$page = isset( $_GET['mtal_booking_page'] ) ? max( 1, absint( $_GET['mtal_booking_page'] ) ) : 1;
 
@@ -950,7 +952,7 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '<input type="hidden" name="mtal_booking_status" value="' . esc_attr( $status ) . '">';
 		echo '<div class="mtal-account-bookings-filter__controls">';
-		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite">';
+		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite"' . ( $search_active ? ' disabled' : '' ) . '>';
 		echo '<option value="0"' . selected( 0, $suite_filter_id, false ) . '>همه سوئیت‌های مجاز</option>';
 		foreach ( $manageable_suite_ids as $available_suite_id ) {
 			$suite_display = MTAL_Suite_Registry::get_display_data( $available_suite_id );
@@ -958,13 +960,14 @@ final class MTAL_My_Account_Bookings {
 			echo '<option value="' . esc_attr( $available_suite_id ) . '"' . selected( $available_suite_id, $suite_filter_id, false ) . '>' . esc_html( $suite_label ? $suite_label : 'سوئیت #' . $available_suite_id ) . '</option>';
 		}
 		echo '</select></label>';
-		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..."></label>';
+		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
 		echo '</div>';
+		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">برای استفاده از فیلترهای وضعیت و سوئیت، ابتدا عبارت جست‌وجو را پاک کنید.</p>';
 		echo '<span class="mtal-account-bookings-filter__label">فیلتر وضعیت</span>';
 		echo '<div class="mtal-account-bookings-filter__scroll" role="group" aria-label="فیلتر وضعیت رزروها">';
 		foreach ( $options as $value => $label ) {
 			$is_selected = $status === $value;
-			echo '<button type="submit" name="mtal_booking_status" value="' . esc_attr( $value ) . '" class="mtal-account-bookings-filter__option mtal-account-bookings-filter__option--' . esc_attr( sanitize_html_class( $value ) ) . ( $is_selected ? ' is-active' : '' ) . '" aria-pressed="' . ( $is_selected ? 'true' : 'false' ) . '">' . esc_html( $label ) . '</button>';
+			echo '<button type="submit" name="mtal_booking_status" value="' . esc_attr( $value ) . '" class="mtal-account-bookings-filter__option mtal-account-bookings-filter__option--' . esc_attr( sanitize_html_class( $value ) ) . ( $is_selected ? ' is-active' : '' ) . '" aria-pressed="' . ( $is_selected ? 'true' : 'false' ) . '"' . ( $search_active ? ' disabled' : '' ) . '>' . esc_html( $label ) . '</button>';
 		}
 		echo '</div></form>';
 
