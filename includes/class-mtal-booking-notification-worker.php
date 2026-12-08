@@ -217,6 +217,15 @@ final class MTAL_Booking_Notification_Worker {
 			if ( ! $record ) {
 				continue;
 			}
+			if ( 'sms' === $record->channel && class_exists( 'MTAL_SMS_Log_Storage' ) ) {
+				MTAL_SMS_Log_Storage::record( array(
+					'notification_id' => $record->id,
+					'order_id' => $record->order_id,
+					'event_type' => 'processing_started',
+					'recipient_type' => $record->recipient_type,
+					'notification_status' => 'processing',
+				) );
+			}
 
 			$decrypted_payload = MTAL_Notification_Storage::decrypt_payload( (string) $record->payload );
 			$payload = is_wp_error( $decrypted_payload ) ? false : json_decode( $decrypted_payload, true );
