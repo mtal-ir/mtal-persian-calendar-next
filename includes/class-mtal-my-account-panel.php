@@ -300,9 +300,6 @@ final class MTAL_My_Account_Panel {
 		$is_site_admin = current_user_can( 'manage_options' );
 		$is_manager    = self::is_accommodation_manager();
 
-		if ( $is_manager && ! $is_site_admin ) {
-			unset( $items['orders'] );
-		}
 
 		if ( class_exists( 'MTAL_Customer_Account_Bookings' ) ) {
 			$items['mtal-customer-bookings'] = isset( $items['mtal-customer-bookings'] ) ? $items['mtal-customer-bookings'] : 'رزروها';
@@ -439,6 +436,22 @@ final class MTAL_My_Account_Panel {
 			$items = array();
 		}
 
+		$is_grouped_navigation = current_user_can( 'manage_options' ) || self::is_accommodation_manager();
+		$management_endpoints  = array( 'mtal-bookings', 'mtal-suites', 'mtal-suite-review-management' );
+		$personal_items        = array();
+		$management_items      = array();
+		$logout_item           = null;
+
+		foreach ( $items as $endpoint => $label ) {
+			if ( 'customer-logout' === $endpoint ) {
+				$logout_item = array( $endpoint, $label );
+			} elseif ( $is_grouped_navigation && in_array( $endpoint, $management_endpoints, true ) ) {
+				$management_items[ $endpoint ] = $label;
+			} else {
+				$personal_items[ $endpoint ] = $label;
+			}
+		}
+
 		echo '<div class="mtal-account-shell" data-mtal-account-shell>';
 		echo '<button class="mtal-account-backdrop" type="button" aria-label="بستن منوی حساب کاربری" data-mtal-drawer-close tabindex="-1"></button>';
 		$active_label = 'منوی حساب کاربری';
@@ -459,27 +472,62 @@ final class MTAL_My_Account_Panel {
 		echo '<button class="mtal-account-toggle" type="button" aria-label="باز یا بسته کردن منو" aria-expanded="false" aria-controls="mtal-account-sidebar" data-mtal-toggle><span aria-hidden="true">‹</span></button>';
 		echo '<button class="mtal-account-drawer-close" type="button" aria-label="بستن منو" data-mtal-drawer-close><span aria-hidden="true">×</span></button>';
 		echo '</div>';
-		echo '<nav class="mtal-account-menu" aria-label="بخش‌های حساب کاربری"><ul>';
+		echo '<nav class="mtal-account-menu" aria-label="بخش‌های حساب کاربری">';
 
-		foreach ( $items as $endpoint => $label ) {
-			$url      = 'customer-logout' === $endpoint ? wc_get_account_endpoint_url( $endpoint ) : ( 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint ) );
-			$active   = self::is_active_endpoint( $endpoint );
-			$classes  = 'mtal-account-menu__item';
-			$classes .= $active ? ' is-active' : '';
-			$classes .= 'customer-logout' === $endpoint ? ' is-logout' : '';
-			$label    = wp_strip_all_tags( (string) $label );
+		if ( $is_grouped_navigation ) {
+			echo '<details class="mtal-account-menu__group mtal-account-menu__group--personal">';
+			echo '<summary class="mtal-account-menu__group-title"><span>حساب شخصی</span><span class="mtal-account-menu__group-chevron" aria-hidden="true">⌄</span></summary>';
+			echo '<ul>';
+			foreach ( $personal_items as $endpoint => $label ) {
+				self::render_account_menu_item( $endpoint, $label );
+			}
+			echo '</ul></details>';
 
-			echo '<li class="' . esc_attr( $classes ) . '">';
-			echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $label ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
-			echo self::get_menu_icon( $endpoint ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static, internally defined SVG paths.
-			echo '<span class="mtal-account-menu__label">' . esc_html( $label ) . '</span>';
-			echo '</a></li>';
+			if ( ! empty( $management_items ) ) {
+				echo '<details class="mtal-account-menu__group mtal-account-menu__group--management" open>';
+				echo '<summary class="mtal-account-menu__group-title"><span>مدیریت اقامتگاه</span><span class="mtal-account-menu__group-chevron" aria-hidden="true">⌄</span></summary>';
+				echo '<ul>';
+				foreach ( $management_items as $endpoint => $label ) {
+					self::render_account_menu_item( $endpoint, $label );
+				}
+				echo '</ul></details>';
+			}
+		} else {
+			echo '<ul>';
+			foreach ( $personal_items as $endpoint => $label ) {
+				self::render_account_menu_item( $endpoint, $label );
+			}
+			echo '</ul>';
 		}
 
-		echo '</ul></nav>';
+		if ( null !== $logout_item ) {
+			echo '<ul class="mtal-account-menu__logout">';
+			self::render_account_menu_item( $logout_item[0], $logout_item[1] );
+			echo '</ul>';
+		}
+		echo '</nav>';
 		echo '</aside>';
 	}
 
+	/**
+	 * Render one account-menu link.
+	 *
+	 * @param string $endpoint Endpoint key.
+	 * @param string $label    Menu label.
+	 */
+	private static function render_account_menu_item( $endpoint, $label ) {
+		$url      = 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint );
+		$active   = self::is_active_endpoint( $endpoint );
+		$classes  = 'mtal-account-menu__item';
+		$classes .= $active ? ' is-active' : '';
+		$label    = wp_strip_all_tags( (string) $label );
+
+		echo '<li class="' . esc_attr( $classes ) . '">';
+		echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $label ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
+		echo self::get_menu_icon( $endpoint ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static, internally defined SVG paths.
+		echo '<span class="mtal-account-menu__label">' . esc_html( $label ) . '</span>';
+		echo '</a></li>';
+	}
 
 	/**
 	 * Fetch booking orders using the existing MTAL order metadata and scope.
