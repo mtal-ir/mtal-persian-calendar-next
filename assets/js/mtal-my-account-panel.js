@@ -275,6 +275,37 @@
 			}
 		});
 
+
+		document.addEventListener('click', function (event) {
+			var openButton = event.target.closest('[data-mtal-booking-open]');
+			if (openButton) {
+				var modal = document.getElementById(openButton.getAttribute('data-mtal-booking-open'));
+				if (modal) {
+					modal.classList.add('is-open');
+					modal.setAttribute('aria-hidden', 'false');
+					var closeButton = modal.querySelector('[data-mtal-booking-close]');
+					if (closeButton) closeButton.focus();
+				}
+				return;
+			}
+			var closeButton = event.target.closest('[data-mtal-booking-close]');
+			if (closeButton) {
+				var activeModal = closeButton.closest('[data-mtal-booking-modal]');
+				if (activeModal) {
+					activeModal.classList.remove('is-open');
+					activeModal.setAttribute('aria-hidden', 'true');
+				}
+			}
+		});
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape') {
+				document.querySelectorAll('[data-mtal-booking-modal].is-open').forEach(function (modal) {
+					modal.classList.remove('is-open');
+					modal.setAttribute('aria-hidden', 'true');
+				});
+			}
+		});
+
 		syncToggle();
 	}
 
