@@ -129,6 +129,7 @@ final class MTAL_Admin_Menu {
 			'sms'           => 'پیامک و اعلان‌ها',
 			'lifecycle'     => 'چرخه اقامت و یادآوری‌ها',
 			'integrations'  => 'وضعیت سرویس‌های اتصال',
+			'sms_logs'      => 'گزارش پیامک‌ها',
 		);
 		$active = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general';
 		if ( ! isset( $tabs[ $active ] ) ) {
@@ -154,6 +155,11 @@ final class MTAL_Admin_Menu {
 				break;
 			case 'integrations':
 				echo '<h2>وضعیت سرویس‌های اتصال</h2><p>نمایش وضعیت سرویس‌های هویت و پیامک در مرحله بعدی توسعه تکمیل خواهد شد.</p>';
+				break;
+			case 'sms_logs':
+				if ( class_exists( 'MTAL_SMS_Log_Admin' ) ) {
+					MTAL_SMS_Log_Admin::render();
+				}
 				break;
 			default:
 				echo '<h2>تنظیمات عمومی</h2><p>تنظیمات عمومی MTAL Booking در این بخش قرار خواهد گرفت.</p>';
