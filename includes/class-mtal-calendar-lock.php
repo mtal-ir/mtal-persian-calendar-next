@@ -20,7 +20,7 @@ final class MTAL_Calendar_Lock {
 		if ( ! $suite_id ) {
 			return false;
 		}
-		return 'mtal_suite_' . substr( md5( $wpdb->prefix . '|suite|' . $suite_id ), 0, 32 );
+		return 'mtal_suite_' . substr( md5( $wpdb->prefix . '|suite|' . $suite_id ), 0, 40 );
 	}
 
 	/**
@@ -52,7 +52,7 @@ final class MTAL_Calendar_Lock {
 	 */
 	public static function release_suite( $lock_name ) {
 		global $wpdb;
-		if ( is_string( $lock_name ) && preg_match( '/^mtal_suite_[a-f0-9]{32}$/', $lock_name ) ) {
+		if ( is_string( $lock_name ) && preg_match( '/^mtal_suite_[a-f0-9]{40}$/', $lock_name ) ) {
 			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
 		}
 	}
