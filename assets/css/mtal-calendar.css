@@ -752,7 +752,6 @@ html.mtal-modal-open {
 	color: #526120;
 }
 
-.mtal-admin-status.is-saving::before,
 .mtal-admin-save-row .mtal-cal-confirm-btn.is-saving::before {
 	content: "";
 	width: 13px;
