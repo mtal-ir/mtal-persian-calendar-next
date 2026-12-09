@@ -179,13 +179,38 @@ final class MTAL_Booking_Workflow {
 		}
 		$lock_name = 'mtal_order_' . substr( md5( $wpdb->prefix . '|' . $order_id ), 0, 40 );
 		$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $lock_name ) );
-		return '1' === (string) $acquired ? $lock_name : false;
+		if ( '1' !== (string) $acquired ) {
+			return false;
+		}
+
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		$suite_id = $order ? absint( $order->get_meta( '_mtal_booking_suite_id' ) ) : 0;
+		$suite_lock = $suite_id ? MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 ) : false;
+		if ( $suite_id && is_wp_error( $suite_lock ) ) {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			return false;
+		}
+
+		return array(
+			'order' => $lock_name,
+			'suite' => $suite_lock,
+		);
 	}
 
-	private static function release_order_transition_lock( $lock_name ) {
+	private static function release_order_transition_lock( $locks ) {
 		global $wpdb;
-		if ( is_string( $lock_name ) && 0 === strpos( $lock_name, 'mtal_order_' ) ) {
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		if ( is_array( $locks ) ) {
+			if ( ! empty( $locks['suite'] ) ) {
+				MTAL_Calendar_Lock::release_suite( $locks['suite'] );
+			}
+			if ( ! empty( $locks['order'] ) && is_string( $locks['order'] ) && preg_match( '/^mtal_order_[a-f0-9]{40}$/', $locks['order'] ) ) {
+				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $locks['order'] ) );
+			}
+			return;
+		}
+		// Backward-compatible cleanup for any in-flight legacy caller.
+		if ( is_string( $locks ) && preg_match( '/^mtal_order_[a-f0-9]{40}$/', $locks ) ) {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $locks ) );
 		}
 	}
 
