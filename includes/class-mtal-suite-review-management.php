@@ -13,6 +13,8 @@ final class MTAL_Suite_Review_Management {
 
 	const ENDPOINT = 'mtal-suite-review-management';
 	const REJECTED_META = '_mtal_review_rejected';
+	const REJECTION_REASON_META = '_mtal_review_rejection_reason';
+	const MANAGER_RESPONSE_META = '_mtal_manager_review_response';
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_endpoint' ), 5 );
@@ -21,6 +23,10 @@ final class MTAL_Suite_Review_Management {
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_account_endpoint' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ) );
 		add_action( 'admin_post_mtal_moderate_suite_review', array( __CLASS__, 'handle_moderation' ) );
+		add_action( 'admin_post_mtal_save_suite_review_response', array( __CLASS__, 'handle_save_response' ) );
+		add_action( 'admin_post_mtal_update_suite_review_rejection_reason', array( __CLASS__, 'handle_update_rejection_reason' ) );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_management_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_management_assets' ) );
 	}
 
 	public static function register_endpoint() {
@@ -92,6 +98,19 @@ final class MTAL_Suite_Review_Management {
 		echo '<div class="mtal-suite-review-management"><h3>مدیریت نظرات</h3>';
 		self::render_review_list( false );
 		echo '</div>';
+	}
+
+	public static function enqueue_management_assets( $hook = '' ) {
+		$is_account_endpoint = function_exists( 'is_account_page' ) && is_account_page() && function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ENDPOINT );
+		$is_admin_page = is_admin() && 'toplevel_page_mtal-suite-review-management' === $hook;
+		if ( ! $is_account_endpoint && ! $is_admin_page ) {
+			return;
+		}
+
+		$css_path = MTAL_PC_PATH . 'assets/css/mtal-suite-review-management.css';
+		$js_path  = MTAL_PC_PATH . 'assets/js/mtal-suite-review-management.js';
+		wp_enqueue_style( 'mtal-suite-review-management', MTAL_PC_URL . 'assets/css/mtal-suite-review-management.css', array(), file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION );
+		wp_enqueue_script( 'mtal-suite-review-management', MTAL_PC_URL . 'assets/js/mtal-suite-review-management.js', array(), file_exists( $js_path ) ? (string) filemtime( $js_path ) : MTAL_PC_VERSION, true );
 	}
 
 	private static function get_scope_suite_ids() {
@@ -166,6 +185,10 @@ final class MTAL_Suite_Review_Management {
 				echo '<div class="' . ( $admin_screen ? 'notice notice-success' : 'woocommerce-message' ) . '"><p>نسخه ویرایش‌شده تأیید و جایگزین نظر منتشرشده قبلی شد.</p></div>';
 			} elseif ( 'revision_rejected' === $result ) {
 				echo '<div class="' . ( $admin_screen ? 'notice notice-info' : 'woocommerce-info' ) . '"><p>نسخه ویرایش‌شده رد شد؛ نسخه منتشرشده قبلی همچنان در سایت باقی ماند.</p></div>';
+			} elseif ( 'response_saved' === $result ) {
+				echo '<div class="' . ( $admin_screen ? 'notice notice-success' : 'woocommerce-message' ) . '"><p>پاسخ مدیر با موفقیت ذخیره شد.</p></div>';
+			} elseif ( 'rejection_reason_updated' === $result ) {
+				echo '<div class="' . ( $admin_screen ? 'notice notice-success' : 'woocommerce-message' ) . '"><p>دلیل رد با موفقیت به‌روزرسانی شد.</p></div>';
 			}
 		}
 		if ( empty( $reviews ) ) {
@@ -177,16 +200,7 @@ final class MTAL_Suite_Review_Management {
 			? admin_url( 'admin.php?page=mtal-suite-review-management&review_page=%#%' )
 			: add_query_arg( 'review_page', '%#%', wc_get_account_endpoint_url( self::ENDPOINT ) );
 
-		echo '<style>
-			.mtal-review-moderation-card{margin:18px 0;padding:18px;border:1px solid #dcdcde;border-radius:10px;background:#fff}
-			.mtal-review-moderation-card__author{display:flex;align-items:center;gap:10px;margin:8px 0}
-			.mtal-review-moderation-card__avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}
-			.mtal-review-moderation-card__ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:12px 0}
-			.mtal-review-moderation-card__actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-			.mtal-review-moderation-card__history{margin-top:14px;padding-top:12px;border-top:1px solid #eee}
-			.mtal-review-moderation-card__history article{padding:10px;margin:8px 0;background:#f6f7f7}
-		</style>';
-
+		echo '<div class="mtal-review-moderation-grid">';
 		foreach ( $reviews as $review ) {
 			$suite_id = absint( get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_SUITE_ID, true ) );
 			if ( absint( $review->comment_post_ID ) !== $suite_id || ! MTAL_Suite_Reviews::can_manage_suite_reviews( $suite_id ) ) {
@@ -198,11 +212,12 @@ final class MTAL_Suite_Review_Management {
 			$suite = MTAL_Suite_Registry::get_display_data( $suite_id );
 			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
 			$rejected = '1' === (string) get_comment_meta( $review->comment_ID, self::REJECTED_META, true );
+			$revision_rejected = '1' === (string) get_comment_meta( $review->comment_ID, '_mtal_review_revision_rejected', true );
 			$pending_revision = get_comment_meta( $review->comment_ID, '_mtal_review_pending_revision', true );
 			$has_pending_revision = is_array( $pending_revision ) && isset( $pending_revision['content'] );
 			$status = $has_pending_revision
 				? 'ویرایش پیشنهادی در انتظار بررسی؛ نسخه منتشرشده فعلی فعال است'
-				: ( $rejected ? 'رد شده' : ( '1' === (string) $review->comment_approved ? 'منتشرشده' : 'در انتظار بررسی' ) );
+				: ( $rejected ? 'رد شده' : ( $revision_rejected ? 'ویرایش پیشنهادی رد شده؛ نسخه قبلی همچنان منتشر است' : ( '1' === (string) $review->comment_approved ? 'منتشرشده' : 'در انتظار بررسی' ) ) );
 			$title = $has_pending_revision && isset( $pending_revision['title'] )
 				? (string) $pending_revision['title']
 				: (string) get_comment_meta( $review->comment_ID, '_mtal_review_title', true );
@@ -256,17 +271,23 @@ final class MTAL_Suite_Review_Management {
 			echo '<div class="mtal-review-moderation-card__actions">';
 			if ( $has_pending_revision ) {
 				self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و جایگزینی نسخه منتشرشده', $admin_screen );
-				self::render_moderation_form( $review->comment_ID, 'reject', 'رد ویرایش پیشنهادی', $admin_screen );
+				self::render_modal_trigger( $review->comment_ID, 'reject', 'رد ویرایش پیشنهادی' );
+			} elseif ( $rejected ) {
+				self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و انتشار', $admin_screen );
+				self::render_modal_trigger( $review->comment_ID, 'edit_reason', 'ویرایش دلیل رد' );
 			} else {
-				if ( '1' !== (string) $review->comment_approved || $rejected ) {
+				if ( '1' === (string) $review->comment_approved ) {
+					$response = get_comment_meta( $review->comment_ID, self::MANAGER_RESPONSE_META, true );
+					self::render_modal_trigger( $review->comment_ID, 'response', is_array( $response ) && ! empty( $response['content'] ) ? 'ویرایش پاسخ' : 'پاسخ' );
+				} else {
 					self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و انتشار', $admin_screen );
 				}
-				if ( ! $rejected ) {
-					self::render_moderation_form( $review->comment_ID, 'reject', 'رد نظر', $admin_screen );
-				}
+				self::render_modal_trigger( $review->comment_ID, 'reject', 'رد نظر' );
 			}
 			echo '</div></article>';
 		}
+		echo '</div>';
+		self::render_review_modal();
 
 		$total_pages = (int) ceil( $total / 20 );
 		if ( $total_pages > 1 ) {
@@ -283,6 +304,31 @@ final class MTAL_Suite_Review_Management {
 		}
 	}
 
+	private static function render_modal_trigger( $comment_id, $mode, $label ) {
+		$nonce_action = 'response' === $mode
+			? 'mtal_save_suite_review_response_' . absint( $comment_id )
+			: ( 'edit_reason' === $mode ? 'mtal_update_suite_review_rejection_reason_' . absint( $comment_id ) : 'mtal_moderate_suite_review_' . absint( $comment_id ) . '_reject' );
+		$nonce = wp_create_nonce( $nonce_action );
+		echo '<button type="button" class="button mtal-review-action-button mtal-review-action-button--' . esc_attr( $mode ) . '" data-mtal-review-modal data-mode="' . esc_attr( $mode ) . '" data-comment-id="' . abs_attr( $comment_id ) . '" data-nonce="' . esc_attr( $nonce ) . '">' . esc_html( $label ) . '</button>';
+	}
+
+	private static function render_review_modal() {
+		echo '<div class="mtal-review-modal" data-mtal-review-modal-root hidden aria-hidden="true">';
+		echo '<button type="button" class="mtal-review-modal__backdrop" data-mtal-review-modal-close aria-label="بستن پنجره"></button>';
+		echo '<section class="mtal-review-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="mtal-review-modal-title" tabindex="-1">';
+		echo '<button type="button" class="mtal-review-modal__close" data-mtal-review-modal-close aria-label="بستن">×</button>';
+		echo '<h3 id="mtal-review-modal-title" data-modal-title>پاسخ مدیر اقامتگاه</h3>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-review-modal-form>';
+		echo '<input type="hidden" name="action" value="" data-modal-action>';
+		echo '<input type="hidden" name="comment_id" value="" data-modal-comment-id>';
+		echo '<input type="hidden" name="decision" value="" data-modal-decision>';
+		echo '<input type="hidden" name="mtal_review_modal_nonce" value="" data-modal-nonce>';
+		echo '<label class="mtal-review-modal__title-field" data-modal-title-field><span>عنوان (اختیاری)</span><input type="text" name="response_title" maxlength="160" data-modal-title-input></label>';
+		echo '<label class="mtal-review-modal__content-field"><span data-modal-content-label>متن پاسخ</span><textarea name="response_content" rows="6" minlength="10" maxlength="5000" required data-modal-content-input></textarea></label>';
+		echo '<div class="mtal-review-modal__actions"><button type="submit" class="button button-primary" data-modal-submit>ذخیره</button><button type="button" class="button" data-mtal-review-modal-close>انصراف</button></div>';
+		echo '</form></section></div>';
+	}
+
 	private static function render_moderation_form( $comment_id, $decision, $label, $admin_screen ) {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_moderate_suite_review" />';
@@ -294,12 +340,89 @@ final class MTAL_Suite_Review_Management {
 		echo '</form>';
 	}
 
+	private static function get_authorized_review( $comment_id ) {
+		$review = get_comment( absint( $comment_id ) );
+		$suite_id = $review ? absint( get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_SUITE_ID, true ) ) : 0;
+		if ( ! $review || MTAL_Suite_Reviews::COMMENT_TYPE !== $review->comment_type || ! $suite_id || absint( $review->comment_post_ID ) !== $suite_id || ! MTAL_Suite_Reviews::can_manage_suite_reviews( $suite_id ) || in_array( $review->comment_approved, array( 'spam', 'trash' ), true ) ) {
+			return false;
+		}
+		return $review;
+	}
+
+	private static function redirect_after_review_action( $result ) {
+		$redirect = wp_get_referer();
+		if ( ! $redirect ) {
+			$redirect = current_user_can( 'manage_options' ) ? admin_url( 'admin.php?page=mtal-suite-review-management' ) : wc_get_account_endpoint_url( self::ENDPOINT );
+		}
+		wp_safe_redirect( add_query_arg( 'mtal_moderation_result', $result, $redirect ) );
+		exit;
+	}
+
+	public static function handle_save_response() {
+		if ( ! is_user_logged_in() || ! self::can_open_management() ) {
+			wp_die( esc_html__( 'شما اجازه پاسخ‌گویی به نظرات را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$comment_id = isset( $_POST['comment_id'] ) ? absint( $_POST['comment_id'] ) : 0;
+		check_admin_referer( 'mtal_save_suite_review_response_' . $comment_id, 'mtal_review_modal_nonce' );
+		$review = self::get_authorized_review( $comment_id );
+		if ( ! $review || '1' !== (string) $review->comment_approved || '1' === (string) get_comment_meta( $comment_id, self::REJECTED_META, true ) ) {
+			wp_die( esc_html__( 'فقط برای نظر تأییدشده می‌توان پاسخ عمومی ثبت کرد.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$title = isset( $_POST['response_title'] ) ? sanitize_text_field( wp_unslash( $_POST['response_title'] ) ) : '';
+		$content = isset( $_POST['response_content'] ) ? sanitize_textarea_field( wp_unslash( $_POST['response_content'] ) ) : '';
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $content ) : strlen( $content );
+		if ( $length < 10 || $length > 5000 ) {
+			wp_die( esc_html__( 'متن پاسخ باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
+		}
+		$user = wp_get_current_user();
+		update_comment_meta( $comment_id, self::MANAGER_RESPONSE_META, array(
+			'title' => $title,
+			'content' => $content,
+			'manager_user_id' => get_current_user_id(),
+			'manager_display_name' => $user->display_name,
+			'updated_at' => current_time( 'mysql' ),
+		) );
+		self::redirect_after_review_action( 'response_saved' );
+	}
+
+	public static function handle_update_rejection_reason() {
+		if ( ! is_user_logged_in() || ! self::can_open_management() ) {
+			wp_die( esc_html__( 'شما اجازه ویرایش دلیل رد را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$comment_id = isset( $_POST['comment_id'] ) ? absint( $_POST['comment_id'] ) : 0;
+		check_admin_referer( 'mtal_update_suite_review_rejection_reason_' . $comment_id, 'mtal_review_modal_nonce' );
+		$review = self::get_authorized_review( $comment_id );
+		$is_rejected = '1' === (string) get_comment_meta( $comment_id, self::REJECTED_META, true ) || '1' === (string) get_comment_meta( $comment_id, '_mtal_review_revision_rejected', true );
+		if ( ! $review || ! $is_rejected ) {
+			wp_die( esc_html__( 'برای این نظر دلیل رد فعالی وجود ندارد.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$reason = isset( $_POST['rejection_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['rejection_reason'] ) ) : '';
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $reason ) : strlen( $reason );
+		if ( $length < 10 || $length > 3000 ) {
+			wp_die( esc_html__( 'دلیل رد باید بین ۱۰ تا ۳۰۰۰ نویسه باشد.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
+		}
+		$user = wp_get_current_user();
+		$existing = get_comment_meta( $comment_id, self::REJECTION_REASON_META, true );
+		$existing = is_array( $existing ) ? $existing : array();
+		$existing['reason'] = $reason;
+		$existing['manager_user_id'] = get_current_user_id();
+		$existing['manager_display_name'] = $user->display_name;
+		$existing['updated_at'] = current_time( 'mysql' );
+		update_comment_meta( $comment_id, self::REJECTION_REASON_META, $existing );
+		self::redirect_after_review_action( 'rejection_reason_updated' );
+	}
+
 	public static function handle_moderation() {
 		if ( ! is_user_logged_in() || ! self::can_open_management() ) {
 			wp_die( esc_html__( 'شما اجازه مدیریت نظرات را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		$comment_id = isset( $_POST['comment_id'] ) ? absint( $_POST['comment_id'] ) : 0;
 		$decision = isset( $_POST['decision'] ) ? sanitize_key( wp_unslash( $_POST['decision'] ) ) : '';
+		$rejection_reason = isset( $_POST['rejection_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['rejection_reason'] ) ) : '';
+		$reason_length = function_exists( 'mb_strlen' ) ? mb_strlen( $rejection_reason ) : strlen( $rejection_reason );
+		if ( 'reject' === $decision && ( $reason_length < 10 || $reason_length > 3000 ) ) {
+			wp_die( esc_html__( 'برای رد نظر، دلیل روشن و حداقل ۱۰ نویسه‌ای الزامی است.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
+		}
 		if ( ! $comment_id || ! in_array( $decision, array( 'approve', 'reject' ), true ) ) {
 			wp_die( esc_html__( 'درخواست مدیریت نظر معتبر نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
 		}
@@ -365,6 +488,7 @@ final class MTAL_Suite_Review_Management {
 				if ( $updated ) {
 					delete_comment_meta( $comment_id, self::REJECTED_META );
 					delete_comment_meta( $comment_id, '_mtal_review_revision_rejected' );
+					delete_comment_meta( $comment_id, self::REJECTION_REASON_META );
 				}
 			}
 		} else {
@@ -377,6 +501,16 @@ final class MTAL_Suite_Review_Management {
 				if ( $updated ) {
 					update_comment_meta( $comment_id, self::REJECTED_META, '1' );
 				}
+			}
+			if ( $updated ) {
+				$user = wp_get_current_user();
+				update_comment_meta( $comment_id, self::REJECTION_REASON_META, array(
+					'reason' => $rejection_reason,
+					'scope' => $has_pending_revision ? 'revision' : 'review',
+					'manager_user_id' => get_current_user_id(),
+					'manager_display_name' => $user->display_name,
+					'updated_at' => current_time( 'mysql' ),
+				) );
 			}
 		}
 		MTAL_Suite_Reviews::release_lock( $lock_key );
