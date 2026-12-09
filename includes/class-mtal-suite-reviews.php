@@ -169,13 +169,20 @@ final class MTAL_Suite_Reviews {
 
 		$eligible_reviews = array();
 		foreach ( $orders as $order ) {
-			if ( ! ( $order instanceof WC_Order ) || ! self::get_eligible_order( $order->get_id() ) ) {
+			if ( ! ( $order instanceof WC_Order ) ) {
 				continue;
 			}
 			$order_id = $order->get_id();
 			$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
 			$review_id = self::get_review_id_for_order( $order_id );
 			$review = $review_id ? get_comment( $review_id ) : null;
+			$order_eligible = (bool) self::get_eligible_order( $order_id );
+			if ( ! $order_eligible && ! $review ) {
+				continue;
+			}
+			if ( $review && ( absint( $review->user_id ) !== $user_id || absint( get_comment_meta( $review_id, self::META_ORDER_ID, true ) ) !== absint( $order_id ) || absint( get_comment_meta( $review_id, self::META_SUITE_ID, true ) ) !== $suite_id || absint( $review->comment_post_ID ) !== $suite_id ) ) {
+				continue;
+			}
 			if ( $review && in_array( $review->comment_approved, array( 'spam', 'trash' ), true ) ) {
 				continue;
 			}
@@ -192,7 +199,7 @@ final class MTAL_Suite_Reviews {
 			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 			$manager_response = null;
 			$rejection_reason = '';
-			if ( $review && absint( $review->user_id ) === $user_id && absint( get_comment_meta( $review_id, self::META_ORDER_ID, true ) ) === absint( $order_id ) && absint( get_comment_meta( $review_id, self::META_SUITE_ID, true ) ) === $suite_id ) {
+			if ( $review ) {
 				if ( '1' === (string) $review->comment_approved ) {
 					$manager_response = self::get_manager_response_data( $review_id );
 				}
@@ -210,23 +217,31 @@ final class MTAL_Suite_Reviews {
 			if ( $review ) {
 				$pending_revision = get_comment_meta( $review_id, '_mtal_review_pending_revision', true );
 				$has_pending_revision = is_array( $pending_revision ) && isset( $pending_revision['content'] );
-				$rejected = '1' === (string) get_comment_meta( $review_id, '_mtal_review_rejected', true )
-					|| '1' === (string) get_comment_meta( $review_id, '_mtal_review_revision_rejected', true );
+				$is_rejected_review = '1' === (string) get_comment_meta( $review_id, '_mtal_review_rejected', true );
+				$is_rejected_revision = '1' === (string) get_comment_meta( $review_id, '_mtal_review_revision_rejected', true );
 				$button_label = 'ویرایش نظر';
 				$button_class = 'mtal-customer-reviews__button--edit';
-				if ( $rejected ) {
-					$badge = 'نیازمند ویرایش';
-					$description = 'نظر یا نسخه ویرایش‌شده شما درباره این اقامت تأیید نشده است. لطفاً آن را بازبینی و اصلاح کنید تا دوباره برای بررسی ارسال شود.';
+				if ( $is_rejected_review ) {
+					$badge = $order_eligible ? 'نیازمند ویرایش' : 'رد شده';
+					$description = $order_eligible
+						? 'نظر شما تأیید نشده است. دلیل بررسی را بخوانید و در صورت امکان نظر را اصلاح و دوباره ارسال کنید.'
+						: 'نظر شما رد شده است. دلیل ثبت‌شده را می‌توانید در همین بخش بخوانید و در صورت نیاز از پشتیبانی پیگیری کنید.';
+				} elseif ( $is_rejected_revision ) {
+					$badge = 'ویرایش پیشنهادی رد شد';
+					$description = 'نسخه ویرایش‌شده تأیید نشد؛ نسخه منتشرشده قبلی همچنان در سایت باقی است.';
 				} elseif ( $has_pending_revision || '1' !== (string) $review->comment_approved ) {
 					$badge = 'در حال بررسی';
 					$description = 'نظر یا ویرایش شما با موفقیت ثبت شده و در انتظار بررسی مدیریت است. پس از تأیید، در سایت نمایش داده خواهد شد.';
 				} else {
 					$badge = 'تأیید و منتشر شده';
-					$description = 'نظر شما تأیید شده و در سایت نمایش داده می‌شود. در صورت تمایل می‌توانید آن را ویرایش کنید؛ نسخه جدید پس از بررسی و تأیید مجدد جایگزین خواهد شد.';
+					$description = $order_eligible
+						? 'نظر شما تأیید شده و در سایت نمایش داده می‌شود. در صورت تمایل می‌توانید آن را ویرایش کنید؛ نسخه جدید پس از بررسی و تأیید مجدد جایگزین خواهد شد.'
+						: 'نظر شما تأیید شده و در سایت نمایش داده می‌شود. پاسخ مدیر نیز در همین کارت قابل مشاهده است.';
 				}
 			}
 			$eligible_reviews[] = array(
 				'order'        => $order,
+				'can_edit'     => $order_eligible,
 				'suite_title'  => $suite_title,
 				'image_url'    => $image_url,
 				'check_in'     => $check_in,
@@ -318,12 +333,14 @@ final class MTAL_Suite_Reviews {
 				if ( '' !== $review_card['rejection_reason'] ) {
 					echo '<section class="mtal-customer-reviews__rejection-reason"><h5>دلیل رد نظر</h5><p>' . nl2br( esc_html( $review_card['rejection_reason'] ) ) . '</p><p class="mtal-customer-reviews__support-hint">اگر این توضیح برایتان روشن نیست، از دکمه «پشتیبانی» در هدر ثابت پنل پیگیری کنید.</p></section>';
 				}
-				echo '<a class="mtal-customer-reviews__button ' . esc_attr( $review_card['button_class'] ) . '" href="' . esc_url( self::get_review_form_url( $order->get_id() ) ) . '">' . esc_html( $review_card['button_label'] ) . '</a>';
+				if ( ! empty( $review_card['can_edit'] ) ) {
+					echo '<a class="mtal-customer-reviews__button ' . esc_attr( $review_card['button_class'] ) . '" href="' . esc_url( self::get_review_form_url( $order->get_id() ) ) . '">' . esc_html( $review_card['button_label'] ) . '</a>';
+				}
 				echo '</div></article>';
 			}
 			echo '</div>';
 		} else {
-			echo '<p>در حال حاضر اقامت واجد شرایطی برای ثبت یا ویرایش نقد و بررسی وجود ندارد.</p>';
+			echo '<p>در حال حاضر نقد و بررسی ثبت‌شده یا اقامت واجد شرایطی برای ثبت نظر وجود ندارد.</p>';
 		}
 
 		if ( $total_pages > 1 ) {
