@@ -205,10 +205,15 @@ final class MTAL_Booking_Edit_Reservations {
 			wp_send_json_error( array( 'message' => 'سوئیت انتخاب‌شده معتبر یا در دسترس نیست.' ), 403 );
 		}
 
-		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
 		$own_order_id = absint( $order->get_id() );
-		$held_dates = MTAL_Booking_Workflow::active_held_dates( $suite_id, $own_order_id );
-		$data['blockedDates'] = array_values( array_unique( array_merge( $data['blockedDates'], $held_dates ) ) );
+		$data = class_exists( 'MTAL_Calendar_Data' )
+			? MTAL_Calendar_Data::get_snapshot( $suite_id, $own_order_id )
+			: new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سرویس یکپارچه تقویم در دسترس نیست.' );
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( array( 'message' => $data->get_error_message() ), 500 );
+		}
+		$data['blockedDates'] = array_values( array_unique( array_merge( $data['blockedDates'], $data['heldDates'] ) ) );
+		unset( $data['heldDates'] );
 		wp_send_json_success( $data );
 	}
 
