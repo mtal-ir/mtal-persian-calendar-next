@@ -122,11 +122,13 @@ final class MTAL_My_Account_Bookings {
 			true
 		);
 
+		$booking_edit_js_path = MTAL_PC_PATH . 'assets/js/booking-edit.js';
+		$booking_edit_js_version = file_exists( $booking_edit_js_path ) ? (string) filemtime( $booking_edit_js_path ) : MTAL_PC_VERSION;
 		wp_enqueue_script(
 			'mtal-booking-edit',
 			MTAL_PC_URL . 'assets/js/booking-edit.js',
 			array( 'mtal-booking-edit-calendar-engine' ),
-			MTAL_PC_VERSION,
+			$booking_edit_js_version,
 			true
 		);
 		wp_localize_script(
