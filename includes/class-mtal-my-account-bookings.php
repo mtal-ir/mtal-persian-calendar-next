@@ -1103,7 +1103,7 @@ final class MTAL_My_Account_Bookings {
 		echo '<section class="mtal-account-booking-detail" data-mtal-booking-detail>';
 		echo '<div class="mtal-account-booking-detail__topbar">';
 		echo '<a class="mtal-account-booking-detail__back" href="' . esc_url( self::get_booking_list_url() ) . '"><span aria-hidden="true">←</span> بازگشت به فهرست رزروها</a>';
-		echo '<span class="mtal-account-booking-detail__order-number">رزرو #' . esc_html( $order->get_order_number() ) . '</span>';
+		echo '<div class="mtal-account-booking-detail__status">' . self::render_status_badge( $order_status, $status_label ) . '</div>';
 		echo '</div>';
 		echo '<header class="mtal-account-booking-detail__header">';
 		echo '<div class="mtal-account-booking-detail__header-main">';
@@ -1123,7 +1123,6 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '<div class="mtal-account-booking-detail__heading"><p class="mtal-account-booking-detail__eyebrow">مدیریت رزرو</p><h2>جزئیات رزرو #' . esc_html( $order->get_order_number() ) . '</h2>';
 		echo '<p class="mtal-account-booking-detail__subtitle">' . esc_html( $suite_name ) . ' · ' . esc_html( $name ) . '</p></div></div>';
-		echo '<div class="mtal-account-booking-detail__status">' . self::render_status_badge( $order_status, $status_label ) . '</div>';
 		echo '</header>';
 		echo '<div class="mtal-account-booking-detail__summary">';
 		echo '<div><span>مشتری</span><strong>' . esc_html( $name ) . '</strong></div>';
