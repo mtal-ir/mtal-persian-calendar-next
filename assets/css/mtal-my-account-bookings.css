@@ -1712,11 +1712,22 @@
     display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 18px;
 }
 .mtal-account-booking-detail__suite-image {
-    flex: 0 0 148px; width: 148px; height: 112px; overflow: hidden;
-    border: 1px solid #d2ddbf; border-radius: 12px; background: #e2e9d6;
+    flex: 0 1 auto;
+    width: fit-content;
+    max-width: 100%;
+    height: 112px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid #d2ddbf;
+    border-radius: 12px;
+    background: #e2e9d6;
 }
 .mtal-account-booking-detail__suite-image img {
-    display: block; width: 100%; height: 100%; object-fit: cover;
+    display: block;
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    object-fit: contain;
 }
 .mtal-account-booking-detail__heading { min-width: 0; }
 .mtal-account-booking-detail__header h2,
@@ -1747,14 +1758,14 @@
     .mtal-account-booking-detail__header { flex-direction: row; align-items: center; }
     .mtal-account-booking-detail__header-main { gap: 11px; }
     .mtal-account-booking-detail__suite-image {
-        flex-basis: 104px; width: 104px; height: 88px;
+        height: 88px;
     }
 }
 @media (max-width: 420px) {
     .mtal-account-booking-detail__header { flex-direction: column; align-items: stretch; }
     .mtal-account-booking-detail__header-main { align-items: flex-start; }
     .mtal-account-booking-detail__suite-image {
-        flex-basis: 88px; width: 88px; height: 78px;
+        height: 78px;
     }
     .mtal-account-booking-detail__status { align-self: flex-start; }
 }
