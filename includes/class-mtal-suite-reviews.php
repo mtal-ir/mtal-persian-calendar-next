@@ -260,6 +260,15 @@ final class MTAL_Suite_Reviews {
 			.mtal-customer-reviews__meta{margin:6px 0;color:#666;font-size:13px}
 			.mtal-customer-reviews__status{display:inline-block;align-self:flex-start;margin:4px 0 10px;padding:5px 10px;border-radius:20px;background:#f3f4f6;color:#374151;font-size:12px}
 			.mtal-customer-reviews__description{flex:1;line-height:1.9;margin:8px 0 14px}
+			.mtal-customer-reviews__manager-response,.mtal-customer-reviews__rejection-reason{margin:12px 0;padding:12px;border-radius:9px;line-height:1.9}
+			.mtal-customer-reviews__manager-response{border-inline-start:3px solid #637426;background:#f3f6ec}
+			.mtal-customer-reviews__rejection-reason{border-inline-start:3px solid #b42318;background:#fff5f4}
+			.mtal-customer-reviews__manager-response h5,.mtal-customer-reviews__rejection-reason h5{margin:0 0 8px;font-size:14px}
+			.mtal-customer-reviews__manager-response h6{margin:0 0 6px;font-size:13px}
+			.mtal-customer-reviews__manager-identity{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
+			.mtal-customer-reviews__manager-identity img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+			.mtal-customer-reviews__manager-response p,.mtal-customer-reviews__rejection-reason p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+			.mtal-customer-reviews__rejection-reason .mtal-customer-reviews__support-hint{margin-top:10px;font-size:12px;color:#7f1d1d}
 			.mtal-customer-reviews__button{display:inline-block;align-self:flex-start;padding:10px 18px;border:1px solid transparent;border-radius:7px;text-decoration:none!important;font-weight:600;transition:filter .15s ease}
 			.mtal-customer-reviews__button:hover{filter:brightness(.96)}
 			.mtal-customer-reviews__button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
