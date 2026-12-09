@@ -243,8 +243,9 @@ JS
 		$saved = isset( $_GET['mtal_periodic_saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_periodic_saved'] ) );
 		$error = isset( $_GET['mtal_periodic_error'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_periodic_error'] ) ) : '';
 
-		echo '<section class="mtal-account-suites__discounts" dir="rtl">';
-		echo '<header class="mtal-account-suites__header"><div><h2>تخفیف‌های دوره‌ای</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div><a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
+		echo '<section class="mtal-account-suites__discounts mtal-periodic-discounts" dir="rtl">';
+		echo '<div class="mtal-periodic-discounts__toolbar"><a class="mtal-periodic-discounts__back" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></div>';
+		echo '<header class="mtal-account-suites__header"><div><h2>تخفیف‌های دوره‌ای</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div></header>';
 		if ( $saved ) {
 			echo '<div class="mtal-account-suites__empty" role="status">تغییرات کمپین با موفقیت ذخیره شد.</div>';
 		}
