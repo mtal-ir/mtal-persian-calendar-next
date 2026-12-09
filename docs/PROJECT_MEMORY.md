@@ -5092,5 +5092,6 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - ارتفاع قاب در دسکتاپ ۱۱۲ پیکسل، تا ۷۰۰ پیکسل ۸۸ پیکسل و تا ۴۲۰ پیکسل ۷۸ پیکسل باقی می‌ماند؛ ارتفاع خود عکس به‌ترتیب ۱۱۰، ۸۶ و ۷۶ پیکسل است تا حاشیه قاب حفظ شود.
 - فقط فایل `assets/css/mtal-my-account-bookings.css` تغییر کرد؛ PHP، HTML، JavaScript و منطق رزرو دست‌نخورده ماند.
 - commit اصلاح CSS: `05a3c1ee97ee6596b8a6412b2c8bed767e8cc9f1` روی شاخه `feature/user-account-endpoint`.
-- نتیجه CI و تست مرورگر/Staging برای این اصلاح جدید هنوز بررسی نشده‌اند؛ تا مشاهده نتیجه، نمایش نهایی تأییدشده محسوب نمی‌شود.
+- GitHub Actions با نام «Plugin syntax checks» برای commit CSS شماره `05a3c1ee97ee6596b8a6412b2c8bed767e8cc9f1` با نتیجه success پایان یافت؛ Job `lint` و مراحل PHP syntax و JavaScript syntax موفق بودند. این workflow نمایش ظاهری CSS را در مرورگر نمی‌آزماید.
+- تست مرورگر/Staging برای تأیید نهایی تناسب قاب با تصویر و خوانایی متن در موبایل همچنان در انتظار بررسی کاربر است.
 - `main`، Merge، Release، Tag و سایت‌های Staging/Production دست‌نخورده ماندند.
