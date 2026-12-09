@@ -1189,6 +1189,10 @@
 
 			const cal = new window.MTALPersianCalendar({
 				mode,
+				context: 'customer_booking',
+				browseHorizon: 'limited',
+				selectionPolicy: 'limited',
+				visibleMonthCount: mode === 'modal_3months' ? 3 : (mode === 'inline_2col' || mode === 'inline_responsive' ? 2 : 1),
 				mountEl,
 				triggerLabel,
 				maxMonths,
@@ -1510,6 +1514,10 @@
 			let periodicCampaigns = parseJsonAttr(host.getAttribute('data-mtal-periodic-campaigns'), []);
 			const helperCal = new window.MTALPersianCalendar({
 				mode: 'inline',
+				context: 'manager_calendar_rules',
+				browseHorizon: 'unbounded',
+				selectionPolicy: 'unbounded',
+				visibleMonthCount: 1,
 				mountEl: document.createElement('div'),
 				blockedDates: blockedList,
 				holidayDates: holidayList,
