@@ -190,6 +190,19 @@ final class MTAL_Suite_Reviews {
 			}
 			$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+			$manager_response = null;
+			$rejection_reason = '';
+			if ( $review && absint( $review->user_id ) === $user_id && absint( get_comment_meta( $review_id, self::META_ORDER_ID, true ) ) === absint( $order_id ) && absint( get_comment_meta( $review_id, self::META_SUITE_ID, true ) ) === $suite_id ) {
+				if ( '1' === (string) $review->comment_approved ) {
+					$manager_response = self::get_manager_response_data( $review_id );
+				}
+				$reason_data = get_comment_meta( $review_id, '_mtal_review_rejection_reason', true );
+				$is_rejected_review = '1' === (string) get_comment_meta( $review_id, '_mtal_review_rejected', true );
+				$is_rejected_revision = '1' === (string) get_comment_meta( $review_id, '_mtal_review_revision_rejected', true );
+				if ( is_array( $reason_data ) && ! empty( $reason_data['reason'] ) && ( ( 'review' === ( $reason_data['scope'] ?? 'review' ) && $is_rejected_review ) || ( 'revision' === ( $reason_data['scope'] ?? '' ) && $is_rejected_revision ) ) ) {
+					$rejection_reason = (string) $reason_data['reason'];
+				}
+			}
 			$button_label = 'ثبت نظر';
 			$button_class = 'mtal-customer-reviews__button--submit';
 			$badge = 'در انتظار ثبت نظر';
@@ -222,6 +235,8 @@ final class MTAL_Suite_Reviews {
 				'button_class' => $button_class,
 				'badge'        => $badge,
 				'description'  => $description,
+				'manager_response' => $manager_response,
+				'rejection_reason' => $rejection_reason,
 			);
 		}
 
@@ -283,6 +298,17 @@ final class MTAL_Suite_Reviews {
 				echo '<p class="mtal-customer-reviews__meta">تاریخ اقامت: ' . esc_html( $review_card['check_in'] ) . ' تا ' . esc_html( $review_card['check_out'] ) . '</p>';
 				echo '<span class="mtal-customer-reviews__status">' . esc_html( $review_card['badge'] ) . '</span>';
 				echo '<p class="mtal-customer-reviews__description">' . esc_html( $review_card['description'] ) . '</p>';
+				if ( ! empty( $review_card['manager_response'] ) ) {
+					$response = $review_card['manager_response'];
+					echo '<section class="mtal-customer-reviews__manager-response"><div class="mtal-customer-reviews__manager-identity">' . wp_kses_post( $response['manager_avatar'] ) . '<strong>' . esc_html( $response['manager_name'] ) . '</strong></div><h5>پاسخ مدیر اقامتگاه</h5>';
+					if ( '' !== $response['title'] ) {
+						echo '<h6>' . esc_html( $response['title'] ) . '</h6>';
+					}
+					echo '<p>' . nl2br( esc_html( $response['content'] ) ) . '</p></section>';
+				}
+				if ( '' !== $review_card['rejection_reason'] ) {
+					echo '<section class="mtal-customer-reviews__rejection-reason"><h5>دلیل رد نظر</h5><p>' . nl2br( esc_html( $review_card['rejection_reason'] ) ) . '</p><p class="mtal-customer-reviews__support-hint">اگر این توضیح برایتان روشن نیست، از دکمه «پشتیبانی» در هدر ثابت پنل پیگیری کنید.</p></section>';
+				}
 				echo '<a class="mtal-customer-reviews__button ' . esc_attr( $review_card['button_class'] ) . '" href="' . esc_url( self::get_review_form_url( $order->get_id() ) ) . '">' . esc_html( $review_card['button_label'] ) . '</a>';
 				echo '</div></article>';
 			}
@@ -717,6 +743,32 @@ final class MTAL_Suite_Reviews {
 	}
 
 	/**
+	 * Return the manager's public response only when a response exists.
+	 * The caller controls visibility by querying approved reviews or verifying ownership.
+	 *
+	 * @param int $comment_id Review comment ID.
+	 * @return array|null
+	 */
+	public static function get_manager_response_data( $comment_id ) {
+		$response = get_comment_meta( absint( $comment_id ), '_mtal_manager_review_response', true );
+		if ( ! is_array( $response ) || empty( $response['content'] ) ) {
+			return null;
+		}
+		$manager_id = isset( $response['manager_user_id'] ) ? absint( $response['manager_user_id'] ) : 0;
+		$manager_name = isset( $response['manager_display_name'] ) ? (string) $response['manager_display_name'] : '';
+		if ( '' === $manager_name && $manager_id ) {
+			$manager = get_userdata( $manager_id );
+			$manager_name = $manager ? $manager->display_name : '';
+		}
+		return array(
+			'title' => isset( $response['title'] ) ? (string) $response['title'] : '',
+			'content' => (string) $response['content'],
+			'manager_name' => $manager_name,
+			'manager_avatar' => wp_kses_post( get_avatar( $manager_id, 40, '', $manager_name, array( 'class' => 'mtal-manager-review-response__avatar', 'loading' => 'lazy' ) ) ),
+		);
+	}
+
+	/**
 	 * Validate all seven ratings. No partial rating submissions are accepted.
 	 *
 	 * @return array|WP_Error
@@ -995,6 +1047,7 @@ final class MTAL_Suite_Reviews {
 			$average = get_comment_meta( $comment->comment_ID, self::META_AVERAGE, true );
 			$average = is_numeric( $average ) && (float) $average >= 1 && (float) $average <= 5 ? (float) $average : 0;
 			$public_reviews[] = array(
+				'manager_response' => self::get_manager_response_data( $comment->comment_ID ),
 				'author'  => (string) $author,
 				'average' => $average,
 				'avatar'  => wp_kses_post( get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ) ),
@@ -1056,6 +1109,7 @@ final class MTAL_Suite_Reviews {
 			$average = get_comment_meta( $comment->comment_ID, self::META_AVERAGE, true );
 			$average = is_numeric( $average ) && (float) $average >= 1 && (float) $average <= 5 ? (float) $average : 0;
 			$items[] = array(
+				'manager_response' => self::get_manager_response_data( $comment->comment_ID ),
 				'author'  => (string) $author,
 				'average' => $average,
 				'avatar'  => wp_kses_post( get_avatar( $comment, 48, '', $author, array( 'class' => 'mtal-suite-reviews__avatar', 'loading' => 'lazy' ) ) ),
