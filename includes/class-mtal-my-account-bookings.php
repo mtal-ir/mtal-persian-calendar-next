@@ -1201,9 +1201,9 @@ final class MTAL_My_Account_Bookings {
 		}
 
 		$options = self::get_status_options();
-		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'mtal-pending';
+		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'all';
 		if ( ! isset( $options[ $status ] ) ) {
-			$status = 'mtal-pending';
+			$status = 'all';
 		}
 		$manageable_suite_ids = self::get_manageable_suite_ids();
 		$suite_filter_id = isset( $_GET['mtal_booking_suite'] ) ? absint( $_GET['mtal_booking_suite'] ) : 0;
@@ -1329,6 +1329,9 @@ final class MTAL_My_Account_Bookings {
 			echo '<input type="hidden" name="' . esc_attr( sanitize_key( $key ) ) . '" value="' . esc_attr( wp_unslash( $value ) ) . '">';
 		}
 		echo '<input type="hidden" name="mtal_booking_status" value="' . esc_attr( $status ) . '">';
+		echo '<details class="mtal-account-bookings-filter__details">';
+		echo '<summary class="mtal-account-bookings-filter__summary">فیلترها و جست‌وجو</summary>';
+		echo '<div class="mtal-account-bookings-filter__content">';
 		echo '<div class="mtal-account-bookings-filter__controls">';
 		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite"' . ( $search_active ? ' disabled' : '' ) . '>';
 		echo '<option value="0"' . selected( 0, $suite_filter_id, false ) . '>همه سوئیت‌های مجاز</option>';
@@ -1360,6 +1363,7 @@ final class MTAL_My_Account_Bookings {
 		echo '</div>';
 		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
 		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">جست‌وجو در همه رزروهای مجاز انجام می‌شود و هنگام جست‌وجو، فیلترهای سوئیت و وضعیت غیرفعال می‌شوند.</p>';
+		echo '</div></details>';
 
 		echo '<div class="mtal-account-bookings-results" aria-live="polite" aria-busy="false">';
 		$results = self::get_orders( $status, $page, $suite_filter_id, $search );
