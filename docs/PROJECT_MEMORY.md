@@ -5079,5 +5079,6 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - فقط CSS تغییر کرد؛ PHP، HTML، JavaScript، منطق رزرو، تقویم، قیمت‌گذاری، ظرفیت، اعتبارسنجی و دسترسی‌ها تغییر نکردند.
 - فایل تغییرکرده: `assets/css/mtal-my-account-bookings.css`.
 - commit اصلاح CSS روی شاخه `feature/user-account-endpoint`: `975c1b0b63c3c79db9200c4ac88150aeb8414d78`.
-- نتیجه CI و تست runtime مرورگر/Staging در زمان ثبت این الحاقیه هنوز بررسی نشده‌اند؛ تا مشاهده نتیجه، صحت نحوی و نمایش نهایی تأییدشده محسوب نمی‌شوند.
+- GitHub Actions با نام «Plugin syntax checks» برای commit CSS شماره `975c1b0b63c3c79db9200c4ac88150aeb8414d78` با نتیجه success پایان یافت؛ Job `lint` و مراحل PHP syntax و JavaScript syntax هر دو موفق بودند. این workflow بررسی نحوی PHP/JavaScript است و به‌تنهایی ظاهر CSS را در مرورگر نمی‌آزماید.
+- تست runtime مرورگر/Staging برای بررسی تناسب واقعی قاب با تصاویر سوئیت هنوز در انتظار انجام توسط کاربر است؛ تا آن زمان نمایش نهایی تأییدشده محسوب نمی‌شود.
 - شاخه `main`، Merge، Release، Tag و سایت‌های Staging/Production دست‌نخورده باقی ماندند.
