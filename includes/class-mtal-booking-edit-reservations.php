@@ -767,6 +767,11 @@ final class MTAL_Booking_Edit_Reservations {
 		sort( $suite_ids, SORT_NUMERIC );
 		$locks = array();
 		foreach ( $suite_ids as $suite_id ) {
+			// The caller may already own this suite lock. Avoid recursive
+			// GET_LOCK() calls and release only locks acquired in this method.
+			if ( MTAL_Calendar_Lock::is_suite_held_by_current_connection( $suite_id ) ) {
+				continue;
+			}
 			$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
 			if ( is_wp_error( $lock ) ) {
 				foreach ( array_reverse( $locks ) as $held_lock ) {
