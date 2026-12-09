@@ -1523,12 +1523,8 @@
 			let viewYear = helperCal.today.jy;
 			let viewMonth = helperCal.today.jm;
 
-			function pad2(n) {
-				return n < 10 ? '0' + n : String(n);
-			}
-
 			function toSlash(d) {
-				return `${d.jy}/${pad2(d.jm)}/${pad2(d.jd)}`;
+				return helperCal.formatDateKey(d);
 			}
 
 			function isBlocked(s) {
@@ -1604,19 +1600,15 @@
 				nextBtn.setAttribute('aria-label', 'ماه بعد');
 				nextBtn.textContent = '›';
 				nextBtn.addEventListener('click', () => {
-					const total = viewYear * 12 + (viewMonth - 1) + 1;
-					viewYear = Math.floor(total / 12);
-					viewMonth = (total % 12) + 1;
+					const nextMonth = helperCal.addMonths(viewYear, viewMonth, 1);
+					viewYear = nextMonth.jy;
+					viewMonth = nextMonth.jm;
 					renderAdminUI();
 				});
 
 				const title = document.createElement('div');
 				title.className = 'mtal-cal-month-title';
-				const monthNames = [
-					'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-					'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-				];
-				title.textContent = `${monthNames[viewMonth - 1]} ${helperCal.formatDayNumber(viewYear)}`;
+				title.textContent = helperCal.getMonthTitle(viewYear, viewMonth);
 
 				const prevBtn = document.createElement('button');
 				prevBtn.type = 'button';
@@ -1624,11 +1616,12 @@
 				prevBtn.setAttribute('aria-label', 'ماه قبل');
 				prevBtn.textContent = '‹';
 				prevBtn.addEventListener('click', () => {
-					const total = viewYear * 12 + (viewMonth - 1) - 1;
+					const previousMonth = helperCal.addMonths(viewYear, viewMonth, -1);
 					const minIdx = helperCal.today.jy * 12 + (helperCal.today.jm - 1);
-					if (total >= minIdx) {
-						viewYear = Math.floor(total / 12);
-						viewMonth = (total % 12) + 1;
+					const previousIdx = previousMonth.jy * 12 + (previousMonth.jm - 1);
+					if (previousIdx >= minIdx) {
+						viewYear = previousMonth.jy;
+						viewMonth = previousMonth.jm;
 						renderAdminUI();
 					}
 				});
@@ -1640,7 +1633,7 @@
 
 				const weekdayRow = document.createElement('div');
 				weekdayRow.className = 'mtal-admin-weekdays';
-				['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach((label) => {
+				helperCal.getWeekdayLabels().forEach((label) => {
 					const dayLabel = document.createElement('div');
 					dayLabel.textContent = label;
 					weekdayRow.appendChild(dayLabel);
