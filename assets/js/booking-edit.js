@@ -212,10 +212,15 @@
 
 	function boot(root) {
 		const scope = root || document;
-		if (scope.matches && scope.matches('.mtal-booking-edit__form')) initEditForm(scope);
+		const forms = [];
+		if (scope.matches && scope.matches('.mtal-booking-edit__form')) forms.push(scope);
 		if (scope.querySelectorAll) {
-			scope.querySelectorAll('.mtal-booking-edit__form').forEach(initEditForm);
+			scope.querySelectorAll('.mtal-booking-edit__form').forEach((form) => forms.push(form));
 		}
+		forms.forEach((form) => {
+			if (form.closest('[hidden]') || form.getClientRects().length === 0) return;
+			initEditForm(form);
+		});
 	}
 
 	window.MTALBookingEditBoot = boot;
