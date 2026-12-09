@@ -72,7 +72,9 @@ final class MTAL_Suite_Admin {
 			return;
 		}
 
-		wp_enqueue_media();
+		if ( current_user_can( 'manage_options' ) ) {
+			wp_enqueue_media();
+		}
 		wp_enqueue_script( 'jquery' );
 		wp_add_inline_script(
 			'jquery',
@@ -142,7 +144,8 @@ JS
 		}
 		$title = isset( $_POST['suite_title'] ) ? sanitize_text_field( wp_unslash( $_POST['suite_title'] ) ) : '';
 		$status = isset( $_POST['suite_status'] ) ? sanitize_key( wp_unslash( $_POST['suite_status'] ) ) : 'draft';
-		$image_id = isset( $_POST['suite_image_id'] ) ? absint( $_POST['suite_image_id'] ) : 0;
+		$is_image_admin = current_user_can( 'manage_options' );
+		$image_id = $is_image_admin && isset( $_POST['suite_image_id'] ) ? absint( $_POST['suite_image_id'] ) : 0;
 		$source_post_id = isset( $_POST['source_post_id'] ) ? absint( $_POST['source_post_id'] ) : 0;
 		$max_capacity = isset( $_POST['suite_max_capacity'] ) ? absint( $_POST['suite_max_capacity'] ) : 5;
 		$max_capacity = max( 1, min( 50, $max_capacity ) );
@@ -167,6 +170,10 @@ JS
 		}
 		if ( $suite_id && ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 			wp_die( esc_html__( 'شما اجازه ویرایش این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		// Accommodation managers may edit suite operations, but never its featured image.
+		if ( ! $is_image_admin && $suite_id ) {
+			$image_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) );
 		}
 		if ( ! $suite_id && ! current_user_can( 'publish_posts' ) && 'publish' === $status ) {
 			wp_die( esc_html__( 'شما اجازه انتشار سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -257,7 +264,9 @@ JS
 		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
 			wp_die( 'شما اجازه ویرایش سوئیت را ندارید.', '', array( 'response' => 403 ) );
 		}
-		wp_enqueue_media();
+		if ( current_user_can( 'manage_options' ) ) {
+			wp_enqueue_media();
+		}
 		wp_enqueue_script( 'jquery' );
 		self::enqueue_suite_form_assets( '' );
 		self::render_suite_form( absint( $suite_id ), $return_url );
@@ -288,6 +297,9 @@ JS
 			$title = get_the_title( $suite_id );
 		}
 		$image_id = $suite_id ? absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) ) : 0;
+		$display_data = $suite_id ? MTAL_Suite_Registry::get_display_data( $suite_id ) : null;
+		$preview_image_id = is_array( $display_data ) && ! empty( $display_data['imageId'] ) ? absint( $display_data['imageId'] ) : 0;
+		$is_image_admin = current_user_can( 'manage_options' );
 		$source = $suite_id ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
 		$source_id = $source ? absint( $source->ID ) : 0;
 		$status = $suite_id ? $suite->post_status : 'draft';
@@ -333,6 +345,23 @@ JS
 		echo '<input type="hidden" name="action" value="mtal_save_suite">';
 		echo '<input type="hidden" name="suite_id" value="' . absint( $suite_id ) . '">';
 		wp_nonce_field( 'mtal_save_suite', 'mtal_suite_nonce' );
+		echo '<section class="mtal-suite-featured-image" style="margin:18px 0 24px;padding:18px;border:1px solid #dcdcde;border-radius:10px;background:#fff;">';
+		echo '<h2 style="margin-top:0;">تصویر شاخص سوئیت</h2>';
+		echo '<div id="mtal-suite-image-preview" style="margin:10px 0;">';
+		if ( $preview_image_id && wp_attachment_is_image( $preview_image_id ) ) {
+			echo wp_kses_post( wp_get_attachment_image( $preview_image_id, 'large', false, array( 'style' => 'display:block;width:auto;max-width:100%;max-height:260px;height:auto;object-fit:contain;border-radius:8px;' ) ) );
+		} else {
+			echo '<p class="description">تصویری برای این سوئیت ثبت نشده است.</p>';
+		}
+		echo '</div>';
+		if ( $is_image_admin ) {
+			echo '<input type="hidden" id="mtal-suite-image-id" name="suite_image_id" value="' . absint( $image_id ) . '">';
+			echo '<p><button type="button" class="button" id="mtal-suite-select-image">انتخاب تصویر</button> <button type="button" class="button" id="mtal-suite-remove-image"' . ( $image_id ? '' : ' hidden' ) . '>حذف تصویر اختصاصی</button></p>';
+			echo '<p class="description">در صورت حذف تصویر اختصاصی، تصویر نوشته منبع (در صورت اتصال) قابل استفاده خواهد بود.</p>';
+		} else {
+			echo '<p class="description">تصویر شاخص فقط توسط مدیر کل سایت قابل تغییر است.</p>';
+		}
+		echo '</section>';
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th><label for="mtal-suite-title">عنوان سوئیت</label></th><td><input class="regular-text" required type="text" id="mtal-suite-title" name="suite_title" value="' . esc_attr( $title ) . '"></td></tr>';
 		if ( self::can_assign_suite_managers() ) {
@@ -355,11 +384,6 @@ JS
 		echo '<tr><th><label for="mtal-suite-regular-price">قیمت عادی هر شب</label></th><td><input class="regular-text mtal-price-input" inputmode="numeric" type="text" id="mtal-suite-regular-price" name="suite_regular_price" value="' . esc_attr( number_format( $regular_price, 0, '', ',' ) ) . '"><p class="description">مبلغ به واحد پولی فعلی افزونه.</p></td></tr>';
 		echo '<tr><th><label for="mtal-suite-weekend-price">قیمت آخر هفته هر شب</label></th><td><input class="regular-text mtal-price-input" inputmode="numeric" type="text" id="mtal-suite-weekend-price" name="suite_weekend_price" value="' . esc_attr( number_format( $weekend_price, 0, '', ',' ) ) . '"><p class="description">در صورت صفر بودن، قیمت عادی اعمال می‌شود.</p></td></tr>';
 		echo '<tr><th><label for="mtal-suite-extra-guest-price">هزینه هر نفر اضافه در هر شب</label></th><td><input class="regular-text mtal-price-input" inputmode="numeric" type="text" id="mtal-suite-extra-guest-price" name="suite_extra_guest_price" value="' . esc_attr( number_format( $extra_guest_price, 0, '', ',' ) ) . '"></td></tr>';
-		echo '<tr><th>تصویر سوئیت</th><td><input type="hidden" id="mtal-suite-image-id" name="suite_image_id" value="' . absint( $image_id ) . '"><div id="mtal-suite-image-preview">';
-		if ( $image_id && wp_attachment_is_image( $image_id ) ) {
-			echo wp_kses_post( wp_get_attachment_image( $image_id, 'medium', false, array( 'style' => 'max-width:180px;height:auto;' ) ) );
-		}
-		echo '</div><p><button type="button" class="button" id="mtal-suite-select-image">انتخاب تصویر</button> <button type="button" class="button" id="mtal-suite-remove-image"' . ( $image_id ? '' : ' hidden' ) . '>حذف تصویر اختصاصی</button></p><p class="description">در صورت حذف تصویر اختصاصی، تصویر نوشته منبع (در صورت اتصال) قابل استفاده خواهد بود.</p></td></tr>';
 		echo '<tr><th><label for="mtal-suite-source">نوشته منبع</label></th><td><select id="mtal-suite-source" name="source_post_id"><option value="0">بدون نوشته منبع</option>';
 		foreach ( $source_posts as $source_post ) {
 			$linked_suite_id = isset( $linked_source_ids[ $source_post->ID ] ) ? $linked_source_ids[ $source_post->ID ] : 0;
