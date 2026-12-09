@@ -1489,11 +1489,6 @@
 		const adminHosts = root.querySelectorAll('.mtal-admin-cal-host:not([data-mtal-admin-init="1"])');
 		if (!adminHosts.length) return;
 
-		const helperCal = new window.MTALPersianCalendar({
-			mode: 'inline',
-			mountEl: document.createElement('div'),
-		});
-
 		adminHosts.forEach((host) => {
 			host.setAttribute('data-mtal-admin-init', '1');
 			const mount = host.querySelector('.mtal-admin-cal-mount') || host;
@@ -1505,7 +1500,23 @@
 			let holidayList = Array.isArray(parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), []))
 				? [...parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), [])]
 				: [];
+			let reservedList = Array.isArray(parseJsonAttr(host.getAttribute('data-mtal-reserved-dates'), []))
+				? [...parseJsonAttr(host.getAttribute('data-mtal-reserved-dates'), [])]
+				: [];
 			let manualPricesObj = Object.assign({}, parseJsonAttr(host.getAttribute('data-mtal-manual-prices'), {}));
+			const periodicCampaigns = parseJsonAttr(host.getAttribute('data-mtal-periodic-campaigns'), []);
+			const helperCal = new window.MTALPersianCalendar({
+				mode: 'inline',
+				mountEl: document.createElement('div'),
+				blockedDates: blockedList,
+				holidayDates: holidayList,
+				manualPrices: manualPricesObj,
+				periodicDiscountCampaigns: Array.isArray(periodicCampaigns) ? periodicCampaigns : [],
+				regularPrice: parsePositiveInt(host.getAttribute('data-mtal-regular-price'), 0),
+				weekendPrice: parsePositiveInt(host.getAttribute('data-mtal-weekend-price'), 0),
+				baseCapacity: parsePositiveInt(host.getAttribute('data-mtal-base-capacity'), 2),
+				extraGuestPrice: parsePositiveInt(host.getAttribute('data-mtal-extra-guest-price'), 0),
+			});
 			let actionMode = 'free';
 			let selectedManualDate = '';
 			let viewYear = helperCal.today.jy;
@@ -1525,6 +1536,10 @@
 
 			function isHoliday(s) {
 				return holidayList.includes(s);
+			}
+
+			function isReserved(s) {
+				return reservedList.includes(s);
 			}
 
 			function toggleItem(arr, s) {
@@ -1633,38 +1648,9 @@
 
 				const grid = document.createElement('div');
 				grid.className = 'mtal-cal-days';
-				const parts = toSlash({ jy: viewYear, jm: viewMonth, jd: 1 }).split('/').map(Number);
-				const gFirst = (function () {
-					const jdn = (function (jy, jm, jd) {
-						const epbase = jy - (jy >= 0 ? 474 : 473);
-						const epyear = 474 + (epbase - 2820 * Math.floor(epbase / 2820));
-						return (
-							jd +
-							(jm <= 7 ? (jm - 1) * 31 : (jm - 1) * 30 + 6) +
-							Math.floor((epyear * 682 - 110) / 2816) +
-							(epyear - 1) * 365 +
-							Math.floor(epbase / 2820) * 1029983 +
-							1948320
-						);
-					})(parts[0], parts[1], 1);
-					return (jdn + 2) % 7;
-				})();
-
-				const totalDays = (function (jy, jm) {
-					if (jm >= 1 && jm <= 6) return 31;
-					if (jm >= 7 && jm <= 11) return 30;
-					const d1 = (function (y) {
-						const epbase = y - (y >= 0 ? 474 : 473);
-						const epyear = 474 + (epbase - 2820 * Math.floor(epbase / 2820));
-						return 1 + Math.floor((epyear * 682 - 110) / 2816) + (epyear - 1) * 365 + Math.floor(epbase / 2820) * 1029983 + 1948320;
-					})(jy);
-					const d2 = (function (y) {
-						const epbase = y + 1 - (y + 1 >= 0 ? 474 : 473);
-						const epyear = 474 + (epbase - 2820 * Math.floor(epbase / 2820));
-						return 1 + Math.floor((epyear * 682 - 110) / 2816) + (epyear - 1) * 365 + Math.floor(epbase / 2820) * 1029983 + 1948320;
-					})(jy);
-					return d2 - d1 === 366 ? 30 : 29;
-				})(viewYear, viewMonth);
+				const monthGridInfo = helperCal.getMonthGridInfo(viewYear, viewMonth);
+				const gFirst = monthGridInfo.firstWeekday;
+				const totalDays = monthGridInfo.totalDays;
 
 				for (let i = 0; i < gFirst; i++) {
 					const emp = document.createElement('div');
@@ -1678,18 +1664,59 @@
 					const btn = document.createElement('button');
 					btn.type = 'button';
 					btn.className = 'mtal-cal-day';
-					btn.textContent = String(d);
 
-					if (isBlocked(s)) btn.classList.add('is-blocked', 'is-disabled');
-					if (isHoliday(s)) btn.classList.add('is-holiday');
-					if (manualPricesObj[s]) btn.classList.add('has-manual-price');
+					const dayNumber = document.createElement('span');
+					dayNumber.className = 'mtal-day-num';
+					dayNumber.textContent = helperCal.formatDayNumber(d);
+					btn.appendChild(dayNumber);
+
+					const past = helperCal.isPastDate(dObj);
+					const reserved = isReserved(s);
+					const blocked = isBlocked(s);
+					if (blocked) btn.classList.add('is-blocked', 'is-disabled');
+					if (reserved) {
+						btn.classList.add('is-reserved', 'is-disabled');
+						btn.disabled = true;
+						btn.title = 'این شب به‌واسطه رزرو فعال یا نگهداری معتبر اشغال است.';
+					}
+					if (past) {
+						btn.classList.add('is-past', 'is-disabled');
+						btn.disabled = true;
+						btn.title = 'تاریخ گذشته قابل ویرایش نیست.';
+					}
+					if (isHoliday(s) || helperCal.isHoliday(dObj)) btn.classList.add('is-holiday');
+					if (helperCal.isFriday(dObj)) btn.classList.add('is-friday');
+					if (s === toSlash(helperCal.today)) btn.classList.add('is-today');
+				if (manualPricesObj[s]) btn.classList.add('has-manual-price');
+
+					if (reserved) {
+						const reservedLabel = document.createElement('span');
+						reservedLabel.className = 'mtal-day-status';
+						reservedLabel.textContent = 'رزرو';
+						btn.appendChild(reservedLabel);
+					} else if (!past && !blocked) {
+						const dayPrice = helperCal.getDayPrice(dObj);
+						if (dayPrice.originalPrice && dayPrice.campaignDiscount > 0) {
+							const originalTag = document.createElement('span');
+							originalTag.className = 'mtal-day-price mtal-day-price-original';
+							originalTag.textContent = helperCal.formatDayPrice(dayPrice.originalPrice, true);
+							btn.appendChild(originalTag);
+						}
+						if (dayPrice.price > 0 || dayPrice.campaignDiscount > 0) {
+							const priceTag = document.createElement('span');
+							priceTag.className = 'mtal-day-price' + (dayPrice.campaignDiscount > 0 ? ' mtal-day-price-discounted' : '');
+							priceTag.textContent = helperCal.formatDayPrice(dayPrice.price, dayPrice.campaignDiscount > 0);
+							btn.appendChild(priceTag);
+						}
+					}
 
 					btn.addEventListener('click', () => {
-						if (actionMode === 'free') return;
+						if (actionMode === 'free' || reserved || past) return;
 						if (actionMode === 'toggle_block') {
 							toggleItem(blockedList, s);
 						} else if (actionMode === 'toggle_holiday') {
 							toggleItem(holidayList, s);
+							helperCal.updateRules({ holidayDates: holidayList });
 						} else if (actionMode === 'set_manual_price') {
 							selectedManualDate = s;
 						}
@@ -1725,11 +1752,13 @@
 						const amount = parsePositiveInt(priceInput.value, 0);
 						if (amount > 0) manualPricesObj[selectedManualDate] = amount;
 						else delete manualPricesObj[selectedManualDate];
+						helperCal.updateRules({ manualPrices: manualPricesObj });
 						selectedManualDate = '';
 						renderAdminUI();
 					});
 					editor.querySelector('.mtal-admin-manual-remove').addEventListener('click', () => {
 						delete manualPricesObj[selectedManualDate];
+						helperCal.updateRules({ manualPrices: manualPricesObj });
 						selectedManualDate = '';
 						renderAdminUI();
 					});
@@ -1752,10 +1781,10 @@
 
 				saveBtn.addEventListener('click', () => {
 					const payload = getCurrentRulesPayload();
-					applyRulesToSuiteCalendars(postId, payload);
-					host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: payload, bubbles: true }));
 
 					if (!cfg.ajaxUrl || !postId) {
+						applyRulesToSuiteCalendars(postId, payload);
+						host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: payload, bubbles: true }));
 						statusMsg.textContent = 'تنظیمات روی تقویم‌های صفحه اعمال شد.';
 						return;
 					}
@@ -1775,11 +1804,18 @@
 							if (res && res.success) {
 								const d = res.data || {};
 								const savedObj = d.data && typeof d.data === 'object' ? d.data : d;
-								applyRulesToSuiteCalendars(postId, {
-									...payload,
-									...savedObj,
+								const syncedPayload = { ...payload, ...savedObj };
+								if (Array.isArray(savedObj.reservedDates)) reservedList = [...savedObj.reservedDates];
+								helperCal.updateRules({
+									blockedDates: syncedPayload.blockedDates || blockedList,
+									holidayDates: syncedPayload.holidayDates || holidayList,
+									manualPrices: syncedPayload.manualPrices || manualPricesObj,
+									periodicDiscountCampaigns: syncedPayload.periodicDiscountCampaigns || periodicCampaigns,
 								});
+								applyRulesToSuiteCalendars(postId, syncedPayload);
+								host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: syncedPayload, bubbles: true }));
 								statusMsg.textContent = d.message ? d.message : 'ذخیره شد.';
+								renderAdminUI();
 							} else {
 								statusMsg.textContent =
 									res && res.data && res.data.message ? res.data.message : 'خطا در ذخیره.';
