@@ -233,6 +233,7 @@
 			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
 			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
 			this.selectionPolicy = options.selectionPolicy === 'unbounded' ? 'unbounded' : 'limited';
+			this.browseMaxMonths = Math.max(1, Math.min(3, parseInt(options.browseMaxMonths || legacyMaxMonths, 10)));
 			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
 			this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
 			this.onRangeCompleted =
@@ -258,9 +259,15 @@
 				jm: selectionHorizonMonth.jm,
 				jd: getJalaliMonthDays(selectionHorizonMonth.jy, selectionHorizonMonth.jm),
 			};
+			const browseHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.browseMaxMonths - 1);
+			const browseHorizonDate = {
+				jy: browseHorizonMonth.jy,
+				jm: browseHorizonMonth.jm,
+				jd: getJalaliMonthDays(browseHorizonMonth.jy, browseHorizonMonth.jm),
+			};
 			const supportedMaxDate = { jy: 1500, jm: 12, jd: getJalaliMonthDays(1500, 12) };
 			this.maxDate = this.selectionPolicy === 'limited' ? selectionHorizonDate : supportedMaxDate;
-			this.browseMaxDate = this.browseHorizon === 'limited' ? selectionHorizonDate : supportedMaxDate;
+			this.browseMaxDate = this.browseHorizon === 'limited' ? browseHorizonDate : supportedMaxDate;
 
 			this.startDate = null;
 			this.endDate = null;
