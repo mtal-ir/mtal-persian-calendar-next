@@ -231,13 +231,13 @@ final class MTAL_Booking_Edit_Reservations {
 		}
 
 		if ( $order->is_paid() ) {
-			$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id() );
+			$price = self::calculate_manager_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id() );
 			if ( ! is_wp_error( $price ) ) {
 				$price = MTAL_Booking_Pricing::apply_manual_discount_schedule( $price, self::get_effective_paid_snapshot( $order ) );
 			}
 		} else {
 			$manual_discount = self::get_saved_manual_discount( $order );
-			$price = MTAL_Booking_Pricing::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id(), 3, false, $manual_discount );
+			$price = self::calculate_manager_stay_price( $suite_id, $check_in, $check_out, $guests, $order->get_id(), $manual_discount );
 		}
 		if ( is_wp_error( $price ) ) {
 			wp_send_json_error( array( 'message' => $price->get_error_message() ), 400 );
@@ -263,6 +263,29 @@ final class MTAL_Booking_Edit_Reservations {
 		return is_array( $snapshot ) && isset( $snapshot['manual_discount_per_night_requested'] )
 			? max( 0, (float) $snapshot['manual_discount_per_night_requested'] )
 			: 0.0;
+	}
+
+	/**
+	 * Calculate a stay under the manager-edit policy.
+	 *
+	 * This bypasses only the customer three-month horizon. Date validity,
+	 * supported Jalali years, the 94-night limit, capacity, blocked dates and
+	 * active holds remain enforced by the canonical pricing engine.
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function calculate_manager_stay_price( $suite_id, $check_in, $check_out, $guests, $order_id, $manual_discount = 0 ) {
+		return MTAL_Booking_Pricing::calculate_stay_price(
+			$suite_id,
+			$check_in,
+			$check_out,
+			$guests,
+			$order_id,
+			3,
+			false,
+			$manual_discount,
+			true
+		);
 	}
 
 	/**
@@ -334,7 +357,7 @@ final class MTAL_Booking_Edit_Reservations {
 				$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
 				$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 				$guests = max( 1, absint( $order->get_meta( '_mtal_booking_guests' ) ) );
-				$price = MTAL_Booking_Pricing::calculate_stay_price( $suite_id, $check_in, $check_out, $guests, $order_id, 3, false, $manual_discount );
+				$price = self::calculate_manager_stay_price( $suite_id, $check_in, $check_out, $guests, $order_id, $manual_discount );
 				if ( ! is_wp_error( $price ) ) {
 					$previous_snapshot = $order->get_meta( MTAL_Booking_Pricing_Snapshot::META_KEY, true );
 					if ( is_array( $previous_snapshot ) && isset( $previous_snapshot['totals']['extra_guests_total'] ) ) {
@@ -838,13 +861,13 @@ final class MTAL_Booking_Edit_Reservations {
 
 			$is_paid = $order->is_paid();
 			if ( $is_paid ) {
-				$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id );
+				$price = self::calculate_manager_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id );
 				if ( ! is_wp_error( $price ) ) {
 					$price = MTAL_Booking_Pricing::apply_manual_discount_schedule( $price, self::get_effective_paid_snapshot( $order ) );
 				}
 			} else {
 				$manual_discount = self::get_saved_manual_discount( $order );
-				$price = MTAL_Persian_Calendar::calculate_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id, 3, false, $manual_discount );
+				$price = self::calculate_manager_stay_price( $new_suite_id, $check_in, $check_out, $guests, $order_id, $manual_discount );
 			}
 			if ( is_wp_error( $price ) || ! isset( $price['totalPrice'] ) ) {
 				self::redirect_after_save_with_locks( $order_id, 'price_error', $locks );
