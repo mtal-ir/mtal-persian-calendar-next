@@ -236,6 +236,10 @@
 			host.setAttribute('data-mtal-post-id', String(selectedReference));
 			const options = {
 				mode: 'inline_responsive',
+				context: 'public_availability_search',
+				browseHorizon: 'limited',
+				selectionPolicy: 'limited',
+				visibleMonthCount: 2,
 				mountEl: mount,
 				maxMonths: 3,
 				blockedDates: rules.blockedDates || [],
