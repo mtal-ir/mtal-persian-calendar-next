@@ -1707,42 +1707,66 @@
 
 /* Booking detail visual refinements: presentation only; calendar engine and rules remain unchanged. */
 .mtal-account-booking-detail { color: #313a13; }
-.mtal-account-booking-detail__header { flex-direction: row; align-items: center; }
+
+/* Suite image and heading: preserve the approved Staging layout. */
+.mtal-account-booking-detail__header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
 .mtal-account-booking-detail__header-main {
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
     align-items: center;
-    gap: 18px;
+    gap: 14px;
 }
 .mtal-account-booking-detail__suite-image {
-    display: inline-block;
+    display: block;
     flex: 0 0 auto;
-    width: max-content;
-    max-width: none;
-    height: 112px;
-    box-sizing: border-box;
-    overflow: visible;
+    width: auto;
+    height: auto;
+    max-width: 200px;
+    overflow: hidden;
     border: 1px solid #d2ddbf;
-    border-radius: 12px;
+    border-radius: 10px;
     background: #e2e9d6;
 }
 .mtal-account-booking-detail__suite-image img {
     display: block;
     width: auto;
-    height: 110px;
-    max-width: none;
+    height: 100%;
+    max-width: 100%;
     object-fit: contain;
 }
-.mtal-account-booking-detail__heading { min-width: 0; }
+.mtal-account-booking-detail__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
 .mtal-account-booking-detail__header h2,
 .mtal-account-booking-detail__subtitle,
 .mtal-account-booking-detail__summary strong,
 .mtal-account-booking-detail__content { color: #313a13; }
+
+/* The status now lives in the topbar, opposite the back link. */
+.mtal-account-booking-detail__topbar {
+    align-items: center;
+}
+.mtal-account-booking-detail__status {
+    flex: 0 0 auto;
+}
+
+/* Calendar appearance only; its engine, selection and pricing logic are unchanged. */
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-day-price { display: none !important; }
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 0; color: #313a13;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    color: #313a13;
     box-sizing: border-box;
     border: 1px solid #313a13 !important;
 }
@@ -1759,37 +1783,43 @@
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-blocked { opacity: .65; }
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-weekday,
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-month-title { color: #313a13; }
+
 @media (max-width: 700px) {
     .mtal-account-booking-detail__header {
-        flex-direction: column;
-        align-items: flex-start;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
     }
     .mtal-account-booking-detail__header-main {
-        flex-direction: column;
-        align-items: flex-start;
-        width: 100%;
-        gap: 11px;
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
     }
     .mtal-account-booking-detail__suite-image {
-        height: 88px;
-    }
-    .mtal-account-booking-detail__suite-image img {
-        height: 86px;
+        flex: 0 0 auto;
+        height: 72px;
+        max-width: 105px;
     }
     .mtal-account-booking-detail__heading {
-        width: 100%;
+        flex: 1 1 auto;
+        min-width: 0;
     }
-    .mtal-account-booking-detail__status { align-self: flex-start; }
+    .mtal-account-booking-detail__topbar {
+        align-items: center;
+    }
+    .mtal-account-booking-detail__status {
+        flex: 0 0 auto;
+    }
 }
 @media (max-width: 420px) {
     .mtal-account-booking-detail__suite-image {
-        height: 78px;
-    }
-    .mtal-account-booking-detail__suite-image img {
-        height: 76px;
+        height: auto;
+        max-width: 120px;
     }
 }
-
 
 /* Collapsible wrapper for the My Account booking filters. */
 .mtal-account-bookings-filter__details {
