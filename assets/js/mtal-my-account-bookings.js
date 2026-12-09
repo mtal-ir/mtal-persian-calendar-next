@@ -1,9 +1,58 @@
 (function () {
     'use strict';
 
+    function initBookingDetailNavigation(page) {
+        const detail = page.querySelector('.mtal-account-booking-detail');
+        if (!detail || detail.dataset.mtalNavigationReady === '1') return;
+        detail.dataset.mtalNavigationReady = '1';
+
+        function activate(section, updateUrl) {
+            const allowed = ['details', 'lifecycle', 'edit', 'finance'];
+            const target = allowed.includes(section) ? section : 'details';
+            detail.querySelectorAll('[data-mtal-booking-section]').forEach((tab) => {
+                const active = tab.dataset.mtalBookingSection === target;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+                tab.tabIndex = active ? 0 : -1;
+            });
+            detail.querySelectorAll('[data-mtal-booking-panel]').forEach((panel) => {
+                const active = panel.dataset.mtalBookingPanel === target;
+                panel.hidden = !active;
+                panel.classList.toggle('is-active', active);
+            });
+            if (target === 'edit' && typeof window.MTALBookingEditBoot === 'function') {
+                const editPanel = detail.querySelector('[data-mtal-booking-panel="edit"]');
+                if (editPanel) window.MTALBookingEditBoot(editPanel);
+            }
+            if (updateUrl) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('mtal_booking_section', target);
+                window.history.replaceState(window.history.state, '', url.href);
+            }
+        }
+
+        detail.addEventListener('click', function (event) {
+            const tab = event.target.closest('[data-mtal-booking-section]');
+            if (!tab || !detail.contains(tab)) return;
+            activate(tab.dataset.mtalBookingSection, true);
+            tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+        });
+
+        window.addEventListener('popstate', function () {
+            const url = new URL(window.location.href);
+            activate(url.searchParams.get('mtal_booking_section') || 'details', false);
+        });
+
+        const initialUrl = new URL(window.location.href);
+        activate(initialUrl.searchParams.get('mtal_booking_section') || 'details', false);
+    }
+
     function init() {
         const page = document.querySelector('.mtal-account-bookings-page');
-        if (!page || page.dataset.mtalAjaxReady === '1') return;
+        if (!page) return;
+
+        initBookingDetailNavigation(page);
+        if (page.dataset.mtalAjaxReady === '1') return;
 
         const form = page.querySelector('.mtal-account-bookings-filter');
         const suite = form && form.querySelector('[name="mtal_booking_suite"]');
@@ -152,26 +201,6 @@
             debounceTimer = window.setTimeout(function () {
                 loadResults(buildUrl(null), true);
             }, 400);
-        });
-
-        page.addEventListener('click', function (event) {
-            const tab = event.target.closest('.mtal-account-booking-modal__tab[data-mtal-booking-tab]');
-            if (!tab || !page.contains(tab)) return;
-            const dialog = tab.closest('.mtal-account-booking-dialog');
-            if (!dialog) return;
-            const target = tab.dataset.mtalBookingTab;
-            dialog.querySelectorAll('.mtal-account-booking-modal__tab').forEach((item) => {
-                const active = item === tab;
-                item.classList.toggle('is-active', active);
-                item.setAttribute('aria-selected', active ? 'true' : 'false');
-                item.tabIndex = active ? 0 : -1;
-            });
-            dialog.querySelectorAll('.mtal-account-booking-modal__panel[data-mtal-booking-panel]').forEach((panel) => {
-                const active = panel.dataset.mtalBookingPanel === target;
-                panel.hidden = !active;
-                panel.classList.toggle('is-active', active);
-            });
-            tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
         });
 
         page.addEventListener('click', function (event) {
