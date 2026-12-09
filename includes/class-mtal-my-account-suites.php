@@ -494,7 +494,9 @@ JS
 			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
 				wp_die( 'شناسه سوئیت معتبر نیست یا اجازه مدیریت تقویم آن را ندارید.', '', array( 'response' => 403 ) );
 			}
-			echo '<section class="mtal-account-suites" dir="rtl"><header class="mtal-account-suites__header"><div><h2>مدیریت تقویم</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div><a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
+			echo '<section class="mtal-account-suites" dir="rtl">';
+			echo '<a href="' . esc_url( $account_url ) . '" style="display:inline-flex;align-items:center;justify-content:center;min-height:42px;margin-bottom:16px;padding:9px 18px;border:1px solid #C1D1A9;border-radius:8px;background:#E2E9D6;color:#637426;font-weight:600;text-decoration:none;">بازگشت به مدیریت سوئیت‌ها</a>';
+			echo '<header class="mtal-account-suites__header"><div><h2>مدیریت تقویم</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div></header>';
 			MTAL_Suite_Admin::render_account_calendar( $suite_id, $account_url );
 			echo '</section>';
 			return;
