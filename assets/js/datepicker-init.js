@@ -1972,6 +1972,11 @@
 		initAdminHosts(root);
 	}
 
+	document.addEventListener('mtal:calendar-content-loaded', (event) => {
+		const root = event && event.detail && event.detail.root ? event.detail.root : document;
+		bootAll(root);
+	});
+
 	function registerElementorCalendarHook() {
 		const frontend = window.elementorFrontend;
 		if (

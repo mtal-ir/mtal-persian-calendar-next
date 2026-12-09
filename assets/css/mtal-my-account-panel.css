@@ -1616,3 +1616,60 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 .mtal-dashboard-action.is-danger{border-color:#a33b32;background:#fff4f2;color:#8f2f28}
 .mtal-dashboard-action.is-danger:hover{background:#a33b32;color:#fff}
 @media(max-width:520px){.woocommerce-account .mtal-account-toolbar__role-badge{padding:0 10px;font-size:12px}}
+
+
+/* Dashboard suite buttons open the canonical editable calendar in a modal. */
+.mtal-dashboard-suites__list button {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    min-height: 42px; padding: 10px 18px; border: 0; border-radius: 10px;
+    background: #E2E9D6; color: #424E19; font: inherit; font-weight: 600;
+    cursor: pointer; transition: background .2s, color .2s;
+}
+.mtal-dashboard-suites__list button:hover,
+.mtal-dashboard-suites__list button:focus-visible { background: #637426; color: #F3F6EC; }
+.mtal-dashboard-calendar-open { overflow: hidden; }
+.mtal-dashboard-calendar-modal {
+    display: none; position: fixed; inset: 0; z-index: 100120;
+    align-items: center; justify-content: center; padding: 18px;
+}
+.mtal-dashboard-calendar-modal.is-open { display: flex; }
+.mtal-dashboard-calendar-modal__backdrop { position: absolute; inset: 0; background: rgba(20,25,12,.68); }
+.mtal-dashboard-calendar-modal__panel {
+    position: relative; z-index: 1; width: min(1180px,100%); max-height: 94vh;
+    overflow: auto; overscroll-behavior: contain; padding: 18px;
+    border: 1px solid #D2DDBF; border-radius: 16px; background: #F8F9F4;
+    box-shadow: 0 18px 60px rgba(0,0,0,.28);
+}
+.mtal-dashboard-calendar-modal__status { margin: 0; padding: 22px 12px; color: #526120; text-align: center; line-height: 1.9; }
+.mtal-dashboard-calendar-modal__status[hidden] { display: none; }
+.mtal-dashboard-calendar-modal__content, .mtal-account-calendar--dashboard-modal { min-width: 0; width: 100%; }
+.mtal-dashboard-calendar-heading {
+    position: sticky; top: -18px; z-index: 30; align-items: center;
+    margin: -18px -18px 16px; padding: 12px 18px; border: 0;
+    border-bottom: 1px solid #D2DDBF; border-radius: 16px 16px 0 0;
+    background: #F8F9F4; box-shadow: 0 5px 14px rgba(49,58,19,.08);
+}
+.mtal-dashboard-calendar-heading .mtal-admin-calendar-suite-image-wrap {
+    flex: 0 0 112px; min-height: 66px; max-width: 112px;
+}
+.mtal-dashboard-calendar-heading .mtal-admin-calendar-suite-image { max-width: 112px; max-height: 72px; }
+.mtal-dashboard-calendar-heading .mtal-admin-calendar-suite-image-placeholder { min-height: 66px; font-size: 24px; }
+.mtal-dashboard-calendar-heading .mtal-admin-calendar-heading-text h3 { margin: 0 0 4px; font-size: 17px; }
+.mtal-dashboard-calendar-modal__close {
+    flex: 0 0 40px; width: 40px; height: 40px; margin-inline-start: 4px;
+    border: 1px solid #C1D1A9; border-radius: 10px; background: #E2E9D6;
+    color: #424E19; font-size: 27px; line-height: 1; cursor: pointer;
+}
+.mtal-dashboard-calendar-modal__close:hover,
+.mtal-dashboard-calendar-modal__close:focus-visible { background: #637426; color: #F3F6EC; }
+@media (max-width: 600px) {
+    .mtal-dashboard-calendar-modal { padding: 7px; }
+    .mtal-dashboard-calendar-modal__panel { max-height: 96vh; padding: 12px; border-radius: 12px; }
+    .mtal-dashboard-calendar-heading { top: -12px; margin: -12px -12px 12px; padding: 9px 10px; gap: 9px; border-radius: 12px 12px 0 0; }
+    .mtal-dashboard-calendar-heading .mtal-admin-calendar-suite-image-wrap { flex-basis: 76px; min-height: 54px; max-width: 76px; }
+    .mtal-dashboard-calendar-heading .mtal-admin-calendar-suite-image { max-width: 76px; max-height: 58px; }
+    .mtal-dashboard-calendar-heading .mtal-admin-calendar-suite-image-placeholder { min-height: 54px; }
+    .mtal-dashboard-calendar-heading .mtal-admin-calendar-heading-text h3 { font-size: 14px; }
+    .mtal-dashboard-calendar-heading .mtal-admin-calendar-heading-text p { font-size: 10px; }
+    .mtal-dashboard-calendar-modal__close { flex-basis: 34px; width: 34px; height: 34px; font-size: 23px; }
+}

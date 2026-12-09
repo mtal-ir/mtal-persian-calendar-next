@@ -709,13 +709,19 @@ final class MTAL_My_Account_Panel {
 			echo '<div class="mtal-dashboard-suites__list">';
 			foreach ( $suite_ids as $suite_id ) {
 				$title = get_the_title( $suite_id );
-				if ( $title ) {
-					echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">' . esc_html( $title ) . '</a>';
+				if ( $title && MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+					echo '<button type="button" data-mtal-dashboard-suite-open data-suite-id="' . absint( $suite_id ) . '" aria-haspopup="dialog" aria-controls="mtal-dashboard-calendar-modal">' . esc_html( $title ) . '</button>';
 				}
 			}
 			echo '</div>';
 		}
 		echo '</section>';
+		echo '<div class="mtal-dashboard-calendar-modal" id="mtal-dashboard-calendar-modal" data-mtal-dashboard-calendar-modal data-ajax-url="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'mtal_dashboard_suite_calendar' ) ) . '" aria-hidden="true">';
+		echo '<div class="mtal-dashboard-calendar-modal__backdrop" data-mtal-dashboard-calendar-close></div>';
+		echo '<section class="mtal-dashboard-calendar-modal__panel" role="dialog" aria-modal="true" aria-label="مدیریت تقویم سوئیت" tabindex="-1" aria-busy="false">';
+		echo '<p class="mtal-dashboard-calendar-modal__status" data-mtal-dashboard-calendar-status role="status" aria-live="polite" hidden></p>';
+		echo '<div class="mtal-dashboard-calendar-modal__content" data-mtal-dashboard-calendar-content></div>';
+		echo '</section></div>';
 	}
 
 	/**

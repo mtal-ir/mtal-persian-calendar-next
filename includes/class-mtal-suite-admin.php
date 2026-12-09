@@ -18,6 +18,8 @@ final class MTAL_Suite_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_suite_form_assets' ) );
 		add_action( 'admin_post_mtal_save_suite', array( __CLASS__, 'handle_save_suite' ) );
 		add_action( 'admin_post_mtal_toggle_suite_hidden', array( __CLASS__, 'handle_toggle_hidden' ) );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_dashboard_calendar_assets' ), 40 );
+		add_action( 'wp_ajax_mtal_load_dashboard_suite_calendar', array( __CLASS__, 'ajax_load_dashboard_suite_calendar' ) );
 	}
 
 	public static function register_menu() {
@@ -431,6 +433,74 @@ JS
 		self::enqueue_calendar_assets_for_suite( $suite_id );
 	}
 
+	/**
+	 * Load the canonical calendar engine on the account dashboard only.
+	 * Suite data itself is fetched lazily through the authorized AJAX endpoint.
+	 */
+	public static function enqueue_dashboard_calendar_assets() {
+		if (
+			! function_exists( 'is_account_page' )
+			|| ! is_account_page()
+			|| ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url() )
+			|| ! is_user_logged_in()
+			|| ! class_exists( 'MTAL_Booking_Admin' )
+			|| ! MTAL_Booking_Admin::current_user_can_manage_bookings()
+		) {
+			return;
+		}
+		$calendar_css_path = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
+		$calendar_engine_path = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+		$calendar_init_path = MTAL_PC_PATH . 'assets/js/datepicker-init.js';
+		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $calendar_css_path ) ? (string) filemtime( $calendar_css_path ) : MTAL_PC_VERSION );
+		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), file_exists( $calendar_engine_path ) ? (string) filemtime( $calendar_engine_path ) : MTAL_PC_VERSION, true );
+		wp_enqueue_script( 'mtal-persian-calendar-init', MTAL_PC_URL . 'assets/js/datepicker-init.js', array( 'mtal-persian-calendar-engine' ), file_exists( $calendar_init_path ) ? (string) filemtime( $calendar_init_path ) : MTAL_PC_VERSION, true );
+		wp_localize_script( 'mtal-persian-calendar-init', 'mtalCalendarConfig', array(
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'isUserLoggedIn' => true,
+			'nonce' => wp_create_nonce( 'mtal_calendar_rules_nonce' ),
+			'maxMonths' => 3,
+			'postId' => 0,
+			'suiteId' => 0,
+			'blockedDates' => array(),
+			'reservedDates' => array(),
+			'holidayDates' => array(),
+			'manualPrices' => array(),
+			'periodicDiscountCampaigns' => array(),
+			'regularPrice' => 0,
+			'weekendPrice' => 0,
+			'baseCapacity' => 2,
+			'extraGuestPrice' => 0,
+			'maxGuests' => 2,
+		) );
+	}
+
+	/**
+	 * Return the exact suite-management calendar markup for one authorized suite.
+	 * The calendar engine and save endpoint remain the existing canonical ones.
+	 */
+	public static function ajax_load_dashboard_suite_calendar() {
+		check_ajax_referer( 'mtal_dashboard_suite_calendar', 'nonce' );
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			wp_send_json_error( array( 'message' => 'شما اجازه مدیریت تقویم سوئیت‌ها را ندارید.' ), 403 );
+		}
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( wp_unslash( $_POST['suite_id'] ) ) : 0;
+		if ( ! $suite_id || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'سوئیت معتبر نیست یا اجازه مدیریت آن را ندارید.' ), 403 );
+		}
+		$display = MTAL_Suite_Registry::get_display_data( $suite_id );
+		$data = self::get_calendar_snapshot( $suite_id );
+		if ( ! $display || is_wp_error( $data ) ) {
+			wp_send_json_error( array( 'message' => is_wp_error( $data ) ? $data->get_error_message() : 'اطلاعات سوئیت در دسترس نیست.' ), 503 );
+		}
+		ob_start();
+		self::render_calendar_content( $suite_id, '', false, true, $data );
+		$html = ob_get_clean();
+		if ( ! is_string( $html ) || '' === trim( $html ) ) {
+			wp_send_json_error( array( 'message' => 'نمای تقویم سوئیت ساخته نشد؛ لطفاً دوباره تلاش کنید.' ), 503 );
+		}
+		wp_send_json_success( array( 'html' => $html ) );
+	}
+
 	private static function get_calendar_snapshot( $suite_id ) {
 		if ( ! class_exists( 'MTAL_Calendar_Data' ) ) {
 			return new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سرویس یکپارچه تقویم در دسترس نیست.' );
@@ -523,12 +593,12 @@ JS
 		self::render_calendar_content( $suite_id, admin_url( 'admin.php?page=' . self::PAGE_SLUG ) );
 	}
 
-	private static function render_calendar_content( $suite_id, $back_url, $show_heading = true ) {
+	private static function render_calendar_content( $suite_id, $back_url, $show_heading = true, $dashboard_modal = false, $snapshot = null ) {
 		$display = MTAL_Suite_Registry::get_display_data( $suite_id );
 		if ( ! $display ) {
 			wp_die( esc_html__( 'اطلاعات سوئیت در دسترس نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 404 ) );
 		}
-		$data = self::get_calendar_snapshot( $suite_id );
+		$data = is_array( $snapshot ) ? $snapshot : self::get_calendar_snapshot( $suite_id );
 		if ( is_wp_error( $data ) ) {
 			wp_die( esc_html( $data->get_error_message() ), '', array( 'response' => 503 ) );
 		}
@@ -538,14 +608,19 @@ JS
 			? wp_get_attachment_image( absint( $display['imageId'] ), 'medium', false, array( 'class' => 'mtal-admin-calendar-suite-image', 'alt' => $display['title'] ) )
 			: '<span class="mtal-admin-calendar-suite-image-placeholder" aria-hidden="true">▧</span>';
 
-		echo '<div class="mtal-account-calendar" dir="rtl">';
-		echo '<header class="mtal-admin-calendar-heading"><div class="mtal-admin-calendar-suite-image-wrap">' . $image_markup . '</div><div class="mtal-admin-calendar-heading-text">';
-		echo '<h3>مدیریت تقویم و قیمت‌ها: ' . esc_html( $display['title'] ) . '</h3>';
+		echo '<div class="mtal-account-calendar' . ( $dashboard_modal ? ' mtal-account-calendar--dashboard-modal' : '' ) . '" dir="rtl">';
+		$heading_class = $dashboard_modal ? 'mtal-admin-calendar-heading mtal-dashboard-calendar-heading' : 'mtal-admin-calendar-heading';
+		echo '<header class="' . esc_attr( $heading_class ) . '"><div class="mtal-admin-calendar-suite-image-wrap">' . $image_markup . '</div><div class="mtal-admin-calendar-heading-text">';
+		echo '<h3' . ( $dashboard_modal ? ' id="mtal-dashboard-calendar-title-' . absint( $suite_id ) . '"' : '' ) . '>' . ( $dashboard_modal ? esc_html( $display['title'] ) : 'مدیریت تقویم و قیمت‌ها: ' . esc_html( $display['title'] ) ) . '</h3>';
 		echo '<p>شناسه مستقل MTAL: <strong>' . absint( $suite_id ) . '</strong>';
 		if ( $source_post ) {
 			echo ' | نوشته منبع: ' . esc_html( get_the_title( $source_post ) ) . ' (#' . absint( $source_post->ID ) . ')';
 		}
-		echo '</p></div></header>';
+		echo '</p></div>';
+		if ( $dashboard_modal ) {
+			echo '<button type="button" class="mtal-dashboard-calendar-modal__close" data-mtal-dashboard-calendar-close aria-label="بستن تقویم">×</button>';
+		}
+		echo '</header>';
 		if ( $show_heading ) {
 			echo '<p><a class="button" href="' . esc_url( $back_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></p>';
 		}

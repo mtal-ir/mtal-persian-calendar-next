@@ -246,6 +246,84 @@
 		});
 
 
+		// Dashboard suite calendars load the existing manager calendar on demand.
+		var suiteCalendarModal = document.querySelector('[data-mtal-dashboard-calendar-modal]');
+		var suiteCalendarRequestId = 0;
+
+		function closeSuiteCalendarModal(returnFocus) {
+			if (!suiteCalendarModal || !suiteCalendarModal.classList.contains('is-open')) return;
+			suiteCalendarRequestId++;
+			suiteCalendarModal.classList.remove('is-open');
+			suiteCalendarModal.setAttribute('aria-hidden', 'true');
+			document.documentElement.classList.remove('mtal-dashboard-calendar-open');
+			var content = suiteCalendarModal.querySelector('[data-mtal-dashboard-calendar-content]');
+			var status = suiteCalendarModal.querySelector('[data-mtal-dashboard-calendar-status]');
+			var panel = suiteCalendarModal.querySelector('.mtal-dashboard-calendar-modal__panel');
+			if (content) content.innerHTML = '';
+			if (status) { status.hidden = true; status.textContent = ''; }
+			if (panel) panel.setAttribute('aria-busy', 'false');
+			var trigger = suiteCalendarModal._mtalTrigger;
+			if (returnFocus && trigger && trigger.isConnected) trigger.focus();
+		}
+
+		document.addEventListener('click', function (event) {
+			var suiteButton = event.target.closest('[data-mtal-dashboard-suite-open]');
+			if (suiteButton && suiteCalendarModal) {
+				event.preventDefault();
+				var content = suiteCalendarModal.querySelector('[data-mtal-dashboard-calendar-content]');
+				var status = suiteCalendarModal.querySelector('[data-mtal-dashboard-calendar-status]');
+				var panel = suiteCalendarModal.querySelector('.mtal-dashboard-calendar-modal__panel');
+				var requestId = ++suiteCalendarRequestId;
+				suiteCalendarModal._mtalTrigger = suiteButton;
+				suiteCalendarModal.classList.add('is-open');
+				suiteCalendarModal.setAttribute('aria-hidden', 'false');
+				document.documentElement.classList.add('mtal-dashboard-calendar-open');
+				if (content) content.innerHTML = '';
+				if (status) { status.hidden = false; status.textContent = 'در حال دریافت تقویم سوئیت...'; }
+				if (panel) { panel.setAttribute('aria-busy', 'true'); panel.focus(); }
+				var formData = new FormData();
+				formData.append('action', 'mtal_load_dashboard_suite_calendar');
+				formData.append('suite_id', suiteButton.getAttribute('data-suite-id') || '');
+				formData.append('nonce', suiteCalendarModal.getAttribute('data-nonce') || '');
+				fetch(suiteCalendarModal.getAttribute('data-ajax-url'), { method: 'POST', body: formData, credentials: 'same-origin' })
+					.then(function (response) {
+						return response.json().then(function (payload) {
+							if (!response.ok || !payload || !payload.success) {
+								var message = payload && payload.data && payload.data.message ? payload.data.message : 'بارگذاری تقویم با خطا روبه‌رو شد.';
+								throw new Error(message);
+							}
+							return payload.data;
+						});
+					})
+					.then(function (payload) {
+						if (requestId !== suiteCalendarRequestId || !suiteCalendarModal.classList.contains('is-open')) return;
+						if (!content || !payload || typeof payload.html !== 'string') throw new Error('پاسخ تقویم معتبر نیست.');
+						content.innerHTML = payload.html;
+						if (status) { status.hidden = true; status.textContent = ''; }
+						if (panel) panel.setAttribute('aria-busy', 'false');
+						document.dispatchEvent(new CustomEvent('mtal:calendar-content-loaded', { detail: { root: content } }));
+						var closeButton = content.querySelector('[data-mtal-dashboard-calendar-close]');
+						if (closeButton) closeButton.focus();
+					})
+					.catch(function (error) {
+						if (requestId !== suiteCalendarRequestId || !suiteCalendarModal.classList.contains('is-open')) return;
+						if (status) { status.hidden = false; status.textContent = error && error.message ? error.message : 'بارگذاری تقویم ممکن نشد.'; }
+						if (panel) panel.setAttribute('aria-busy', 'false');
+					});
+				return;
+			}
+			var suiteCalendarClose = event.target.closest('[data-mtal-dashboard-calendar-close]');
+			if (suiteCalendarClose && suiteCalendarModal && suiteCalendarModal.contains(suiteCalendarClose)) {
+				closeSuiteCalendarModal(true);
+			}
+		});
+
+		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape' && suiteCalendarModal && suiteCalendarModal.classList.contains('is-open')) {
+				closeSuiteCalendarModal(true);
+			}
+		});
+
 		// Dashboard review dialogs use delegated events for all dynamically rendered review rows.
 		function closeReviewModal(modal) {
 			if (!modal) return;
