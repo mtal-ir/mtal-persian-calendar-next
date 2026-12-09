@@ -15,7 +15,7 @@ final class MTAL_Booking_Pricing {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false, $manual_discount_per_night = 0 ) {
+	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false, $manual_discount_per_night = 0, $allow_unbounded_horizon = false ) {
 		$reference_id = absint( $reference_id );
 		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
 		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
@@ -32,7 +32,6 @@ final class MTAL_Booking_Pricing {
 			return new WP_Error( 'mtal_invalid_dates', 'تاریخ ورود و خروج معتبر نیست.' );
 		}
 
-		$max_months = min( 3, max( 1, absint( $max_months ) ) );
 		$today = current_datetime();
 		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn(
 			(int) $today->format( 'Y' ),
@@ -40,9 +39,19 @@ final class MTAL_Booking_Pricing {
 			(int) $today->format( 'j' )
 		);
 		$today_jalali = MTAL_Persian_Calendar::booking_jdn_to_jalali( $today_jdn );
-		$month_index = ( $today_jalali[0] * 12 ) + ( $today_jalali[1] - 1 ) + ( $max_months - 1 );
-		$horizon_year = (int) floor( $month_index / 12 );
-		$horizon_month = ( $month_index % 12 ) + 1;
+
+		if ( $allow_unbounded_horizon ) {
+			// Manager edit endpoints may bypass only the customer three-month
+			// horizon. normalize_booking_date() still enforces supported years.
+			$horizon_year = 1500;
+			$horizon_month = 12;
+		} else {
+			$max_months = min( 3, max( 1, absint( $max_months ) ) );
+			$month_index = ( $today_jalali[0] * 12 ) + ( $today_jalali[1] - 1 ) + ( $max_months - 1 );
+			$horizon_year = (int) floor( $month_index / 12 );
+			$horizon_month = ( $month_index % 12 ) + 1;
+		}
+
 		$leap = MTAL_Persian_Calendar::jalali_to_jdn( $horizon_year + 1, 1, 1 ) - MTAL_Persian_Calendar::jalali_to_jdn( $horizon_year, 1, 1 ) === 366;
 		$last_day = $horizon_month <= 6 ? 31 : ( $horizon_month <= 11 ? 30 : ( $leap ? 30 : 29 ) );
 		$max_jdn = MTAL_Persian_Calendar::jalali_to_jdn( $horizon_year, $horizon_month, $last_day );
