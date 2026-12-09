@@ -218,8 +218,14 @@ final class MTAL_Booking_Workflow {
 		global $wpdb;
 		$table = self::table_name();
 		$now = time();
-		$wpdb->query( 'START TRANSACTION' );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE suite_id = %d AND expires_at > 0 AND expires_at <= %d", $suite_id, $now ) );
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return new WP_Error( 'mtal_hold_transaction_start_failed', 'شروع تراکنش امن نگهداری تاریخ‌ها ممکن نشد؛ رزروی ثبت نشد.' );
+		}
+		$expired_deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE suite_id = %d AND expires_at > 0 AND expires_at <= %d", $suite_id, $now ) );
+		if ( false === $expired_deleted ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'mtal_hold_cleanup_failed', 'پاک‌سازی نگهداری‌های منقضی‌شده انجام نشد؛ رزروی ثبت نشد.' );
+		}
 		foreach ( $dates as $date ) {
 			$inserted = $wpdb->query( $wpdb->prepare(
 				"INSERT IGNORE INTO {$table} (suite_id, stay_date, order_id, expires_at) VALUES (%d, %s, %d, %d)",
@@ -230,7 +236,10 @@ final class MTAL_Booking_Workflow {
 				return new WP_Error( 'mtal_date_unavailable', 'بخشی از تاریخ‌های انتخابی در همین فاصله توسط درخواست دیگری رزرو موقت شده است. لطفاً تاریخ دیگری انتخاب کنید.' );
 			}
 		}
-		$wpdb->query( 'COMMIT' );
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new WP_Error( 'mtal_hold_transaction_commit_failed', 'ثبت نهایی نگهداری تاریخ‌ها انجام نشد؛ لطفاً وضعیت رزرو را بررسی کنید.' );
+		}
 		return true;
 	}
 
