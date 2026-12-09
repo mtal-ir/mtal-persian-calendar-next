@@ -5759,5 +5759,5 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - تغییرات محدود به markup نمای فرم و CSS اختصاصی آن است؛ منطق دریافت پلکان‌ها، اعتبارسنجی، nonce، handler ذخیره، مقصد انصراف و محاسبه تخفیف تغییر نکرده‌اند.
 - فایل‌های تغییرکرده: includes/class-mtal-my-account-suites.php و assets/css/mtal-my-account-suites.css.
 - Commitهای تغییر کد: 08c43b4d17e0239a6cec3ddb4412710769156668 و 69a3d2f258dada07dc95113bcea7e72826594397.
-- بررسی CI و آزمون Staging این تغییر ظاهری هنوز انجام نشده است.
+- CI مربوط به تغییرات کد با run ID 48337285655 با وضعیت completed و نتیجه success پایان یافت؛ این نتیجه بررسی‌های syntax افزونه را پوشش می‌دهد، نه آزمون مرورگر یا Staging. آزمون ظاهری Staging همچنان باقی است.
 - تغییرات فقط روی شاخه feature/user-account-endpoint هستند؛ main، Merge، PR، Release، Tag و Deploy انجام نشده‌اند.
