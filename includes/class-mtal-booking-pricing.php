@@ -10,22 +10,6 @@ final class MTAL_Booking_Pricing {
 
 	const ENGINE_VERSION = 4;
 
-	private static function gregorian_to_jdn( $year, $month, $day ) {
-		$a = (int) floor( ( 14 - $month ) / 12 );
-		$y = $year + 4800 - $a;
-		$m = $month + 12 * $a - 3;
-		return $day + (int) floor( ( 153 * $m + 2 ) / 5 ) + 365 * $y
-			+ (int) floor( $y / 4 ) - (int) floor( $y / 100 ) + (int) floor( $y / 400 ) - 32045;
-	}
-
-	private static function jalali_to_jdn( $jy, $jm, $jd ) {
-		$epbase = $jy - ( $jy >= 0 ? 474 : 473 );
-		$epyear = 474 + ( ( $epbase % 2820 ) + 2820 ) % 2820;
-		return $jd + ( $jm <= 7 ? ( $jm - 1 ) * 31 : ( $jm - 1 ) * 30 + 6 )
-			+ (int) floor( ( $epyear * 682 - 110 ) / 2816 )
-			+ ( $epyear - 1 ) * 365 + (int) floor( $epbase / 2820 ) * 1029983 + 1948320;
-	}
-
 	/**
 	 * Calculate a stay using one canonical algorithm for checkout and order creation.
 	 *
@@ -50,7 +34,7 @@ final class MTAL_Booking_Pricing {
 
 		$max_months = min( 3, max( 1, absint( $max_months ) ) );
 		$today = current_datetime();
-		$today_jdn = self::gregorian_to_jdn(
+		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn(
 			(int) $today->format( 'Y' ),
 			(int) $today->format( 'n' ),
 			(int) $today->format( 'j' )
@@ -59,9 +43,9 @@ final class MTAL_Booking_Pricing {
 		$month_index = ( $today_jalali[0] * 12 ) + ( $today_jalali[1] - 1 ) + ( $max_months - 1 );
 		$horizon_year = (int) floor( $month_index / 12 );
 		$horizon_month = ( $month_index % 12 ) + 1;
-		$leap = self::jalali_to_jdn( $horizon_year + 1, 1, 1 ) - self::jalali_to_jdn( $horizon_year, 1, 1 ) === 366;
+		$leap = MTAL_Persian_Calendar::jalali_to_jdn( $horizon_year + 1, 1, 1 ) - MTAL_Persian_Calendar::jalali_to_jdn( $horizon_year, 1, 1 ) === 366;
 		$last_day = $horizon_month <= 6 ? 31 : ( $horizon_month <= 11 ? 30 : ( $leap ? 30 : 29 ) );
-		$max_jdn = self::jalali_to_jdn( $horizon_year, $horizon_month, $last_day );
+		$max_jdn = MTAL_Persian_Calendar::jalali_to_jdn( $horizon_year, $horizon_month, $last_day );
 
 		if ( $start['jdn'] < $today_jdn || $end['jdn'] > $max_jdn ) {
 			return new WP_Error( 'mtal_dates_outside_horizon', 'بازه انتخابی خارج از محدوده مجاز تقویم است.' );
@@ -76,12 +60,16 @@ final class MTAL_Booking_Pricing {
 			: 0;
 		$price_decimals = function_exists( 'wc_get_price_decimals' ) ? wc_get_price_decimals() : 0;
 
-		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
+		$data = MTAL_Calendar_Data::get_snapshot( $suite_id, absint( $booking_order_id ) );
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
 		if ( absint( $guests ) > (int) $data['maxCapacity'] ) {
 			return new WP_Error( 'mtal_guest_capacity_exceeded', 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' );
 		}
 
 		$blocked = array_fill_keys( $data['blockedDates'], true );
+		$held = array_fill_keys( $data['heldDates'], true );
 		$base_total = 0;
 		$accommodation_total = 0;
 		$manual_discount_total = 0;
@@ -94,7 +82,7 @@ final class MTAL_Booking_Pricing {
 			$day = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
 			$key = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
 
-			if ( isset( $blocked[ $key ] ) || ( class_exists( 'MTAL_Booking_Workflow' ) && MTAL_Booking_Workflow::is_date_held( $suite_id, $key, absint( $booking_order_id ) ) ) ) {
+			if ( isset( $blocked[ $key ] ) || isset( $held[ $key ] ) ) {
 				return new WP_Error( 'mtal_date_unavailable', 'یکی از تاریخ‌های انتخابی در حال حاضر مسدود یا در انتظار درخواست دیگری است: ' . $key );
 			}
 
