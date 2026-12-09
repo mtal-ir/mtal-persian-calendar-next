@@ -811,11 +811,10 @@ final class MTAL_My_Account_Panel {
 				echo '</div>';
 			}
 			echo '<div class="mtal-dashboard-modal__actions">';
-			foreach ( array( 'approve' => 'تأیید نظر', 'reject' => 'رد نظر' ) as $decision => $label ) {
-				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_moderate_suite_review"><input type="hidden" name="comment_id" value="' . $id . '"><input type="hidden" name="decision" value="' . esc_attr( $decision ) . '">';
-				wp_nonce_field( 'mtal_moderate_suite_review_' . $id . '_' . $decision, 'mtal_review_moderation_nonce' );
-				echo '<button type="submit" class="mtal-dashboard-action' . ( 'approve' === $decision ? ' is-primary' : '' ) . '">' . esc_html( $label ) . '</button></form>';
-			}
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_moderate_suite_review"><input type="hidden" name="comment_id" value="' . $id . '"><input type="hidden" name="decision" value="approve">';
+			wp_nonce_field( 'mtal_moderate_suite_review_' . $id . '_approve', 'mtal_review_moderation_nonce' );
+			echo '<button type="submit" class="mtal-dashboard-action is-primary">تأیید نظر</button></form>';
+			echo '<a class="mtal-dashboard-action" href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظر و ثبت دلیل رد</a>';
 			echo '</div></section></div>';
 		}
 		echo '</div></section>';
