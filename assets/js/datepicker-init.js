@@ -302,9 +302,12 @@
 		const normalized = {};
 
 		if (Array.isArray(rules.blockedDates)) {
-			normalized.blockedDates = rules.blockedDates;
+			normalized.blockedDates = [...rules.blockedDates];
 		} else if (Array.isArray(rules.blocked_dates)) {
-			normalized.blockedDates = rules.blocked_dates;
+			normalized.blockedDates = [...rules.blocked_dates];
+		}
+		if (Array.isArray(rules.reservedDates)) {
+			normalized.blockedDates = [...new Set([...(normalized.blockedDates || []), ...rules.reservedDates])];
 		}
 
 		if (Array.isArray(rules.holidayDates)) {
@@ -1553,6 +1556,7 @@
 				return {
 					postId,
 					blockedDates: [...blockedList],
+					reservedDates: [...reservedList],
 					holidayDates: [...holidayList],
 					manualPrices: Object.assign({}, manualPricesObj),
 				};
