@@ -127,7 +127,6 @@
 				selectionPolicy: 'unbounded',
 				visibleMonthCount: 1,
 				mountEl: mount,
-				maxMonths: 3,
 				blockedDates: rules.blockedDates || [],
 				holidayDates: rules.holidayDates || [],
 				manualPrices: rules.manualPrices || {},
