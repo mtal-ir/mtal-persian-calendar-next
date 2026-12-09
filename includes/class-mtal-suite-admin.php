@@ -431,12 +431,42 @@ JS
 		self::enqueue_calendar_assets_for_suite( $suite_id );
 	}
 
+	private static function get_calendar_snapshot( $suite_id ) {
+		if ( ! class_exists( 'MTAL_Calendar_Data' ) ) {
+			return new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سرویس یکپارچه تقویم در دسترس نیست.' );
+		}
+
+		$data = MTAL_Calendar_Data::get_snapshot( $suite_id );
+		if ( is_wp_error( $data ) || ! is_array( $data ) || absint( $data['suiteId'] ?? 0 ) !== absint( $suite_id ) ) {
+			return is_wp_error( $data ) ? $data : new WP_Error( 'mtal_calendar_snapshot_invalid', 'اطلاعات تقویم سوئیت معتبر نیست.' );
+		}
+
+		$array_fields = array( 'blockedDates', 'heldDates', 'holidayDates', 'manualPrices', 'periodicDiscountCampaigns' );
+		foreach ( $array_fields as $field ) {
+			if ( ! isset( $data[ $field ] ) || ! is_array( $data[ $field ] ) ) {
+				return new WP_Error( 'mtal_calendar_snapshot_incomplete', 'اطلاعات تقویم سوئیت کامل نیست.' );
+			}
+		}
+
+		$scalar_fields = array( 'regularPrice', 'weekendPrice', 'baseCapacity', 'extraGuestPrice', 'maxCapacity' );
+		foreach ( $scalar_fields as $field ) {
+			if ( ! isset( $data[ $field ] ) || ! is_numeric( $data[ $field ] ) ) {
+				return new WP_Error( 'mtal_calendar_snapshot_incomplete', 'اطلاعات قیمت یا ظرفیت تقویم کامل نیست.' );
+			}
+		}
+
+		return $data;
+	}
+
 	private static function enqueue_calendar_assets_for_suite( $suite_id ) {
 		if ( ! $suite_id || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
 			return;
 		}
-		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
-		$reserved_dates = class_exists( 'MTAL_Booking_Workflow' ) ? MTAL_Booking_Workflow::active_held_dates( $suite_id ) : array();
+		$data = self::get_calendar_snapshot( $suite_id );
+		if ( is_wp_error( $data ) ) {
+			return;
+		}
+		$reserved_dates = $data['heldDates'];
 		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), MTAL_PC_VERSION );
 		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), MTAL_PC_VERSION, true );
 		wp_enqueue_script( 'mtal-persian-calendar-init', MTAL_PC_URL . 'assets/js/datepicker-init.js', array( 'mtal-persian-calendar-engine' ), MTAL_PC_VERSION, true );
@@ -492,8 +522,11 @@ JS
 		if ( ! $display ) {
 			wp_die( esc_html__( 'اطلاعات سوئیت در دسترس نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 404 ) );
 		}
-		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
-		$reserved_dates = class_exists( 'MTAL_Booking_Workflow' ) ? MTAL_Booking_Workflow::active_held_dates( $suite_id ) : array();
+		$data = self::get_calendar_snapshot( $suite_id );
+		if ( is_wp_error( $data ) ) {
+			wp_die( esc_html( $data->get_error_message() ), '', array( 'response' => 503 ) );
+		}
+		$reserved_dates = $data['heldDates'];
 		$source_post = MTAL_Suite_Registry::get_source_post( $suite_id );
 		$image_markup = ! empty( $display['imageId'] )
 			? wp_get_attachment_image( absint( $display['imageId'] ), 'medium', false, array( 'class' => 'mtal-admin-calendar-suite-image', 'alt' => $display['title'] ) )

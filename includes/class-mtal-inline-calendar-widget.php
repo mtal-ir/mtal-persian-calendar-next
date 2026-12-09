@@ -409,8 +409,40 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 		$post_id              = get_the_ID();
 		$storage_scope        = 'suite_' . $post_id;
 		$host_class           = 'modal_3months' === $mode ? 'mtal-cal-modal-host' : 'mtal-cal-inline-host';
-		$suite_data           = \MTAL_Persian_Calendar::get_suite_calendar_data( $post_id );
-		$visible_blocked_dates = $suite_data['blockedDates'];
+		$suite_data = class_exists( 'MTAL_Calendar_Data' )
+			? MTAL_Calendar_Data::get_snapshot( $post_id )
+			: new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سرویس یکپارچه تقویم در دسترس نیست.' );
+
+		$snapshot_array_fields = array( 'blockedDates', 'heldDates', 'holidayDates', 'manualPrices', 'periodicDiscountCampaigns' );
+		$snapshot_scalar_fields = array( 'regularPrice', 'weekendPrice', 'baseCapacity', 'extraGuestPrice', 'maxCapacity' );
+		$snapshot_valid = is_array( $suite_data ) && ! is_wp_error( $suite_data ) && ! empty( $suite_data['suiteId'] );
+
+		if ( $snapshot_valid ) {
+			foreach ( $snapshot_array_fields as $field ) {
+				if ( ! isset( $suite_data[ $field ] ) || ! is_array( $suite_data[ $field ] ) ) {
+					$snapshot_valid = false;
+					break;
+				}
+			}
+		}
+
+		if ( $snapshot_valid ) {
+			foreach ( $snapshot_scalar_fields as $field ) {
+				if ( ! isset( $suite_data[ $field ] ) || ! is_numeric( $suite_data[ $field ] ) ) {
+					$snapshot_valid = false;
+					break;
+				}
+			}
+		}
+
+		if ( ! $snapshot_valid ) {
+			echo '<div class="mtal-calendar-unavailable" role="status">اطلاعات تقویم در حال حاضر در دسترس نیست. لطفاً صفحه را دوباره بارگذاری کنید.</div>';
+			return;
+		}
+
+		// Initial markup is fail-safe: temporary holds are blocked until the
+		// token-aware AJAX refresh can release the current customer's own hold.
+		$visible_blocked_dates = array_values( array_unique( array_merge( $suite_data['blockedDates'], $suite_data['heldDates'] ) ) );
 		?>
 		<div
 			id="<?php echo $widget_id; ?>"
@@ -426,6 +458,7 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 			data-mtal-blocked-dates="<?php echo esc_attr( wp_json_encode( $visible_blocked_dates ) ); ?>"
 			data-mtal-holiday-dates="<?php echo esc_attr( wp_json_encode( $suite_data['holidayDates'] ) ); ?>"
 			data-mtal-manual-prices="<?php echo esc_attr( wp_json_encode( $suite_data['manualPrices'] ) ); ?>"
+			data-mtal-periodic-campaigns="<?php echo esc_attr( wp_json_encode( $suite_data['periodicDiscountCampaigns'] ) ); ?>"
 			data-mtal-regular-price="<?php echo esc_attr( $suite_data['regularPrice'] ); ?>"
 			data-mtal-weekend-price="<?php echo esc_attr( $suite_data['weekendPrice'] ); ?>"
 			data-mtal-base-capacity="<?php echo esc_attr( $suite_data['baseCapacity'] ); ?>"

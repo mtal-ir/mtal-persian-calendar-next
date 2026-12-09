@@ -324,25 +324,21 @@
 
 		if (Array.isArray(rules.periodicDiscountCampaigns)) {
 			normalized.periodicDiscountCampaigns = rules.periodicDiscountCampaigns;
-			cfg.periodicDiscountCampaigns = normalized.periodicDiscountCampaigns;
 		}
 
 		const regRaw = rules.regularPrice !== undefined ? rules.regularPrice : rules.regular_price;
 		if (regRaw !== undefined) {
 			normalized.regularPrice = Math.max(0, parsePositiveInt(regRaw, 0));
-			cfg.regularPrice = normalized.regularPrice;
 		}
 
 		const wkRaw = rules.weekendPrice !== undefined ? rules.weekendPrice : rules.weekend_price;
 		if (wkRaw !== undefined) {
 			normalized.weekendPrice = Math.max(0, parsePositiveInt(wkRaw, 0));
-			cfg.weekendPrice = normalized.weekendPrice;
 		}
 
 		const capRaw = rules.baseCapacity !== undefined ? rules.baseCapacity : rules.base_capacity;
 		if (capRaw !== undefined) {
 			normalized.baseCapacity = Math.max(1, parsePositiveInt(capRaw, 2));
-			cfg.baseCapacity = normalized.baseCapacity;
 		}
 
 		const extraRaw =
@@ -356,13 +352,24 @@
 
 		if (extraRaw !== undefined) {
 			normalized.extraGuestPrice = Math.max(0, parsePositiveInt(extraRaw, 0));
-			cfg.extraGuestPrice = normalized.extraGuestPrice;
 		}
 
 		calendarEntries.forEach((entry) => {
 			const matchesPost = !postId || !entry.postId || Number(entry.postId) === Number(postId);
 			if (matchesPost) {
 				if (entry.host) {
+					if (normalized.blockedDates !== undefined) {
+						entry.host.setAttribute('data-mtal-blocked-dates', JSON.stringify(normalized.blockedDates));
+					}
+					if (normalized.holidayDates !== undefined) {
+						entry.host.setAttribute('data-mtal-holiday-dates', JSON.stringify(normalized.holidayDates));
+					}
+					if (normalized.manualPrices !== undefined) {
+						entry.host.setAttribute('data-mtal-manual-prices', JSON.stringify(normalized.manualPrices));
+					}
+					if (normalized.periodicDiscountCampaigns !== undefined) {
+						entry.host.setAttribute('data-mtal-periodic-campaigns', JSON.stringify(normalized.periodicDiscountCampaigns));
+					}
 					if (normalized.regularPrice !== undefined) {
 						entry.host.setAttribute('data-mtal-regular-price', String(normalized.regularPrice));
 					}
@@ -377,6 +384,14 @@
 					}
 				}
 				entry.cal.updateRules(normalized);
+				if (entry.awaitingAvailability) {
+					entry.cal.setInteractionLocked(false);
+					entry.awaitingAvailability = false;
+					if (entry.pendingRange && entry.pendingRange.start) {
+						entry.cal.setRange(entry.pendingRange.start, entry.pendingRange.end, { notify: false, syncDraft: true });
+						entry.pendingRange = null;
+					}
+				}
 				entry.cal.emitChange(true);
 				if (entry.host) {
 					syncHostCounterDisplay(entry.host, entry.cal.guestsCount);
@@ -1140,7 +1155,10 @@
 			const blockedDates = parseJsonAttr(host.getAttribute('data-mtal-blocked-dates'), cfg.blockedDates || []);
 			const holidayDates = parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), cfg.holidayDates || []);
 			const manualPrices = parseJsonAttr(host.getAttribute('data-mtal-manual-prices'), cfg.manualPrices || {});
-			const periodicDiscountCampaigns = cfg.periodicDiscountCampaigns || [];
+			const periodicDiscountCampaigns = parseJsonAttr(
+				host.getAttribute('data-mtal-periodic-campaigns'),
+				cfg.periodicDiscountCampaigns || []
+			);
 			const regularPrice = parsePositiveInt(
 				host.getAttribute('data-mtal-regular-price') || cfg.regularPrice,
 				0
@@ -1187,6 +1205,7 @@
 			let updateExternalDateFields = null;
 			let updateExternalStaySummary = null;
 
+			const initialAvailabilityPending = Boolean(cfg.ajaxUrl && postId && !isElementorEditorPreview());
 			const cal = new window.MTALPersianCalendar({
 				mode,
 				context: 'customer_booking',
@@ -1282,6 +1301,9 @@
 					}, 180);
 				},
 			});
+			if (initialAvailabilityPending && typeof cal.setInteractionLocked === 'function') {
+				cal.setInteractionLocked(true);
+			}
 
 			host.setAttribute('data-mtal-initialized', '1');
 			host._mtalCalendarInstance = cal;
@@ -1301,6 +1323,8 @@
 				host,
 				maxGuests,
 				syncItem,
+				awaitingAvailability: initialAvailabilityPending,
+				pendingRange: null,
 				switchSuite(nextPostId, rules) {
 					const nextId = parsePositiveInt(nextPostId, 0);
 					if (!nextId || !rules || typeof rules !== 'object') return false;
@@ -1327,7 +1351,7 @@
 					host.setAttribute('data-mtal-blocked-dates', JSON.stringify(rules.blockedDates || []));
 					host.setAttribute('data-mtal-holiday-dates', JSON.stringify(rules.holidayDates || []));
 					host.setAttribute('data-mtal-manual-prices', JSON.stringify(rules.manualPrices || {}));
-					host.setAttribute('data-mtal-periodic-discount-campaigns', JSON.stringify(rules.periodicDiscountCampaigns || []));
+					host.setAttribute('data-mtal-periodic-campaigns', JSON.stringify(rules.periodicDiscountCampaigns || []));
 					if (host._mtalBookingForm) {
 						host._mtalBookingForm.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
 							input.setAttribute('min', '1');
@@ -1385,10 +1409,14 @@
 			if (savedRaw) {
 				const parsed = parseRangeString(savedRaw);
 				if (parsed && parsed.start) {
-					cal.setRange(parsed.start, parsed.end, {
-						notify: true,
-						syncDraft: true,
-					});
+					if (calendarEntry.awaitingAvailability) {
+						calendarEntry.pendingRange = parsed;
+					} else {
+						cal.setRange(parsed.start, parsed.end, {
+							notify: true,
+							syncDraft: true,
+						});
+					}
 				}
 			} else {
 				syncAllHiddenFormFields(host, cal, cal.buildPayload(null, null));
