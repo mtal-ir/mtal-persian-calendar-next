@@ -102,7 +102,7 @@ final class MTAL_Suite_Review_Management {
 
 	public static function enqueue_management_assets( $hook = '' ) {
 		$is_account_endpoint = function_exists( 'is_account_page' ) && is_account_page() && function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ENDPOINT );
-		$is_admin_page = is_admin() && 'toplevel_page_mtal-suite-review-management' === $hook;
+		$is_admin_page = is_admin() && false !== strpos( (string) $hook, 'mtal-suite-review-management' );
 		if ( ! $is_account_endpoint && ! $is_admin_page ) {
 			return;
 		}
@@ -309,7 +309,15 @@ final class MTAL_Suite_Review_Management {
 			? 'mtal_save_suite_review_response_' . absint( $comment_id )
 			: ( 'edit_reason' === $mode ? 'mtal_update_suite_review_rejection_reason_' . absint( $comment_id ) : 'mtal_moderate_suite_review_' . absint( $comment_id ) . '_reject' );
 		$nonce = wp_create_nonce( $nonce_action );
-		echo '<button type="button" class="button mtal-review-action-button mtal-review-action-button--' . esc_attr( $mode ) . '" data-mtal-review-modal data-mode="' . esc_attr( $mode ) . '" data-comment-id="' . abs_attr( $comment_id ) . '" data-nonce="' . esc_attr( $nonce ) . '">' . esc_html( $label ) . '</button>';
+		$response = get_comment_meta( $comment_id, self::MANAGER_RESPONSE_META, true );
+		$response = is_array( $response ) ? $response : array();
+		$rejection = get_comment_meta( $comment_id, self::REJECTION_REASON_META, true );
+		$rejection = is_array( $rejection ) ? $rejection : array();
+		$title_value = 'response' === $mode && isset( $response['title'] ) ? $response['title'] : '';
+		$content_value = 'response' === $mode ? ( isset( $response['content'] ) ? $response['content'] : '' ) : ( 'edit_reason' === $mode && isset( $rejection['reason'] ) ? $rejection['reason'] : '' );
+		$nonce_field = 'reject' === $mode ? 'mtal_review_moderation_nonce' : 'mtal_review_modal_nonce';
+		$action = 'response' === $mode ? 'mtal_save_suite_review_response' : ( 'edit_reason' === $mode ? 'mtal_update_suite_review_rejection_reason' : 'mtal_moderate_suite_review' );
+		echo '<button type="button" class="button mtal-review-action-button mtal-review-action-button--' . esc_attr( $mode ) . '" data-mtal-review-modal data-mode="' . esc_attr( $mode ) . '" data-comment-id="' . absint( $comment_id ) . '" data-nonce="' . esc_attr( $nonce ) . '" data-nonce-field="' . esc_attr( $nonce_field ) . '" data-action="' . esc_attr( $action ) . '" data-title-value="' . esc_attr( $title_value ) . '" data-content-value="' . esc_attr( $content_value ) . '">' . esc_html( $label ) . '</button>';
 	}
 
 	private static function render_review_modal() {
