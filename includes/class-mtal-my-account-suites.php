@@ -311,7 +311,7 @@ JS
 	 * Save, toggle or delete one periodic discount campaign.
 	 */
 	public static function handle_save_periodic_discount_campaign() {
-		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Periodic_Discount' ) ) {
+		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Periodic_Discount' ) || ! class_exists( 'MTAL_Calendar_Lock' ) ) {
 			wp_die( 'شما اجازه انجام این عملیات را ندارید.', '', array( 'response' => 403 ) );
 		}
 		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
@@ -323,63 +323,80 @@ JS
 		}
 		check_admin_referer( 'mtal_periodic_campaign_' . $suite_id, 'mtal_periodic_nonce' );
 
-		$campaign_id = isset( $_POST['campaign_id'] ) ? sanitize_key( wp_unslash( $_POST['campaign_id'] ) ) : '';
-		$operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : 'save';
-		$campaigns = MTAL_Booking_Periodic_Discount::get_campaigns( $suite_id );
-		$found_index = null;
-		foreach ( $campaigns as $index => $campaign ) {
-			if ( $campaign['id'] === $campaign_id ) {
-				$found_index = $index;
-				break;
-			}
+		$suite_lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+		if ( is_wp_error( $suite_lock ) ) {
+			self::redirect_after_periodic_save( $suite_id, 'تقویم این سوئیت هم‌اکنون در حال به‌روزرسانی است؛ چند لحظه بعد دوباره تلاش کنید.' );
 		}
 
-		if ( 'delete' === $operation || 'toggle' === $operation ) {
-			if ( null === $found_index ) {
-				self::redirect_after_periodic_save( $suite_id, 'کمپین موردنظر پیدا نشد.' );
+		$error = '';
+		$saved = false;
+		try {
+			// Read the latest campaigns only after taking the same lock used by
+			// booking creation and calendar-rule updates (avoid lost updates).
+			$campaign_id = isset( $_POST['campaign_id'] ) ? sanitize_key( wp_unslash( $_POST['campaign_id'] ) ) : '';
+			$operation = isset( $_POST['operation'] ) ? sanitize_key( wp_unslash( $_POST['operation'] ) ) : 'save';
+			$campaigns = MTAL_Booking_Periodic_Discount::get_campaigns( $suite_id );
+			$found_index = null;
+			foreach ( $campaigns as $index => $campaign ) {
+				if ( $campaign['id'] === $campaign_id ) {
+					$found_index = $index;
+					break;
+				}
 			}
-			if ( 'delete' === $operation ) {
-				array_splice( $campaigns, $found_index, 1 );
+
+			if ( 'delete' === $operation || 'toggle' === $operation ) {
+				if ( null === $found_index ) {
+					$error = 'کمپین موردنظر پیدا نشد.';
+				} elseif ( 'delete' === $operation ) {
+					array_splice( $campaigns, $found_index, 1 );
+				} else {
+					$campaigns[ $found_index ]['enabled'] = empty( $campaigns[ $found_index ]['enabled'] );
+					$campaigns[ $found_index ]['updated_at'] = time();
+				}
+			} elseif ( 'save' === $operation ) {
+				$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+				$start = isset( $_POST['start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['start_date'] ) ) : '';
+				$end = isset( $_POST['end_date'] ) ? sanitize_text_field( wp_unslash( $_POST['end_date'] ) ) : '';
+				$amount_raw = isset( $_POST['amount_per_night'] ) ? trim( (string) wp_unslash( $_POST['amount_per_night'] ) ) : '';
+				$amount_raw = strtr( $amount_raw, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
+				if ( '' === $title || ! preg_match( '/^\\d+$/', $amount_raw ) || (int) $amount_raw < 1 ) {
+					$error = 'عنوان و مبلغ صحیح و مثبت برای کمپین وارد کنید.';
+				} else {
+					$created_at = null === $found_index ? time() : $campaigns[ $found_index ]['created_at'];
+					$new_campaign = array(
+						'id' => $campaign_id ? $campaign_id : str_replace( '-', '', wp_generate_uuid4() ),
+						'title' => $title,
+						'start_date' => $start,
+						'end_date' => $end,
+						'amount_per_night' => (int) $amount_raw,
+						'enabled' => isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) ),
+						'created_at' => $created_at,
+						'updated_at' => time(),
+					);
+					if ( null === $found_index ) {
+						$campaigns[] = $new_campaign;
+					} else {
+						$campaigns[ $found_index ] = $new_campaign;
+					}
+				}
 			} else {
-				$campaigns[ $found_index ]['enabled'] = empty( $campaigns[ $found_index ]['enabled'] );
-				$campaigns[ $found_index ]['updated_at'] = time();
+				$error = 'عملیات کمپین معتبر نیست.';
 			}
-		} elseif ( 'save' === $operation ) {
-			$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
-			$start = isset( $_POST['start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['start_date'] ) ) : '';
-			$end = isset( $_POST['end_date'] ) ? sanitize_text_field( wp_unslash( $_POST['end_date'] ) ) : '';
-			$amount_raw = isset( $_POST['amount_per_night'] ) ? trim( (string) wp_unslash( $_POST['amount_per_night'] ) ) : '';
-			$amount_raw = strtr( $amount_raw, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
-			if ( '' === $title || ! preg_match( '/^\d+$/', $amount_raw ) || (int) $amount_raw < 1 ) {
-				self::redirect_after_periodic_save( $suite_id, 'عنوان و مبلغ صحیح و مثبت برای کمپین وارد کنید.' );
+
+			if ( '' === $error ) {
+				$result = MTAL_Booking_Periodic_Discount::save_campaigns( $suite_id, $campaigns );
+				if ( is_wp_error( $result ) ) {
+					$error = $result->get_error_message();
+				} else {
+					$saved = true;
+				}
 			}
-			$created_at = null === $found_index ? time() : $campaigns[ $found_index ]['created_at'];
-			$new_campaign = array(
-				'id' => $campaign_id ? $campaign_id : str_replace( '-', '', wp_generate_uuid4() ),
-				'title' => $title,
-				'start_date' => $start,
-				'end_date' => $end,
-				'amount_per_night' => (int) $amount_raw,
-				'enabled' => isset( $_POST['enabled'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['enabled'] ) ),
-				'created_at' => $created_at,
-				'updated_at' => time(),
-			);
-			if ( null === $found_index ) {
-				$campaigns[] = $new_campaign;
-			} else {
-				$campaigns[ $found_index ] = $new_campaign;
-			}
-		} else {
-			self::redirect_after_periodic_save( $suite_id, 'عملیات کمپین معتبر نیست.' );
+		} finally {
+			MTAL_Calendar_Lock::release_suite( $suite_lock );
 		}
 
-		$result = MTAL_Booking_Periodic_Discount::save_campaigns( $suite_id, $campaigns );
-		if ( is_wp_error( $result ) ) {
-			self::redirect_after_periodic_save( $suite_id, $result->get_error_message() );
-		}
-		self::redirect_after_periodic_save( $suite_id, '', true );
+		self::redirect_after_periodic_save( $suite_id, $error, $saved );
 	}
-
 	private static function redirect_after_periodic_save( $suite_id, $error = '', $saved = false ) {
 		$url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), wc_get_account_endpoint_url( self::ENDPOINT ) );
 		if ( $saved ) {
@@ -395,7 +412,7 @@ JS
 	 * Handle a complete replacement of one suite's discount schedule.
 	 */
 	public static function handle_save_long_stay_discounts() {
-		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Long_Stay_Discount' ) ) {
+		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Booking_Long_Stay_Discount' ) || ! class_exists( 'MTAL_Calendar_Lock' ) ) {
 			wp_die( 'شما اجازه انجام این عملیات را ندارید.', '', array( 'response' => 403 ) );
 		}
 		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
@@ -428,13 +445,25 @@ JS
 				'percentage' => (float) $percentage_raw,
 			);
 		}
-		$result = MTAL_Booking_Long_Stay_Discount::save_rules( $suite_id, $rules );
-		if ( is_wp_error( $result ) ) {
-			self::redirect_after_discount_save( $suite_id, $result->get_error_message() );
-		}
-		self::redirect_after_discount_save( $suite_id, '', true );
-	}
 
+		$suite_lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+		if ( is_wp_error( $suite_lock ) ) {
+			self::redirect_after_discount_save( $suite_id, 'تقویم این سوئیت هم‌اکنون در حال به‌روزرسانی است؛ چند لحظه بعد دوباره تلاش کنید.' );
+		}
+		$error = '';
+		$saved = false;
+		try {
+			$result = MTAL_Booking_Long_Stay_Discount::save_rules( $suite_id, $rules );
+			if ( is_wp_error( $result ) ) {
+				$error = $result->get_error_message();
+			} else {
+				$saved = true;
+			}
+		} finally {
+			MTAL_Calendar_Lock::release_suite( $suite_lock );
+		}
+		self::redirect_after_discount_save( $suite_id, $error, $saved );
+	}
 	private static function redirect_after_discount_save( $suite_id, $error = '', $saved = false ) {
 		$url = self::get_suite_discount_url( $suite_id );
 		if ( $saved ) {
