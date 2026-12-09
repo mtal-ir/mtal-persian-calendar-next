@@ -8,6 +8,7 @@
 .mtal-review-moderation-card__actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .mtal-review-moderation-card__actions form{min-width:0;margin:0}
 .mtal-review-moderation-card__actions button{display:block;width:100%;min-height:42px;white-space:normal}
+.mtal-review-moderation-card__actions .button-primary{background:#637426!important;border-color:#637426!important;color:#fff!important}
 .mtal-review-action-button--reject{background:#b42318!important;border-color:#b42318!important;color:#fff!important}
 .mtal-review-action-button--response,.mtal-review-action-button--edit_reason{background:#e2e9d6!important;border-color:#c1d1a9!important;color:#637426!important}
 .mtal-review-moderation-card__history{margin-top:14px;padding-top:12px;border-top:1px solid #eee}
