@@ -5459,3 +5459,13 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
   - حذف maxMonths قدیمی از ویرایش رزرو مدیر: `76b0d8e5b7ef59cc9a441f90ca00fc28f4917d65`
 - HEAD شاخه پیش از ثبت این الحاقیه: `76b0d8e5b7ef59cc9a441f90ca00fc28f4917d65`.
 - `main`، Merge، PR، Release، Tag و Deploy انجام نشده‌اند.
+
+
+### تکمیل قرارداد مستقل افق مرور در مرحله C
+
+- در بازبینی نهایی مرحله C مشخص شد که برای استقلال کامل، سقف عددی مرور نیز باید از سقف عددی انتخاب جدا باشد؛ بنابراین در موتور، گزینه `browseMaxMonths` به‌عنوان مقدار مستقل اضافه شد. `browseHorizon` فقط تعیین می‌کند مرور محدود یا نامحدود است؛ اگر محدود باشد، `browseMaxMonths` حد مرور را مشخص می‌کند. در مقابل، `selectionPolicy` و `selectionMaxMonths` فقط اعتبار انتخاب را تعیین می‌کنند.
+- در نتیجه، چهار مفهوم مستقل و روشن هستند: `visibleMonthCount`، `browseHorizon/browseMaxMonths`، `selectionPolicy/selectionMaxMonths` و `context`. مقدارهای legacy از `maxMonths` برای هر دو سقف جدید به‌عنوان fallback استفاده می‌شوند تا مصرف‌کننده‌های قدیمی رفتار قبلی داشته باشند.
+- Commit تکمیل جداسازی: `6e3a7fb8b2275356dda51b74ab4ebad3bd7f11df`.
+- GitHub Actions برای همین commit با run ID `48277608928` کامل و موفق شد؛ هر دو مرحله PHP syntax و JavaScript syntax موفق هستند. این نتیجه بررسی syntax است و جای تست رفتاری مرورگر/WordPress را نمی‌گیرد.
+- بنابراین پیاده‌سازی JavaScript مرحله C از نظر ساختار و syntax آماده اتصال به مرحله D است؛ پذیرش runtime نهایی همچنان تا تکمیل مرحله D و تست یکپارچه Staging باز می‌ماند.
+- HEAD شاخه پیش از ثبت این تکمیل دفترچه: `6e3a7fb8b2275356dda51b74ab4ebad3bd7f11df`.
