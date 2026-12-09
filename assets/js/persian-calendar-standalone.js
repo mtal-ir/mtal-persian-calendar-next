@@ -1441,7 +1441,7 @@
 		toPersianDigits: toPersianDigits,
 		parseDate(input) {
 			const clean = toEnglishDigits(String(input || '')).trim();
-			const match = clean.match(/^(\\d{4})[\\/\\-](\\d{1,2})[\\/\\-](\\d{1,2})$/);
+			const match = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
 			if (!match) return null;
 			const date = { jy: parseInt(match[1], 10), jm: parseInt(match[2], 10), jd: parseInt(match[3], 10) };
 			if (date.jy < 1300 || date.jy > 1500 || date.jm < 1 || date.jm > 12
