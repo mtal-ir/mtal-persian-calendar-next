@@ -275,7 +275,7 @@ final class MTAL_Persian_Calendar {
 	/**
 	 * Convert a valid Jalali date to the same JDN used by the JavaScript calendar.
 	 */
-	private static function jalali_to_jdn( $jy, $jm, $jd ) {
+	public static function jalali_to_jdn( $jy, $jm, $jd ) {
 		$epbase = $jy - ( $jy >= 0 ? 474 : 473 );
 		$epyear = 474 + ( ( $epbase % 2820 ) + 2820 ) % 2820;
 		return $jd
@@ -286,7 +286,7 @@ final class MTAL_Persian_Calendar {
 			+ 1948320;
 	}
 
-	private static function gregorian_to_jdn( $year, $month, $day ) {
+	public static function gregorian_to_jdn( $year, $month, $day ) {
 		$a = intdiv( 14 - $month, 12 );
 		$y = $year + 4800 - $a;
 		$m = $month + 12 * $a - 3;
@@ -723,6 +723,7 @@ MTAL_Booking_Event_Dispatcher::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-notification-worker.php';
 MTAL_Booking_Notification_Worker::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-calendar-data.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-edit-reservations.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-reviews.php';
