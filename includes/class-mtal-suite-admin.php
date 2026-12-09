@@ -395,8 +395,10 @@ JS
 		echo '</select><p class="description">اتصال به نوشته منبع اختیاری است و هر نوشته فقط می‌تواند به یک سوئیت MTAL متصل باشد.</p></td></tr>';
 		echo '<tr><th><label for="mtal-suite-status">وضعیت</label></th><td><select id="mtal-suite-status" name="suite_status"><option value="draft"' . selected( $status, 'draft', false ) . '>پیش‌نویس</option><option value="publish"' . selected( $status, 'publish', false ) . '>منتشرشده</option></select></td></tr>';
 		echo '</tbody></table>';
-		submit_button( $suite_id ? 'ذخیره تغییرات' : 'ایجاد سوئیت' );
-		echo ' <a class="button" href="' . esc_url( $return_url ? $return_url : admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">انصراف</a>';
+		echo '<div class="mtal-suite-form-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:20px;">';
+		echo '<button type="submit" class="button button-primary" style="display:block;width:100%;min-height:44px;margin:0;padding:9px 14px;border-color:#637426;background:#637426;color:#fff;font-weight:600;">' . esc_html( $suite_id ? 'ذخیره تغییرات' : 'ایجاد سوئیت' ) . '</button>';
+		echo '<a class="button" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;box-sizing:border-box;margin:0;padding:9px 14px;text-align:center;" href="' . esc_url( $return_url ? $return_url : admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">انصراف</a>';
+		echo '</div>';
 		echo '</form></div>';
 	}
 
