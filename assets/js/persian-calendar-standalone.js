@@ -327,6 +327,31 @@
 			this.emitChange(notify);
 		}
 
+		/**
+		 * Shared calendar primitives for every MTAL calendar surface.
+		 * Management calendars may browse beyond the customer booking horizon,
+		 * but date math, weekday layout and day-price formatting stay canonical.
+		 */
+		getMonthGridInfo(jy, jm) {
+			return {
+				firstWeekday: getJalaliWeekdayIndex(jy, jm, 1),
+				totalDays: getJalaliMonthDays(jy, jm),
+			};
+		}
+
+		isPastDate(d) {
+			return compareDates(d, this.today) < 0;
+		}
+
+		formatDayNumber(day) {
+			return toPersianDigits(day);
+		}
+
+		formatDayPrice(price, isDiscounted = false) {
+			const amount = Math.max(0, Number(price) || 0);
+			return formatShortPricePersian(isDiscounted ? Math.round(amount / 10000) * 10000 : amount);
+		}
+
 		isPastOrOutOfHorizon(d) {
 			if (compareDates(d, this.minDate) < 0) return true;
 			if (compareDates(d, this.maxDate) > 0) return true;
