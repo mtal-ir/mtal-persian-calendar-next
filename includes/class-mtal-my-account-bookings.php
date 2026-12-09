@@ -1029,6 +1029,145 @@ final class MTAL_My_Account_Bookings {
 		echo '>' . esc_html( $label ) . '</button></form>';
 	}
 
+
+	/**
+	 * Build a stable URL for the bookings list while preserving its current filters.
+	 */
+	private static function get_booking_list_url() {
+		$url = function_exists( 'wc_get_account_endpoint_url' )
+			? wc_get_account_endpoint_url( self::ENDPOINT )
+			: home_url( '/' );
+		$args = array();
+		foreach ( array( 'mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_page' ) as $key ) {
+			if ( ! isset( $_GET[ $key ] ) || ! is_scalar( $_GET[ $key ] ) ) {
+				continue;
+			}
+			$value = wp_unslash( $_GET[ $key ] );
+			if ( 'mtal_booking_status' === $key ) {
+				$args[ $key ] = sanitize_text_field( $value );
+			} elseif ( 'mtal_booking_search' === $key ) {
+				$args[ $key ] = self::normalize_search_term( $value );
+			} else {
+				$args[ $key ] = absint( $value );
+			}
+		}
+		return $args ? add_query_arg( $args, $url ) : $url;
+	}
+
+	private static function get_booking_detail_url( $order_id ) {
+		return add_query_arg( 'mtal_booking_order', absint( $order_id ), self::get_booking_list_url() );
+	}
+
+	/**
+	 * Render one booking in its own account-endpoint view.
+	 *
+	 * @param WC_Order $order Booking order.
+	 */
+	private static function render_booking_details( $order ) {
+		$order_id = $order->get_id();
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		$suite_name = self::get_suite_name( $suite_id );
+		$name = trim( $order->get_formatted_billing_full_name() );
+		$name = $name ? $name : 'مهمان';
+		$phone = $order->get_billing_phone();
+		$email = $order->get_billing_email();
+		$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+		$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+		$guests = absint( $order->get_meta( '_mtal_booking_guests' ) );
+		$order_status = $order->get_status();
+		$status_label = wc_get_order_status_name( $order_status );
+		$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+		$is_actionable = 'mtal-pending' === $order_status && $expires > time();
+		$is_cancellable = self::is_order_cancellable( $order );
+		$template_id = 'mtal-booking-detail-' . absint( $order_id );
+		$active_section = isset( $_GET['mtal_booking_section'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_section'] ) ) : 'details';
+		$sections = array( 'details', 'lifecycle', 'edit', 'finance' );
+		if ( ! in_array( $active_section, $sections, true ) ) {
+			$active_section = 'details';
+		}
+		$detail_tabs = array(
+			'details'   => array( 'label' => 'جزئیات رزرو', 'icon' => '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>' ),
+			'lifecycle' => array( 'label' => 'چرخه عملیاتی', 'icon' => '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h5a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3h1"/>' ),
+			'edit'      => array( 'label' => 'ویرایش و تخفیف', 'icon' => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>' ),
+			'finance'   => array( 'label' => 'امور مالی', 'icon' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>' ),
+		);
+
+		echo '<section class="mtal-account-booking-detail" data-mtal-booking-detail>';
+		echo '<div class="mtal-account-booking-detail__topbar">';
+		echo '<a class="mtal-account-booking-detail__back" href="' . esc_url( self::get_booking_list_url() ) . '"><span aria-hidden="true">←</span> بازگشت به فهرست رزروها</a>';
+		echo '<span class="mtal-account-booking-detail__order-number">رزرو #' . esc_html( $order->get_order_number() ) . '</span>';
+		echo '</div>';
+		echo '<header class="mtal-account-booking-detail__header">';
+		echo '<div><p class="mtal-account-booking-detail__eyebrow">مدیریت رزرو</p><h2>جزئیات رزرو #' . esc_html( $order->get_order_number() ) . '</h2>';
+		echo '<p class="mtal-account-booking-detail__subtitle">' . esc_html( $suite_name ) . ' · ' . esc_html( $name ) . '</p></div>';
+		echo '<div class="mtal-account-booking-detail__status">' . self::render_status_badge( $order_status, $status_label ) . '</div>';
+		echo '</header>';
+		echo '<div class="mtal-account-booking-detail__summary">';
+		echo '<div><span>مشتری</span><strong>' . esc_html( $name ) . '</strong></div>';
+		echo '<div><span>سوئیت</span><strong>' . esc_html( $suite_name ) . '</strong></div>';
+		echo '<div><span>تاریخ اقامت</span><strong>' . esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) . '</strong></div>';
+		echo '<div><span>تعداد مسافران</span><strong>' . esc_html( $guests ? $guests . ' نفر' : '—' ) . '</strong></div>';
+		echo '<div><span>مبلغ فعلی</span><strong>' . wp_kses_post( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) . '</strong></div>';
+		echo '</div>';
+		echo self::render_lifecycle_status_rail( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<div class="mtal-account-booking-detail__workspace">';
+		echo '<nav class="mtal-account-booking-detail__nav" role="tablist" aria-label="بخش‌های مدیریت رزرو">';
+		foreach ( $detail_tabs as $key => $tab ) {
+			$is_active = $active_section === $key;
+			echo '<button type="button" class="mtal-account-booking-detail__nav-item' . ( $is_active ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-tab-' . $key ) . '" role="tab" aria-selected="' . ( $is_active ? 'true' : 'false' ) . '" aria-controls="' . esc_attr( $template_id . '-panel-' . $key ) . '" data-mtal-booking-section="' . esc_attr( $key ) . '"><svg viewBox="0 0 24 24" aria-hidden="true">' . $tab['icon'] . '</svg><span>' . esc_html( $tab['label'] ) . '</span></button>';
+		}
+		echo '</nav>';
+		echo '<div class="mtal-account-booking-detail__content">';
+		echo '<section class="mtal-account-booking-detail__panel' . ( 'details' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-details' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-details' ) . '" data-mtal-booking-panel="details"' . ( 'details' !== $active_section ? ' hidden' : '' ) . '>';
+		echo '<div class="mtal-account-booking__table-wrap"><table class="mtal-account-booking__table"><tbody>';
+		self::render_table_row( 'نام مشتری', esc_html( $name ) );
+		self::render_table_row( 'شماره تماس', $phone ? esc_html( $phone ) : '—' );
+		self::render_table_row( 'ایمیل', $email ? esc_html( $email ) : '—' );
+		self::render_table_row( 'سوئیت', esc_html( $suite_name ) );
+		self::render_table_row( 'شناسه سفارش', esc_html( $order_id ) );
+		self::render_table_row( 'تاریخ ورود', esc_html( $check_in ? $check_in : '—' ) );
+		self::render_table_row( 'تاریخ خروج', esc_html( $check_out ? $check_out : '—' ) );
+		self::render_table_row( 'تعداد مسافران', $guests ? esc_html( $guests . ' نفر' ) : '—' );
+		self::render_table_row( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
+		self::render_table_row( 'مبلغ سفارش اصلی', wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) );
+		self::render_table_row( 'وضعیت سفارش', self::render_status_badge( $order_status, $status_label ) );
+		self::render_table_row( 'تاریخ ثبت', $order->get_date_created() ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $order->get_date_created()->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $order->get_date_created() ) ) : '—' );
+		self::render_table_row( 'مهلت درخواست', $expires ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $expires ) )->setTimezone( wp_timezone() ) ) : wp_date( 'Y-m-d H:i:s', $expires, wp_timezone() ) ) : '—' );
+		if ( $order->get_customer_note() ) {
+			self::render_table_row( 'یادداشت مشتری', esc_html( $order->get_customer_note() ) );
+		}
+		echo '</tbody></table></div>';
+		if ( $is_actionable ) {
+			echo '<div class="mtal-account-booking-detail__actions">';
+			self::render_decision_form( $order_id, 'approve', 'تأیید و ارسال لینک پرداخت', 'mtal-account-booking-modal__approve' );
+			self::render_decision_form( $order_id, 'reject', 'رد درخواست و آزادسازی تاریخ‌ها', 'mtal-account-booking-modal__reject' );
+			echo '</div>';
+		} elseif ( 'mtal-pending' === $order_status ) {
+			echo '<p class="mtal-account-booking__notice">مهلت این درخواست به پایان رسیده است و امکان تصمیم‌گیری ندارد.</p>';
+		}
+		if ( $is_cancellable ) {
+			echo '<div class="mtal-account-booking-detail__actions">';
+			self::render_cancellation_form( $order_id, 'mtal-account-booking-modal__cancel', 'لغو رزرو' );
+			echo '</div>';
+		}
+		echo '</section>';
+		echo '<section class="mtal-account-booking-detail__panel' . ( 'lifecycle' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-lifecycle' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-lifecycle' ) . '" data-mtal-booking-panel="lifecycle"' . ( 'lifecycle' !== $active_section ? ' hidden' : '' ) . '>';
+		self::render_lifecycle_details( $order );
+		echo '</section>';
+		echo '<section class="mtal-account-booking-detail__panel' . ( 'edit' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-edit' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-edit' ) . '" data-mtal-booking-panel="edit"' . ( 'edit' !== $active_section ? ' hidden' : '' ) . '>';
+		self::render_edit_form( $order );
+		self::render_edit_payment_status( $order );
+		self::render_manual_discount_section( $order );
+		echo '</section>';
+		echo '<section class="mtal-account-booking-detail__panel' . ( 'finance' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-finance' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-finance' ) . '" data-mtal-booking-panel="finance"' . ( 'finance' !== $active_section ? ' hidden' : '' ) . '>';
+		if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
+			MTAL_Booking_Refunds::render_order_section( $order, false );
+		}
+		self::render_edit_credit_section( $order );
+		echo '</section>';
+		echo '</div></div></section>';
+	}
+
 	public static function render_endpoint() {
 		if ( ! self::can_manage_bookings() ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -1144,6 +1283,21 @@ final class MTAL_My_Account_Bookings {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $refund_notice_messages[ $refund_notice ] ) . '</p>';
 		}
 
+		$detail_order_id = isset( $_GET['mtal_booking_order'] ) ? absint( $_GET['mtal_booking_order'] ) : 0;
+		if ( $detail_order_id ) {
+			$detail_order = wc_get_order( $detail_order_id );
+			$detail_suite_id = $detail_order ? absint( $detail_order->get_meta( '_mtal_booking_suite_id' ) ) : 0;
+			if ( ! $detail_order instanceof WC_Order || ! $detail_suite_id ) {
+				wp_die( 'رزرو موردنظر پیدا نشد.', '', array( 'response' => 404 ) );
+			}
+			if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $detail_suite_id ) ) {
+				wp_die( 'شما اجازه مدیریت این رزرو را ندارید.', '', array( 'response' => 403 ) );
+			}
+			self::render_booking_details( $detail_order );
+			echo '</div>';
+			return;
+		}
+
 		echo '<form method="get" class="mtal-account-bookings-filter">';
 		foreach ( $_GET as $key => $value ) {
 			if ( in_array( $key, array( 'mtal_booking_status', 'mtal_booking_page', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_notice', 'mtal_booking_edit_notice', 'mtal_booking_discount_notice', 'mtal_refund_notice', 'mtal_lifecycle_setting' ), true ) || ! is_scalar( $value ) ) {
@@ -1192,7 +1346,6 @@ final class MTAL_My_Account_Bookings {
 		if ( empty( $orders ) ) {
 			echo '<p>رزروی با این فیلتر پیدا نشد.</p>';
 		} else {
-			$booking_dialogs = '';
 			echo '<div class="mtal-account-bookings-grid">';
 			foreach ( $orders as $order ) {
 				if ( ! $order instanceof WC_Order || ! $order->get_meta( '_mtal_booking_suite_id' ) ) {
@@ -1229,7 +1382,6 @@ final class MTAL_My_Account_Bookings {
 				$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
 				$is_actionable = 'mtal-pending' === $order_status && $expires > time();
 				$is_cancellable = self::is_order_cancellable( $order );
-				$template_id = 'mtal-booking-details-' . absint( $order_id );
 
 				echo '<article class="mtal-account-booking-row">';
 				$suite_display = class_exists( 'MTAL_Suite_Registry' )
@@ -1276,51 +1428,11 @@ final class MTAL_My_Account_Bookings {
 				if ( $is_cancellable ) {
 					self::render_cancellation_form( $order_id, 'mtal-account-booking-row__cancel', 'لغو رزرو' );
 				}
-				echo '<button type="button" class="mtal-account-booking-row__details" onclick="document.getElementById(\'' . esc_attr( $template_id ) . '\').showModal();">جزئیات</button></div></article>';
+				echo '<a class="mtal-account-booking-row__details" href="' . esc_url( self::get_booking_detail_url( $order_id ) ) . '">مشاهده جزئیات</a></div></article>';
 
-				ob_start();
-				echo '<dialog id="' . esc_attr( $template_id ) . '" class="mtal-account-booking-dialog">';
-				echo '<div class="mtal-account-booking-modal__layout"><div class="mtal-account-booking-modal__sticky-head">';
-				echo '<div class="mtal-account-booking-modal__title"><h3>جزئیات رزرو #' . esc_html( $order->get_order_number() ) . '</h3></div>';
-				echo '<div class="mtal-account-booking-modal__tabs-row"><div class="mtal-account-booking-modal__tabs" role="tablist" aria-label="بخش‌های جزئیات رزرو">';
-				echo '<button type="button" class="mtal-account-booking-modal__tab is-active" id="' . esc_attr( $template_id ) . '-tab-details" role="tab" aria-selected="true" aria-controls="' . esc_attr( $template_id ) . '-panel-details" data-mtal-booking-tab="details"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span class="mtal-account-booking-modal__tab-label">جزئیات رزرو</span></button>';
-				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-lifecycle" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-lifecycle" tabindex="-1" data-mtal-booking-tab="lifecycle"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h5a3 3 0 0 1 3 3v3a3 3 0 0 0 3 3h1"/></svg><span class="mtal-account-booking-modal__tab-label">چرخه عملیاتی</span></button>';
-				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-edit" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-edit" tabindex="-1" data-mtal-booking-tab="edit"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg><span class="mtal-account-booking-modal__tab-label">ویرایش و تخفیف</span></button>';
-				echo '<button type="button" class="mtal-account-booking-modal__tab" id="' . esc_attr( $template_id ) . '-tab-finance" role="tab" aria-selected="false" aria-controls="' . esc_attr( $template_id ) . '-panel-finance" tabindex="-1" data-mtal-booking-tab="finance"><svg class="mtal-account-booking-modal__tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span class="mtal-account-booking-modal__tab-label">امور مالی</span></button>';
-				echo '</div><button type="button" class="mtal-account-booking-modal__close" onclick="this.closest(\'dialog\').close();" aria-label="بستن مودال">✕</button></div></div>';
-				echo '<div class="mtal-account-booking-modal__body">';
-				echo '<section class="mtal-account-booking-modal__panel is-active" id="' . esc_attr( $template_id ) . '-panel-details" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-details" data-mtal-booking-panel="details">';
-				echo '<div class="mtal-account-booking__table-wrap"><table class="mtal-account-booking__table"><tbody>';
-				self::render_table_row( 'نام مشتری', esc_html( $name ) );
-				self::render_table_row( 'شماره تماس', $phone ? esc_html( $phone ) : '—' );
-				self::render_table_row( 'ایمیل', $email ? esc_html( $email ) : '—' );
-				self::render_table_row( 'سوئیت', esc_html( $suite_name ) );
-				self::render_table_row( 'شناسه سفارش', esc_html( $order_id ) );
-				self::render_table_row( 'تاریخ ورود', esc_html( $check_in ? $check_in : '—' ) );
-				self::render_table_row( 'تاریخ خروج', esc_html( $check_out ? $check_out : '—' ) );
-				self::render_table_row( 'تعداد مسافران', $guests ? esc_html( $guests . ' نفر' ) : '—' );
-				self::render_table_row( 'مبلغ فعلی رزرو', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
-				self::render_table_row( 'مبلغ سفارش اصلی', wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) );
-				self::render_table_row( 'وضعیت سفارش', self::render_status_badge( $order_status, $status_label ) );
-				self::render_table_row( 'تاریخ ثبت', $order->get_date_created() ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $order->get_date_created()->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $order->get_date_created() ) ) : '—' );
-				self::render_table_row( 'مهلت درخواست', $expires ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $expires ) )->setTimezone( wp_timezone() ) ) : wp_date( 'Y-m-d H:i:s', $expires, wp_timezone() ) ) : '—' );
-				if ( $order->get_customer_note() ) { self::render_table_row( 'یادداشت مشتری', esc_html( $order->get_customer_note() ) ); }
-				echo '</tbody></table></div>';
-				if ( $is_actionable ) { echo '<div class="mtal-account-booking-modal__actions">'; self::render_decision_form( $order_id, 'approve', 'تأیید و ارسال لینک پرداخت', 'mtal-account-booking-modal__approve' ); self::render_decision_form( $order_id, 'reject', 'رد درخواست و آزادسازی تاریخ‌ها', 'mtal-account-booking-modal__reject' ); echo '</div>'; } elseif ( 'mtal-pending' === $order_status ) { echo '<p class="mtal-account-booking__notice">مهلت این درخواست به پایان رسیده است و امکان تصمیم‌گیری ندارد.</p>'; }
-				if ( $is_cancellable ) { echo '<div class="mtal-account-booking-modal__actions">'; self::render_cancellation_form( $order_id, 'mtal-account-booking-modal__cancel', 'لغو رزرو' ); echo '</div>'; }
-				echo '</section>';
-				echo '<section class="mtal-account-booking-modal__panel" id="' . esc_attr( $template_id ) . '-panel-lifecycle" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-lifecycle" data-mtal-booking-panel="lifecycle" hidden>';
-				self::render_lifecycle_details( $order ); echo '</section>';
-				echo '<section class="mtal-account-booking-modal__panel" id="' . esc_attr( $template_id ) . '-panel-edit" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-edit" data-mtal-booking-panel="edit" hidden>';
-				self::render_edit_form( $order ); self::render_edit_payment_status( $order ); self::render_manual_discount_section( $order ); echo '</section>';
-				echo '<section class="mtal-account-booking-modal__panel" id="' . esc_attr( $template_id ) . '-panel-finance" role="tabpanel" aria-labelledby="' . esc_attr( $template_id ) . '-tab-finance" data-mtal-booking-panel="finance" hidden>';
-				if ( class_exists( 'MTAL_Booking_Refunds' ) ) { MTAL_Booking_Refunds::render_order_section( $order, false ); }
-				self::render_edit_credit_section( $order );
-				echo '</section></div></div></dialog>';
 
 			}
 			echo '</div>';
-			echo $booking_dialogs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Dialog markup is generated with escaped order data.
 		}
 
 		if ( $total_pages > 1 ) {
