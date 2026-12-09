@@ -130,6 +130,7 @@
 				blockedDates: rules.blockedDates || [],
 				holidayDates: rules.holidayDates || [],
 				manualPrices: rules.manualPrices || {},
+				periodicDiscountCampaigns: rules.periodicDiscountCampaigns || [],
 				regularPrice: rules.regularPrice || 0,
 				weekendPrice: rules.weekendPrice || 0,
 				baseCapacity: rules.baseCapacity || 2,
