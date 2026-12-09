@@ -339,6 +339,22 @@
 			};
 		}
 
+		addMonths(jy, jm, offset) {
+			return addMonthsJalali(jy, jm, offset);
+		}
+
+		formatDateKey(d) {
+			return formatSlash(d);
+		}
+
+		getMonthTitle(jy, jm) {
+			return `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
+		}
+
+		getWeekdayLabels() {
+			return [...PERSIAN_WEEKDAYS_SHORT];
+		}
+
 		isPastDate(d) {
 			return compareDates(d, this.today) < 0;
 		}
