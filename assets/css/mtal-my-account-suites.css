@@ -139,7 +139,7 @@
 }
 
 
-/* Suite identity media: balanced thumbnail with text beside it on all screens. */
+/* Suite identity media: larger thumbnail while keeping the title beside it. */
 .mtal-account-suites__identity {
     display: flex;
     flex-direction: row;
@@ -147,18 +147,17 @@
     gap: 12px;
 }
 .mtal-account-suites__image {
-    flex: 0 0 104px;
-    width: 104px;
+    flex: 0 0 200px;
+    width: 200px;
     height: auto;
-    max-width: 32%;
-    max-height: 88px;
+    max-width: none;
+    max-height: none;
     object-fit: contain;
 }
 .mtal-account-suites__image-placeholder {
-    flex: 0 0 104px;
-    width: 104px;
-    height: 88px;
-    max-width: 32%;
+    flex: 0 0 200px;
+    width: 200px;
+    height: 140px;
 }
 .mtal-account-suites__identity-text {
     flex: 1 1 auto;
@@ -171,17 +170,16 @@
         gap: 10px;
     }
     .mtal-account-suites__image {
-        flex-basis: 84px;
-        width: 84px;
-        max-width: 30%;
-        max-height: 72px;
+        flex-basis: 150px;
+        width: 150px;
+        max-width: none;
+        max-height: none;
         height: auto;
     }
     .mtal-account-suites__image-placeholder {
-        flex-basis: 84px;
-        width: 84px;
-        max-width: 30%;
-        height: 72px;
+        flex-basis: 150px;
+        width: 150px;
+        height: 105px;
     }
     .mtal-account-suites__identity-text {
         flex: 1 1 0;
