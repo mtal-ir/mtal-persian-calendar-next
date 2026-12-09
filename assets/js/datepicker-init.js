@@ -1563,6 +1563,7 @@
 			let actionMode = 'free';
 			let selectedManualDate = '';
 			let saveStatus = '';
+			let saveStatusType = '';
 			let isSaving = false;
 			let viewYear = helperCal.today.jy;
 			let viewMonth = helperCal.today.jm;
