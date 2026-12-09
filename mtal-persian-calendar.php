@@ -722,6 +722,7 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-booking-event-dispatcher.php';
 MTAL_Booking_Event_Dispatcher::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-notification-worker.php';
 MTAL_Booking_Notification_Worker::init();
+require_once MTAL_PC_PATH . 'includes/class-mtal-calendar-lock.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-calendar-data.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
