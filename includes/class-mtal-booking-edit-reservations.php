@@ -496,11 +496,10 @@ final class MTAL_Booking_Edit_Reservations {
 
 		$locks = array( $order_lock );
 		foreach ( $suite_ids as $suite_id ) {
-			$suite_lock = 'mtal_suite_' . substr( md5( $wpdb->prefix . '|suite|' . $suite_id ), 0, 40 );
-			$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $suite_lock ) );
-			if ( '1' !== (string) $acquired ) {
+			$suite_lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+			if ( is_wp_error( $suite_lock ) ) {
 				self::release_locks( $locks );
-				return new WP_Error( 'mtal_edit_suite_busy', 'تقویم یکی از سوئیت‌ها هم‌زمان در حال تغییر است؛ دوباره تلاش کنید.' );
+				return new WP_Error( 'mtal_edit_suite_busy', $suite_lock->get_error_message() );
 			}
 			$locks[] = $suite_lock;
 		}
@@ -517,8 +516,10 @@ final class MTAL_Booking_Edit_Reservations {
 			return;
 		}
 		foreach ( array_reverse( $locks ) as $lock_name ) {
-			if ( is_string( $lock_name ) && preg_match( '/^mtal_(order|suite)_[a-f0-9]{32}$/', $lock_name ) ) {
+			if ( is_string( $lock_name ) && preg_match( '/^mtal_order_[a-f0-9]{40}$/', $lock_name ) ) {
 				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			} else {
+				MTAL_Calendar_Lock::release_suite( $lock_name );
 			}
 		}
 	}
