@@ -225,7 +225,15 @@
 			this.responsiveDesktop = this.mode === 'inline_responsive' && window.matchMedia('(min-width: 1025px)').matches;
 			this.mountEl = options.mountEl || null;
 			this.triggerLabel = options.triggerLabel || 'انتخاب تاریخ سفر';
-			this.maxMonths = Math.max(1, Math.min(3, parseInt(options.maxMonths || 3, 10)));
+			const legacyMaxMonths = Math.max(1, Math.min(3, parseInt(options.maxMonths || 3, 10)));
+			this.maxMonths = legacyMaxMonths; // Backward-compatible alias for legacy integrations.
+			this.context = ['customer_booking', 'public_availability_search', 'manager_calendar_rules', 'manager_booking_edit'].includes(options.context)
+				? options.context
+				: 'customer_booking';
+			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
+			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
+			this.selectionPolicy = options.selectionPolicy === 'unbounded' ? 'unbounded' : 'limited';
+			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
 			this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
 			this.onRangeCompleted =
 				typeof options.onRangeCompleted === 'function' ? options.onRangeCompleted : null;
@@ -244,13 +252,15 @@
 			this.today = getTodayJalali();
 			this.minDate = { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
 
-			const horizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.maxMonths - 1);
-			const horizonLastDay = getJalaliMonthDays(horizonMonth.jy, horizonMonth.jm);
-			this.maxDate = {
-				jy: horizonMonth.jy,
-				jm: horizonMonth.jm,
-				jd: horizonLastDay,
+			const selectionHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.selectionMaxMonths - 1);
+			const selectionHorizonDate = {
+				jy: selectionHorizonMonth.jy,
+				jm: selectionHorizonMonth.jm,
+				jd: getJalaliMonthDays(selectionHorizonMonth.jy, selectionHorizonMonth.jm),
 			};
+			const supportedMaxDate = { jy: 1500, jm: 12, jd: getJalaliMonthDays(1500, 12) };
+			this.maxDate = this.selectionPolicy === 'limited' ? selectionHorizonDate : supportedMaxDate;
+			this.browseMaxDate = this.browseHorizon === 'limited' ? selectionHorizonDate : supportedMaxDate;
 
 			this.startDate = null;
 			this.endDate = null;
@@ -665,7 +675,7 @@
 			}
 
 			const minMonthIndex = this.minDate.jy * 12 + (this.minDate.jm - 1);
-			const maxMonthIndex = this.maxDate.jy * 12 + (this.maxDate.jm - 1);
+			const maxMonthIndex = this.browseMaxDate.jy * 12 + (this.browseMaxDate.jm - 1);
 			let targetIdx = s.jy * 12 + (s.jm - 1);
 			if (targetIdx < minMonthIndex) targetIdx = minMonthIndex;
 			if (targetIdx > maxMonthIndex) targetIdx = maxMonthIndex;
@@ -953,9 +963,11 @@
 			const prevMonth = addMonthsJalali(this.viewYear, this.viewMonth, -1);
 
 			const minMonthIndex = this.minDate.jy * 12 + (this.minDate.jm - 1);
-			const maxMonthIndex = this.maxDate.jy * 12 + (this.maxDate.jm - 1);
+			const maxMonthIndex = this.browseMaxDate.jy * 12 + (this.browseMaxDate.jm - 1);
 			const currMonthIndex = this.viewYear * 12 + (this.viewMonth - 1);
-			const visibleSpan = this.mode === 'inline_2col' || (this.mode === 'inline_responsive' && window.matchMedia('(min-width: 1025px)').matches) ? 2 : 1;
+			const visibleSpan = this.mode === 'inline_responsive'
+				? (window.matchMedia('(min-width: 1025px)').matches ? this.visibleMonthCount : 1)
+				: this.visibleMonthCount;
 			const lastVisibleMonthIndex = currMonthIndex + (visibleSpan - 1);
 
 			if (showNext) {
@@ -989,10 +1001,10 @@
 			titleEl.textContent = `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
 			titleWrap.appendChild(titleEl);
 
-			if (showBadge) {
+			if (showBadge && this.selectionPolicy === 'limited') {
 				const badgeEl = document.createElement('span');
 				badgeEl.className = 'mtal-cal-horizon-badge';
-				badgeEl.textContent = `حداکثر ${toPersianDigits(this.maxMonths)} ماه`;
+				badgeEl.textContent = `حداکثر ${toPersianDigits(this.selectionMaxMonths)} ماه`;
 				titleWrap.appendChild(badgeEl);
 			}
 
@@ -1376,7 +1388,7 @@
 
 			this.panelEl.innerHTML = '';
 
-			for (let offset = 0; offset < 3; offset++) {
+			for (let offset = 0; offset < this.visibleMonthCount; offset++) {
 				const m = addMonthsJalali(this.today.jy, this.today.jm, offset);
 				const block = this.renderMonthBlock(
 					m.jy,
