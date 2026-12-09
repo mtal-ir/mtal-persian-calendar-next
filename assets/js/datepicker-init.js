@@ -2043,7 +2043,10 @@
 				.then((result) => {
 					if (!result || !result.success || !result.data) return;
 					const snapshot = JSON.stringify(result.data);
-					if (availabilitySnapshots.get(postId) === snapshot) return;
+					const hasPendingAvailability = calendarEntries.some(
+						(entry) => Number(entry.postId) === Number(postId) && entry.awaitingAvailability
+					);
+					if (availabilitySnapshots.get(postId) === snapshot && !hasPendingAvailability) return;
 					availabilitySnapshots.set(postId, snapshot);
 					applyRulesToSuiteCalendars(postId, result.data);
 				})
