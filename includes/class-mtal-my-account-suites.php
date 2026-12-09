@@ -491,20 +491,25 @@ JS
 			return;
 		}
 
-		echo '<section class="mtal-account-suites" dir="rtl">';
-		echo '<header class="mtal-account-suites__header"><div><h2>مدیریت سوئیت‌ها</h2><p>مشاهده سوئیت‌های مستقل و دسترسی به تنظیمات آن‌ها</p></div>';
-		if ( current_user_can( 'manage_options' ) ) {
-			echo '<a class="mtal-account-suites__add" href="' . esc_url( self::get_suite_add_url() ) . '">افزودن سوئیت جدید</a>';
-		} else {
-			echo '<span>برای ایجاد سوئیت جدید با مدیر کل سایت تماس بگیرید.</span>';
-		}
-		echo '</header>';
-
 		$add_requested = isset( $_GET['mtal_suite_action'] ) && 'add' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
+		$edit_requested = isset( $_GET['mtal_suite_action'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
+
+		echo '<section class="mtal-account-suites" dir="rtl">';
+		if ( $edit_requested ) {
+			echo '<header class="mtal-account-suites__header"><a href="' . esc_url( $account_url ) . '" style="display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 18px;border:1px solid #d2ddbF;border-radius:8px;background:#e2e9d6;color:#424e19;font-weight:600;text-decoration:none;">مشاهده سوئیت‌های مستقل و دسترسی به تنظیمات آن‌ها</a></header>';
+		} else {
+			echo '<header class="mtal-account-suites__header"><div><h2>مدیریت سوئیت‌ها</h2><p>مشاهده سوئیت‌های مستقل و دسترسی به تنظیمات آن‌ها</p></div>';
+			if ( current_user_can( 'manage_options' ) ) {
+				echo '<a class="mtal-account-suites__add" href="' . esc_url( self::get_suite_add_url() ) . '">افزودن سوئیت جدید</a>';
+			} else {
+				echo '<span>برای ایجاد سوئیت جدید با مدیر کل سایت تماس بگیرید.</span>';
+			}
+			echo '</header>';
+		}
+
 		if ( $add_requested && ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'ایجاد سوئیت جدید فقط توسط مدیر کل سایت امکان‌پذیر است.', '', array( 'response' => 403 ) );
 		}
-		$edit_requested = isset( $_GET['mtal_suite_action'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
 		if ( $edit_requested ) {
 			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
 			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
