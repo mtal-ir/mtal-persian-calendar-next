@@ -275,6 +275,9 @@ final class MTAL_Suite_Review_Management {
 			} elseif ( $rejected ) {
 				self::render_moderation_form( $review->comment_ID, 'approve', 'تأیید و انتشار', $admin_screen );
 				self::render_modal_trigger( $review->comment_ID, 'edit_reason', 'ویرایش دلیل رد' );
+			} elseif ( $revision_rejected ) {
+				self::render_modal_trigger( $review->comment_ID, 'response', 'پاسخ' );
+				self::render_modal_trigger( $review->comment_ID, 'edit_reason', 'ویرایش دلیل رد ویرایش' );
 			} else {
 				if ( '1' === (string) $review->comment_approved ) {
 					$response = get_comment_meta( $review->comment_ID, self::MANAGER_RESPONSE_META, true );
