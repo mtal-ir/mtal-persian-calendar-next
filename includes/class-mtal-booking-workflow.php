@@ -349,12 +349,12 @@ final class MTAL_Booking_Workflow {
 			return;
 		}
 
+		try {
 		// Recheck availability after acquiring the lock; another request may have
 		// completed between the first check and lock acquisition.
 		foreach ( $dates as $date ) {
 			if ( self::is_date_held( $suite_id, $date ) ) {
-				self::release_submission_lock( $submission_lock );
-				if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+						if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 					$handler->add_error_message( 'بخشی از تاریخ‌های انتخابی هم‌اکنون رزرو موقت شده است. سفارش جدیدی ساخته نشد؛ لطفاً تاریخ دیگری انتخاب کنید.' );
 				}
 				return;
@@ -365,8 +365,7 @@ final class MTAL_Booking_Workflow {
 		// same suite lock used by calendar-rule writes and manager reservation edits.
 		$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $range[0], $range[1], $guests );
 		if ( is_wp_error( $price ) ) {
-			self::release_submission_lock( $submission_lock );
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 				$handler->add_error_message( $price->get_error_message() );
 			}
 			return;
@@ -374,8 +373,7 @@ final class MTAL_Booking_Workflow {
 
 		$pricing_snapshot = MTAL_Booking_Pricing_Snapshot::create( $price, get_woocommerce_currency() );
 		if ( is_wp_error( $pricing_snapshot ) ) {
-			self::release_submission_lock( $submission_lock );
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 				$handler->add_error_message( $pricing_snapshot->get_error_message() );
 			}
 			return;
@@ -385,15 +383,13 @@ final class MTAL_Booking_Workflow {
 		try {
 			$order = wc_create_order( array( 'customer_id' => get_current_user_id() ) );
 		} catch ( Exception $e ) {
-			self::release_submission_lock( $submission_lock );
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 				$handler->add_error_message( 'ساخت سفارش در ووکامرس انجام نشد. لطفاً با پشتیبانی تماس بگیرید.' );
 			}
 			return;
 		}
 		if ( is_wp_error( $order ) || ! $order ) {
-			self::release_submission_lock( $submission_lock );
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 				$handler->add_error_message( 'ووکامرس نتوانست سفارش رزرو را ایجاد کند. لطفاً با پشتیبانی تماس بگیرید.' );
 			}
 			return;
@@ -431,13 +427,15 @@ final class MTAL_Booking_Workflow {
 		$claimed = self::claim_dates( $suite_id, $dates, $order->get_id(), $expires );
 		if ( is_wp_error( $claimed ) ) {
 			$order->update_status( 'cancelled', $claimed->get_error_message() );
-			self::release_submission_lock( $submission_lock );
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 				$handler->add_error_message( $claimed->get_error_message() );
 			}
 			return;
 		}
-		self::release_submission_lock( $submission_lock );
+		} finally {
+			self::release_submission_lock( $submission_lock );
+		}
+
 		$order->update_status( 'mtal-pending', 'درخواست رزرو ثبت شد؛ مهلت تصمیم‌گیری و پرداخت ۳۰ دقیقه است.' );
 		if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
 			MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_created', $order->get_id(), array( 'source' => 'booking_submission' ) );
