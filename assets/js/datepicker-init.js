@@ -1829,8 +1829,16 @@
 				saveBtn.textContent = 'ذخیره تغییرات تقویم';
 
 				const statusMsg = document.createElement('div');
-				statusMsg.className = 'mtal-admin-status';
+				statusMsg.className = 'mtal-admin-status' + (saveStatusType ? ' is-' + saveStatusType : '');
+				statusMsg.setAttribute('role', 'status');
+				statusMsg.setAttribute('aria-live', 'polite');
 				statusMsg.textContent = saveStatus;
+				saveBtn.disabled = isSaving;
+				if (isSaving) {
+					saveBtn.classList.add('is-saving');
+					saveBtn.setAttribute('aria-busy', 'true');
+					saveBtn.textContent = 'در حال ذخیره...';
+				}
 
 				saveBtn.addEventListener('click', () => {
 					if (isSaving) return;
@@ -1839,7 +1847,9 @@
 					if (!cfg.ajaxUrl || !postId) {
 						applyRulesToSuiteCalendars(postId, payload);
 						host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: payload, bubbles: true }));
-						saveStatus = 'تنظیمات روی تقویم‌های صفحه اعمال شد.';
+						saveStatus = 'تغییرات فقط روی تقویم‌های همین صفحه اعمال شد؛ ذخیره در سرور انجام نشد.';
+						saveStatusType = 'info';
+						statusMsg.className = 'mtal-admin-status is-info';
 						statusMsg.textContent = saveStatus;
 						return;
 					}
@@ -1854,6 +1864,15 @@
 
 					isSaving = true;
 					saveBtn.disabled = true;
+					saveBtn.classList.add('is-saving');
+					saveBtn.setAttribute('aria-busy', 'true');
+					saveBtn.textContent = 'در حال ذخیره...';
+					saveStatus = 'در حال ذخیره تغییرات...';
+					saveStatusType = 'saving';
+					statusMsg.className = 'mtal-admin-status is-saving';
+					statusMsg.textContent = saveStatus;
+					let refreshAfterSave = false;
+
 					fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
 						.then((r) => r.json())
 						.then((res) => {
@@ -1875,20 +1894,32 @@
 								});
 								applyRulesToSuiteCalendars(postId, syncedPayload);
 								host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: syncedPayload, bubbles: true }));
-								saveStatus = d.message ? d.message : 'ذخیره شد.';
-								renderAdminUI();
+								saveStatus = d.message ? d.message : 'تغییرات با موفقیت ذخیره شد.';
+								saveStatusType = 'success';
+								refreshAfterSave = true;
 							} else {
-								saveStatus = res && res.data && res.data.message ? res.data.message : 'خطا در ذخیره.';
+								saveStatus = res && res.data && res.data.message ? res.data.message : 'ذخیره تغییرات انجام نشد.';
+								saveStatusType = 'error';
+								statusMsg.className = 'mtal-admin-status is-error';
 								statusMsg.textContent = saveStatus;
 							}
 						})
 						.catch(() => {
-							saveStatus = 'خطای ارتباط با سرور.';
+							saveStatus = 'خطای ارتباط با سرور؛ ذخیره انجام نشد.';
+							saveStatusType = 'error';
+							statusMsg.className = 'mtal-admin-status is-error';
 							statusMsg.textContent = saveStatus;
 						})
 						.finally(() => {
 							isSaving = false;
-							saveBtn.disabled = false;
+							if (refreshAfterSave) {
+								renderAdminUI();
+							} else {
+								saveBtn.disabled = false;
+								saveBtn.classList.remove('is-saving');
+								saveBtn.removeAttribute('aria-busy');
+							saveBtn.textContent = 'ذخیره تغییرات تقویم';
+							}
 						});
 				});
 
