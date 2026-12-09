@@ -47,3 +47,93 @@
 .mtal-periodic-date-day.is-disabled{opacity:.35;cursor:not-allowed}
 .mtal-periodic-date-error{min-height:0;margin:6px 0;color:#b91c1c;font-size:.85em}
 .mtal-periodic-date-error:empty{display:none}
+
+
+/* Suite cards: align the account layout with the booking cards; presentation only. */
+.mtal-account-suites__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+.mtal-account-suites__card {
+    border-color: #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(15, 23, 42, .045);
+}
+.mtal-account-suites__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 16px 0;
+    padding: 12px;
+    border: 1px solid #d2ddbF;
+    border-radius: 10px;
+    background: #f8f9f4;
+}
+.mtal-account-suites__details > div {
+    min-width: 0;
+    padding: 9px 10px;
+    border: 1px solid #e2e9d6;
+    border-radius: 8px;
+    background: #fff;
+}
+.mtal-account-suites__details span {
+    line-height: 1.5;
+}
+.mtal-account-suites__details strong {
+    line-height: 1.6;
+}
+.mtal-account-suites__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.mtal-account-suites__actions > a {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    box-sizing: border-box;
+    padding: 8px 9px;
+    text-align: center;
+    line-height: 1.5;
+}
+.mtal-account-suites__hide-form {
+    margin-top: 9px;
+}
+.mtal-account-suites__hide-form button {
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: #fff;
+    color: #64748b;
+    font: inherit;
+    cursor: pointer;
+}
+.mtal-account-suites__hide-form button:hover {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+@media (max-width: 900px) {
+    .mtal-account-suites__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .mtal-account-suites__details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 600px) {
+    .mtal-account-suites__details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mtal-account-suites__actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        flex-direction: initial;
+        flex-wrap: initial;
+    }
+    .mtal-account-suites__actions > a {
+        min-width: 0;
+        padding: 8px 6px;
+        font-size: 12px;
+    }
+}
