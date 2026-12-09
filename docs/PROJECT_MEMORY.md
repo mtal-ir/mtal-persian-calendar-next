@@ -5115,6 +5115,6 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - فقط CSS تغییر کرد؛ PHP، JavaScript، HTML تولیدشده، کنترل دسترسی، رفتار فرم‌ها، داده‌های سوئیت و منطق تقویم تغییر نکردند.
 - commit تغییر CSS: ac400b9dcdc244d6b68791d652e2127a29f0692c روی شاخه feature/user-account-endpoint.
 - فایل پس از ثبت مجدداً از GitHub خوانده شد و وجود قوانین سه‌ستونه دسکتاپ، تک‌ستونه در breakpoint تبلت/موبایل، دکمه‌های ۲×۲ و قاب اطلاعات تأیید شد.
-- GitHub Actions با نام «Plugin syntax checks» برای commit CSS در زمان ثبت این یادداشت در وضعیت queued بود؛ نتیجه نهایی workflow هنوز مشخص نیست. این بررسی نیز جایگزین تست بصری مرورگر/Staging نیست.
+- GitHub Actions با نام «Plugin syntax checks» برای commit CSS با شناسه run برابر 48257167337 با وضعیت completed/success پایان یافت. این بررسی جایگزین تست بصری مرورگر/Staging نیست.
 - تست runtime در Staging برای بررسی ظاهر واقعی در دسکتاپ، تبلت و موبایل همچنان در انتظار کاربر است.
 - main، Merge، Release، Tag و سایت‌های Staging/Production مستقیماً تغییر داده نشدند.
