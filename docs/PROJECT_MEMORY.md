@@ -5379,3 +5379,18 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Commit سند قرارداد: `de7adca42b9a0068aceb79953e2701151dcdfcfe`.
 - پس از ثبت سند، HEAD شاخه به همین commit رسید. به‌روزرسانی حاضر دفترچه را نیز در commit بعدی ثبت می‌کند.
 - `main)، Merge، PR، Release، Tag و Deploy انجام نشده‌اند.
+
+
+## الحاقیه ۱۶۹ — ممیزی اولیه مرحله B: هسته تاریخ و خواندن داده تقویم (۱۴۰۵/۰۹/۱۸)
+
+- پیش از ممیزی، HEAD شاخه `feature/user-account-endpoint` برابر `de3fa097799cc3a3962d0bdd3458f86a460d2abc` بررسی شد.
+- فایل‌های واقعی بررسی‌شده: `mtal-persian-calendar.php`، `includes/class-mtal-booking-pricing.php`، `includes/class-mtal-booking-workflow.php` و `includes/class-mtal-suite-registry.php`.
+- یافته ۱: `MTAL_Persian_Calendar::get_suite_calendar_data()` هم‌اکنون منبع اصلی خواندن تنظیمات عملیاتی سوئیت مستقل است و داده‌های blocked/holiday/manual prices/base capacity/extra guest price/max capacity و کمپین‌ها را برمی‌گرداند. این مسیر باید مرجع داده باقی بماند و قرارداد قدیمی خروجی آن حفظ شود.
+- یافته ۲: تاریخ‌های hold از مسیر جداگانه `MTAL_Booking_Workflow::active_held_dates($suite_id, $exclude_order_id)` خوانده می‌شوند؛ `is_date_held()` نیز برای بررسی تک‌تاریخ وجود دارد. بنابراین state تقویم فعلی در چند فراخوانی/لایه ترکیب می‌شود و سرویس مرکزی باید قواعد و holdها را با هم expose کند، بدون اینکه معنای hold متعلق به رزرو در ویرایش از بین برود.
+- یافته ۳: تبدیل JDN در دو محل PHP تکرار شده است: `MTAL_Persian_Calendar` از `intdiv` و `MTAL_Booking_Pricing` از `floor` استفاده می‌کند. در بازه سال‌های مثبت فعلی ۱۳۰۰ تا ۱۵۰۰ انتظار می‌رود نتایج یکسان باشند، اما برای حذف drift باید Pricing به helper مرکزی واگذار شود و تست تطبیقی پیش از حذف توابع تکراری وجود داشته باشد.
+- یافته ۴: `normalize_date_list()` فعلی قالب و حدود ظاهری سال/ماه/روز را کنترل می‌کند، اما اعتبار واقعی روز متناسب با ماه/سال را از `normalize_booking_date()` نمی‌گیرد و ارقام فارسی/عربی را نیز در این مسیر به‌صورت canonical تبدیل نمی‌کند. هر اصلاح این رفتار باید با تست سازگاری داده‌های ذخیره‌شده انجام شود تا مقادیر قدیمی ناخواسته حذف نشوند.
+- یافته ۵: ترتیب bootstrap مهم است: کلاس اصلی تقویم پیش از require برخی کلاس‌ها تعریف می‌شود؛ Registry و Pricing در بخش includeهای ابتدایی و Workflow بعدتر بارگذاری می‌شوند. سرویس جدید باید در نقطه‌ای include شود که تمام dependencyهای موردنیاز در زمان فراخوانی در دسترس باشند و هیچ چرخه require یا فراخوانی زودهنگام ایجاد نشود.
+- تصمیم پیاده‌سازی مرحله B: ابتدا یک API خواندن واحد برای snapshot تقویم شامل داده قواعد و held dates با امکان exclude کردن order مشخص طراحی می‌شود؛ adapterهای قدیمی تا زمان اتصال مرحله‌ای حفظ می‌شوند. سپس تبدیل‌های JDN در Pricing به helper canonical کلاس تقویم متصل می‌شوند. هیچ مسیر write/lock در مرحله B تغییر نمی‌کند؛ آن‌ها در مرحله E هستند.
+- این پیام صرفاً ثبت ممیزی است؛ هنوز کد اجرایی تغییر نکرده و هیچ تست runtime اجرا نشده است. Staging/Production و تنظیمات سایت دست‌نخورده‌اند.
+- Commit سند قرارداد مرحله A: `de7adca42b9a0068aceb79953e2701151dcdfcfe`. Commit به‌روزرسانی دفترچه پس از آن: `de3fa097799cc3a3962d0bdd3458f86a460d2abc`.
+- `main)، Merge، PR، Release، Tag و Deploy انجام نشده‌اند.
