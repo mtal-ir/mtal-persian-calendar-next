@@ -1523,6 +1523,7 @@
 			let actionMode = 'free';
 			let selectedManualDate = '';
 			let saveStatus = '';
+			let isSaving = false;
 			let viewYear = helperCal.today.jy;
 			let viewMonth = helperCal.today.jm;
 
@@ -1579,6 +1580,7 @@
 
 				modeBar.querySelectorAll('.mtal-admin-mode-btn').forEach((btn) => {
 					btn.addEventListener('click', () => {
+						if (isSaving) return;
 						actionMode = btn.getAttribute('data-mode');
 						renderAdminUI();
 					});
@@ -1604,6 +1606,7 @@
 				nextBtn.setAttribute('aria-label', 'ماه بعد');
 				nextBtn.textContent = '›';
 				nextBtn.addEventListener('click', () => {
+					if (isSaving) return;
 					const nextMonth = helperCal.addMonths(viewYear, viewMonth, 1);
 					viewYear = nextMonth.jy;
 					viewMonth = nextMonth.jm;
@@ -1620,6 +1623,7 @@
 				prevBtn.setAttribute('aria-label', 'ماه قبل');
 				prevBtn.textContent = '‹';
 				prevBtn.addEventListener('click', () => {
+					if (isSaving) return;
 					const previousMonth = helperCal.addMonths(viewYear, viewMonth, -1);
 					const minIdx = helperCal.today.jy * 12 + (helperCal.today.jm - 1);
 					const previousIdx = previousMonth.jy * 12 + (previousMonth.jm - 1);
@@ -1709,7 +1713,7 @@
 					}
 
 					btn.addEventListener('click', () => {
-						if (actionMode === 'free' || reserved || past) return;
+						if (isSaving || actionMode === 'free' || reserved || past) return;
 						if (actionMode === 'toggle_block') {
 							toggleItem(blockedList, s);
 						} else if (actionMode === 'toggle_holiday') {
@@ -1789,6 +1793,7 @@
 				statusMsg.textContent = saveStatus;
 
 				saveBtn.addEventListener('click', () => {
+					if (isSaving) return;
 					const payload = getCurrentRulesPayload();
 
 					if (!cfg.ajaxUrl || !postId) {
@@ -1807,6 +1812,7 @@
 					fd.append('holiday_dates', JSON.stringify(holidayList));
 					fd.append('manual_prices', JSON.stringify(manualPricesObj));
 
+					isSaving = true;
 					saveBtn.disabled = true;
 					fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
 						.then((r) => r.json())
@@ -1820,6 +1826,7 @@
 								if (savedObj.manualPrices && typeof savedObj.manualPrices === 'object') manualPricesObj = { ...savedObj.manualPrices };
 								if (Array.isArray(savedObj.periodicDiscountCampaigns)) periodicCampaigns = [...savedObj.periodicDiscountCampaigns];
 								if (Array.isArray(savedObj.reservedDates)) reservedList = [...savedObj.reservedDates];
+								if (selectedManualDate && reservedList.includes(selectedManualDate)) selectedManualDate = '';
 								helperCal.updateRules({
 									blockedDates: syncedPayload.blockedDates || blockedList,
 									holidayDates: syncedPayload.holidayDates || holidayList,
@@ -1840,6 +1847,7 @@
 							statusMsg.textContent = saveStatus;
 						})
 						.finally(() => {
+							isSaving = false;
 							saveBtn.disabled = false;
 						});
 				});
