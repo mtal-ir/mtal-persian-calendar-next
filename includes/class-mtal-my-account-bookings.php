@@ -1363,6 +1363,7 @@ final class MTAL_My_Account_Bookings {
 		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
 		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">جست‌وجو در همه رزروهای مجاز انجام می‌شود و هنگام جست‌وجو، فیلترهای سوئیت و وضعیت غیرفعال می‌شوند.</p>';
 		echo '</div></details>';
+		echo '</form>'; // Keep booking action forms outside the GET filter form.
 
 		echo '<div class="mtal-account-bookings-results" aria-live="polite" aria-busy="false">';
 		$results = self::get_orders( $status, $page, $suite_filter_id, $search );
