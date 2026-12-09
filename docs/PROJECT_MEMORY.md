@@ -5394,3 +5394,20 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - این پیام صرفاً ثبت ممیزی است؛ هنوز کد اجرایی تغییر نکرده و هیچ تست runtime اجرا نشده است. Staging/Production و تنظیمات سایت دست‌نخورده‌اند.
 - Commit سند قرارداد مرحله A: `de7adca42b9a0068aceb79953e2701151dcdfcfe`. Commit به‌روزرسانی دفترچه پس از آن: `de3fa097799cc3a3962d0bdd3458f86a460d2abc`.
 - `main)، Merge، PR، Release، Tag و Deploy انجام نشده‌اند.
+
+
+## الحاقیه ۱۷۰ — پیاده‌سازی بخش خواندن مرحله B و بررسی CI (۱۴۰۵/۰۹/۱۸)
+
+- پیش از تغییرات، HEAD شاخه `feature/user-account-endpoint` برابر `fe5b7cfa2359870e8672376aa8a38d04861f067d` بررسی شد.
+- کلاس جدید `includes/class-mtal-calendar-data.php` با نام `MTAL_Calendar_Data` اضافه شد. متد `get_snapshot($reference_id, $exclude_order_id)` شناسه canonical سوئیت را resolve می‌کند، داده قواعد را از `MTAL_Persian_Calendar::get_suite_calendar_data()` می‌خواند و تاریخ‌های hold فعال را از `MTAL_Booking_Workflow::active_held_dates()` با امکان استثنای order مشخص به همان snapshot می‌افزاید. این سرویس صرفاً read adapter است؛ مجوز، write و lock ایجاد نمی‌کند.
+- helperهای `MTAL_Persian_Calendar::jalali_to_jdn()` و `gregorian_to_jdn()` از private به public تغییر کردند تا یک مرجع مشترک قابل استفاده باشد؛ الگوریتم و فرمول‌ها تغییر نکردند.
+- `MTAL_Booking_Pricing` توابع تکراری JDN را حذف کرده و تبدیل‌های تاریخ را به helperهای canonical کلاس تقویم واگذار می‌کند. همچنین به‌جای query جداگانه hold برای تک‌تک شب‌ها، snapshot قواعد و hold را یک‌بار دریافت می‌کند و همان فهرست را در حلقه محاسبه قیمت بررسی می‌کند. استثنای hold متعلق به order در ویرایش حفظ شده است.
+- کلاس سرویس پس از بارگذاری `MTAL_Booking_Workflow` در bootstrap افزونه require می‌شود؛ کلاس Pricing پیش‌تر تعریف می‌شود اما سرویس را در زمان اجرای متد محاسبه فراخوانی می‌کند، پس ترتیب تعریف کلاس‌ها حفظ شده است.
+- تغییرات در سه commit روی شاخه feature ثبت شدند:
+  - سرویس snapshot: `f0591fbe0e10edb7c2e2a43626258222b875aa16`
+  - helperهای canonical تاریخ: `1bfdcd0c4b9f593a73b9976f005abbef51d95b8e`
+  - اتصال Pricing به سرویس و helperها: `6f531c27e294c6b355ddd9538961030203e28ef5`
+- GitHub Actions workflow `Plugin syntax checks` برای commit نهایی اجرا و با نتیجه موفق تمام شد. PHP syntax check و JavaScript syntax check هر دو موفق بودند (run ID: `48273373815`). این CI تست رفتاری یا integration در WordPress/WooCommerce نیست.
+- هیچ تغییری در Staging/Production انجام نشده و هنوز تست دستی runtime انجام نشده است. برای پذیرش مرحله B باید روی Staging محاسبه قیمت عادی/تخفیف‌دار، ظرفیت، blocked dates، active hold و exclude کردن hold رزرو خود در ویرایش بررسی شود.
+- HEAD فعلی پس از commitهای اجرایی: `6f531c27e294c6b355ddd9538961030203e28ef5`. به‌روزرسانی دفترچه پس از این الحاقیه commit جداگانه خواهد داشت.
+- `main)، Merge، PR، Release، Tag و Deploy انجام نشده‌اند.
