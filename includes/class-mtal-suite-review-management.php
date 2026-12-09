@@ -101,7 +101,12 @@ final class MTAL_Suite_Review_Management {
 	}
 
 	public static function enqueue_management_assets( $hook = '' ) {
-		$is_account_endpoint = function_exists( 'is_account_page' ) && is_account_page() && function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ENDPOINT );
+		// Custom MTAL endpoints are registered with WordPress rewrite rules;
+		// WooCommerce's endpoint detector may not recognize them unless they
+		// are also added to its internal endpoint query-var registry.
+		$is_account_endpoint = function_exists( 'is_account_page' )
+			&& is_account_page()
+			&& false !== get_query_var( self::ENDPOINT, false );
 		$is_admin_page = is_admin() && false !== strpos( (string) $hook, 'mtal-suite-review-management' );
 		if ( ! $is_account_endpoint && ! $is_admin_page ) {
 			return;
