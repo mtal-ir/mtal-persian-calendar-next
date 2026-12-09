@@ -669,6 +669,12 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 				.mtal-suite-reviews__author{display:inline-flex;align-items:center;gap:8px}
 				.mtal-suite-reviews__avatar{width:40px;height:40px;border-radius:50%;object-fit:cover}
 				.mtal-suite-reviews__content{margin:0;line-height:1.9;white-space:normal;overflow-wrap:anywhere}
+				.mtal-suite-reviews__manager-response{margin-top:14px;padding:12px;border-inline-start:3px solid #637426;border-radius:8px;background:#f3f6ec}
+				.mtal-suite-reviews__manager-identity{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
+				.mtal-suite-reviews__manager-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover}
+				.mtal-suite-reviews__manager-response h5{margin:0 0 7px;font-size:14px;color:#424e19}
+				.mtal-suite-reviews__manager-response-title{margin:0 0 6px;font-weight:600}
+				.mtal-suite-reviews__manager-response-content{margin:0;line-height:1.9;white-space:pre-line;overflow-wrap:anywhere}
 				.mtal-suite-reviews__empty{padding:16px;border:1px dashed #d1d5db;border-radius:12px}
 			</style>
 			<?php if ( '' !== $heading ) : ?>
@@ -702,6 +708,15 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 								<?php endif; ?>
 							</div>
 							<p class="mtal-suite-reviews__content"><?php echo nl2br( esc_html( $review['content'] ) ); ?></p>
+							<?php if ( ! empty( $review['manager_response'] ) ) : ?>
+								<?php $manager_response = $review['manager_response']; ?>
+								<section class="mtal-suite-reviews__manager-response" aria-label="پاسخ مدیر اقامتگاه">
+									<div class="mtal-suite-reviews__manager-identity"><?php echo wp_kses_post( str_replace( 'mtal-manager-review-response__avatar', 'mtal-suite-reviews__manager-avatar', $manager_response['manager_avatar'] ) ); ?><strong><?php echo esc_html( $manager_response['manager_name'] ); ?></strong></div>
+									<h5>پاسخ مدیر اقامتگاه</h5>
+									<?php if ( '' !== $manager_response['title'] ) : ?><p class="mtal-suite-reviews__manager-response-title"><?php echo esc_html( $manager_response['title'] ); ?></p><?php endif; ?>
+									<p class="mtal-suite-reviews__manager-response-content"><?php echo nl2br( esc_html( $manager_response['content'] ) ); ?></p>
+								</section>
+							<?php endif; ?>
 						</article>
 					<?php endforeach; ?>
 				</div>
