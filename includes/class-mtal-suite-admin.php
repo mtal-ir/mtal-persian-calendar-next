@@ -467,9 +467,15 @@ JS
 			return;
 		}
 		$reserved_dates = $data['heldDates'];
-		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), MTAL_PC_VERSION );
-		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), MTAL_PC_VERSION, true );
-		wp_enqueue_script( 'mtal-persian-calendar-init', MTAL_PC_URL . 'assets/js/datepicker-init.js', array( 'mtal-persian-calendar-engine' ), MTAL_PC_VERSION, true );
+		$calendar_css_path = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
+		$calendar_engine_path = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+		$calendar_init_path = MTAL_PC_PATH . 'assets/js/datepicker-init.js';
+		$calendar_css_version = file_exists( $calendar_css_path ) ? (string) filemtime( $calendar_css_path ) : MTAL_PC_VERSION;
+		$calendar_engine_version = file_exists( $calendar_engine_path ) ? (string) filemtime( $calendar_engine_path ) : MTAL_PC_VERSION;
+		$calendar_init_version = file_exists( $calendar_init_path ) ? (string) filemtime( $calendar_init_path ) : MTAL_PC_VERSION;
+		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), $calendar_css_version );
+		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), $calendar_engine_version, true );
+		wp_enqueue_script( 'mtal-persian-calendar-init', MTAL_PC_URL . 'assets/js/datepicker-init.js', array( 'mtal-persian-calendar-engine' ), $calendar_init_version, true );
 		wp_localize_script(
 			'mtal-persian-calendar-init',
 			'mtalCalendarConfig',
@@ -540,7 +546,9 @@ JS
 			echo ' | نوشته منبع: ' . esc_html( get_the_title( $source_post ) ) . ' (#' . absint( $source_post->ID ) . ')';
 		}
 		echo '</p></div></header>';
-		echo '<p><a class="button" href="' . esc_url( $back_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></p>';
+		if ( $show_heading ) {
+			echo '<p><a class="button" href="' . esc_url( $back_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></p>';
+		}
 		echo '<div id="mtal-admin-cal-suite-' . absint( $suite_id ) . '" class="mtal-admin-cal-host" data-mtal-suite-id="' . absint( $suite_id ) . '" data-mtal-post-id="' . absint( $suite_id ) . '"';
 		echo ' data-mtal-regular-price="' . esc_attr( $data['regularPrice'] ) . '" data-mtal-weekend-price="' . esc_attr( $data['weekendPrice'] ) . '"';
 		echo ' data-mtal-base-capacity="' . esc_attr( $data['baseCapacity'] ) . '" data-mtal-extra-guest-price="' . esc_attr( $data['extraGuestPrice'] ) . '" data-mtal-max-guests="' . esc_attr( $data['maxCapacity'] ) . '"';
