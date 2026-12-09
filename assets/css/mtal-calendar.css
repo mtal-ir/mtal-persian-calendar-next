@@ -704,10 +704,80 @@ html.mtal-modal-open {
 }
 
 .mtal-admin-status {
+	min-height: 22px;
 	margin-top: 8px;
+	display: flex;
+	align-items: center;
+	gap: 7px;
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--mtal-primary-dark);
+}
+
+.mtal-admin-status.is-success {
+	color: #637426;
+}
+
+.mtal-admin-status.is-success::before {
+	content: "✓";
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #E2E9D6;
+	font-size: 13px;
+	font-weight: 800;
+}
+
+.mtal-admin-status.is-error {
+	color: #B42318;
+}
+
+.mtal-admin-status.is-error::before {
+	content: "!";
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #FEE4E2;
+	font-size: 12px;
+	font-weight: 800;
+}
+
+.mtal-admin-status.is-saving {
+	color: #526120;
+}
+
+.mtal-admin-status.is-saving::before,
+.mtal-admin-save-row .mtal-cal-confirm-btn.is-saving::before {
+	content: "";
+	width: 13px;
+	height: 13px;
+	flex: 0 0 13px;
+	border: 2px solid #D2DDBF;
+	border-top-color: #637426;
+	border-radius: 50%;
+	animation: mtal-admin-save-spin 0.75s linear infinite;
+}
+
+.mtal-admin-save-row .mtal-cal-confirm-btn.is-saving {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	cursor: wait;
+}
+
+.mtal-admin-status.is-info {
+	color: #526120;
+}
+
+@keyframes mtal-admin-save-spin {
+	to { transform: rotate(360deg); }
 }
 
 /* دکمه و مودال ۳ ماهه */
