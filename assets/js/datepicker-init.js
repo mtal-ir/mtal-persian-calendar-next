@@ -1686,10 +1686,10 @@
 						btn.disabled = true;
 						btn.title = 'تاریخ گذشته قابل ویرایش نیست.';
 					}
-					if (isHoliday(s) || helperCal.isHoliday(dObj)) btn.classList.add('is-holiday');
-					if (helperCal.isFriday(dObj)) btn.classList.add('is-friday');
+					if (!past && (isHoliday(s) || helperCal.isHoliday(dObj))) btn.classList.add('is-holiday');
+					if (!past && helperCal.isFriday(dObj)) btn.classList.add('is-friday');
 					if (s === toSlash(helperCal.today)) btn.classList.add('is-today');
-					if (manualPricesObj[s]) btn.classList.add('has-manual-price');
+					if (!past && !reserved && manualPricesObj[s]) btn.classList.add('has-manual-price');
 
 					if (reserved) {
 						const reservedLabel = document.createElement('span');
