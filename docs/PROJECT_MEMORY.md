@@ -5743,5 +5743,8 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - سربرگ مودال شامل تصویر شاخص و عنوان سوئیت در کنار دکمه بستن است. سربرگ هنگام اسکرول در بالای محتوای مودال ثابت می‌ماند و اندازه تصویر/عنوان در نمایشگر کوچک متناسب می‌شود.
 - برای راه‌اندازی تقویم تزریق‌شده در DOM، رویداد داخلی بارگذاری محتوای تقویم به assets/js/datepicker-init.js افزوده شد؛ این کار همان initAdminHosts() موجود را برای host جدید اجرا می‌کند.
 - فایل‌های تغییرکرده: includes/class-mtal-suite-admin.php, includes/class-mtal-my-account-panel.php, assets/js/datepicker-init.js, assets/js/mtal-my-account-panel.js, assets/css/mtal-my-account-panel.css, docs/PROJECT_MEMORY.md.
-- تغییر فقط روی شاخه feature/user-account-endpoint است. CI و تست تعاملی مرورگر/Staging باید جداگانه بررسی شوند؛ Deploy انجام نشده است.
+- Commit کد: 717108ca0e6831d5d467cc7a492b54f7cccfc987 — feat: open suite management calendars in dashboard modal.
+- CI روی commit کد با run ID 48334088207 با نتیجه success پایان یافت؛ بررسی‌های syntax موفق‌اند.
+- تست تعاملی مرورگر و Staging هنوز انجام نشده است؛ بنابراین رفتار runtime مودال، دریافت Snapshot، راه‌اندازی تقویم در DOM تزریق‌شده و ذخیره تغییرات نیازمند آزمون Staging است.
+- تغییر فقط روی شاخه feature/user-account-endpoint است؛ Deploy انجام نشده است.
 - هیچ تغییری در main، رزروها، تنظیمات سوئیت، داده‌های تقویم، قیمت‌ها، Holdها یا محیط‌های Staging/Production اعمال نشده است.
