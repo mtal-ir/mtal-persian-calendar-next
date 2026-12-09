@@ -462,17 +462,24 @@ final class MTAL_Persian_Calendar {
 		if ( ! $suite_id ) {
 			wp_send_json_error( array( 'message' => 'سوئیت معتبر نیست.' ), 404 );
 		}
-		// Preserve the caller's reference in the response while reading all
-		// operational rules and active holds against the independent suite ID.
-		$data = self::get_suite_calendar_data( $reference_id );
-		if ( class_exists( 'MTAL_Booking_Workflow' ) ) {
-			$booking_order_id = MTAL_Booking_Workflow::get_valid_active_booking_order_id(
+		// Resolve any valid booking exception first, then use the canonical
+		// calendar snapshot service for rules and active holds.
+		$booking_order_id = class_exists( 'MTAL_Booking_Workflow' )
+			? MTAL_Booking_Workflow::get_valid_active_booking_order_id(
 				isset( $_REQUEST['order_id'] ) ? absint( $_REQUEST['order_id'] ) : 0,
 				isset( $_REQUEST['token'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['token'] ) ) : '',
 				$suite_id
-			);
-			$data['blockedDates'] = array_values( array_unique( array_merge( $data['blockedDates'], MTAL_Booking_Workflow::active_held_dates( $suite_id, $booking_order_id ) ) ) );
+			)
+			: 0;
+		$data = class_exists( 'MTAL_Calendar_Data' )
+			? MTAL_Calendar_Data::get_snapshot( $suite_id, $booking_order_id )
+			: new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سرویس یکپارچه تقویم در دسترس نیست.' );
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( array( 'message' => $data->get_error_message() ), 500 );
 		}
+		$data['postId'] = $reference_id;
+		$data['blockedDates'] = array_values( array_unique( array_merge( $data['blockedDates'], $data['heldDates'] ) ) );
+		unset( $data['heldDates'] );
 		wp_send_json_success( $data );
 	}
 
