@@ -61,10 +61,27 @@ final class MTAL_Booking_Long_Stay_Discount {
 			return $normalized;
 		}
 
-		if ( empty( $normalized ) ) {
-			delete_post_meta( $suite_id, self::META_KEY );
-		} else {
-			update_post_meta( $suite_id, self::META_KEY, $normalized );
+		if ( ! class_exists( 'MTAL_Calendar_Lock' ) ) {
+			return new WP_Error( 'mtal_discount_lock_unavailable', 'قفل مشترک تقویم در دسترس نیست؛ تنظیم تخفیف ذخیره نشد.' );
+		}
+		$suite_lock = false;
+		if ( ! MTAL_Calendar_Lock::is_suite_held_by_current_connection( $suite_id ) ) {
+			$suite_lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+			if ( is_wp_error( $suite_lock ) ) {
+				return $suite_lock;
+			}
+		}
+
+		try {
+			if ( empty( $normalized ) ) {
+				delete_post_meta( $suite_id, self::META_KEY );
+			} else {
+				update_post_meta( $suite_id, self::META_KEY, $normalized );
+			}
+		} finally {
+			if ( $suite_lock ) {
+				MTAL_Calendar_Lock::release_suite( $suite_lock );
+			}
 		}
 
 		return true;
