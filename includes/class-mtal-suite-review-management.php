@@ -373,7 +373,7 @@ final class MTAL_Suite_Review_Management {
 		$comment_id = isset( $_POST['comment_id'] ) ? absint( $_POST['comment_id'] ) : 0;
 		check_admin_referer( 'mtal_save_suite_review_response_' . $comment_id, 'mtal_review_modal_nonce' );
 		$review = self::get_authorized_review( $comment_id );
-		if ( ! $review || '1' !== (string) $review->comment_approved || '1' === (string) get_comment_meta( $comment_id, self::REJECTED_META, true ) ) {
+		if ( ! $review || '1' !== (string) $review->comment_approved || '1' === (string) get_comment_meta( $comment_id, self::REJECTED_META, true ) || is_array( get_comment_meta( $comment_id, '_mtal_review_pending_revision', true ) ) ) {
 			wp_die( esc_html__( 'فقط برای نظر تأییدشده می‌توان پاسخ عمومی ثبت کرد.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		$title = isset( $_POST['response_title'] ) ? sanitize_text_field( wp_unslash( $_POST['response_title'] ) ) : '';
@@ -490,6 +490,7 @@ final class MTAL_Suite_Review_Management {
 					delete_comment_meta( $comment_id, '_mtal_review_pending_revision' );
 					delete_comment_meta( $comment_id, self::REJECTED_META );
 					delete_comment_meta( $comment_id, '_mtal_review_revision_rejected' );
+					delete_comment_meta( $comment_id, self::REJECTION_REASON_META );
 				}
 			} else {
 				$updated = wp_set_comment_status( $comment_id, 'approve' );
