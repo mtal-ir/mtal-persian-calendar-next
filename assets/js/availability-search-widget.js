@@ -69,6 +69,10 @@
 
 			const calendar = new window.MTALPersianCalendar({
 				mode: 'modal_3months',
+				context: 'public_availability_search',
+				browseHorizon: 'limited',
+				selectionPolicy: 'limited',
+				visibleMonthCount: 3,
 				mountEl: mount,
 				maxMonths: 3,
 				onChange(payload) {
