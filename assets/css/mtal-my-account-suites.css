@@ -287,3 +287,78 @@
         font-size: 13px;
     }
 }
+
+
+/* Periodic discount forms: match the long-stay discount visual language. */
+.mtal-periodic-discounts__toolbar {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    margin: 0 0 14px;
+}
+.mtal-periodic-discounts__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 9px 18px;
+    border: 1px solid #C1D1A9;
+    border-radius: 9px;
+    background: #E2E9D6;
+    color: #637426 !important;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background .18s ease, border-color .18s ease;
+}
+.mtal-periodic-discounts__back:hover,
+.mtal-periodic-discounts__back:focus-visible {
+    border-color: #637426;
+    background: #D2DDBF;
+    color: #424E19 !important;
+}
+.mtal-periodic-discount-form input[type="text"],
+.mtal-periodic-discount-form input[type="number"] {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 9px 12px;
+    border: 1px solid #B0C492;
+    border-radius: 10px;
+    background: #D2DDBF !important;
+    color: #313A13;
+    font: inherit;
+}
+.mtal-periodic-discount-form input[type="text"]:focus,
+.mtal-periodic-discount-form input[type="number"]:focus {
+    border-color: #637426;
+    outline: 2px solid rgba(99, 116, 38, .16);
+    outline-offset: 1px;
+}
+.mtal-periodic-discount-form .mtal-periodic-date-field {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    margin-top: 6px;
+}
+.mtal-periodic-discount-form .mtal-periodic-date-field input.mtal-periodic-date-display {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-top: 0;
+}
+.mtal-periodic-discount-form .mtal-periodic-date-trigger {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 13px;
+    border: 1px solid #B0C492;
+    border-radius: 9px;
+    background: #E2E9D6;
+    color: #637426;
+    font: inherit;
+    cursor: pointer;
+}
+.mtal-periodic-discount-form .mtal-periodic-date-trigger:hover,
+.mtal-periodic-discount-form .mtal-periodic-date-trigger:focus-visible {
+    border-color: #637426;
+    background: #D2DDBF;
+}
