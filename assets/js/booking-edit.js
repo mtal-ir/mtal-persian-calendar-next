@@ -122,6 +122,10 @@
 			mount.innerHTML = '';
 			calendar = new window.MTALPersianCalendar({
 				mode: 'inline',
+				context: 'manager_booking_edit',
+				browseHorizon: 'unbounded',
+				selectionPolicy: 'unbounded',
+				visibleMonthCount: 1,
 				mountEl: mount,
 				maxMonths: 3,
 				blockedDates: rules.blockedDates || [],
