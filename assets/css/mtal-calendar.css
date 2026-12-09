@@ -2354,3 +2354,187 @@ html.mtal-modal-open {
 		background: transparent;
 	}
 }
+
+/* Shared visual language for the suite-management calendar. */
+.mtal-admin-calendar-heading {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin: 0 0 14px;
+	padding: 14px;
+	border: 1px solid #d2ddbf;
+	border-radius: 12px;
+	background: #f8f9f4;
+}
+
+.mtal-admin-calendar-suite-image-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 180px;
+	min-width: 0;
+	min-height: 90px;
+}
+
+.mtal-admin-calendar-suite-image {
+	display: block;
+	width: auto;
+	max-width: 180px;
+	max-height: 120px;
+	height: auto;
+	object-fit: contain;
+	border-radius: 8px;
+}
+
+.mtal-admin-calendar-suite-image-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: 90px;
+	border-radius: 8px;
+	background: #e2e9d6;
+	color: #637426;
+	font-size: 30px;
+}
+
+.mtal-admin-calendar-heading-text {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mtal-admin-calendar-heading-text h3 {
+	margin: 0 0 6px;
+	color: #424e19;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.mtal-admin-calendar-heading-text p {
+	margin: 0;
+	color: #526120;
+	font-size: 12px;
+	line-height: 1.8;
+}
+
+.mtal-admin-panel .mtal-cal-day {
+	min-height: 58px;
+	padding: 5px 2px;
+	color: #424e19;
+}
+
+.mtal-admin-panel .mtal-day-num {
+	font-weight: 700;
+}
+
+.mtal-admin-panel .mtal-cal-day.is-reserved,
+.mtal-admin-panel .mtal-cal-day.is-reserved:disabled {
+	border: 1px solid #b8c8d8;
+	background: #e8eef5;
+	color: #36536d;
+	opacity: 1;
+	text-decoration: none;
+	cursor: not-allowed;
+}
+
+.mtal-admin-panel .mtal-cal-day.is-reserved .mtal-day-status {
+	color: #36536d;
+	font-size: 9px;
+	font-weight: 800;
+	line-height: 1.1;
+}
+
+.mtal-admin-panel .mtal-cal-day.is-past,
+.mtal-admin-panel .mtal-cal-day.is-past:disabled {
+	background: #f5f6f2;
+	color: #a0a69a;
+	opacity: 0.7;
+	text-decoration: none;
+}
+
+.mtal-admin-legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin-top: 12px;
+	padding: 9px 11px;
+	border: 1px solid #e2e9d6;
+	border-radius: 9px;
+	background: #f8f9f4;
+	color: #424e19;
+	font-size: 11px;
+}
+
+.mtal-admin-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.mtal-admin-legend i {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	border: 1px solid #cbd5e1;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.mtal-admin-legend i.is-reserved {
+	border-color: #b8c8d8;
+	background: #e8eef5;
+}
+
+.mtal-admin-legend i.is-blocked {
+	border-color: #cbd5e1;
+	background: #f1f5f9;
+}
+
+.mtal-admin-legend i.is-holiday {
+	border-color: #fecaca;
+	background: #fee2e2;
+}
+
+.mtal-admin-legend i.has-manual-price {
+	width: 7px;
+	height: 7px;
+	border: 0;
+	border-radius: 50%;
+	background: #fe9d02;
+}
+
+@media (max-width: 600px) {
+	.mtal-admin-calendar-heading {
+		gap: 10px;
+		padding: 10px;
+	}
+
+	.mtal-admin-calendar-suite-image-wrap {
+		flex-basis: 112px;
+		min-height: 72px;
+	}
+
+	.mtal-admin-calendar-suite-image {
+		max-width: 112px;
+		max-height: 88px;
+	}
+
+	.mtal-admin-calendar-suite-image-placeholder {
+		min-height: 72px;
+	}
+
+	.mtal-admin-calendar-heading-text h3 {
+		font-size: 14px;
+	}
+
+	.mtal-admin-panel .mtal-cal-day {
+		min-height: 52px;
+	}
+
+	.mtal-admin-legend {
+		gap: 7px 10px;
+		font-size: 10px;
+	}
+}
+
