@@ -39,3 +39,10 @@
 .mtal-reviews-modal__more[hidden]{display:none}
 body.mtal-reviews-modal-open{overflow:hidden}
 @media(max-width:600px){.mtal-reviews-modal{padding:8px}.mtal-reviews-modal__dialog{max-height:92vh;border-radius:12px}.mtal-reviews-modal__header,.mtal-reviews-modal__summary{padding:13px 15px}.mtal-reviews-modal__list{padding:12px 15px}}
+
+.mtal-reviews-modal__manager-response{margin-top:13px;padding:12px;border-inline-start:3px solid #637426;border-radius:8px;background:#f3f6ec}
+.mtal-reviews-modal__manager-identity{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px}
+.mtal-reviews-modal__manager-identity img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.mtal-reviews-modal__manager-response h4{margin:0 0 7px;font-size:13px;color:#424e19}
+.mtal-reviews-modal__manager-title{margin:0 0 6px;font-weight:600}
+.mtal-reviews-modal__manager-content{margin:0;line-height:1.9;white-space:pre-line;overflow-wrap:anywhere;font-size:13px}
