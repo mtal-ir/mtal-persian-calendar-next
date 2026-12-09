@@ -1504,7 +1504,7 @@
 				? [...parseJsonAttr(host.getAttribute('data-mtal-reserved-dates'), [])]
 				: [];
 			let manualPricesObj = Object.assign({}, parseJsonAttr(host.getAttribute('data-mtal-manual-prices'), {}));
-			const periodicCampaigns = parseJsonAttr(host.getAttribute('data-mtal-periodic-campaigns'), []);
+			let periodicCampaigns = parseJsonAttr(host.getAttribute('data-mtal-periodic-campaigns'), []);
 			const helperCal = new window.MTALPersianCalendar({
 				mode: 'inline',
 				mountEl: document.createElement('div'),
@@ -1519,6 +1519,7 @@
 			});
 			let actionMode = 'free';
 			let selectedManualDate = '';
+			let saveStatus = '';
 			let viewYear = helperCal.today.jy;
 			let viewMonth = helperCal.today.jm;
 
@@ -1615,7 +1616,7 @@
 					'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
 					'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
 				];
-				title.textContent = `${monthNames[viewMonth - 1]} ${viewYear}`;
+				title.textContent = `${monthNames[viewMonth - 1]} ${helperCal.formatDayNumber(viewYear)}`;
 
 				const prevBtn = document.createElement('button');
 				prevBtn.type = 'button';
@@ -1687,7 +1688,7 @@
 					if (isHoliday(s) || helperCal.isHoliday(dObj)) btn.classList.add('is-holiday');
 					if (helperCal.isFriday(dObj)) btn.classList.add('is-friday');
 					if (s === toSlash(helperCal.today)) btn.classList.add('is-today');
-				if (manualPricesObj[s]) btn.classList.add('has-manual-price');
+					if (manualPricesObj[s]) btn.classList.add('has-manual-price');
 
 					if (reserved) {
 						const reservedLabel = document.createElement('span');
@@ -1727,6 +1728,16 @@
 				}
 
 				box.appendChild(grid);
+
+				const legend = document.createElement('div');
+				legend.className = 'mtal-admin-legend';
+				legend.innerHTML = `
+					<span><i class="is-reserved"></i>رزرو فعال</span>
+					<span><i class="is-blocked"></i>مسدود دستی</span>
+					<span><i class="is-holiday"></i>تعطیل رسمی</span>
+					<span><i class="has-manual-price"></i>قیمت دستی</span>
+				`;
+				box.appendChild(legend);
 
 				if (actionMode === 'set_manual_price' && selectedManualDate) {
 					const editor = document.createElement('div');
@@ -1778,6 +1789,7 @@
 
 				const statusMsg = document.createElement('div');
 				statusMsg.className = 'mtal-admin-status';
+				statusMsg.textContent = saveStatus;
 
 				saveBtn.addEventListener('click', () => {
 					const payload = getCurrentRulesPayload();
@@ -1785,7 +1797,8 @@
 					if (!cfg.ajaxUrl || !postId) {
 						applyRulesToSuiteCalendars(postId, payload);
 						host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: payload, bubbles: true }));
-						statusMsg.textContent = 'تنظیمات روی تقویم‌های صفحه اعمال شد.';
+						saveStatus = 'تنظیمات روی تقویم‌های صفحه اعمال شد.';
+						statusMsg.textContent = saveStatus;
 						return;
 					}
 
@@ -1805,6 +1818,10 @@
 								const d = res.data || {};
 								const savedObj = d.data && typeof d.data === 'object' ? d.data : d;
 								const syncedPayload = { ...payload, ...savedObj };
+								if (Array.isArray(savedObj.blockedDates)) blockedList = [...savedObj.blockedDates];
+								if (Array.isArray(savedObj.holidayDates)) holidayList = [...savedObj.holidayDates];
+								if (savedObj.manualPrices && typeof savedObj.manualPrices === 'object') manualPricesObj = { ...savedObj.manualPrices };
+								if (Array.isArray(savedObj.periodicDiscountCampaigns)) periodicCampaigns = [...savedObj.periodicDiscountCampaigns];
 								if (Array.isArray(savedObj.reservedDates)) reservedList = [...savedObj.reservedDates];
 								helperCal.updateRules({
 									blockedDates: syncedPayload.blockedDates || blockedList,
@@ -1814,15 +1831,16 @@
 								});
 								applyRulesToSuiteCalendars(postId, syncedPayload);
 								host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: syncedPayload, bubbles: true }));
-								statusMsg.textContent = d.message ? d.message : 'ذخیره شد.';
+								saveStatus = d.message ? d.message : 'ذخیره شد.';
 								renderAdminUI();
 							} else {
-								statusMsg.textContent =
-									res && res.data && res.data.message ? res.data.message : 'خطا در ذخیره.';
+								saveStatus = res && res.data && res.data.message ? res.data.message : 'خطا در ذخیره.';
+								statusMsg.textContent = saveStatus;
 							}
 						})
 						.catch(() => {
-							statusMsg.textContent = 'خطای ارتباط با سرور.';
+							saveStatus = 'خطای ارتباط با سرور.';
+							statusMsg.textContent = saveStatus;
 						})
 						.finally(() => {
 							saveBtn.disabled = false;
