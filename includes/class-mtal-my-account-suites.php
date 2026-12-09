@@ -207,8 +207,8 @@ JS
 		$error = isset( $_GET['mtal_discount_error'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_discount_error'] ) ) : '';
 
 		echo '<section class="mtal-account-suites__discounts" dir="rtl">';
-		echo '<header class="mtal-account-suites__header"><div><h2>تخفیف اقامت طولانی</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div>';
-		echo '<a class="mtal-account-suites__add" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></header>';
+		echo '<div class="mtal-long-stay-discounts__toolbar"><a class="mtal-long-stay-discounts__back" href="' . esc_url( $account_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></div>';
+		echo '<header class="mtal-account-suites__header"><div><h2>تخفیف اقامت طولانی</h2><p>' . esc_html( get_the_title( $suite_id ) ) . ' — شناسه MTAL: #' . absint( $suite_id ) . '</p></div></header>';
 		if ( $saved ) {
 			echo '<div class="mtal-account-suites__empty" role="status">پلکان‌های تخفیف با موفقیت ذخیره شدند.</div>';
 		}
@@ -229,8 +229,8 @@ JS
 		}
 		echo '</div>';
 		echo '<p><button type="button" class="button" id="mtal-add-long-stay-rule">افزودن پلکان</button></p>';
-		echo '<p><button type="submit" class="button button-primary">ذخیره پلکان‌های تخفیف</button> ';
-		echo '<a class="button" href="' . esc_url( $account_url ) . '">انصراف</a></p>';
+		echo '<div class="mtal-long-stay-discount-form__actions"><button type="submit" class="button button-primary">ذخیره پلکان‌های تخفیف</button>';
+		echo '<a class="button" href="' . esc_url( $account_url ) . '">انصراف</a></div>';
 		echo '</form></section>';
 	}
 
