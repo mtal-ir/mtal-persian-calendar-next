@@ -1727,6 +1727,8 @@
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 0; color: #313a13;
+    box-sizing: border-box;
+    border: 1px solid #313a13 !important;
 }
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-friday,
 .mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-holiday {
