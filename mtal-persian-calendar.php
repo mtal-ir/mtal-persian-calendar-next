@@ -571,6 +571,41 @@ final class MTAL_Persian_Calendar {
 		$blocked_dates     = self::normalize_date_list( isset( $_POST['blocked_dates'] ) ? wp_unslash( $_POST['blocked_dates'] ) : array() );
 		$holiday_dates     = self::normalize_date_list( isset( $_POST['holiday_dates'] ) ? wp_unslash( $_POST['holiday_dates'] ) : array() );
 		$manual_prices     = self::normalize_manual_prices( isset( $_POST['manual_prices'] ) ? wp_unslash( $_POST['manual_prices'] ) : array() );
+
+		// Active reservations and valid temporary holds own their stay nights.
+		// Keep the pre-existing manual rules for those dates, but reject any
+		// attempted new/changed rule even if a client bypasses the disabled UI.
+		if ( $is_mtal_suite && class_exists( 'MTAL_Booking_Workflow' ) ) {
+			$current_rules = self::get_suite_calendar_data( $post_id );
+			$reserved_dates = MTAL_Booking_Workflow::active_held_dates( $post_id );
+			$blocked_map = array_fill_keys( $blocked_dates, true );
+			$holiday_map = array_fill_keys( $holiday_dates, true );
+
+			foreach ( $reserved_dates as $reserved_date ) {
+				if ( in_array( $reserved_date, $current_rules['blockedDates'], true ) ) {
+					$blocked_map[ $reserved_date ] = true;
+				} else {
+					unset( $blocked_map[ $reserved_date ] );
+				}
+				if ( in_array( $reserved_date, $current_rules['holidayDates'], true ) ) {
+					$holiday_map[ $reserved_date ] = true;
+				} else {
+					unset( $holiday_map[ $reserved_date ] );
+				}
+				if ( array_key_exists( $reserved_date, $current_rules['manualPrices'] ) ) {
+					$manual_prices[ $reserved_date ] = $current_rules['manualPrices'][ $reserved_date ];
+				} else {
+					unset( $manual_prices[ $reserved_date ] );
+				}
+			}
+
+			$blocked_dates = array_keys( $blocked_map );
+			$holiday_dates = array_keys( $holiday_map );
+			sort( $blocked_dates );
+			sort( $holiday_dates );
+			ksort( $manual_prices );
+		}
+
 		$saved = self::save_suite_calendar_data(
 			$post_id,
 			array(
@@ -584,10 +619,14 @@ final class MTAL_Persian_Calendar {
 			wp_send_json_error( array( 'message' => 'برای این نوشته، سوئیت مستقل MTAL پیدا نشد.' ), 404 );
 		}
 
+		$response_data = self::get_suite_calendar_data( $post_id );
+		if ( $is_mtal_suite && class_exists( 'MTAL_Booking_Workflow' ) ) {
+			$response_data['reservedDates'] = MTAL_Booking_Workflow::active_held_dates( $post_id );
+		}
 		wp_send_json_success(
 			array(
 				'message' => 'تنظیمات تقویم و روزها با موفقیت در مدل مستقل MTAL ذخیره شد.',
-				'data'    => self::get_suite_calendar_data( $post_id ),
+				'data'    => $response_data,
 			)
 		);
 	}
