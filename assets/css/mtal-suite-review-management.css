@@ -4,7 +4,7 @@
 .mtal-review-moderation-card__avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}
 .mtal-review-moderation-card__ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .mtal-review-moderation-card__ratings>div{padding:9px;border:1px solid #e5e7eb;border-radius:8px;background:#f8faf5}
-.mtal-review-moderation-card__ratings>div:last-child{grid-column:1/-1}
+.mtal-review-moderation-card__ratings>div strong{display:block;margin:0 0 5px;line-height:1.7}.mtal-review-moderation-card__ratings>div:last-child{grid-column:1/-1}
 .mtal-review-moderation-card__actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .mtal-review-moderation-card__actions form{min-width:0;margin:0}
 .mtal-review-moderation-card__actions button{display:block;width:100%;min-height:42px;white-space:normal}
