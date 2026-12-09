@@ -92,7 +92,7 @@ final class MTAL_My_Account_Suites {
 		if ( isset( $_GET['mtal_suite_action'] ) && 'periodic-discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) ) {
 			$script_path = MTAL_PC_PATH . 'assets/js/mtal-periodic-date-picker.js';
 			$script_version = file_exists( $script_path ) ? (string) filemtime( $script_path ) : MTAL_PC_VERSION;
-			wp_enqueue_script( 'mtal-periodic-date-picker', MTAL_PC_URL . 'assets/js/mtal-periodic-date-picker.js', array(), $script_version, true );
+			wp_enqueue_script( 'mtal-periodic-date-picker', MTAL_PC_URL . 'assets/js/mtal-periodic-date-picker.js', array( 'mtal-persian-calendar-engine' ), $script_version, true );
 		}
 		if ( isset( $_GET['mtal_suite_action'] ) && 'discounts' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) ) {
 			wp_enqueue_script( 'jquery' );
