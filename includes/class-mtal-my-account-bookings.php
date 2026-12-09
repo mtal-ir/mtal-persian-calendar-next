@@ -1069,6 +1069,12 @@ final class MTAL_My_Account_Bookings {
 		$order_id = $order->get_id();
 		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
 		$suite_name = self::get_suite_name( $suite_id );
+		$suite_display = class_exists( 'MTAL_Suite_Registry' )
+			? MTAL_Suite_Registry::get_display_data( $suite_id )
+			: false;
+		$suite_image_id = is_array( $suite_display ) && ! empty( $suite_display['imageId'] )
+			? absint( $suite_display['imageId'] )
+			: 0;
 		$name = trim( $order->get_formatted_billing_full_name() );
 		$name = $name ? $name : 'مهمان';
 		$phone = $order->get_billing_phone();
@@ -1101,8 +1107,19 @@ final class MTAL_My_Account_Bookings {
 		echo '</div>';
 		echo '<header class="mtal-account-booking-detail__header">';
 		echo '<div class="mtal-account-booking-detail__header-main">';
-		if ( has_post_thumbnail( $suite_id ) ) {
-			echo '<div class="mtal-account-booking-detail__suite-image">' . get_the_post_thumbnail( $suite_id, 'medium', array( 'alt' => esc_attr( $suite_name ), 'loading' => 'lazy' ) ) . '</div>';
+		if ( $suite_image_id ) {
+			$suite_image = wp_get_attachment_image(
+				$suite_image_id,
+				'medium',
+				false,
+				array(
+					'alt'     => $suite_name,
+					'loading' => 'lazy',
+				)
+			);
+			if ( $suite_image ) {
+				echo '<div class="mtal-account-booking-detail__suite-image">' . wp_kses_post( $suite_image ) . '</div>';
+			}
 		}
 		echo '<div class="mtal-account-booking-detail__heading"><p class="mtal-account-booking-detail__eyebrow">مدیریت رزرو</p><h2>جزئیات رزرو #' . esc_html( $order->get_order_number() ) . '</h2>';
 		echo '<p class="mtal-account-booking-detail__subtitle">' . esc_html( $suite_name ) . ' · ' . esc_html( $name ) . '</p></div></div>';
