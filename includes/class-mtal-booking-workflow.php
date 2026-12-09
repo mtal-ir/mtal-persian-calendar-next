@@ -157,21 +157,12 @@ final class MTAL_Booking_Workflow {
 	 * @return string|false Option name when acquired.
 	 */
 	private static function acquire_submission_lock( $suite_id ) {
-		$key = 'mtal_booking_submit_lock_' . absint( $suite_id );
-		$created_at = (int) get_option( $key, 0 );
-		if ( $created_at && ( time() - $created_at ) > 120 ) {
-			delete_option( $key );
-		}
-		if ( ! add_option( $key, time(), '', false ) ) {
-			return false;
-		}
-		return $key;
+		$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+		return is_wp_error( $lock ) ? false : $lock;
 	}
 
 	private static function release_submission_lock( $key ) {
-		if ( is_string( $key ) && 0 === strpos( $key, 'mtal_booking_submit_lock_' ) ) {
-			delete_option( $key );
-		}
+		MTAL_Calendar_Lock::release_suite( $key );
 	}
 
 	/**
@@ -290,24 +281,7 @@ final class MTAL_Booking_Workflow {
 			}
 			return;
 		}
-		// The canonical MTAL suite ID is now used for pricing, locking, holds
-		// and the WooCommerce order metadata below.
-		$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $range[0], $range[1], $guests );
-		if ( is_wp_error( $price ) ) {
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
-				$handler->add_error_message( $price->get_error_message() );
-			}
-			return;
-		}
-
-		$pricing_snapshot = MTAL_Booking_Pricing_Snapshot::create( $price, get_woocommerce_currency() );
-		if ( is_wp_error( $pricing_snapshot ) ) {
-			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
-				$handler->add_error_message( $pricing_snapshot->get_error_message() );
-			}
-			return;
-		}
-
+		// The canonical suite ID is used for all calendar coordination and order metadata.
 		// Normalize and validate the stay before creating any WooCommerce order.
 		$start = MTAL_Persian_Calendar::normalize_booking_date( $range[0] );
 		$end = MTAL_Persian_Calendar::normalize_booking_date( $range[1] );
@@ -351,6 +325,26 @@ final class MTAL_Booking_Workflow {
 				}
 				return;
 			}
+		}
+
+		// Recompute the authoritative price and snapshot only after acquiring the
+		// same suite lock used by calendar-rule writes and manager reservation edits.
+		$price = MTAL_Persian_Calendar::calculate_stay_price( $suite_id, $range[0], $range[1], $guests );
+		if ( is_wp_error( $price ) ) {
+			self::release_submission_lock( $submission_lock );
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( $price->get_error_message() );
+			}
+			return;
+		}
+
+		$pricing_snapshot = MTAL_Booking_Pricing_Snapshot::create( $price, get_woocommerce_currency() );
+		if ( is_wp_error( $pricing_snapshot ) ) {
+			self::release_submission_lock( $submission_lock );
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( $pricing_snapshot->get_error_message() );
+			}
+			return;
 		}
 
 		$expires = time() + ( self::HOLD_MINUTES * MINUTE_IN_SECONDS );
