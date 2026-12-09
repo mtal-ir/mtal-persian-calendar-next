@@ -436,6 +436,7 @@ JS
 			return;
 		}
 		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
+		$reserved_dates = class_exists( 'MTAL_Booking_Workflow' ) ? MTAL_Booking_Workflow::active_held_dates( $suite_id ) : array();
 		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), MTAL_PC_VERSION );
 		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), MTAL_PC_VERSION, true );
 		wp_enqueue_script( 'mtal-persian-calendar-init', MTAL_PC_URL . 'assets/js/datepicker-init.js', array( 'mtal-persian-calendar-engine' ), MTAL_PC_VERSION, true );
@@ -450,8 +451,10 @@ JS
 				'postId'          => $suite_id,
 				'suiteId'         => $suite_id,
 				'blockedDates'    => $data['blockedDates'],
+				'reservedDates'   => $reserved_dates,
 				'holidayDates'    => $data['holidayDates'],
 				'manualPrices'    => $data['manualPrices'],
+				'periodicDiscountCampaigns' => $data['periodicDiscountCampaigns'],
 				'regularPrice'    => $data['regularPrice'],
 				'weekendPrice'    => $data['weekendPrice'],
 				'baseCapacity'    => $data['baseCapacity'],
@@ -490,22 +493,27 @@ JS
 			wp_die( esc_html__( 'اطلاعات سوئیت در دسترس نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 404 ) );
 		}
 		$data = MTAL_Persian_Calendar::get_suite_calendar_data( $suite_id );
+		$reserved_dates = class_exists( 'MTAL_Booking_Workflow' ) ? MTAL_Booking_Workflow::active_held_dates( $suite_id ) : array();
 		$source_post = MTAL_Suite_Registry::get_source_post( $suite_id );
+		$image_markup = ! empty( $display['imageId'] )
+			? wp_get_attachment_image( absint( $display['imageId'] ), 'medium', false, array( 'class' => 'mtal-admin-calendar-suite-image', 'alt' => $display['title'] ) )
+			: '<span class="mtal-admin-calendar-suite-image-placeholder" aria-hidden="true">▧</span>';
 
 		echo '<div class="mtal-account-calendar" dir="rtl">';
-		if ( $show_heading ) {
-			echo '<h3>مدیریت تقویم و قیمت‌ها: ' . esc_html( $display['title'] ) . '</h3>';
-		}
+		echo '<header class="mtal-admin-calendar-heading"><div class="mtal-admin-calendar-suite-image-wrap">' . $image_markup . '</div><div class="mtal-admin-calendar-heading-text">';
+		echo '<h3>مدیریت تقویم و قیمت‌ها: ' . esc_html( $display['title'] ) . '</h3>';
 		echo '<p>شناسه مستقل MTAL: <strong>' . absint( $suite_id ) . '</strong>';
 		if ( $source_post ) {
 			echo ' | نوشته منبع: ' . esc_html( get_the_title( $source_post ) ) . ' (#' . absint( $source_post->ID ) . ')';
 		}
-		echo '</p><p><a class="button" href="' . esc_url( $back_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></p>';
+		echo '</p></div></header>';
+		echo '<p><a class="button" href="' . esc_url( $back_url ) . '">بازگشت به مدیریت سوئیت‌ها</a></p>';
 		echo '<div id="mtal-admin-cal-suite-' . absint( $suite_id ) . '" class="mtal-admin-cal-host" data-mtal-suite-id="' . absint( $suite_id ) . '" data-mtal-post-id="' . absint( $suite_id ) . '"';
 		echo ' data-mtal-regular-price="' . esc_attr( $data['regularPrice'] ) . '" data-mtal-weekend-price="' . esc_attr( $data['weekendPrice'] ) . '"';
 		echo ' data-mtal-base-capacity="' . esc_attr( $data['baseCapacity'] ) . '" data-mtal-extra-guest-price="' . esc_attr( $data['extraGuestPrice'] ) . '" data-mtal-max-guests="' . esc_attr( $data['maxCapacity'] ) . '"';
-		echo ' data-mtal-blocked-dates="' . esc_attr( wp_json_encode( $data['blockedDates'] ) ) . '" data-mtal-holiday-dates="' . esc_attr( wp_json_encode( $data['holidayDates'] ) ) . '"';
-		echo ' data-mtal-manual-prices="' . esc_attr( wp_json_encode( $data['manualPrices'] ) ) . '"><div class="mtal-admin-cal-mount"></div></div></div>';
+		echo ' data-mtal-blocked-dates="' . esc_attr( wp_json_encode( $data['blockedDates'] ) ) . '" data-mtal-reserved-dates="' . esc_attr( wp_json_encode( $reserved_dates ) ) . '"';
+		echo ' data-mtal-holiday-dates="' . esc_attr( wp_json_encode( $data['holidayDates'] ) ) . '" data-mtal-manual-prices="' . esc_attr( wp_json_encode( $data['manualPrices'] ) ) . '"';
+		echo ' data-mtal-periodic-campaigns="' . esc_attr( wp_json_encode( $data['periodicDiscountCampaigns'] ) ) . '"><div class="mtal-admin-cal-mount"></div></div></div>';
 	}
 
 	/**
