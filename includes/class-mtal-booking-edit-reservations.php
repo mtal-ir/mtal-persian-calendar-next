@@ -756,10 +756,37 @@ final class MTAL_Booking_Edit_Reservations {
 	 */
 	public static function release_temporary_holds( $temporary_id ) {
 		global $wpdb;
-		if ( ! class_exists( 'MTAL_Booking_Workflow' ) ) {
+		$temporary_id = absint( $temporary_id );
+		if ( ! $temporary_id || ! class_exists( 'MTAL_Booking_Workflow' ) ) {
 			return;
 		}
-		$wpdb->delete( MTAL_Booking_Workflow::table_name(), array( 'order_id' => absint( $temporary_id ) ), array( '%d' ) );
+
+		$table = MTAL_Booking_Workflow::table_name();
+		$suite_ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT suite_id FROM {$table} WHERE order_id = %d", $temporary_id ) );
+		$suite_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $suite_ids ) ) ) );
+		sort( $suite_ids, SORT_NUMERIC );
+		$locks = array();
+		foreach ( $suite_ids as $suite_id ) {
+			$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+			if ( is_wp_error( $lock ) ) {
+				foreach ( array_reverse( $locks ) as $held_lock ) {
+					MTAL_Calendar_Lock::release_suite( $held_lock );
+				}
+				if ( function_exists( 'wp_schedule_single_event' ) ) {
+					wp_schedule_single_event( time() + 15, self::EXPIRE_HOOK, array( $temporary_id ) );
+				}
+				return;
+			}
+			$locks[] = $lock;
+		}
+
+		try {
+			$wpdb->delete( $table, array( 'order_id' => $temporary_id ), array( '%d' ) );
+		} finally {
+			foreach ( array_reverse( $locks ) as $held_lock ) {
+				MTAL_Calendar_Lock::release_suite( $held_lock );
+			}
+		}
 	}
 
 	/**
