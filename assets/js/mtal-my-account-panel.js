@@ -415,7 +415,179 @@
 		syncToggle();
 	}
 
+	function initDashboardJalaliDates() {
+		var calendar = window.MTALPersianCalendar;
+		var dates = calendar && calendar.dateUtils;
+		if (!dates || typeof dates.parseGregorianDate !== 'function' || typeof dates.toGregorian !== 'function') {
+			return;
+		}
+
+		var weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+		document.querySelectorAll('[data-mtal-jalali-picker]').forEach(function (wrapper) {
+			if (wrapper.dataset.mtalDateReady === '1') return;
+			var hidden = wrapper.querySelector('[data-mtal-date-value]');
+			var trigger = wrapper.querySelector('[data-mtal-date-trigger]');
+			if (!hidden || !trigger) return;
+			wrapper.dataset.mtalDateReady = '1';
+
+			var role = wrapper.getAttribute('data-date-role') || 'start';
+			var selected = dates.parseGregorianDate(hidden.value);
+			var view = selected ? { jy: selected.jy, jm: selected.jm } : dates.getToday();
+			var panel = null;
+
+			function syncDisplay() {
+				trigger.textContent = selected ? dates.formatFullDate(selected) : 'انتخاب تاریخ شمسی';
+				trigger.classList.toggle('has-value', Boolean(selected));
+			}
+
+			function close() {
+				if (panel) panel.remove();
+				panel = null;
+				trigger.setAttribute('aria-expanded', 'false');
+			}
+
+			function getMinimumDate() {
+				if (role !== 'end') return null;
+				var form = wrapper.closest('form');
+				var startField = form && form.querySelector('[data-date-role="start"] [data-mtal-date-value]');
+				return dates.parseGregorianDate(startField ? startField.value : '');
+			}
+
+			function render() {
+				if (panel) panel.remove();
+				panel = document.createElement('div');
+				panel.className = 'mtal-dashboard-jalali-picker__popover';
+				panel.setAttribute('role', 'dialog');
+				panel.setAttribute('aria-label', 'انتخاب تاریخ شمسی');
+
+				var header = document.createElement('div');
+				header.className = 'mtal-dashboard-jalali-picker__header';
+
+				var previous = document.createElement('button');
+				previous.type = 'button';
+				previous.className = 'mtal-dashboard-jalali-picker__nav';
+				previous.textContent = '‹';
+				previous.setAttribute('aria-label', 'ماه قبل');
+				var previousMonth = dates.addMonths(view.jy, view.jm, -1);
+				previous.disabled = previousMonth.jy < 1300;
+				previous.addEventListener('click', function (event) {
+					event.stopPropagation();
+					if (previous.disabled) return;
+					view = dates.addMonths(view.jy, view.jm, -1);
+					render();
+				});
+
+				var title = document.createElement('strong');
+				title.textContent = dates.getMonthName(view.jm) + ' ' + dates.toPersianDigits(view.jy);
+
+				var next = document.createElement('button');
+				next.type = 'button';
+				next.className = 'mtal-dashboard-jalali-picker__nav';
+				next.textContent = '›';
+				next.setAttribute('aria-label', 'ماه بعد');
+				var nextMonth = dates.addMonths(view.jy, view.jm, 1);
+				next.disabled = nextMonth.jy > 1500;
+				next.addEventListener('click', function (event) {
+					event.stopPropagation();
+					if (next.disabled) return;
+					view = dates.addMonths(view.jy, view.jm, 1);
+					render();
+				});
+
+				header.append(previous, title, next);
+				panel.append(header);
+
+				var grid = document.createElement('div');
+				grid.className = 'mtal-dashboard-jalali-picker__grid';
+				weekdays.forEach(function (label) {
+					var weekday = document.createElement('span');
+					weekday.className = 'mtal-dashboard-jalali-picker__weekday';
+					weekday.textContent = label;
+					grid.append(weekday);
+				});
+
+				for (var offset = 0; offset < dates.getWeekdayIndex(view.jy, view.jm, 1); offset += 1) {
+					var empty = document.createElement('span');
+					empty.className = 'mtal-dashboard-jalali-picker__empty';
+					grid.append(empty);
+				}
+
+				var minimum = getMinimumDate();
+				for (var day = 1; day <= dates.getMonthDays(view.jy, view.jm); day += 1) {
+					(function (dayNumber) {
+						var date = { jy: view.jy, jm: view.jm, jd: dayNumber };
+						var button = document.createElement('button');
+						button.type = 'button';
+						button.className = 'mtal-dashboard-jalali-picker__day';
+						button.textContent = dates.toPersianDigits(dayNumber);
+						if (selected && dates.compareDates(selected, date) === 0) {
+							button.classList.add('is-selected');
+						}
+						if (minimum && dates.compareDates(date, minimum) < 0) {
+							button.disabled = true;
+							button.classList.add('is-disabled');
+						}
+						button.addEventListener('click', function () {
+							selected = date;
+							var gregorian = dates.toGregorian(date);
+							hidden.value = dates.formatGregorianDate(gregorian);
+							hidden.dispatchEvent(new Event('change', { bubbles: true }));
+							if (role === 'start') {
+								var form = wrapper.closest('form');
+								var endWrapper = form && form.querySelector('[data-date-role="end"]');
+								var endHidden = endWrapper && endWrapper.querySelector('[data-mtal-date-value]');
+								var endTrigger = endWrapper && endWrapper.querySelector('[data-mtal-date-trigger]');
+								var endDate = dates.parseGregorianDate(endHidden ? endHidden.value : '');
+								if (endDate && dates.compareDates(endDate, selected) < 0) {
+									endHidden.value = '';
+									endHidden.dispatchEvent(new Event('change', { bubbles: true }));
+									if (endTrigger) {
+										endTrigger.textContent = 'انتخاب تاریخ شمسی';
+										endTrigger.classList.remove('has-value');
+									}
+								}
+							}
+							syncDisplay();
+							close();
+						});
+						grid.append(button);
+					})(day);
+				}
+
+				panel.append(grid);
+				wrapper.append(panel);
+			}
+
+			trigger.addEventListener('click', function () {
+				if (panel) {
+					close();
+					return;
+				}
+				selected = dates.parseGregorianDate(hidden.value);
+				if (selected) view = { jy: selected.jy, jm: selected.jm };
+				render();
+				trigger.setAttribute('aria-expanded', 'true');
+			});
+			document.addEventListener('click', function (event) {
+				if (panel && !wrapper.contains(event.target)) close();
+			});
+			document.addEventListener('keydown', function (event) {
+				if (event.key === 'Escape' && panel) close();
+			});
+			syncDisplay();
+		});
+
+		document.querySelectorAll('[data-mtal-gregorian-date]').forEach(function (node) {
+			var date = dates.parseGregorianDate(node.getAttribute('data-mtal-gregorian-date'));
+			if (!date) return;
+			node.textContent = node.classList.contains('mtal-dashboard-analytics__axis-label')
+				? dates.formatShortDate(date)
+				: dates.formatFullDate(date);
+		});
+	}
+
 	function boot() {
+		initDashboardJalaliDates();
 		document.querySelectorAll('[data-mtal-account-shell]').forEach(initAccountPanel);
 	}
 
