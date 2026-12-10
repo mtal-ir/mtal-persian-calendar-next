@@ -55,3 +55,17 @@ body.mtal-review-modal-open{overflow:hidden}
 .mtal-review-content-modal__body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2}
 body.mtal-review-content-modal-open{overflow:hidden}
 @media(max-width:480px){.mtal-review-content-modal{padding:8px}.mtal-review-content-modal__dialog{padding:18px}}
+
+/* Consistent review-card geometry and robust Persian/long-word wrapping. */
+.mtal-review-moderation-grid{grid-auto-rows:1fr;align-items:stretch}
+.mtal-review-moderation-card{display:flex;flex-direction:column;box-sizing:border-box;max-width:100%;overflow:hidden}
+.mtal-review-moderation-card>*{min-width:0;max-width:100%;box-sizing:border-box}
+.mtal-review-card__copy{display:flex;flex:0 0 auto;flex-direction:column;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.mtal-review-card__title{display:block;min-height:1.8em;max-width:100%;box-sizing:border-box}
+.mtal-review-card__title--empty{visibility:hidden}
+.mtal-review-card__excerpt{min-width:0;max-width:100%;min-height:5.2em;box-sizing:border-box;appearance:none;overflow:hidden;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.mtal-review-card__excerpt>span:first-child{display:-webkit-box;min-width:0;min-height:3.8em;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.mtal-review-card__excerpt:hover,.mtal-review-card__excerpt:focus,.mtal-review-card__excerpt:focus-visible{background:transparent!important;background-color:transparent!important;color:inherit!important;box-shadow:none!important}
+.mtal-review-content-modal__backdrop:hover,.mtal-review-content-modal__backdrop:focus,.mtal-review-content-modal__backdrop:focus-visible{background:rgba(15,23,42,.62)!important;background-color:rgba(15,23,42,.62)!important;box-shadow:none!important}
+.mtal-review-content-modal__dialog{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.mtal-review-content-modal__body{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
