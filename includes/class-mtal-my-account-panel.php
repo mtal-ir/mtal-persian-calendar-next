@@ -656,6 +656,393 @@ final class MTAL_My_Account_Panel {
 		return '<svg class="mtal-dashboard-stat__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' . $icons[ $icon ] . '</svg>';
 	}
 
+
+	/**
+	 * Resolve the administrator dashboard date range in the WordPress site timezone.
+	 *
+	 * @return array{start:DateTimeImmutable,end:DateTimeImmutable,key:string,custom_start:string,custom_end:string}
+	 */
+	private static function get_dashboard_analytics_range() {
+		$timezone = wp_timezone();
+		$today = new DateTimeImmutable( 'today', $timezone );
+		$range = isset( $_GET['mtal_dashboard_range'] ) ? sanitize_key( wp_unslash( $_GET['mtal_dashboard_range'] ) ) : '30d';
+		$start = $today->modify( '-29 days' );
+		$end = $today;
+
+		switch ( $range ) {
+			case 'today':
+				$start = $today;
+				break;
+			case '7d':
+				$start = $today->modify( '-6 days' );
+				break;
+			case '30d':
+				break;
+			case 'this_month':
+				$start = $today->modify( 'first day of this month' );
+				break;
+			case 'last_month':
+				$start = $today->modify( 'first day of last month' );
+				$end = $today->modify( 'first day of this month' )->modify( '-1 day' );
+				break;
+			case 'this_year':
+				$start = $today->setDate( (int) $today->format( 'Y' ), 1, 1 );
+				break;
+			case 'custom':
+				$raw_start = isset( $_GET['mtal_dashboard_start'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_dashboard_start'] ) ) : '';
+				$raw_end = isset( $_GET['mtal_dashboard_end'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_dashboard_end'] ) ) : '';
+				$custom_start = DateTimeImmutable::createFromFormat( '!Y-m-d', $raw_start, $timezone );
+				$custom_end = DateTimeImmutable::createFromFormat( '!Y-m-d', $raw_end, $timezone );
+				$start_errors = DateTimeImmutable::getLastErrors();
+				$valid_start = $custom_start && ( false === $start_errors || ( 0 === $start_errors['warning_count'] && 0 === $start_errors['error_count'] ) ) && $custom_start->format( 'Y-m-d' ) === $raw_start;
+				$end_errors = DateTimeImmutable::getLastErrors();
+				$valid_end = $custom_end && ( false === $end_errors || ( 0 === $end_errors['warning_count'] && 0 === $end_errors['error_count'] ) ) && $custom_end->format( 'Y-m-d' ) === $raw_end;
+				if ( $valid_start && $valid_end && $custom_end >= $custom_start && $custom_start->diff( $custom_end )->days <= 729 ) {
+					$start = $custom_start;
+					$end = $custom_end;
+				} else {
+					$range = '30d';
+				}
+				break;
+			default:
+				$range = '30d';
+				break;
+		}
+
+		return array(
+			'start'        => $start->setTime( 0, 0, 0 ),
+			'end'          => $end->setTime( 23, 59, 59 ),
+			'key'          => $range,
+			'custom_start' => isset( $raw_start ) && 'custom' === $range ? $raw_start : '',
+			'custom_end'   => isset( $raw_end ) && 'custom' === $range ? $raw_end : '',
+		);
+	}
+
+	/**
+	 * Get all registered MTAL suite IDs for the administrator chart.
+	 *
+	 * @return int[]
+	 */
+	private static function get_dashboard_analytics_suite_ids() {
+		$query = new WP_Query(
+			array(
+				'post_type'              => MTAL_Suite_Registry::POST_TYPE,
+				'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'orderby'                => 'menu_order title',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			)
+		);
+		return array_values( array_unique( array_filter( array_map( 'absint', $query->posts ) ) ) );
+	}
+
+	/**
+	 * Aggregate primary booking orders by creation date, excluding separate
+	 * delta-payment orders so an edit payment is never counted as a new booking.
+	 *
+	 * @param DateTimeImmutable $start Range start.
+	 * @param DateTimeImmutable $end Range end.
+	 * @param int[]             $suite_ids Registered suites.
+	 * @return array
+	 */
+	private static function get_dashboard_period_summary( $start, $end, $suite_ids ) {
+		$cache_key = 'mtal_admin_dashboard_period_' . md5( $start->format( 'Y-m-d' ) . '|' . $end->format( 'Y-m-d' ) . '|' . implode( ',', $suite_ids ) );
+		$cached = get_transient( $cache_key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		$days = (int) $start->diff( $end )->days + 1;
+		$bucket_mode = $days <= 31 ? 'day' : ( $days <= 120 ? 'week' : 'month' );
+		$suites = array();
+		foreach ( $suite_ids as $suite_id ) {
+			$suites[ $suite_id ] = array(
+				'title' => get_the_title( $suite_id ) ? get_the_title( $suite_id ) : 'سوئیت #' . $suite_id,
+				'total' => 0,
+			);
+		}
+		$buckets = array();
+		$cursor = $start->setTime( 0, 0, 0 );
+		$last_day = $end->setTime( 0, 0, 0 );
+		while ( $cursor <= $last_day ) {
+			$bucket_start = 'day' === $bucket_mode
+				? $cursor
+				: ( 'week' === $bucket_mode ? $cursor->modify( 'monday this week' ) : $cursor->modify( 'first day of this month' ) );
+			$bucket_key = 'day' === $bucket_mode ? $bucket_start->format( 'Y-m-d' ) : ( 'week' === $bucket_mode ? $bucket_start->format( 'o-W' ) : $bucket_start->format( 'Y-m' ) );
+			if ( ! isset( $buckets[ $bucket_key ] ) ) {
+				$buckets[ $bucket_key ] = array(
+					'label'  => wp_date( 'j M', $bucket_start->getTimestamp(), wp_timezone() ),
+					'total'  => 0,
+					'suites' => array_fill_keys( array_keys( $suites ), 0 ),
+				);
+			}
+			$cursor = $cursor->modify( '+1 day' );
+		}
+
+		$statuses = array();
+		foreach ( array_keys( wc_get_order_statuses() ) as $status ) {
+			$statuses[] = 0 === strpos( $status, 'wc-' ) ? substr( $status, 3 ) : $status;
+		}
+		$page = 1;
+		$max_pages = 1;
+		$created_total = 0;
+		$approved_total = 0;
+		$cancelled_total = 0;
+		$completed_total = 0;
+		$date_query = $start->format( 'Y-m-d' ) . '...' . $end->format( 'Y-m-d' );
+
+		do {
+			$results = wc_get_orders(
+				array(
+					'type'       => 'shop_order',
+					'status'     => $statuses,
+					'limit'      => 200,
+					'page'       => $page,
+					'paginate'   => true,
+					'orderby'    => 'date',
+					'order'      => 'ASC',
+					'date_created' => $date_query,
+					'return'     => 'objects',
+					'meta_query' => array(
+						'relation' => 'AND',
+						array(
+							'key'     => '_mtal_booking_suite_id',
+							'compare' => 'EXISTS',
+						),
+						array(
+							'key'     => '_mtal_booking_edit_delta_for',
+							'compare' => 'NOT EXISTS',
+						),
+					),
+				)
+			);
+			if ( ! is_object( $results ) || ! isset( $results->orders ) || ! is_array( $results->orders ) ) {
+				break;
+			}
+			$max_pages = isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
+			foreach ( $results->orders as $order ) {
+				if ( ! $order instanceof WC_Order ) {
+					continue;
+				}
+				$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+				if ( ! $suite_id ) {
+					continue;
+				}
+				++$created_total;
+				if ( ! isset( $suites[ $suite_id ] ) ) {
+					$suites[ $suite_id ] = array( 'title' => 'سوئیت #' . $suite_id, 'total' => 0 );
+				}
+				++$suites[ $suite_id ]['total'];
+
+				$order_status = $order->get_status();
+				$lifecycle_status = class_exists( 'MTAL_Booking_Lifecycle' ) ? MTAL_Booking_Lifecycle::get_status( $order ) : '';
+				$is_cancelled = in_array( $order_status, array( 'cancelled', 'failed', 'refunded', 'trash' ), true )
+					|| ( class_exists( 'MTAL_Booking_Lifecycle' ) && MTAL_Booking_Lifecycle::STATUS_CANCELLED === $lifecycle_status );
+				if ( $is_cancelled ) {
+					++$cancelled_total;
+				} elseif ( 'mtal-pending' !== $order_status ) {
+					// A manager-approved booking can be awaiting payment (pending),
+					// processing, on hold, or completed.
+					++$approved_total;
+				}
+				if ( in_array( $lifecycle_status, array( 'checked_out', 'review_ready', 'review_expired' ), true ) ) {
+					++$completed_total;
+				}
+
+				$created = $order->get_date_created();
+				if ( ! $created ) {
+					continue;
+				}
+				$created_day = ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() );
+				$bucket_start = 'day' === $bucket_mode
+					? $created_day->setTime( 0, 0, 0 )
+					: ( 'week' === $bucket_mode ? $created_day->modify( 'monday this week' )->setTime( 0, 0, 0 ) : $created_day->modify( 'first day of this month' )->setTime( 0, 0, 0 ) );
+				$bucket_key = 'day' === $bucket_mode ? $bucket_start->format( 'Y-m-d' ) : ( 'week' === $bucket_mode ? $bucket_start->format( 'o-W' ) : $bucket_start->format( 'Y-m' ) );
+				if ( ! isset( $buckets[ $bucket_key ] ) ) {
+					$buckets[ $bucket_key ] = array( 'label' => wp_date( 'j M', $bucket_start->getTimestamp(), wp_timezone() ), 'total' => 0, 'suites' => array_fill_keys( array_keys( $suites ), 0 ) );
+				}
+				if ( ! isset( $buckets[ $bucket_key ]['suites'][ $suite_id ] ) ) {
+					$buckets[ $bucket_key ]['suites'][ $suite_id ] = 0;
+				}
+				++$buckets[ $bucket_key ]['total'];
+				++$buckets[ $bucket_key ]['suites'][ $suite_id ];
+			}
+			++$page;
+		} while ( $page <= $max_pages );
+
+		ksort( $buckets );
+		$summary = array(
+			'created'   => $created_total,
+			'approved'  => $approved_total,
+			'cancelled' => $cancelled_total,
+			'completed' => $completed_total,
+			'suites'    => $suites,
+			'buckets'   => array_values( $buckets ),
+			'bucket_mode' => $bucket_mode,
+		);
+		set_transient( $cache_key, $summary, 5 * MINUTE_IN_SECONDS );
+		return $summary;
+	}
+
+	/**
+	 * Count a live operational queue using the WooCommerce order query API.
+	 *
+	 * @param string $status WooCommerce status, or empty for all statuses.
+	 * @param string $lifecycle Lifecycle status, or empty for no lifecycle filter.
+	 * @return int
+	 */
+	private static function get_dashboard_live_order_count( $status = '', $lifecycle = '' ) {
+		$cache_key = 'mtal_admin_dashboard_live_' . md5( $status . '|' . $lifecycle );
+		$cached = get_transient( $cache_key );
+		if ( false !== $cached ) {
+			return absint( $cached );
+		}
+		$all_statuses = array();
+		foreach ( array_keys( wc_get_order_statuses() ) as $registered_status ) {
+			$all_statuses[] = 0 === strpos( $registered_status, 'wc-' ) ? substr( $registered_status, 3 ) : $registered_status;
+		}
+		$meta_query = array(
+			'relation' => 'AND',
+			array( 'key' => '_mtal_booking_suite_id', 'compare' => 'EXISTS' ),
+			array( 'key' => '_mtal_booking_edit_delta_for', 'compare' => 'NOT EXISTS' ),
+		);
+		if ( $lifecycle && class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			$meta_query[] = array(
+				'key'     => MTAL_Booking_Lifecycle::META_STATUS,
+				'value'   => $lifecycle,
+				'compare' => '=',
+			);
+		}
+		$args = array(
+			'type'       => 'shop_order',
+			'status'     => $status ? array( $status ) : $all_statuses,
+			'limit'      => 1,
+			'page'       => 1,
+			'paginate'   => true,
+			'return'     => 'ids',
+			'meta_query' => $meta_query,
+		);
+		$results = wc_get_orders( $args );
+		$count = is_object( $results ) && isset( $results->total ) ? absint( $results->total ) : 0;
+		set_transient( $cache_key, $count, MINUTE_IN_SECONDS );
+		return $count;
+	}
+
+	/**
+	 * Render one period statistic with its previous-period comparison.
+	 */
+	private static function render_dashboard_analytics_stat( $label, $value, $previous, $description = '' ) {
+		$delta = '';
+		if ( $previous > 0 ) {
+			$change = ( ( $value - $previous ) / $previous ) * 100;
+			$delta = ( $change > 0 ? '+' : '' ) . number_format_i18n( $change, 1 ) . '٪ نسبت به دوره قبل';
+		} elseif ( $value > 0 ) {
+			$delta = 'شروع از صفر در دوره قبل';
+		} else {
+			$delta = 'بدون تغییر';
+		}
+		echo '<article class="mtal-dashboard-stat mtal-dashboard-analytics-stat">';
+		echo '<span class="mtal-dashboard-stat__label-text">' . esc_html( $label ) . '</span>';
+		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( number_format_i18n( (int) $value ) ) . '</strong>';
+		if ( '' !== $description ) {
+			echo '<span class="mtal-dashboard-stat__description">' . esc_html( $description ) . '</span>';
+		}
+		echo '<span class="mtal-dashboard-analytics-stat__comparison">' . esc_html( $delta ) . '</span>';
+		echo '</article>';
+	}
+
+	/**
+	 * Render administrator-only analytics for the current booking-creation period.
+	 */
+	private static function render_dashboard_analytics() {
+		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'wc_get_orders' ) || ! function_exists( 'wc_get_order_statuses' ) ) {
+			return;
+		}
+		$range = self::get_dashboard_analytics_range();
+		$suite_ids = self::get_dashboard_analytics_suite_ids();
+		$current = self::get_dashboard_period_summary( $range['start'], $range['end'], $suite_ids );
+		$period_days = (int) $range['start']->diff( $range['end'] )->days;
+		$previous_end = $range['start']->modify( '-1 day' )->setTime( 23, 59, 59 );
+		$previous_start = $previous_end->modify( '-' . $period_days . ' days' )->setTime( 0, 0, 0 );
+		$previous = self::get_dashboard_period_summary( $previous_start, $previous_end, $suite_ids );
+
+		$live = array(
+			'در انتظار تأیید مدیر' => self::get_dashboard_live_order_count( 'mtal-pending' ),
+			'در انتظار پرداخت' => self::get_dashboard_live_order_count( 'pending' ),
+			'در انتظار ورود' => self::get_dashboard_live_order_count( '', 'awaiting_checkin' ),
+			'در حال اقامت' => self::get_dashboard_live_order_count( '', 'in_stay' ),
+		);
+		$options = array(
+			'today'      => 'امروز',
+			'7d'         => '۷ روز اخیر',
+			'30d'        => '۳۰ روز اخیر',
+			'this_month' => 'ماه جاری',
+			'last_month' => 'ماه قبل',
+			'this_year'  => 'سال جاری',
+			'custom'     => 'بازه دلخواه',
+		);
+		$range_url = wc_get_page_permalink( 'myaccount' );
+		echo '<section class="mtal-dashboard-analytics" aria-label="گزارش تحلیلی رزروها">';
+		echo '<div class="mtal-dashboard-section__heading"><h3>تحلیل رزروها</h3><span>مبنای محاسبه: تاریخ ثبت رزرو</span></div>';
+		echo '<form class="mtal-dashboard-analytics__filters" method="get" action="' . esc_url( $range_url ) . '">';
+		echo '<label for="mtal-dashboard-range">بازه گزارش</label><select id="mtal-dashboard-range" name="mtal_dashboard_range">';
+		foreach ( $options as $key => $label ) {
+			echo '<option value="' . esc_attr( $key ) . '" ' . selected( $range['key'], $key, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select>';
+		echo '<label for="mtal-dashboard-start">از تاریخ</label><input id="mtal-dashboard-start" type="date" name="mtal_dashboard_start" value="' . esc_attr( $range['custom_start'] ) . '">';
+		echo '<label for="mtal-dashboard-end">تا تاریخ</label><input id="mtal-dashboard-end" type="date" name="mtal_dashboard_end" value="' . esc_attr( $range['custom_end'] ) . '">';
+		echo '<button type="submit">اعمال بازه</button></form>';
+		echo '<p class="mtal-dashboard-analytics__period">از ' . esc_html( $range['start']->format( 'Y-m-d' ) ) . ' تا ' . esc_html( $range['end']->format( 'Y-m-d' ) ) . '؛ مقایسه با بازه هم‌طول قبلی</p>';
+
+		echo '<h4 class="mtal-dashboard-analytics__subheading">عملکرد در بازه انتخاب‌شده</h4><div class="mtal-dashboard-stats mtal-dashboard-analytics__stats">';
+		self::render_dashboard_analytics_stat( 'رزروهای ثبت‌شده', $current['created'], $previous['created'] );
+		self::render_dashboard_analytics_stat( 'رزروهای تأییدشده', $current['approved'], $previous['approved'], 'شامل رزروهای در انتظار پرداخت و پرداخت‌شده' );
+		self::render_dashboard_analytics_stat( 'رزروهای لغوشده', $current['cancelled'], $previous['cancelled'] );
+		self::render_dashboard_analytics_stat( 'اقامت‌های پایان‌یافته', $current['completed'], $previous['completed'] );
+		echo '</div>';
+
+		echo '<h4 class="mtal-dashboard-analytics__subheading">وضعیت عملیاتی اکنون</h4><div class="mtal-dashboard-stats mtal-dashboard-analytics__stats mtal-dashboard-analytics__live">';
+		foreach ( $live as $label => $value ) {
+			self::render_dashboard_stat( $label, $value, 'مستقل از بازه انتخاب‌شده' );
+		}
+		echo '</div>';
+
+		echo '<div class="mtal-dashboard-analytics__chart-section"><div class="mtal-dashboard-section__heading"><h4>روند ثبت رزرو به تفکیک سوئیت</h4><span>' . esc_html( 'نمایش ' . ( 'day' === $current['bucket_mode'] ? 'روزانه' : ( 'week' === $current['bucket_mode'] ? 'هفتگی' : 'ماهانه' ) ) ) . '</span></div>';
+		$max_total = 0;
+		foreach ( $current['buckets'] as $bucket ) {
+			$max_total = max( $max_total, absint( $bucket['total'] ) );
+		}
+		if ( $max_total < 1 ) {
+			echo '<p class="mtal-dashboard-empty">در بازه انتخاب‌شده رزروی ثبت نشده است.</p>';
+		} else {
+			echo '<div class="mtal-dashboard-analytics__chart" role="img" aria-label="نمودار تعداد رزروهای ثبت‌شده به تفکیک سوئیت">';
+			foreach ( $current['buckets'] as $bucket ) {
+				$height = ( (float) $bucket['total'] / $max_total ) * 100;
+				echo '<div class="mtal-dashboard-analytics__column"><div class="mtal-dashboard-analytics__bar" style="height:' . esc_attr( number_format( $height, 2, '.', '' ) ) . '%" title="' . esc_attr( $bucket['label'] . ': ' . number_format_i18n( $bucket['total'] ) . ' رزرو' ) . '">';
+				foreach ( $current['suites'] as $suite_id => $suite ) {
+					$count = isset( $bucket['suites'][ $suite_id ] ) ? absint( $bucket['suites'][ $suite_id ] ) : 0;
+					if ( $count > 0 ) {
+						$segment_height = ( (float) $count / max( 1, $bucket['total'] ) ) * 100;
+						echo '<span class="mtal-dashboard-analytics__segment" data-suite-index="' . absint( array_search( $suite_id, array_keys( $current['suites'] ), true ) ) . '" style="height:' . esc_attr( number_format( $segment_height, 2, '.', '' ) ) . '%" aria-hidden="true"></span>';
+					}
+				}
+				echo '</div><span class="mtal-dashboard-analytics__axis-label">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
+			}
+			echo '</div>';
+		}
+		echo '<div class="mtal-dashboard-analytics__legend">';
+		foreach ( $current['suites'] as $suite_id => $suite ) {
+			$index = absint( array_search( $suite_id, array_keys( $current['suites'] ), true ) );
+			echo '<span><i data-suite-index="' . $index . '"></i>' . esc_html( $suite['title'] ) . '</span>';
+		}
+		echo '</div></div></section>';
+	}
+
 	/**
 	 * Render a compact dashboard statistic card.
 	 *
@@ -985,14 +1372,8 @@ final class MTAL_My_Account_Panel {
 
 		if ( $is_site_admin && class_exists( 'MTAL_Suite_Registry' ) ) {
 			$admin_orders = self::get_dashboard_orders( null, array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold' ), 5 );
-			$pending_requests = self::get_dashboard_orders( null, array( 'mtal-pending' ), -1 );
 			echo '<section class="mtal-dashboard-role-section" aria-label="اطلاعات مدیریتی مدیر کل سایت">';
-			echo '<div class="mtal-dashboard-stats">';
-			self::render_dashboard_stat( 'مجموع سوئیت‌ها', self::get_dashboard_suite_count( null ) );
-			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی' );
-			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( null ) );
-			self::render_dashboard_stat( 'رزروهای اخیر', count( $admin_orders ), 'آخرین رزروهای غیرلغوشده' );
-			echo '</div>';
+			self::render_dashboard_analytics();
 			self::render_dashboard_suite_shortcuts( null );
 			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر سایت">';
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
