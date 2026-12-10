@@ -531,6 +531,8 @@
 							selected = date;
 							var gregorian = dates.toGregorian(date);
 							hidden.value = dates.formatGregorianDate(gregorian);
+							var rangeSelect = wrapper.closest('form') && wrapper.closest('form').querySelector('[name="mtal_dashboard_range"]');
+							if (rangeSelect) rangeSelect.value = 'custom';
 							hidden.dispatchEvent(new Event('change', { bubbles: true }));
 							if (role === 'start') {
 								var form = wrapper.closest('form');
@@ -575,6 +577,13 @@
 				if (event.key === 'Escape' && panel) close();
 			});
 			syncDisplay();
+		});
+
+		document.querySelectorAll('[data-mtal-chart-date]').forEach(function (bar) {
+			var date = dates.parseGregorianDate(bar.getAttribute('data-mtal-chart-date'));
+			if (!date) return;
+			var total = dates.toPersianDigits(bar.getAttribute('data-mtal-chart-total') || '0');
+			bar.setAttribute('title', dates.formatFullDate(date) + '؛ ' + total + ' رزرو');
 		});
 
 		document.querySelectorAll('[data-mtal-gregorian-date]').forEach(function (node) {
