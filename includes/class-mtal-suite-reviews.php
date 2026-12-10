@@ -199,7 +199,17 @@ final class MTAL_Suite_Reviews {
 			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
 			$manager_response = null;
 			$rejection_reason = '';
+			$review_title = '';
+			$review_content = '';
 			if ( $review ) {
+				$pending_review_revision = get_comment_meta( $review_id, '_mtal_review_pending_revision', true );
+				if ( is_array( $pending_review_revision ) && isset( $pending_review_revision['content'] ) ) {
+					$review_title = isset( $pending_review_revision['title'] ) ? (string) $pending_review_revision['title'] : '';
+					$review_content = (string) $pending_review_revision['content'];
+				} else {
+					$review_title = (string) get_comment_meta( $review_id, '_mtal_review_title', true );
+					$review_content = (string) $review->comment_content;
+				}
 				if ( '1' === (string) $review->comment_approved ) {
 					$manager_response = self::get_manager_response_data( $review_id );
 				}
@@ -252,6 +262,8 @@ final class MTAL_Suite_Reviews {
 				'description'  => $description,
 				'manager_response' => $manager_response,
 				'rejection_reason' => $rejection_reason,
+				'review_title' => $review_title,
+				'review_content' => $review_content,
 			);
 		}
 
@@ -275,6 +287,18 @@ final class MTAL_Suite_Reviews {
 			.mtal-customer-reviews__meta{margin:6px 0;color:#666;font-size:13px}
 			.mtal-customer-reviews__status{display:inline-block;align-self:flex-start;margin:4px 0 10px;padding:5px 10px;border-radius:20px;background:#f3f4f6;color:#374151;font-size:12px}
 			.mtal-customer-reviews__description{flex:1;line-height:1.9;margin:8px 0 14px}
+			.mtal-customer-reviews__review-copy,.mtal-customer-reviews__rejection-reason{margin:12px 0;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#f8faf5;min-width:0}
+			.mtal-customer-reviews__review-title{margin:0 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.8}
+			.mtal-customer-reviews__read-button{display:block;width:100%;padding:0;border:0;background:transparent!important;color:inherit!important;text-align:right;font:inherit;cursor:pointer}
+			.mtal-customer-reviews__read-button>span:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.9;max-height:3.8em}
+			.mtal-customer-reviews__read-more{display:inline-block;margin-top:5px;color:#637426;font-size:12px;font-weight:700}
+			.mtal-customer-reviews__read-button:hover,.mtal-customer-reviews__read-button:focus{background:transparent!important;color:inherit!important}
+			.mtal-customer-reviews__reader[hidden]{display:none!important}.mtal-customer-reviews__reader{position:fixed;inset:0;z-index:1000001;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl}
+			.mtal-customer-reviews__reader-backdrop{position:absolute;inset:0;border:0;background:rgba(15,23,42,.62)}
+			.mtal-customer-reviews__reader-dialog{position:relative;width:min(620px,100%);max-height:88vh;overflow:auto;padding:24px;border-radius:14px;background:#fff;color:#313a13;box-shadow:0 20px 70px rgba(0,0,0,.25)}
+			.mtal-customer-reviews__reader-dialog h3{margin:0 40px 16px 0}.mtal-customer-reviews__reader-close{position:absolute;top:12px;inset-inline-end:12px;width:34px;height:34px;border:0;border-radius:50%;background:#e2e9d6;color:#637426;font-size:24px;cursor:pointer}
+			.mtal-customer-reviews__reader-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2}body.mtal-customer-reviews-reader-open{overflow:hidden}
+			@media(max-width:480px){.mtal-customer-reviews__reader{padding:8px}.mtal-customer-reviews__reader-dialog{padding:18px}}
 			.mtal-customer-reviews__manager-response,.mtal-customer-reviews__rejection-reason{margin:12px 0;padding:12px;border-radius:9px;line-height:1.9}
 			.mtal-customer-reviews__manager-response{border-inline-start:3px solid #637426;background:#f3f6ec}
 			.mtal-customer-reviews__rejection-reason{border-inline-start:3px solid #b42318;background:#fff5f4}
@@ -322,6 +346,11 @@ final class MTAL_Suite_Reviews {
 				echo '<p class="mtal-customer-reviews__meta">تاریخ اقامت: ' . esc_html( $review_card['check_in'] ) . ' تا ' . esc_html( $review_card['check_out'] ) . '</p>';
 				echo '<span class="mtal-customer-reviews__status">' . esc_html( $review_card['badge'] ) . '</span>';
 				echo '<p class="mtal-customer-reviews__description">' . esc_html( $review_card['description'] ) . '</p>';
+				if ( '' !== $review_card['review_content'] || '' !== $review_card['review_title'] ) {
+					echo '<section class="mtal-customer-reviews__review-copy">';
+					if ( '' !== $review_card['review_title'] ) echo '<h5 class="mtal-customer-reviews__review-title">' . esc_html( $review_card['review_title'] ) . '</h5>';
+					echo '<button type="button" class="mtal-customer-reviews__read-button" data-mtal-customer-review-read data-reader-title="' . esc_attr( $review_card['review_title'] ? $review_card['review_title'] : 'متن کامل نظر' ) . '" data-reader-content="' . esc_attr( $review_card['review_content'] ) . '"><span>' . esc_html( $review_card['review_content'] ) . '</span><span class="mtal-customer-reviews__read-more">مشاهده متن کامل</span></button></section>';
+				}
 				if ( ! empty( $review_card['manager_response'] ) ) {
 					$response = $review_card['manager_response'];
 					echo '<section class="mtal-customer-reviews__manager-response"><div class="mtal-customer-reviews__manager-identity">' . wp_kses_post( $response['manager_avatar'] ) . '<strong>' . esc_html( $response['manager_name'] ) . '</strong></div><h5>پاسخ مدیر اقامتگاه</h5>';
@@ -331,7 +360,7 @@ final class MTAL_Suite_Reviews {
 					echo '<p>' . nl2br( esc_html( $response['content'] ) ) . '</p></section>';
 				}
 				if ( '' !== $review_card['rejection_reason'] ) {
-					echo '<section class="mtal-customer-reviews__rejection-reason"><h5>دلیل رد نظر</h5><p>' . nl2br( esc_html( $review_card['rejection_reason'] ) ) . '</p><p class="mtal-customer-reviews__support-hint">اگر این توضیح برایتان روشن نیست، از دکمه «پشتیبانی» در هدر ثابت پنل پیگیری کنید.</p></section>';
+					echo '<section class="mtal-customer-reviews__rejection-reason"><h5>دلیل رد نظر</h5><button type="button" class="mtal-customer-reviews__read-button" data-mtal-customer-review-read data-reader-title="دلیل رد نظر" data-reader-content="' . esc_attr( $review_card['rejection_reason'] ) . '"><span>' . esc_html( $review_card['rejection_reason'] ) . '</span><span class="mtal-customer-reviews__read-more">مشاهده دلیل کامل</span></button><p class="mtal-customer-reviews__support-hint">اگر این توضیح برایتان روشن نیست، از دکمه «پشتیبانی» در هدر ثابت پنل پیگیری کنید.</p></section>';
 				}
 				if ( ! empty( $review_card['can_edit'] ) ) {
 					echo '<a class="mtal-customer-reviews__button ' . esc_attr( $review_card['button_class'] ) . '" href="' . esc_url( self::get_review_form_url( $order->get_id() ) ) . '">' . esc_html( $review_card['button_label'] ) . '</a>';
@@ -342,6 +371,10 @@ final class MTAL_Suite_Reviews {
 		} else {
 			echo '<p>در حال حاضر نقد و بررسی ثبت‌شده یا اقامت واجد شرایطی برای ثبت نظر وجود ندارد.</p>';
 		}
+
+
+		echo '<div class="mtal-customer-reviews__reader" data-mtal-customer-review-reader hidden aria-hidden="true"><button type="button" class="mtal-customer-reviews__reader-backdrop" data-reader-close aria-label="بستن پنجره"></button><section class="mtal-customer-reviews__reader-dialog" role="dialog" aria-modal="true" aria-labelledby="mtal-customer-reviews-reader-title" tabindex="-1"><button type="button" class="mtal-customer-reviews__reader-close" data-reader-close aria-label="بستن">×</button><h3 id="mtal-customer-reviews-reader-title" data-reader-heading></h3><div class="mtal-customer-reviews__reader-body" data-reader-body></div></section></div>';
+		echo '<script>(function(){var root=document.querySelector("[data-mtal-customer-review-reader]");if(!root||root.dataset.ready==="1")return;root.dataset.ready="1";var focus=null;function close(){root.hidden=true;root.setAttribute("aria-hidden","true");document.body.classList.remove("mtal-customer-reviews-reader-open");if(focus&&focus.focus)focus.focus()}document.addEventListener("click",function(e){var trigger=e.target.closest("[data-mtal-customer-review-read]");if(trigger){focus=document.activeElement;root.querySelector("[data-reader-heading]").textContent=trigger.getAttribute("data-reader-title")||"متن کامل";root.querySelector("[data-reader-body]").textContent=trigger.getAttribute("data-reader-content")||"";root.hidden=false;root.setAttribute("aria-hidden","false");document.body.classList.add("mtal-customer-reviews-reader-open");root.querySelector(".mtal-customer-reviews__reader-dialog").focus();return}if(e.target.closest("[data-reader-close]"))close()});document.addEventListener("keydown",function(e){if(!root.hidden&&e.key==="Escape")close()})})();</script>';
 
 		if ( $total_pages > 1 ) {
 			$base_url = self::get_review_form_url( 0 );
