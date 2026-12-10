@@ -259,19 +259,83 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			)
 		);
 		$this->add_control(
-			'style_button_background',
+			'style_clear_button_heading',
 			array(
-				'label' => esc_html__( 'پس‌زمینه دکمه', 'mtal-persian-calendar' ),
-				'type'  => Controls_Manager::COLOR,
-				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-button-bg: {{VALUE}};' ),
+				'label' => esc_html__( 'دکمه پاک کردن', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
 			)
 		);
 		$this->add_control(
-			'style_button_color',
+			'style_clear_button_background',
 			array(
-				'label' => esc_html__( 'رنگ متن دکمه', 'mtal-persian-calendar' ),
+				'label' => esc_html__( 'رنگ پس‌زمینه', 'mtal-persian-calendar' ),
 				'type'  => Controls_Manager::COLOR,
-				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-button-color: {{VALUE}};' ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_clear_button_color',
+			array(
+				'label' => esc_html__( 'رنگ متن', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_clear_button_hover_background',
+			array(
+				'label' => esc_html__( 'پس‌زمینه هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-hover-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_clear_button_hover_color',
+			array(
+				'label' => esc_html__( 'رنگ متن هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-hover-color: {{VALUE}};' ),
+			)
+		);
+
+		$this->add_control(
+			'style_book_button_heading',
+			array(
+				'label' => esc_html__( 'دکمه رزرو', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_book_button_background',
+			array(
+				'label' => esc_html__( 'رنگ پس‌زمینه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_book_button_color',
+			array(
+				'label' => esc_html__( 'رنگ متن', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_book_button_hover_background',
+			array(
+				'label' => esc_html__( 'پس‌زمینه هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-hover-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_book_button_hover_color',
+			array(
+				'label' => esc_html__( 'رنگ متن هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-hover-color: {{VALUE}};' ),
 			)
 		);
 		$this->add_control(
