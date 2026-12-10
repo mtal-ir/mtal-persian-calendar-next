@@ -1062,7 +1062,7 @@ final class MTAL_My_Account_Panel {
 						echo '<span class="mtal-dashboard-analytics__segment" data-suite-index="' . absint( array_search( $suite_id, array_keys( $current['suites'] ), true ) ) . '" style="height:' . esc_attr( number_format( $segment_height, 2, '.', '' ) ) . '%" aria-hidden="true"></span>';
 					}
 				}
-				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
+				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '" data-mtal-date-format="' . esc_attr( $current['bucket_mode'] ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
 			}
 			echo '</div>';
 		}
