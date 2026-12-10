@@ -277,24 +277,24 @@ final class MTAL_Suite_Reviews {
 		$page_reviews = array_slice( $eligible_reviews, $offset, self::PER_PAGE );
 
 		echo '<style>
-			.mtal-customer-reviews__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:18px 0}
+			.mtal-customer-reviews__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;align-items:stretch;gap:18px;margin:18px 0}
 			@media(max-width:1023px){.mtal-customer-reviews__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 			@media(max-width:767px){.mtal-customer-reviews__grid{grid-template-columns:repeat(1,minmax(0,1fr))}}
-			.mtal-customer-reviews__card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.045)}
+			.mtal-customer-reviews__card{display:flex;flex-direction:column;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.045)}
 			.mtal-customer-reviews__image{display:block;width:100%;height:170px;object-fit:cover;background:#f4f4f4}
-			.mtal-customer-reviews__card-content{display:flex;flex:1;flex-direction:column;padding:16px}
+			.mtal-customer-reviews__card-content{display:flex;flex:1;flex-direction:column;min-width:0;max-width:100%;box-sizing:border-box;padding:16px}
 			.mtal-customer-reviews__card h4{margin:0 0 10px}
 			.mtal-customer-reviews__meta{margin:6px 0;color:#666;font-size:13px}
 			.mtal-customer-reviews__status{display:inline-block;align-self:flex-start;margin:4px 0 10px;padding:5px 10px;border-radius:20px;background:#f3f4f6;color:#374151;font-size:12px}
 			.mtal-customer-reviews__description{flex:1;line-height:1.9;margin:8px 0 14px}
-			.mtal-customer-reviews__review-copy,.mtal-customer-reviews__rejection-reason{margin:12px 0;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#f8faf5;min-width:0}
-			.mtal-customer-reviews__review-title{margin:0 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.8}
-			.mtal-customer-reviews__read-button{display:block;width:100%;padding:0;border:0;background:transparent!important;color:inherit!important;text-align:right;font:inherit;cursor:pointer}
-			.mtal-customer-reviews__read-button>span:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.9;max-height:3.8em}
+			.mtal-customer-reviews__review-copy,.mtal-customer-reviews__rejection-reason{display:flex;flex-direction:column;min-height:7.8em;margin:12px 0;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#f8faf5;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+			.mtal-customer-reviews__review-title{display:block;min-height:1.8em;max-width:100%;box-sizing:border-box;margin:0 0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.8}
+			.mtal-customer-reviews__review-title--empty{visibility:hidden}.mtal-customer-reviews__read-button{display:block;width:100%;min-width:0;max-width:100%;min-height:5.2em;box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere;word-break:break-word;white-space:normal;padding:0;appearance:none;border:0;background:transparent!important;color:inherit!important;text-align:right;font:inherit;cursor:pointer}
+			.mtal-customer-reviews__read-button>span:first-child{display:-webkit-box;min-height:3.8em;overflow-wrap:anywhere;word-break:break-word;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.9;max-height:3.8em}
 			.mtal-customer-reviews__read-more{display:inline-block;margin-top:5px;color:#637426;font-size:12px;font-weight:700}
-			.mtal-customer-reviews__read-button:hover,.mtal-customer-reviews__read-button:focus{background:transparent!important;color:inherit!important}
+			.mtal-customer-reviews__read-button:hover,.mtal-customer-reviews__read-button:focus,.mtal-customer-reviews__read-button:focus-visible{background:transparent!important;background-color:transparent!important;color:inherit!important;box-shadow:none!important}
 			.mtal-customer-reviews__reader[hidden]{display:none!important}.mtal-customer-reviews__reader{position:fixed;inset:0;z-index:1000001;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl}
-			.mtal-customer-reviews__reader-backdrop{position:absolute;inset:0;border:0;background:rgba(15,23,42,.62)}
+			.mtal-customer-reviews__reader-backdrop{position:absolute;inset:0;border:0;background:rgba(15,23,42,.62)}.mtal-customer-reviews__reader-backdrop:hover,.mtal-customer-reviews__reader-backdrop:focus,.mtal-customer-reviews__reader-backdrop:focus-visible{background:rgba(15,23,42,.62)!important;background-color:rgba(15,23,42,.62)!important;box-shadow:none!important}
 			.mtal-customer-reviews__reader-dialog{position:relative;width:min(620px,100%);max-height:88vh;overflow:auto;padding:24px;border-radius:14px;background:#fff;color:#313a13;box-shadow:0 20px 70px rgba(0,0,0,.25)}
 			.mtal-customer-reviews__reader-dialog h3{margin:0 40px 16px 0}.mtal-customer-reviews__reader-close{position:absolute;top:12px;inset-inline-end:12px;width:34px;height:34px;border:0;border-radius:50%;background:#e2e9d6;color:#637426;font-size:24px;cursor:pointer}
 			.mtal-customer-reviews__reader-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2}body.mtal-customer-reviews-reader-open{overflow:hidden}
@@ -348,7 +348,11 @@ final class MTAL_Suite_Reviews {
 				echo '<p class="mtal-customer-reviews__description">' . esc_html( $review_card['description'] ) . '</p>';
 				if ( '' !== $review_card['review_content'] || '' !== $review_card['review_title'] ) {
 					echo '<section class="mtal-customer-reviews__review-copy">';
-					if ( '' !== $review_card['review_title'] ) echo '<h5 class="mtal-customer-reviews__review-title">' . esc_html( $review_card['review_title'] ) . '</h5>';
+					if ( '' !== $review_card['review_title'] ) {
+						echo '<h5 class="mtal-customer-reviews__review-title">' . esc_html( $review_card['review_title'] ) . '</h5>';
+					} else {
+						echo '<h5 class="mtal-customer-reviews__review-title mtal-customer-reviews__review-title--empty" aria-hidden="true"></h5>';
+					}
 					echo '<button type="button" class="mtal-customer-reviews__read-button" data-mtal-customer-review-read data-reader-title="' . esc_attr( $review_card['review_title'] ? $review_card['review_title'] : 'متن کامل نظر' ) . '" data-reader-content="' . esc_attr( $review_card['review_content'] ) . '"><span>' . esc_html( $review_card['review_content'] ) . '</span><span class="mtal-customer-reviews__read-more">مشاهده متن کامل</span></button></section>';
 				}
 				if ( ! empty( $review_card['manager_response'] ) ) {
