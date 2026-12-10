@@ -130,11 +130,11 @@ final class MTAL_Suite_Review_Management {
 
 	private static function get_review_query( $page, $count = false ) {
 		$args = array(
-			'type'   => MTAL_Suite_Reviews::COMMENT_TYPE,
-			'number' => 0,
-			'fields' => 'all',
-			'orderby'=> 'comment_date',
-			'order'  => 'DESC',
+			'type'    => MTAL_Suite_Reviews::COMMENT_TYPE,
+			'number'  => 0,
+			'fields'  => 'all',
+			'orderby' => 'comment_date',
+			'order'   => 'DESC',
 		);
 		$suite_ids = self::get_scope_suite_ids();
 		if ( is_array( $suite_ids ) ) {
@@ -151,11 +151,27 @@ final class MTAL_Suite_Review_Management {
 			);
 		}
 
-		// Pending/held and approved reviews are actionable; spam and trash are not.
+		// Validate the full actionable set before counting and slicing.
+		// Filtering after pagination can produce short pages and hide controls.
 		$reviews = array_merge(
 			get_comments( array_merge( $args, array( 'status' => 'approve' ) ) ),
 			get_comments( array_merge( $args, array( 'status' => 'hold' ) ) )
 		);
+		$reviews = array_values(
+			array_filter(
+				$reviews,
+				static function ( $review ) {
+					if ( ! $review instanceof WP_Comment || in_array( $review->comment_approved, array( 'spam', 'trash' ), true ) ) {
+						return false;
+					}
+				$suite_id = absint( get_comment_meta( $review->comment_ID, MTAL_Suite_Reviews::META_SUITE_ID, true ) );
+				return $suite_id > 0
+					&& absint( $review->comment_post_ID ) === $suite_id
+					&& MTAL_Suite_Reviews::can_manage_suite_reviews( $suite_id );
+				}
+			)
+		);
+
 		usort(
 			$reviews,
 			static function ( $a, $b ) {
@@ -242,7 +258,11 @@ final class MTAL_Suite_Review_Management {
 			echo '<p><strong>تاریخ ثبت:</strong> ' . esc_html( MTAL_Suite_Reviews::format_review_date( $review ) ) . '</p>';
 			echo '<p><strong>وضعیت:</strong> ' . esc_html( $status ) . ' | <strong>میانگین:</strong> ' . esc_html( $display_average ) . ' از ۵</p>';
 			echo '<section class="mtal-review-card__copy">';
-			if ( '' !== $title ) echo '<h5 class="mtal-review-card__title">' . esc_html( $title ) . '</h5>';
+			if ( '' !== $title ) {
+				echo '<h5 class="mtal-review-card__title">' . esc_html( $title ) . '</h5>';
+			} else {
+				echo '<h5 class="mtal-review-card__title mtal-review-card__title--empty" aria-hidden="true"></h5>';
+			}
 			echo '<button type="button" class="mtal-review-card__excerpt" data-mtal-review-content-open data-review-title="' . esc_attr( $title ) . '" data-review-content="' . esc_attr( $display_content ) . '"><span>' . esc_html( $display_content ) . '</span><span class="mtal-review-card__more">مشاهده متن کامل</span></button></section>';
 			echo '<div class="mtal-review-moderation-card__ratings">';
 			foreach ( MTAL_Suite_Reviews::rating_criteria() as $key => $label ) {
