@@ -1448,6 +1448,30 @@
 				|| date.jd < 1 || date.jd > getJalaliMonthDays(date.jy, date.jm)) return null;
 			return date;
 		},
+		parseGregorianDate(input) {
+			const clean = toEnglishDigits(String(input || '')).trim();
+			const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+			if (!match) return null;
+			const gy = parseInt(match[1], 10);
+			const gm = parseInt(match[2], 10);
+			const gd = parseInt(match[3], 10);
+			if (gm < 1 || gm > 12 || gd < 1 || gd > 31) return null;
+			const converted = toJalaali(gy, gm, gd);
+			const roundTrip = jdnToGregorian(jalaliToJdn(converted.jy, converted.jm, converted.jd));
+			return roundTrip.gy === gy && roundTrip.gm === gm && roundTrip.gd === gd ? converted : null;
+		},
+		toJalali: toJalaali,
+		toGregorian(date) {
+			if (!date || date.jy < 1300 || date.jy > 1500 || date.jm < 1 || date.jm > 12
+				|| date.jd < 1 || date.jd > getJalaliMonthDays(date.jy, date.jm)) return null;
+			return jdnToGregorian(jalaliToJdn(date.jy, date.jm, date.jd));
+		},
+		formatGregorianDate(date) {
+			if (!date) return '';
+			return date.gy + '-' + pad2(date.gm) + '-' + pad2(date.gd);
+		},
+		formatFullDate: formatFullPersian,
+		getMonthName: (month) => PERSIAN_MONTHS[month - 1] || '',
 		formatDate: formatSlash,
 		getToday: getTodayJalali,
 		getMonthDays: getJalaliMonthDays,
