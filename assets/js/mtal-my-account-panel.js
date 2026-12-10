@@ -590,7 +590,9 @@
 			var date = dates.parseGregorianDate(node.getAttribute('data-mtal-gregorian-date'));
 			if (!date) return;
 			node.textContent = node.classList.contains('mtal-dashboard-analytics__axis-label')
-				? dates.formatShortDate(date)
+				? (node.getAttribute('data-mtal-date-format') === 'month'
+					? dates.getMonthName(date.jm) + ' ' + dates.toPersianDigits(date.jy)
+					: dates.formatShortDate(date))
 				: dates.formatFullDate(date);
 		});
 	}
