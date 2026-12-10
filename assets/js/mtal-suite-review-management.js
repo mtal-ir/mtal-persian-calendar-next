@@ -1,6 +1,8 @@
 (function () {
 	'use strict';
-	var root, dialog, form, title, titleField, content, contentLabel, action, commentId, decision, nonce, previousFocus;
+	var root, dialog, form, title, titleField, content, contentLabel, action, commentId, decision, nonce, previousFocus, reader, readerFocus;
+	function closeReader() { if (!reader || reader.hidden) return; reader.hidden = true; reader.setAttribute('aria-hidden','true'); document.body.classList.remove('mtal-review-content-modal-open'); if (readerFocus && readerFocus.focus) readerFocus.focus(); }
+	function openReader(trigger) { reader = document.querySelector('[data-mtal-review-content-modal]'); if (!reader) return; reader.querySelector('[data-review-content-modal-title]').textContent = trigger.getAttribute('data-review-title') || 'متن کامل نظر'; reader.querySelector('[data-review-content-modal-body]').textContent = trigger.getAttribute('data-review-content') || ''; readerFocus = document.activeElement; reader.hidden = false; reader.setAttribute('aria-hidden','false'); document.body.classList.add('mtal-review-content-modal-open'); reader.querySelector('.mtal-review-content-modal__dialog').focus(); }
 	function closeModal() {
 		if (!root || root.hidden) return;
 		root.hidden = true;
@@ -44,11 +46,15 @@
 		window.setTimeout(function () { if ('response' === mode) titleInput.focus(); else content.focus(); }, 0);
 	}
 	document.addEventListener('click', function (event) {
+		var readTrigger = event.target.closest && event.target.closest('[data-mtal-review-content-open]');
+		if (readTrigger) { event.preventDefault(); openReader(readTrigger); return; }
+		if (event.target.closest && event.target.closest('[data-mtal-review-content-close]')) { closeReader(); return; }
 		var trigger = event.target.closest && event.target.closest('[data-mtal-review-modal]');
 		if (trigger) { event.preventDefault(); openModal(trigger); return; }
 		if (event.target.closest && event.target.closest('[data-mtal-review-modal-close]')) closeModal();
 	});
 	document.addEventListener('keydown', function (event) {
+		if (reader && !reader.hidden && 'Escape' === event.key) { event.preventDefault(); closeReader(); return; }
 		if (!root || root.hidden) return;
 		if ('Escape' === event.key) { event.preventDefault(); closeModal(); }
 	});
