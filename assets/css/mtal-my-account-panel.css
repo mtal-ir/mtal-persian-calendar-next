@@ -1849,3 +1849,122 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 		grid-template-columns: 1fr;
 	}
 }
+
+
+/* Shared MTAL Jalali date selector used by the administrator dashboard. */
+.woocommerce-account .mtal-dashboard-jalali-picker {
+	position: relative;
+	display: inline-flex;
+	min-width: 190px;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__trigger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	width: 100%;
+	min-height: 40px;
+	padding: 7px 12px;
+	border: 1px solid #d5dcc8;
+	border-radius: 9px;
+	background: #fff;
+	color: #313a13;
+	font: inherit;
+	text-align: right;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__trigger::after {
+	content: "▾";
+	color: #637426;
+	font-size: 12px;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__trigger.has-value {
+	border-color: #9fb87c;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__popover {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	z-index: 100;
+	width: 286px;
+	max-width: min(286px, calc(100vw - 40px));
+	padding: 12px;
+	border: 1px solid #dce3d1;
+	border-radius: 14px;
+	background: #fff;
+	box-shadow: 0 12px 32px rgba(49, 58, 19, .16);
+	direction: rtl;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 10px;
+	color: #313a13;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__nav {
+	width: 32px;
+	height: 32px;
+	border: 1px solid #e2e9d6;
+	border-radius: 8px;
+	background: #f8f9f4;
+	color: #424e19;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__nav:disabled {
+	opacity: .35;
+	cursor: not-allowed;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__weekday,
+.woocommerce-account .mtal-dashboard-jalali-picker__empty,
+.woocommerce-account .mtal-dashboard-jalali-picker__day {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	height: 32px;
+	font-size: 12px;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__weekday {
+	color: #68705a;
+	font-weight: 700;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__day {
+	border: 0;
+	border-radius: 8px;
+	background: #f8f9f4;
+	color: #313a13;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__day:hover:not(:disabled) {
+	background: #e2e9d6;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__day.is-selected {
+	background: #637426;
+	color: #fff;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__day:disabled {
+	opacity: .3;
+	cursor: not-allowed;
+}
+.woocommerce-account .mtal-dashboard-jalali-picker__day.is-disabled {
+	background: transparent;
+}
+@media (max-width: 560px) {
+	.woocommerce-account .mtal-dashboard-jalali-picker {
+		width: 100%;
+		min-width: 0;
+	}
+	.woocommerce-account .mtal-dashboard-jalali-picker__popover {
+		right: 0;
+		left: 0;
+		width: auto;
+		max-width: none;
+	}
+}
