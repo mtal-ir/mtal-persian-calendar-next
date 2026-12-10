@@ -28,3 +28,7 @@
 body.mtal-review-modal-open{overflow:hidden}
 @media(max-width:1023px){.mtal-review-moderation-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.mtal-review-modal{padding:8px}.mtal-review-modal__dialog{padding:18px}.mtal-review-moderation-card{padding:14px}}
+/* Keep the modal backdrop stable when the pointer hovers over it; theme-wide button hover rules must not tint the overlay. */
+.mtal-review-modal__backdrop:hover,
+.mtal-review-modal__backdrop:focus,
+.mtal-review-modal__backdrop:focus-visible{background:rgba(15,23,42,.62)!important;}
