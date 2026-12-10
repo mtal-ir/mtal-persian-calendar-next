@@ -44,6 +44,22 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			)
 		);
 
+		$suite_options = array( '0' => esc_html__( 'بدون سوئیت پیش‌فرض', 'mtal-persian-calendar' ) );
+		foreach ( $this->get_bookable_suites() as $suite ) {
+			$suite_options[ (string) absint( $suite['referenceId'] ) ] = $suite['title'];
+		}
+
+		$this->add_control(
+			'default_suite_reference',
+			array(
+				'label'       => esc_html__( 'سوئیت پیش‌فرض', 'mtal-persian-calendar' ),
+				'type'        => Controls_Manager::SELECT,
+				'options'     => $suite_options,
+				'default'     => '0',
+				'description' => esc_html__( 'در صفحات عمومی، فقط تقویم سوئیت انتخاب‌شده نمایش داده می‌شود. در صفحات اختصاصی سوئیت، تنظیمات همان صفحه اولویت دارد.', 'mtal-persian-calendar' ),
+			)
+		);
+
 		$this->add_control(
 			'target_widget_selector',
 			array(
@@ -382,11 +398,14 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			? MTAL_Suite_Registry::get_suite_by_source( $current_post_id, $current_post_type )
 			: 0;
 		$suites            = $this->get_bookable_suites();
-		$selected_suite    = 0;
+		$selected_suite = 0;
+		$default_reference = absint( $settings['default_suite_reference'] ?? 0 );
 
-		if ( $locked_suite_id ) {
+		// A suite-specific page always takes precedence over the Elementor default.
+		$preferred_reference = $locked_suite_id ? absint( $locked_suite_id ) : $default_reference;
+		if ( $preferred_reference ) {
 			foreach ( $suites as $suite ) {
-				if ( absint( $suite['suiteId'] ) === absint( $locked_suite_id ) ) {
+				if ( absint( $suite['referenceId'] ) === $preferred_reference || absint( $suite['suiteId'] ) === $preferred_reference ) {
 					$selected_suite = $suite;
 					break;
 				}
@@ -395,7 +414,8 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 
 		$widget_id = 'mtal-calendar-display-' . esc_attr( $this->get_id() );
 		$locked    = (bool) $locked_suite_id;
-		$display_suites = $locked ? ( $selected_suite ? array( $selected_suite ) : array() ) : $suites;
+		$fixed_default = ! $locked && (bool) $selected_suite;
+		$display_suites = ( $locked || $fixed_default ) ? ( $selected_suite ? array( $selected_suite ) : array() ) : $suites;
 		?>
 		<div
 			id="<?php echo esc_attr( $widget_id ); ?>"
@@ -405,7 +425,7 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			data-mtal-target-widget="<?php echo esc_attr( $target_selector ); ?>"
 			data-mtal-suites="<?php echo esc_attr( wp_json_encode( $suites ) ); ?>"
 		>
-			<div class="mtal-cal-display-toolbar" dir="rtl">
+			<div class="mtal-cal-display-toolbar" dir="rtl" <?php echo $fixed_default ? 'hidden' : ''; ?>>
 				<label class="mtal-cal-display-room-label" id="<?php echo esc_attr( $widget_id . '-room-label' ); ?>">انتخاب سوئیت</label>
 				<select class="mtal-cal-display-room" id="<?php echo esc_attr( $widget_id . '-room' ); ?>" aria-hidden="true" tabindex="-1" <?php disabled( $locked || empty( $suites ) ); ?>>
 					<?php if ( ! $locked ) : ?>
