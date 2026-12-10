@@ -167,8 +167,8 @@ final class MTAL_Suite_Review_Management {
 			return count( $reviews );
 		}
 
-		$offset = ( max( 1, absint( $page ) ) - 1 ) * 20;
-		return array_slice( $reviews, $offset, 20 );
+		$offset = ( max( 1, absint( $page ) ) - 1 ) * 12;
+		return array_slice( $reviews, $offset, 12 );
 	}
 
 	private static function render_review_list( $admin_screen ) {
@@ -179,6 +179,8 @@ final class MTAL_Suite_Review_Management {
 
 		$page = isset( $_GET['review_page'] ) ? max( 1, absint( $_GET['review_page'] ) ) : 1;
 		$total = (int) self::get_review_query( 1, true );
+		$total_pages = max( 1, (int) ceil( $total / 12 ) );
+		$page = min( $page, $total_pages );
 		$reviews = self::get_review_query( $page, false );
 		if ( isset( $_GET['mtal_moderation_result'] ) ) {
 			$result = sanitize_key( wp_unslash( $_GET['mtal_moderation_result'] ) );
@@ -239,16 +241,16 @@ final class MTAL_Suite_Review_Management {
 			echo '<div class="mtal-review-moderation-card__author">' . wp_kses_post( get_avatar( $review, 42, '', get_comment_author( $review ), array( 'class' => 'mtal-review-moderation-card__avatar', 'loading' => 'lazy' ) ) ) . '<span><strong>نویسنده:</strong> ' . esc_html( get_comment_author( $review ) ) . '</span></div>';
 			echo '<p><strong>تاریخ ثبت:</strong> ' . esc_html( MTAL_Suite_Reviews::format_review_date( $review ) ) . '</p>';
 			echo '<p><strong>وضعیت:</strong> ' . esc_html( $status ) . ' | <strong>میانگین:</strong> ' . esc_html( $display_average ) . ' از ۵</p>';
-			if ( '' !== $title ) {
-				echo '<h5>' . esc_html( $title ) . '</h5>';
-			}
+			echo '<section class="mtal-review-card__copy">';
+			if ( '' !== $title ) echo '<h5 class="mtal-review-card__title">' . esc_html( $title ) . '</h5>';
+			echo '<button type="button" class="mtal-review-card__excerpt" data-mtal-review-content-open data-review-title="' . esc_attr( $title ) . '" data-review-content="' . esc_attr( $display_content ) . '"><span>' . esc_html( $display_content ) . '</span><span class="mtal-review-card__more">مشاهده متن کامل</span></button></section>';
 			echo '<div class="mtal-review-moderation-card__ratings">';
 			foreach ( MTAL_Suite_Reviews::rating_criteria() as $key => $label ) {
 				$value = isset( $ratings[ $key ] ) ? absint( $ratings[ $key ] ) : 0;
 				echo '<div><strong>' . esc_html( $label ) . ':</strong> ' . esc_html( $value ) . ' از ۵</div>';
 			}
 			echo '</div>';
-			echo '<div>' . nl2br( esc_html( $display_content ) ) . '</div>';
+
 			if ( $has_pending_revision ) {
 				echo '<p class="description">نسخه منتشرشده قبلی تا زمان تأیید این ویرایش در سایت باقی می‌ماند.</p>';
 			}
@@ -296,20 +298,29 @@ final class MTAL_Suite_Review_Management {
 		}
 		echo '</div>';
 		self::render_review_modal();
+		self::render_review_content_modal();
+		self::render_review_pagination( $page, $total_pages, $base_url, $admin_screen, $total );
+	}
 
-		$total_pages = (int) ceil( $total / 20 );
-		if ( $total_pages > 1 ) {
-			echo '<nav class="woocommerce-pagination" aria-label="صفحه‌بندی نظرات">';
-			echo wp_kses_post( paginate_links( array(
-				'base'      => $base_url,
-				'format'    => '',
-				'current'   => $page,
-				'total'     => $total_pages,
-				'prev_text' => '« قبلی',
-				'next_text' => 'بعدی »',
-			) ) );
-			echo '</nav>';
+	private static function render_review_content_modal() {
+		echo '<div class="mtal-review-content-modal" data-mtal-review-content-modal hidden aria-hidden="true"><button type="button" class="mtal-review-content-modal__backdrop" data-mtal-review-content-close aria-label="بستن پنجره"></button><section class="mtal-review-content-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="mtal-review-content-modal-title" tabindex="-1"><button type="button" class="mtal-review-content-modal__close" data-mtal-review-content-close aria-label="بستن">×</button><h3 id="mtal-review-content-modal-title" data-review-content-modal-title></h3><div class="mtal-review-content-modal__body" data-review-content-modal-body></div></section></div>';
+	}
+
+	private static function render_review_pagination( $page, $total_pages, $base_url, $admin_screen, $total ) {
+		if ( $total_pages <= 1 ) return;
+		$visible_pages = $total_pages <= 5 ? range( 1, $total_pages ) : array_values( array_unique( array_merge( array( 1 ), range( max( 2, $page - 1 ), min( $total_pages - 1, $page + 1 ) ), array( $total_pages ) ) ) );
+		$base_url = str_replace( '%#%', '%%MTAL_PAGE%%', $base_url );
+		$url = static function( $target ) use ( $base_url ) { return str_replace( '%%MTAL_PAGE%%', (string) absint( $target ), $base_url ); };
+		echo '<p class="mtal-review-pagination__summary">نمایش ' . esc_html( number_format_i18n( ( ( $page - 1 ) * 12 ) + 1 ) ) . ' تا ' . esc_html( number_format_i18n( min( $page * 12, $total ) ) ) . ' از ' . esc_html( number_format_i18n( $total ) ) . ' نظر</p><nav class="mtal-review-pagination" aria-label="صفحه‌بندی مدیریت نظرات">';
+		foreach ( array( array( 1, 'ابتدا' ), array( max( 1, $page - 1 ), 'قبلی' ) ) as $item ) echo 1 === $page ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
+		$previous = 0;
+		foreach ( $visible_pages as $visible ) {
+			if ( $previous && $visible - $previous > 1 ) echo '<span class="mtal-pagination__ellipsis" aria-hidden="true">…</span>';
+			echo $visible === $page ? '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible ) ) . '</span>' : '<a class="mtal-pagination__number" href="' . esc_url( $url( $visible ) ) . '">' . esc_html( number_format_i18n( $visible ) ) . '</a>';
+			$previous = $visible;
 		}
+		foreach ( array( array( min( $total_pages, $page + 1 ), 'بعدی' ), array( $total_pages, 'انتها' ) ) as $item ) echo $page >= $total_pages ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
+		echo '</nav>';
 	}
 
 	private static function render_modal_trigger( $comment_id, $mode, $label ) {
