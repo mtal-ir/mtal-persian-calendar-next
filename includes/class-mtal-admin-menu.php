@@ -58,6 +58,29 @@ final class MTAL_Admin_Menu {
 		$engine_url  = MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js';
 		wp_register_script( 'mtal-persian-calendar-engine', $engine_url, array(), file_exists( $engine_path ) ? (string) filemtime( $engine_path ) : MTAL_PC_VERSION, true );
 
+		$calendar_css_path = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
+		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $calendar_css_path ) ? (string) filemtime( $calendar_css_path ) : MTAL_PC_VERSION );
+		$calendar_init_path = MTAL_PC_PATH . 'assets/js/datepicker-init.js';
+		wp_enqueue_script( 'mtal-persian-calendar-init', MTAL_PC_URL . 'assets/js/datepicker-init.js', array( 'mtal-persian-calendar-engine' ), file_exists( $calendar_init_path ) ? (string) filemtime( $calendar_init_path ) : MTAL_PC_VERSION, true );
+		wp_localize_script( 'mtal-persian-calendar-init', 'mtalCalendarConfig', array(
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'isUserLoggedIn' => true,
+			'nonce' => wp_create_nonce( 'mtal_calendar_rules_nonce' ),
+			'maxMonths' => 3,
+			'postId' => 0,
+			'suiteId' => 0,
+			'blockedDates' => array(),
+			'reservedDates' => array(),
+			'holidayDates' => array(),
+			'manualPrices' => array(),
+			'periodicDiscountCampaigns' => array(),
+			'regularPrice' => 0,
+			'weekendPrice' => 0,
+			'baseCapacity' => 2,
+			'extraGuestPrice' => 0,
+			'maxGuests' => 2,
+		) );
+
 		$css_path = MTAL_PC_PATH . 'assets/css/mtal-admin-dashboard.css';
 		$js_path  = MTAL_PC_PATH . 'assets/js/mtal-my-account-panel.js';
 		wp_enqueue_style( 'mtal-admin-dashboard', MTAL_PC_URL . 'assets/css/mtal-admin-dashboard.css', array(), file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION );
