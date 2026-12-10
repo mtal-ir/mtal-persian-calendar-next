@@ -246,6 +246,16 @@
 		});
 
 
+
+		syncToggle();
+	}
+
+
+	function initDashboardInteractions() {
+		if (document.documentElement.dataset.mtalDashboardInteractions === '1') {
+			return;
+		}
+		document.documentElement.dataset.mtalDashboardInteractions = '1';
 		// Dashboard suite calendars load the existing manager calendar on demand.
 		var suiteCalendarModal = document.querySelector('[data-mtal-dashboard-calendar-modal]');
 		var suiteCalendarRequestId = 0;
@@ -412,7 +422,6 @@
 			}
 		});
 
-		syncToggle();
 	}
 
 	function initDashboardJalaliDates() {
@@ -598,6 +607,7 @@
 	}
 
 	function boot() {
+		initDashboardInteractions();
 		initDashboardJalaliDates();
 		document.querySelectorAll('[data-mtal-account-shell]').forEach(initAccountPanel);
 	}
