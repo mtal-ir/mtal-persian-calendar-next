@@ -805,6 +805,7 @@ final class MTAL_My_Account_Panel {
 			if ( ! isset( $buckets[ $bucket_key ] ) ) {
 				$buckets[ $bucket_key ] = array(
 					'label'  => wp_date( 'j M', $bucket_start->getTimestamp(), wp_timezone() ),
+					'date'   => $bucket_start->format( 'Y-m-d' ),
 					'total'  => 0,
 					'suites' => array_fill_keys( array_keys( $suites ), 0 ),
 				);
@@ -891,7 +892,7 @@ final class MTAL_My_Account_Panel {
 					: ( 'week' === $bucket_mode ? $created_day->modify( 'monday this week' )->setTime( 0, 0, 0 ) : $created_day->modify( 'first day of this month' )->setTime( 0, 0, 0 ) );
 				$bucket_key = 'day' === $bucket_mode ? $bucket_start->format( 'Y-m-d' ) : ( 'week' === $bucket_mode ? $bucket_start->format( 'o-W' ) : $bucket_start->format( 'Y-m' ) );
 				if ( ! isset( $buckets[ $bucket_key ] ) ) {
-					$buckets[ $bucket_key ] = array( 'label' => wp_date( 'j M', $bucket_start->getTimestamp(), wp_timezone() ), 'total' => 0, 'suites' => array_fill_keys( array_keys( $suites ), 0 ) );
+					$buckets[ $bucket_key ] = array( 'label' => wp_date( 'j M', $bucket_start->getTimestamp(), wp_timezone() ), 'date' => $bucket_start->format( 'Y-m-d' ), 'total' => 0, 'suites' => array_fill_keys( array_keys( $suites ), 0 ) );
 				}
 				if ( ! isset( $buckets[ $bucket_key ]['suites'][ $suite_id ] ) ) {
 					$buckets[ $bucket_key ]['suites'][ $suite_id ] = 0;
@@ -1024,10 +1025,10 @@ final class MTAL_My_Account_Panel {
 			echo '<option value="' . esc_attr( $key ) . '" ' . selected( $range['key'], $key, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select>';
-		echo '<label for="mtal-dashboard-start">از تاریخ</label><input id="mtal-dashboard-start" type="date" name="mtal_dashboard_start" value="' . esc_attr( $range['custom_start'] ) . '">';
-		echo '<label for="mtal-dashboard-end">تا تاریخ</label><input id="mtal-dashboard-end" type="date" name="mtal_dashboard_end" value="' . esc_attr( $range['custom_end'] ) . '">';
+		echo '<label for="mtal-dashboard-start-trigger">از تاریخ</label><div class="mtal-dashboard-jalali-picker" data-mtal-jalali-picker data-date-role="start"><input type="hidden" id="mtal-dashboard-start" name="mtal_dashboard_start" value="' . esc_attr( $range['custom_start'] ) . '" data-mtal-date-value><button type="button" id="mtal-dashboard-start-trigger" class="mtal-dashboard-jalali-picker__trigger" data-mtal-date-trigger aria-haspopup="dialog" aria-expanded="false">انتخاب تاریخ شمسی</button></div>';
+		echo '<label for="mtal-dashboard-end-trigger">تا تاریخ</label><div class="mtal-dashboard-jalali-picker" data-mtal-jalali-picker data-date-role="end"><input type="hidden" id="mtal-dashboard-end" name="mtal_dashboard_end" value="' . esc_attr( $range['custom_end'] ) . '" data-mtal-date-value><button type="button" id="mtal-dashboard-end-trigger" class="mtal-dashboard-jalali-picker__trigger" data-mtal-date-trigger aria-haspopup="dialog" aria-expanded="false">انتخاب تاریخ شمسی</button></div>';
 		echo '<button type="submit">اعمال بازه</button></form>';
-		echo '<p class="mtal-dashboard-analytics__period">از ' . esc_html( $range['start']->format( 'Y-m-d' ) ) . ' تا ' . esc_html( $range['end']->format( 'Y-m-d' ) ) . '؛ مقایسه با بازه هم‌طول قبلی</p>';
+		echo '<p class="mtal-dashboard-analytics__period">از <span data-mtal-gregorian-date="' . esc_attr( $range['start']->format( 'Y-m-d' ) ) . '">' . esc_html( $range['start']->format( 'Y-m-d' ) ) . '</span> تا <span data-mtal-gregorian-date="' . esc_attr( $range['end']->format( 'Y-m-d' ) ) . '">' . esc_html( $range['end']->format( 'Y-m-d' ) ) . '</span>؛ مقایسه با بازه هم‌طول قبلی</p>';
 
 		echo '<h4 class="mtal-dashboard-analytics__subheading">عملکرد در بازه انتخاب‌شده</h4><div class="mtal-dashboard-stats mtal-dashboard-analytics__stats">';
 		self::render_dashboard_analytics_stat( 'رزروهای ثبت‌شده', $current['created'], $previous['created'] );
@@ -1061,7 +1062,7 @@ final class MTAL_My_Account_Panel {
 						echo '<span class="mtal-dashboard-analytics__segment" data-suite-index="' . absint( array_search( $suite_id, array_keys( $current['suites'] ), true ) ) . '" style="height:' . esc_attr( number_format( $segment_height, 2, '.', '' ) ) . '%" aria-hidden="true"></span>';
 					}
 				}
-				echo '</div><span class="mtal-dashboard-analytics__axis-label">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
+				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
 			}
 			echo '</div>';
 		}
