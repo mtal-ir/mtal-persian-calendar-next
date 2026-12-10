@@ -6244,7 +6244,7 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 
 ### بررسی و آزمون
 - HEAD شاخه پس از آخرین commit با GitHub تأیید شد: d00c16e1f4bbdc18a765350478534fa2b51a9bc7.
-- GitHub Actions workflow با عنوان Plugin syntax checks برای همین HEAD اجرا شد؛ در آخرین مشاهده، گام PHP syntax موفق و گام JavaScript syntax موفق بود. پاک‌سازی نهایی job هنوز در حال اجرا بود؛ نتیجه نهایی workflow باید جداگانه بررسی شود.
+- GitHub Actions workflow با عنوان Plugin syntax checks برای commit کد d00c16e1f4bbdc18a765350478534fa2b51a9bc7 با نتیجه نهایی success تکمیل شد. هر دو گام PHP syntax و JavaScript syntax موفق بودند. لینک اجرا: https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48621420205.
 - این workflow نسخه PHP برابر 7.4 را برای lint تنظیم می‌کند؛ با توجه به محیط اعلام‌شده پروژه (PHP 8.3)، این lint فقط بررسی syntax در محیط workflow است و جایگزین تست runtime روی سایت نیست.
 - هیچ تست Staging یا مرور واقعی رابط کاربری انجام نشده است. صحت رفتار queryهای تاریخ، شمارش HPOS، نمودار و فیلترها باید در Staging با داده‌های واقعی تأیید شود.
 - هیچ PR، merge، release، tag، deploy یا تغییر main انجام نشد.
@@ -6263,6 +6263,6 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 
 ### وضعیت فعلی
 - پیاده‌سازی کد و CSS انجام شده است.
-- نتیجه نهایی GitHub Actions هنوز باید تأیید شود.
+- نتیجه نهایی GitHub Actions برای commit کد تأیید شد: success.
 - تست Staging در انتظار کاربر است؛ تا پیش از آن، این زبانه از نظر runtime و ظاهر نهایی تأییدشده محسوب نمی‌شود.
 - پس از تکمیل تست همین زبانه و ثبت نتیجه، آن‌گاه می‌توان سراغ ممیزی زبانه بعدی رفت.
