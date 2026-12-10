@@ -1457,10 +1457,10 @@ final class MTAL_My_Account_Panel {
 			self::render_dashboard_analytics( true );
 			self::render_dashboard_suite_shortcuts( null );
 			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر کل">';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=mtal-booking-management' ) ) . '">مدیریت رزروها</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=mtal-suite-management' ) ) . '">مدیریت سوئیت‌ها</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=wc-orders' ) ) . '">سفارش‌های ووکامرس</a>';
 			echo '</nav>';
 			self::render_dashboard_recent_bookings( $orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
 			self::render_dashboard_pending_reviews( null );
@@ -1476,9 +1476,9 @@ final class MTAL_My_Account_Panel {
 			echo '</div>';
 			self::render_dashboard_suite_shortcuts( $suite_ids );
 			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر اقامتگاه">';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=mtal-booking-management' ) ) . '">مدیریت رزروها</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=mtal-suite-management' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
 			echo '</nav>';
 			self::render_dashboard_recent_bookings( $orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
 			self::render_dashboard_pending_reviews( $suite_ids );
