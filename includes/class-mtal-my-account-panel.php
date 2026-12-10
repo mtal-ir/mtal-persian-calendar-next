@@ -987,7 +987,7 @@ final class MTAL_My_Account_Panel {
 	/**
 	 * Render administrator-only analytics for the current booking-creation period.
 	 */
-	private static function render_dashboard_analytics() {
+	private static function render_dashboard_analytics( $admin_context = false ) {
 		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'wc_get_orders' ) || ! function_exists( 'wc_get_order_statuses' ) ) {
 			return;
 		}
@@ -1016,10 +1016,13 @@ final class MTAL_My_Account_Panel {
 			'this_year'  => 'سال جاری',
 			'custom'     => 'بازه دلخواه',
 		);
-		$range_url = wc_get_page_permalink( 'myaccount' );
+		$range_url = $admin_context ? admin_url( 'admin.php' ) : wc_get_page_permalink( 'myaccount' );
 		echo '<section class="mtal-dashboard-analytics" aria-label="گزارش تحلیلی رزروها">';
 		echo '<div class="mtal-dashboard-section__heading"><h3>تحلیل رزروها</h3><span>مبنای محاسبه: تاریخ ثبت رزرو</span></div>';
 		echo '<form class="mtal-dashboard-analytics__filters" method="get" action="' . esc_url( $range_url ) . '">';
+		if ( $admin_context ) {
+			echo '<input type="hidden" name="page" value="' . esc_attr( MTAL_Admin_Menu::PAGE_SLUG ) . '">';
+		}
 		echo '<label for="mtal-dashboard-range">بازه گزارش</label><select id="mtal-dashboard-range" name="mtal_dashboard_range">';
 		foreach ( $options as $key => $label ) {
 			echo '<option value="' . esc_attr( $key ) . '" ' . selected( $range['key'], $key, false ) . '>' . esc_html( $label ) . '</option>';
@@ -1430,6 +1433,59 @@ final class MTAL_My_Account_Panel {
 		}
 
 		echo '</div>';
+	}
+
+	/**
+	 * Render the role-aware dashboard inside the WordPress MTAL Booking admin page.
+	 * Reuses the same reporting, booking, review and suite helpers as My Account.
+	 */
+	public static function render_wordpress_admin_dashboard() {
+		if ( ! is_user_logged_in() || ( ! current_user_can( 'manage_options' ) && ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		$is_site_admin = current_user_can( 'manage_options' );
+		$user_id = get_current_user_id();
+		$suite_ids = $is_site_admin ? null : MTAL_Suite_Registry::get_assigned_suite_ids( $user_id );
+		$orders = self::get_dashboard_orders( $suite_ids, array( 'mtal-pending', 'pending', 'processing', 'completed', 'on-hold' ), 5 );
+
+		echo '<div class="wrap mtal-wp-admin-dashboard"><h1>پیشخوان MTAL Booking</h1>';
+		echo '<div class="mtal-dashboard"><header class="mtal-dashboard-header"><h2>' . esc_html( sprintf( 'سلام %s عزیز 👋', wp_get_current_user()->display_name ) ) . '</h2></header>';
+
+		if ( $is_site_admin ) {
+			echo '<section class="mtal-dashboard-role-section" aria-label="داشبورد تحلیلی مدیر کل">';
+			self::render_dashboard_analytics( true );
+			self::render_dashboard_suite_shortcuts( null );
+			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر کل">';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
+			echo '</nav>';
+			self::render_dashboard_recent_bookings( $orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
+			self::render_dashboard_pending_reviews( null );
+			echo '</section>';
+		} else {
+			$pending_requests = self::get_dashboard_orders( $suite_ids, array( 'mtal-pending' ), -1 );
+			echo '<section class="mtal-dashboard-role-section" aria-label="داشبورد مدیر اقامتگاه">';
+			echo '<div class="mtal-dashboard-stats">';
+			self::render_dashboard_stat( 'سوئیت‌های تخصیص‌یافته', self::get_dashboard_suite_count( $suite_ids ) );
+			self::render_dashboard_stat( 'درخواست‌های جدید', count( $pending_requests ), 'در انتظار بررسی شما' );
+			self::render_dashboard_stat( 'نظرات در انتظار بررسی', self::get_dashboard_pending_reviews_count( $suite_ids ) );
+			self::render_dashboard_stat( 'رزروهای اخیر', count( $orders ), 'آخرین رزروهای غیرلغوشده' );
+			echo '</div>';
+			self::render_dashboard_suite_shortcuts( $suite_ids );
+			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر اقامتگاه">';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
+			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
+			echo '</nav>';
+			self::render_dashboard_recent_bookings( $orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
+			self::render_dashboard_pending_reviews( $suite_ids );
+			echo '</section>';
+		}
+
+		echo '</div></div>';
 	}
 
 	/**
