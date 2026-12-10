@@ -873,9 +873,8 @@ final class MTAL_My_Account_Panel {
 					|| ( class_exists( 'MTAL_Booking_Lifecycle' ) && MTAL_Booking_Lifecycle::STATUS_CANCELLED === $lifecycle_status );
 				if ( $is_cancelled ) {
 					++$cancelled_total;
-				} elseif ( 'mtal-pending' !== $order_status ) {
-					// A manager-approved booking can be awaiting payment (pending),
-					// processing, on hold, or completed.
+				} elseif ( in_array( $order_status, array( 'pending', 'on-hold', 'processing', 'completed' ), true ) ) {
+					// These are the WooCommerce states reached after manager approval.
 					++$approved_total;
 				}
 				if ( in_array( $lifecycle_status, array( 'checked_out', 'review_ready', 'review_expired' ), true ) ) {
@@ -1004,6 +1003,8 @@ final class MTAL_My_Account_Panel {
 			'در انتظار پرداخت' => self::get_dashboard_live_order_count( 'pending' ),
 			'در انتظار ورود' => self::get_dashboard_live_order_count( '', 'awaiting_checkin' ),
 			'در حال اقامت' => self::get_dashboard_live_order_count( '', 'in_stay' ),
+			'نظرات در انتظار بررسی' => self::get_dashboard_pending_reviews_count( null ),
+			'مجموع سوئیت‌ها' => self::get_dashboard_suite_count( null ),
 		);
 		$options = array(
 			'today'      => 'امروز',
@@ -1031,7 +1032,7 @@ final class MTAL_My_Account_Panel {
 		echo '<h4 class="mtal-dashboard-analytics__subheading">عملکرد در بازه انتخاب‌شده</h4><div class="mtal-dashboard-stats mtal-dashboard-analytics__stats">';
 		self::render_dashboard_analytics_stat( 'رزروهای ثبت‌شده', $current['created'], $previous['created'] );
 		self::render_dashboard_analytics_stat( 'رزروهای تأییدشده', $current['approved'], $previous['approved'], 'شامل رزروهای در انتظار پرداخت و پرداخت‌شده' );
-		self::render_dashboard_analytics_stat( 'رزروهای لغوشده', $current['cancelled'], $previous['cancelled'] );
+		self::render_dashboard_analytics_stat( 'رزروهای لغوشده یا ناموفق', $current['cancelled'], $previous['cancelled'] );
 		self::render_dashboard_analytics_stat( 'اقامت‌های پایان‌یافته', $current['completed'], $previous['completed'] );
 		echo '</div>';
 
