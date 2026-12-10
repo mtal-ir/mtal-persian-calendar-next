@@ -85,6 +85,7 @@
 		const message = host.querySelector('.mtal-cal-display-calendar > .mtal-cal-display-message');
 		const targetSelector = host.getAttribute('data-mtal-target-widget') || '.mtal-cal-inline-host, .mtal-cal-modal-host';
 		const isLockedSuitePage = host.getAttribute('data-mtal-display-locked') === '1';
+		const hasFixedDefaultSuite = !isLockedSuitePage && Number(host.getAttribute('data-mtal-display-suite')) > 0;
 		let selectedReference = 0;
 		let calendar = null;
 		let latestRules = null;
@@ -296,14 +297,15 @@
 				return;
 			}
 
-			calendarWrap.hidden = true;
+			// Keep the calendar area open for a fixed default suite while its rules load.
+			calendarWrap.hidden = !hasFixedDefaultSuite;
 			if (guestWrap) guestWrap.hidden = true;
 			setMessage('در حال دریافت تقویم و قیمت‌های سوئیت...');
 			fetchSuiteRules(id).then((rules) => {
 				if (Number(select.value) !== id) return;
 				applySuiteRules(id, rules);
 			}).catch((error) => {
-				calendarWrap.hidden = true;
+				calendarWrap.hidden = !hasFixedDefaultSuite;
 				setMessage(error.message || 'دریافت اطلاعات سوئیت انجام نشد.');
 			});
 		}
