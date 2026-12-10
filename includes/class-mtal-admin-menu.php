@@ -13,6 +13,7 @@ final class MTAL_Admin_Menu {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 5 );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_dashboard_assets' ) );
 		add_action( 'admin_post_mtal_booking_save_lifecycle_settings', array( __CLASS__, 'save_lifecycle_settings' ) );
 	}
 
@@ -48,14 +49,32 @@ final class MTAL_Admin_Menu {
 		}
 	}
 
+	public static function enqueue_dashboard_assets( $hook_suffix ) {
+		if ( 'toplevel_page_' . self::PAGE_SLUG !== $hook_suffix ) {
+			return;
+		}
+
+		$engine_path = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+		$engine_url  = MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js';
+		wp_register_script( 'mtal-persian-calendar-engine', $engine_url, array(), file_exists( $engine_path ) ? (string) filemtime( $engine_path ) : MTAL_PC_VERSION, true );
+
+		$css_path = MTAL_PC_PATH . 'assets/css/mtal-admin-dashboard.css';
+		$js_path  = MTAL_PC_PATH . 'assets/js/mtal-my-account-panel.js';
+		wp_enqueue_style( 'mtal-admin-dashboard', MTAL_PC_URL . 'assets/css/mtal-admin-dashboard.css', array(), file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION );
+		wp_enqueue_script( 'mtal-my-account-panel', MTAL_PC_URL . 'assets/js/mtal-my-account-panel.js', array( 'mtal-persian-calendar-engine' ), file_exists( $js_path ) ? (string) filemtime( $js_path ) : MTAL_PC_VERSION, true );
+	}
+
 	public static function render_dashboard() {
 		if ( ! current_user_can( 'manage_options' ) && ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 
-		echo '<div class="wrap"><h1>داشبورد MTAL Booking</h1>';
-		echo '<p>به پنل مدیریت MTAL Booking خوش آمدید.</p>';
-		echo '<p>برای مدیریت رزروها و سوئیت‌های منتسب به خود از زیرمنوهای همین بخش استفاده کنید.</p></div>';
+		if ( class_exists( 'MTAL_My_Account_Panel' ) && class_exists( 'MTAL_Suite_Registry' ) && function_exists( 'wc_get_orders' ) ) {
+			MTAL_My_Account_Panel::render_wordpress_admin_dashboard();
+			return;
+		}
+
+		echo '<div class="wrap"><h1>داشبورد MTAL Booking</h1><p>سرویس داشبورد هنوز آماده نیست.</p></div>';
 	}
 
 	/**
