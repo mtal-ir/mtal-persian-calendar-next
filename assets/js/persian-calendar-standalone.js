@@ -1471,6 +1471,7 @@
 			return date.gy + '-' + pad2(date.gm) + '-' + pad2(date.gd);
 		},
 		formatFullDate: formatFullPersian,
+		formatShortDate: formatShortPersian,
 		getMonthName: (month) => PERSIAN_MONTHS[month - 1] || '',
 		formatDate: formatSlash,
 		getToday: getTodayJalali,
