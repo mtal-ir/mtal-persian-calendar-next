@@ -1706,7 +1706,7 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 	color: #313a13;
 	font: inherit;
 }
-.woocommerce-account .mtal-dashboard-analytics__filters button {
+.woocommerce-account .mtal-dashboard-analytics__filters > button[type="submit"] {
 	min-height: 40px;
 	padding: 8px 18px;
 	border: 0;
@@ -1716,7 +1716,7 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 	font: inherit;
 	cursor: pointer;
 }
-.woocommerce-account .mtal-dashboard-analytics__filters button:hover {
+.woocommerce-account .mtal-dashboard-analytics__filters > button[type="submit"]:hover {
 	background: #424e19;
 	color: #fff;
 }
@@ -1841,7 +1841,7 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 	}
 	.woocommerce-account .mtal-dashboard-analytics__filters select,
 	.woocommerce-account .mtal-dashboard-analytics__filters input,
-	.woocommerce-account .mtal-dashboard-analytics__filters button {
+	.woocommerce-account .mtal-dashboard-analytics__filters > button[type="submit"] {
 		width: 100%;
 		max-width: none;
 	}
