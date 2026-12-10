@@ -68,21 +68,21 @@ final class MTAL_Suite_Review_Management {
 	}
 
 	public static function register_admin_page() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! self::can_open_management() ) {
 			return;
 		}
 		add_submenu_page(
 			'mtal-booking',
 			'مدیریت نظرات سوئیت‌ها',
 			'مدیریت نظرات',
-			'manage_options',
+			'read',
 			'mtal-suite-review-management',
 			array( __CLASS__, 'render_admin_page' )
 		);
 	}
 
 	public static function render_admin_page() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! self::can_open_management() ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		echo '<div class="wrap"><h1>مدیریت نظرات سوئیت‌ها</h1>';
