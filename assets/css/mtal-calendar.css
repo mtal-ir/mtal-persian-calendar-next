@@ -2317,17 +2317,25 @@ html.mtal-modal-open {
 
 /* Elementor Style controls for the customer-facing display calendar. */
 .mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear {
-	background: var(--mtal-calendar-button-bg, #ffffff) !important;
-	color: var(--mtal-calendar-button-color, #334155) !important;
+	background: var(--mtal-calendar-clear-bg, #ffffff) !important;
+	color: var(--mtal-calendar-clear-color, #334155) !important;
 	border-radius: var(--mtal-calendar-button-radius, 10px) !important;
+}
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear:hover:not(:disabled),
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear:focus-visible {
+	background: var(--mtal-calendar-clear-hover-bg, #f1f5f9) !important;
+	color: var(--mtal-calendar-clear-hover-color, #334155) !important;
 }
 .mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book {
-	background: var(--mtal-calendar-button-bg, #b7e4c7) !important;
-	color: var(--mtal-calendar-button-color, #174b2b) !important;
+	background: var(--mtal-calendar-book-bg, #b7e4c7) !important;
+	color: var(--mtal-calendar-book-color, #174b2b) !important;
 	border-radius: var(--mtal-calendar-button-radius, 10px) !important;
 }
-.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:hover:not(:disabled) {
-	filter: brightness(0.96);
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:hover:not(:disabled),
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:focus-visible:not(:disabled) {
+	background: var(--mtal-calendar-book-hover-bg, #a3d9b5) !important;
+	color: var(--mtal-calendar-book-hover-color, #174b2b) !important;
+	filter: none;
 }
 
 
