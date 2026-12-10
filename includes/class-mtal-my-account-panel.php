@@ -602,11 +602,40 @@ final class MTAL_My_Account_Panel {
 	 * @return int
 	 */
 	private static function get_dashboard_pending_reviews_count( $suite_ids ) {
-		if ( ! class_exists( 'MTAL_Suite_Reviews' ) ) {
+		if ( ! class_exists( 'MTAL_Suite_Reviews' ) || ( is_array( $suite_ids ) && empty( $suite_ids ) ) ) {
 			return 0;
 		}
-
-		return count( self::get_dashboard_pending_reviews( $suite_ids ) );
+		$args = array(
+			'type'     => MTAL_Suite_Reviews::COMMENT_TYPE,
+			'status'   => array( 'hold', 'approve' ),
+			'number'   => 200,
+			'orderby'  => 'comment_date',
+			'order'    => 'DESC',
+		);
+		if ( is_array( $suite_ids ) ) {
+			$args['meta_query'] = array(
+				array(
+					'key'     => MTAL_Suite_Reviews::META_SUITE_ID,
+					'value'   => array_map( 'absint', $suite_ids ),
+					'compare' => 'IN',
+					'type'    => 'NUMERIC',
+				),
+			);
+		}
+		$count = 0;
+		$offset = 0;
+		do {
+			$args['offset'] = $offset;
+			$comments = get_comments( $args );
+			foreach ( $comments as $comment ) {
+				if ( self::is_dashboard_pending_review( $comment ) ) {
+					++$count;
+				}
+			}
+			$batch_count = count( $comments );
+			$offset += $batch_count;
+		} while ( 200 === $batch_count );
+		return $count;
 	}
 
 	/**
@@ -1112,6 +1141,29 @@ final class MTAL_My_Account_Panel {
 	}
 
 	/**
+	 * Apply the exact dashboard review-queue eligibility rules to one comment.
+	 *
+	 * @param WP_Comment $comment Review comment.
+	 * @return bool
+	 */
+	private static function is_dashboard_pending_review( $comment ) {
+		if ( ! $comment instanceof WP_Comment || ! class_exists( 'MTAL_Suite_Reviews' ) ) {
+			return false;
+		}
+		$suite_id = absint( get_comment_meta( $comment->comment_ID, MTAL_Suite_Reviews::META_SUITE_ID, true ) );
+		if ( ! $suite_id || absint( $comment->comment_post_ID ) !== $suite_id || ! MTAL_Suite_Reviews::can_manage_suite_reviews( $suite_id ) ) {
+			return false;
+		}
+		$revision = get_comment_meta( $comment->comment_ID, '_mtal_review_pending_revision', true );
+		$has_revision = is_array( $revision ) && isset( $revision['content'] );
+		$rejected = '1' === (string) get_comment_meta( $comment->comment_ID, '_mtal_review_rejected', true );
+		$is_pending = in_array( (string) $comment->comment_approved, array( '0', 'hold' ), true );
+		return ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true )
+			&& ! ( $is_pending && $rejected )
+			&& ( $is_pending || $has_revision );
+	}
+
+	/**
 	 * Return pending reviews in the current manager/admin scope.
 	 *
 	 * @param int[]|null $suite_ids Null for site-wide scope.
@@ -1141,18 +1193,7 @@ final class MTAL_My_Account_Panel {
 		$comments = get_comments( $args );
 		$pending = array();
 		foreach ( $comments as $comment ) {
-			$suite_id = absint( get_comment_meta( $comment->comment_ID, MTAL_Suite_Reviews::META_SUITE_ID, true ) );
-			if ( ! $suite_id || absint( $comment->comment_post_ID ) !== $suite_id || ! MTAL_Suite_Reviews::can_manage_suite_reviews( $suite_id ) ) {
-				continue;
-			}
-			$revision = get_comment_meta( $comment->comment_ID, '_mtal_review_pending_revision', true );
-			$has_revision = is_array( $revision ) && isset( $revision['content'] );
-			$rejected = '1' === (string) get_comment_meta( $comment->comment_ID, '_mtal_review_rejected', true );
-			$is_pending = in_array( (string) $comment->comment_approved, array( '0', 'hold' ), true );
-			if ( in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) || ( $is_pending && $rejected ) ) {
-				continue;
-			}
-			if ( $is_pending || $has_revision ) {
+			if ( self::is_dashboard_pending_review( $comment ) ) {
 				$pending[] = $comment;
 			}
 		}
