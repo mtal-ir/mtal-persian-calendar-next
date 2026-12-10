@@ -6361,3 +6361,40 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 ### وضعیت باز
 - منتظر تأیید کاربر نسبت به طرح بالا و به‌ویژه رفتار نقش مدیر اقامتگاه در صفحه پیشخوان وردپرس هستیم.
 - هنوز هیچ تست runtime یا Staging برای این درخواست انجام نشده است.
+
+
+## الحاقیه ۲۲۷ — انتقال داشبورد MTAL به پیشخوان مدیریت وردپرس (2026-12-10)
+
+### محدوده اجرا
+- درخواست کاربر تأیید شد: داشبورد موجود حساب ووکامرس باید در مسیر «پیشخوان وردپرس ← MTAL Booking ← پیشخوان» نیز نمایش داده شود.
+- اجرا فقط روی شاخه `feature/user-account-endpoint` انجام شد؛ `main`، PR، merge، release و deploy تغییری نکردند.
+
+### پیاده‌سازی
+- `MTAL_My_Account_Panel::render_wordpress_admin_dashboard()` اضافه شد تا داشبورد نقش‌محور را در محیط wp-admin با استفاده مجدد از توابع موجود رزروها، آمار، سوئیت‌ها، نظرات و رزروهای اخیر رندر کند.
+- مدیر کل همان گزارش تحلیلی حساب ووکامرس را می‌بیند: بازه‌های آماده و دلخواه، تاریخ‌گزین شمسی، KPIها و مقایسه دوره قبل، وضعیت عملیاتی، نمودار تفکیکی سوئیت‌ها، میانبرها، رزروهای اخیر و صف نظرات.
+- فرم فیلتر گزارش در محیط wp-admin به `admin.php?page=mtal-booking` بازمی‌گردد؛ تاریخ‌های hidden همچنان قرارداد `YYYY-MM-DD` را حفظ می‌کنند و موتور شمسی مشترک MTAL نمایش را انجام می‌دهد.
+- مدیر اقامتگاه داشبورد نقش‌محور خودش را می‌بیند: تعداد سوئیت‌های تخصیص‌یافته، درخواست‌های جدید، نظرات در انتظار بررسی، رزروهای اخیر، میانبرها و سوئیت‌های مجاز. این مسیر از `MTAL_Suite_Registry::get_assigned_suite_ids()` استفاده می‌کند و گزارش کلی مدیر کل را فراخوانی نمی‌کند.
+- در `MTAL_Admin_Menu`، صفحه اصلی منوی MTAL به داشبورد مشترک متصل شد. دارایی‌های CSS/JS فقط در hook صفحه اصلی MTAL بارگذاری می‌شوند؛ موتور تقویم شمسی نیز در wp-admin ثبت و به JS وابسته شد.
+- فایل جدید `assets/css/mtal-admin-dashboard.css` برای نمایش داشبورد در wp-admin ایجاد شد؛ تمام قواعد آن زیر wrapper اختصاصی `.mtal-wp-admin-dashboard` محدود شده‌اند تا ظاهر دیگر صفحات مدیریت تغییر نکند. استایل modal تقویم سوئیت نیز اضافه شد.
+
+### فایل‌های تغییرکرده
+- `includes/class-mtal-my-account-panel.php`
+- `includes/class-mtal-admin-menu.php`
+- `assets/css/mtal-admin-dashboard.css` (جدید)
+
+### Commitها و CI
+- `3a8948292155defc9839f8cb5b3fbece3f49567e` — Expose shared role-aware dashboard for WordPress admin
+- `da28e11bf150bcedc915a86f55053092b881695f` — Render MTAL dashboard in WordPress admin menu
+- `7b2a984e926778699204df7f092a7effae4966ff` — Add scoped styling for WordPress MTAL dashboard
+- `08d13945c218c845b28a8605dfa75f4d42f695fe` — Style shared suite calendar modal in WordPress dashboard
+- GitHub Actions run `48630013121` برای commit کد و استایل اصلی موفق شد؛ مراحل PHP Syntax و JavaScript Syntax هر دو success هستند: https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48630013121
+- commit نهایی بعدی فقط CSS modal را تکمیل کرد؛ منطق PHP/JS آن تغییر نکرد.
+
+### محدودیت تأیید و تست باقیمانده
+- CI فقط syntax را بررسی کرده است؛ تست مرورگر یا runtime روی Staging هنوز انجام نشده است.
+- قبل از نصب/انتشار باید هر دو نقش در Staging بررسی شوند: مدیر کل باید گزارش کامل پنج سوئیت و تقویم شمسی را ببیند؛ مدیر اقامتگاه فقط سوئیت‌های تخصیص‌یافته خود را ببیند.
+- تست فیلترهای آماده و بازه دلخواه، بازگشت فرم به همان صفحه MTAL، نمودار/tooltip شمسی، modal تقویم سوئیت، صف نظرات و لینک‌های رزرو لازم است.
+- هیچ deploy یا نصب روی Staging از اینجا انجام نشده است.
+
+### HEAD
+- آخرین HEAD ثبت‌شده پس از تکمیل این مرحله و قبل از ثبت این الحاقیه: `08d13945c218c845b28a8605dfa75f4d42f695fe`.
