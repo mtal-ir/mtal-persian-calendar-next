@@ -6398,3 +6398,11 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 
 ### HEAD
 - آخرین HEAD ثبت‌شده پس از تکمیل این مرحله و قبل از ثبت این الحاقیه: `08d13945c218c845b28a8605dfa75f4d42f695fe`.
+
+
+### تکمیل وابستگی‌های تقویم سوئیت در wp-admin
+- در بازبینی نهایی مشخص شد modal تقویم سوئیت علاوه بر موتور پایه، به `datepicker-init.js`، تنظیمات محلی `mtalCalendarConfig` و stylesheet اصلی تقویم نیاز دارد.
+- این وابستگی‌های canonical نیز فقط در صفحه اصلی MTAL Booking بارگذاری شدند تا modal تقویم سوئیت در wp-admin همان رفتار موجود را داشته باشد.
+- Commit تکمیلی: `aba516b7e5cd0b85446a1e32b3b7e3d99020b8c6` — Load canonical suite calendar assets in WordPress dashboard.
+- CI برای این commit با موفقیت کامل شد؛ PHP Syntax و JavaScript Syntax هر دو success هستند: https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48630389276
+- HEAD نهایی شاخه پس از این اصلاح: `aba516b7e5cd0b85446a1e32b3b7e3d99020b8c6`.
