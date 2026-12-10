@@ -263,7 +263,7 @@ final class MTAL_My_Account_Panel {
 		wp_enqueue_script(
 			'mtal-my-account-panel',
 			MTAL_PC_URL . 'assets/js/mtal-my-account-panel.js',
-			array(),
+			array( 'mtal-persian-calendar-engine' ),
 			file_exists( $js_path ) ? (string) filemtime( $js_path ) : MTAL_PC_VERSION,
 			true
 		);
