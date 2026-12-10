@@ -1673,3 +1673,179 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
     .mtal-dashboard-calendar-heading .mtal-admin-calendar-heading-text p { font-size: 10px; }
     .mtal-dashboard-calendar-modal__close { flex-basis: 34px; width: 34px; height: 34px; font-size: 23px; }
 }
+
+
+/* Administrator booking analytics — dashboard-only presentation. */
+.woocommerce-account .mtal-dashboard-analytics {
+	margin: 24px 0;
+	padding: 22px;
+	border: 1px solid #e4e9dc;
+	border-radius: 18px;
+	background: #fff;
+}
+.woocommerce-account .mtal-dashboard-analytics__filters {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 16px 0 8px;
+}
+.woocommerce-account .mtal-dashboard-analytics__filters label {
+	color: #424e19;
+	font-size: 13px;
+	font-weight: 600;
+}
+.woocommerce-account .mtal-dashboard-analytics__filters select,
+.woocommerce-account .mtal-dashboard-analytics__filters input {
+	min-height: 40px;
+	max-width: 190px;
+	padding: 7px 10px;
+	border: 1px solid #d5dcc8;
+	border-radius: 9px;
+	background: #fff;
+	color: #313a13;
+	font: inherit;
+}
+.woocommerce-account .mtal-dashboard-analytics__filters button {
+	min-height: 40px;
+	padding: 8px 18px;
+	border: 0;
+	border-radius: 9px;
+	background: #637426;
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-dashboard-analytics__filters button:hover {
+	background: #424e19;
+	color: #fff;
+}
+.woocommerce-account .mtal-dashboard-analytics__period {
+	margin: 8px 0 20px;
+	color: #68705a;
+	font-size: 12px;
+}
+.woocommerce-account .mtal-dashboard-analytics__subheading {
+	margin: 20px 0 12px;
+	color: #313a13;
+	font-size: 15px;
+}
+.woocommerce-account .mtal-dashboard-analytics__stats {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.woocommerce-account .mtal-dashboard-analytics-stat {
+	min-width: 0;
+}
+.woocommerce-account .mtal-dashboard-analytics-stat__comparison {
+	display: block;
+	margin-top: 9px;
+	color: #637426;
+	font-size: 11px;
+	font-weight: 600;
+}
+.woocommerce-account .mtal-dashboard-analytics__live {
+	margin-bottom: 22px;
+}
+.woocommerce-account .mtal-dashboard-analytics__chart-section {
+	margin-top: 24px;
+	padding-top: 18px;
+	border-top: 1px solid #e7ebdf;
+}
+.woocommerce-account .mtal-dashboard-analytics__chart {
+	display: flex;
+	align-items: flex-end;
+	gap: 12px;
+	min-height: 235px;
+	padding: 12px 4px 0;
+	overflow-x: auto;
+	direction: ltr;
+}
+.woocommerce-account .mtal-dashboard-analytics__column {
+	display: flex;
+	flex: 1 0 42px;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 42px;
+	height: 210px;
+	gap: 5px;
+}
+.woocommerce-account .mtal-dashboard-analytics__bar {
+	display: flex;
+	flex-direction: column-reverse;
+	width: 25px;
+	min-height: 2px;
+	overflow: hidden;
+	border-radius: 6px 6px 2px 2px;
+	background: #e2e9d6;
+}
+.woocommerce-account .mtal-dashboard-analytics__segment {
+	display: block;
+	flex: 0 0 auto;
+	width: 100%;
+	min-height: 1px;
+}
+.woocommerce-account .mtal-dashboard-analytics__segment[data-suite-index="0"],
+.woocommerce-account .mtal-dashboard-analytics__legend i[data-suite-index="0"] { background: #637426; }
+.woocommerce-account .mtal-dashboard-analytics__segment[data-suite-index="1"],
+.woocommerce-account .mtal-dashboard-analytics__legend i[data-suite-index="1"] { background: #9fb87c; }
+.woocommerce-account .mtal-dashboard-analytics__segment[data-suite-index="2"],
+.woocommerce-account .mtal-dashboard-analytics__legend i[data-suite-index="2"] { background: #d08b32; }
+.woocommerce-account .mtal-dashboard-analytics__segment[data-suite-index="3"],
+.woocommerce-account .mtal-dashboard-analytics__legend i[data-suite-index="3"] { background: #7b8db5; }
+.woocommerce-account .mtal-dashboard-analytics__segment[data-suite-index="4"],
+.woocommerce-account .mtal-dashboard-analytics__legend i[data-suite-index="4"] { background: #a77c9d; }
+.woocommerce-account .mtal-dashboard-analytics__axis-label,
+.woocommerce-account .mtal-dashboard-analytics__axis-value {
+	color: #68705a;
+	font-size: 10px;
+	white-space: nowrap;
+}
+.woocommerce-account .mtal-dashboard-analytics__axis-value {
+	color: #313a13;
+	font-weight: 700;
+}
+.woocommerce-account .mtal-dashboard-analytics__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 18px;
+	margin-top: 16px;
+}
+.woocommerce-account .mtal-dashboard-analytics__legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: #424e19;
+	font-size: 12px;
+}
+.woocommerce-account .mtal-dashboard-analytics__legend i {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+}
+@media (max-width: 900px) {
+	.woocommerce-account .mtal-dashboard-analytics__stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 560px) {
+	.woocommerce-account .mtal-dashboard-analytics {
+		padding: 14px;
+	}
+	.woocommerce-account .mtal-dashboard-analytics__filters {
+		align-items: stretch;
+	}
+	.woocommerce-account .mtal-dashboard-analytics__filters label {
+		width: 100%;
+	}
+	.woocommerce-account .mtal-dashboard-analytics__filters select,
+	.woocommerce-account .mtal-dashboard-analytics__filters input,
+	.woocommerce-account .mtal-dashboard-analytics__filters button {
+		width: 100%;
+		max-width: none;
+	}
+	.woocommerce-account .mtal-dashboard-analytics__stats {
+		grid-template-columns: 1fr;
+	}
+}
