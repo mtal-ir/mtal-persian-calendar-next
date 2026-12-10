@@ -1054,7 +1054,7 @@ final class MTAL_My_Account_Panel {
 			echo '<div class="mtal-dashboard-analytics__chart" role="img" aria-label="نمودار تعداد رزروهای ثبت‌شده به تفکیک سوئیت">';
 			foreach ( $current['buckets'] as $bucket ) {
 				$height = ( (float) $bucket['total'] / $max_total ) * 100;
-				echo '<div class="mtal-dashboard-analytics__column"><div class="mtal-dashboard-analytics__bar" style="height:' . esc_attr( number_format( $height, 2, '.', '' ) ) . '%" title="' . esc_attr( $bucket['label'] . ': ' . number_format_i18n( $bucket['total'] ) . ' رزرو' ) . '">';
+				echo '<div class="mtal-dashboard-analytics__column"><div class="mtal-dashboard-analytics__bar" data-mtal-chart-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '" data-mtal-chart-total="' . absint( $bucket['total'] ) . '" style="height:' . esc_attr( number_format( $height, 2, '.', '' ) ) . '%">';
 				foreach ( $current['suites'] as $suite_id => $suite ) {
 					$count = isset( $bucket['suites'][ $suite_id ] ) ? absint( $bucket['suites'][ $suite_id ] ) : 0;
 					if ( $count > 0 ) {
