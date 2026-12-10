@@ -6406,3 +6406,51 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Commit تکمیلی: `aba516b7e5cd0b85446a1e32b3b7e3d99020b8c6` — Load canonical suite calendar assets in WordPress dashboard.
 - CI برای این commit با موفقیت کامل شد؛ PHP Syntax و JavaScript Syntax هر دو success هستند: https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48630389276
 - HEAD نهایی شاخه پس از این اصلاح: `aba516b7e5cd0b85446a1e32b3b7e3d99020b8c6`.
+
+
+## الحاقیه ۲۲۸ — اصلاح مودال‌های پیشخوان وردپرس و میانبرهای مدیریتی (2026-12-10)
+
+### بازخورد Staging
+- کاربر گزارش کرد مودال‌های پیشخوان وردپرس باز نمی‌شوند و چهار میانبر مدیر کل (مدیریت رزروها، مدیریت سوئیت‌ها، مدیریت نظرات و سفارش‌های ووکامرس) هنوز به endpointهای «حساب کاربری من» هدایت می‌شوند.
+
+### علت‌یابی مودال‌ها
+- در `assets/js/mtal-my-account-panel.js`، تمام event listenerهای مودال تقویم سوئیت، جزئیات رزرو و مشاهده نظر داخل تابع `initAccountPanel(shell)` قرار داشتند.
+- این تابع فقط برای عناصر دارای `data-mtal-account-shell` اجرا می‌شود؛ داشبورد wp-admin چنین shellای ندارد. بنابراین در صفحه «MTAL Booking ← پیشخوان»، هیچ listenerای برای دکمه‌های مودال نصب نمی‌شد.
+- راهکار: راه‌اندازی تعاملات مودال به تابع مستقل `initDashboardInteractions()` منتقل شد و در boot عمومی اسکریپت، مستقل از وجود shell حساب اجرا می‌شود. برای جلوگیری از ثبت چندباره listenerها، guard روی `document.documentElement.dataset` اضافه شد. منطق اصلی باز/بسته‌شدن، AJAX تقویم، Escape و رفتار فرم رد رزرو حفظ شد.
+
+### اصلاح مسیر میانبرها
+- در `MTAL_My_Account_Panel::render_wordpress_admin_dashboard()`، مقصدها به مسیرهای واقعی wp-admin تغییر کردند:
+  - مدیریت رزروها: `admin.php?page=mtal-booking-management`
+  - مدیریت سوئیت‌ها: `admin.php?page=mtal-suite-management`
+  - مدیریت نظرات: `admin.php?page=mtal-suite-review-management`
+  - سفارش‌های ووکامرس (HPOS): `admin.php?page=wc-orders`
+- لینک‌های حساب ووکامرس در داشبورد وردپرس باقی نماندند. endpointهای حساب ووکامرس در داشبورد اصلی حساب دست‌نخورده هستند.
+
+### دسترسی مدیر اقامتگاه به مدیریت نظرات در wp-admin
+- برای اینکه میانبر مدیریت نظرات برای مدیر اقامتگاه نیز به صفحه‌ای واقعی برسد، صفحه مدیریت نظرات wp-admin از مدیر کل به مدیر اقامتگاه هم گسترش یافت.
+- capability صفحه به `read` محدود شد و کنترل دسترسی callback از `can_open_management()` استفاده می‌کند.
+- دامنه نظرات همچنان از `get_scope_suite_ids()` و کنترل مجوز هر سوئیت/نظر استفاده می‌کند؛ مدیر اقامتگاه فقط نظرات سوئیت‌های تخصیص‌یافته خود را می‌بیند و می‌تواند در همان دامنه مجاز مدیریت کند. دسترسی مدیر کل حفظ شد.
+- صفحه مدیریت رزروها و سوئیت‌ها از قبل در منوی wp-admin برای نقش مجاز وجود داشتند و مقصد لینک‌ها به همان slugهای ثبت‌شده متصل شد.
+
+### فایل‌های تغییرکرده
+- `assets/js/mtal-my-account-panel.js`
+- `includes/class-mtal-my-account-panel.php`
+- `includes/class-mtal-suite-review-management.php`
+- `docs/PROJECT_MEMORY.md` (این الحاقیه)
+
+### Commitها و CI
+- `1096aac1e4fdc06f7d969d918d2df9ab1ac325c5` — Initialize dashboard dialogs independently of account shell
+- `6924ed14bfe3ac90053fc73effce56268667e944` — Point WordPress dashboard shortcuts to admin screens
+- `d5039b16c85287ae5cd647a1d56bcdcd92c4cb6c` — Allow scoped suite managers to moderate reviews in wp-admin
+- GitHub Actions run `48631734682` با نتیجه success؛ بررسی‌های PHP Syntax و JavaScript Syntax موفق شدند: https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48631734682
+
+### وضعیت و تست باقیمانده
+- بررسی کد تأیید کرد boot عمومی، `initDashboardInteractions()` را فراخوانی می‌کند و تنها یک بار تعریف شده است.
+- بررسی کد تأیید کرد تابع داشبورد wp-admin دیگر هیچ `wc_get_account_endpoint_url()` ندارد و میانبرها به مسیرهای مدیریتی ثبت‌شده اشاره می‌کنند.
+- CI موفق است، اما این نتیجه جایگزین تست مرورگر نیست.
+- پس از نصب نسخه به‌روز روی Staging، باید مودال تقویم هر سوئیت، مودال جزئیات رزرو، مودال نظر، بستن با backdrop و Escape و عملکرد فرم‌های داخل مودال آزمایش شوند.
+- تست لینک‌ها برای مدیر کل و مدیر اقامتگاه لازم است؛ به‌ویژه محدودبودن صفحه مدیریت نظرات مدیر اقامتگاه به سوئیت‌های تخصیص‌یافته، و دسترسی مناسب به صفحه سفارش‌های HPOS.
+- هیچ تغییری در `main`، merge، release یا deploy انجام نشد.
+
+### HEAD کد پیش از ثبت این الحاقیه
+- `d5039b16c85287ae5cd647a1d56bcdcd92c4cb6c`.
