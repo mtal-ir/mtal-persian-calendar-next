@@ -204,8 +204,8 @@ final class MTAL_Suite_Review_Management {
 		}
 
 		$base_url = $admin_screen
-			? admin_url( 'admin.php?page=mtal-suite-review-management&review_page=%#%' )
-			: add_query_arg( 'review_page', '%#%', wc_get_account_endpoint_url( self::ENDPOINT ) );
+			? admin_url( 'admin.php?page=mtal-suite-review-management' )
+			: wc_get_account_endpoint_url( self::ENDPOINT );
 
 		echo '<div class="mtal-review-moderation-grid">';
 		foreach ( $reviews as $review ) {
@@ -309,8 +309,11 @@ final class MTAL_Suite_Review_Management {
 	private static function render_review_pagination( $page, $total_pages, $base_url, $admin_screen, $total ) {
 		if ( $total_pages <= 1 ) return;
 		$visible_pages = $total_pages <= 5 ? range( 1, $total_pages ) : array_values( array_unique( array_merge( array( 1 ), range( max( 2, $page - 1 ), min( $total_pages - 1, $page + 1 ) ), array( $total_pages ) ) ) );
-		$base_url = str_replace( '%#%', '%%MTAL_PAGE%%', $base_url );
-		$url = static function( $target ) use ( $base_url ) { return str_replace( '%%MTAL_PAGE%%', (string) absint( $target ), $base_url ); };
+		$url = static function( $target ) use ( $base_url, $admin_screen ) {
+			return $admin_screen
+				? add_query_arg( 'review_page', absint( $target ), $base_url )
+				: add_query_arg( 'review_page', absint( $target ), $base_url );
+		};
 		echo '<p class="mtal-review-pagination__summary">نمایش ' . esc_html( number_format_i18n( ( ( $page - 1 ) * 12 ) + 1 ) ) . ' تا ' . esc_html( number_format_i18n( min( $page * 12, $total ) ) ) . ' از ' . esc_html( number_format_i18n( $total ) ) . ' نظر</p><nav class="mtal-review-pagination" aria-label="صفحه‌بندی مدیریت نظرات">';
 		foreach ( array( array( 1, 'ابتدا' ), array( max( 1, $page - 1 ), 'قبلی' ) ) as $item ) echo 1 === $page ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
 		$previous = 0;
