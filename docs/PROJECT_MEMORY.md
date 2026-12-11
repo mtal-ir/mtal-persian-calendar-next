@@ -6677,7 +6677,7 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - `e2c885cfc8034d5c07fe4db5d45891daf4fa43d1` — Add card view to suite management while retaining table.
 
 ### اعتبارسنجی و وضعیت
-- اجرای CI برای آخرین commit با run ID `48734494641`، شماره اجرا 1024، در زمان ثبت این یادداشت در وضعیت `in_progress` بود؛ نتیجه نهایی باید جداگانه بررسی و ثبت شود.
+- اجرای CI برای commit کد `e2c885cfc8034d5c07fe4db5d45891daf4fa43d1` با run ID `48734494641`، شماره اجرا 1024، با نتیجه `success` کامل شد. هر دو مرحله PHP Syntax و JavaScript Syntax موفق بودند. [مشاهده اجرای CI](https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48734494641). این CI تست مرورگر/Runtime نیست.
 - هنوز تست مرورگر/Runtime انجام نشده است.
 - هنوز نصب روی Staging، انتشار، merge، PR یا تغییر `main` انجام نشده است.
 
