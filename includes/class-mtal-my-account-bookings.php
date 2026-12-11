@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_My_Account_Bookings {
 
+	/** Whether the shared booking renderer is serving the WordPress admin screen. */
+	private static $admin_context = false;
+
 	const ENDPOINT = 'mtal-bookings';
 	const REWRITE_VERSION = '1';
 
@@ -1036,9 +1039,9 @@ final class MTAL_My_Account_Bookings {
 	 * Build a stable URL for the bookings list while preserving its current filters.
 	 */
 	private static function get_booking_list_url() {
-		$url = function_exists( 'wc_get_account_endpoint_url' )
-			? wc_get_account_endpoint_url( self::ENDPOINT )
-			: home_url( '/' );
+		$url = self::$admin_context
+			? add_query_arg( 'page', 'mtal-booking-management', admin_url( 'admin.php' ) )
+			: ( function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) : home_url( '/' ) );
 		$args = array();
 		foreach ( array( 'mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_page' ) as $key ) {
 			if ( ! isset( $_GET[ $key ] ) || ! is_scalar( $_GET[ $key ] ) ) {
@@ -1190,6 +1193,79 @@ final class MTAL_My_Account_Bookings {
 		echo '</div></div></section>';
 	}
 
+	/**
+	 * Render the shared booking-management experience inside WordPress admin.
+	 * The WooCommerce endpoint remains unchanged and uses the same business logic.
+	 */
+	public static function render_admin_page() {
+		if ( ! self::can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		self::$admin_context = true;
+		self::render_endpoint();
+		self::$admin_context = false;
+	}
+
+	public static function render_admin_table( $orders ) {
+		if ( ! self::$admin_context ) {
+			return;
+		}
+		echo '<div class="mtal-admin-bookings-table-wrap" data-mtal-bookings-table>';
+		echo '<table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
+		echo '<th>شماره سفارش</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت / مهلت</th><th>عملیات</th>';
+		echo '</tr></thead><tbody>';
+		$has_rows = false;
+		foreach ( (array) $orders as $order ) {
+			if ( ! $order instanceof WC_Order || ! $order->get_meta( '_mtal_booking_suite_id' ) ) {
+				continue;
+			}
+			$order_id = $order->get_id();
+			$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+			if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+				continue;
+			}
+			$has_rows = true;
+			$customer = trim( $order->get_formatted_billing_full_name() );
+			$customer = $customer ? $customer : 'مهمان';
+			$phone = $order->get_billing_phone();
+			$suite_name = self::get_suite_name( $suite_id );
+			$check_in = (string) $order->get_meta( '_mtal_booking_check_in' );
+			$check_out = (string) $order->get_meta( '_mtal_booking_check_out' );
+			$guests = absint( $order->get_meta( '_mtal_booking_guests' ) );
+			$status = $order->get_status();
+			$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+			$created = $order->get_date_created();
+			$detail_url = self::get_booking_detail_url( $order_id );
+			$financial_html = wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) );
+			if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
+				$financial = MTAL_Booking_Refunds::get_summary( $order );
+				$financial_html .= '<br><small>مانده پس از بازپرداخت واقعی: ' . wc_price( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+				$financial_html .= '<br><small>استرداد داخلی: ' . wc_price( $financial['internal'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+				$financial_html .= '<br><small>مانده قابل ثبت: ' . wc_price( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+			}
+			echo '<tr>';
+			echo '<td><a href="' . esc_url( $detail_url ) . '">#' . esc_html( $order->get_order_number() ) . '</a>';
+			if ( $created ) {
+				echo '<br><small>' . esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( $created->date( 'Y-m-d H:i:s' ) ) : wc_format_datetime( $created ) ) . '</small>';
+			}
+			echo '</td>';
+			echo '<td>' . esc_html( $customer ) . '<br><small>' . esc_html( $phone ? $phone : '—' ) . '</small></td>';
+			echo '<td>' . esc_html( $suite_name ) . '</td>';
+			echo '<td>' . esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) . '</td>';
+			echo '<td>' . esc_html( $guests ? $guests : '—' ) . '</td>';
+			echo '<td>' . wp_kses_post( $financial_html ) . '</td>';
+			echo '<td>' . wp_kses_post( self::render_status_badge( $status, wc_get_order_status_name( $status ) ) );
+			if ( $expires && in_array( $status, array( 'mtal-pending', 'pending' ), true ) ) {
+				echo '<br><small>' . esc_html( $expires > time() ? 'مهلت باقی‌مانده: ' . human_time_diff( time(), $expires ) : 'مهلت پایان یافته' ) . '</small>';
+			}
+			echo '</td><td><a class="button button-small" href="' . esc_url( $detail_url ) . '">جزئیات</a></td></tr>';
+		}
+		if ( ! $has_rows ) {
+			echo '<tr><td colspan="8">رزروی با این فیلتر پیدا نشد.</td></tr>';
+		}
+		echo '</tbody></table></div>';
+	}
+
 	public static function render_endpoint() {
 		if ( ! self::can_manage_bookings() ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -1230,7 +1306,8 @@ final class MTAL_My_Account_Bookings {
 		);
 		$pending_count = is_object( $pending ) && isset( $pending->total ) ? absint( $pending->total ) : 0;
 
-		echo '<div class="mtal-account-bookings-page">';
+		$page_class = self::$admin_context ? 'mtal-account-bookings-page mtal-wp-admin-bookings' : 'mtal-account-bookings-page';
+		echo '<div class="' . esc_attr( $page_class ) . '" data-mtal-bookings-view="' . ( self::$admin_context ? 'table' : 'cards' ) . '">';
 		echo '<h3>مدیریت رزروها</h3>';
 		echo '<p>درخواست‌های ثبت‌شده از طریق تقویم MTAL</p>';
 		echo '<p><strong>در انتظار تأیید مدیر: ' . esc_html( number_format_i18n( $pending_count ) ) . '</strong></p>';
@@ -1365,15 +1442,22 @@ final class MTAL_My_Account_Bookings {
 		echo '</div></details>';
 		echo '</form>'; // Keep booking action forms outside the GET filter form.
 
+		if ( self::$admin_context ) {
+			echo '<div class="mtal-admin-bookings-view-switch" role="group" aria-label="شیوه نمایش رزروها">';
+			echo '<button type="button" class="button button-primary" data-mtal-bookings-view-toggle="table" aria-pressed="true">نمایش جدولی</button> ';
+			echo '<button type="button" class="button" data-mtal-bookings-view-toggle="cards" aria-pressed="false">نمایش کارتی</button>';
+			echo '</div>';
+		}
+
 		echo '<div class="mtal-account-bookings-results" aria-live="polite" aria-busy="false">';
-		$results = self::get_orders( $status, $page, $suite_filter_id, $search );
+		$results = self::get_orders( $status, $page, $suite_filter_id, $search, self::$admin_context ? 20 : 12 );
 		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
 
 		if ( empty( $orders ) ) {
 			echo '<p>رزروی با این فیلتر پیدا نشد.</p>';
 		} else {
-			echo '<div class="mtal-account-bookings-grid">';
+			echo '<div class="mtal-admin-bookings-cards"' . ( self::$admin_context ? ' hidden' : '' ) . '><div class="mtal-account-bookings-grid">';
 			foreach ( $orders as $order ) {
 				if ( ! $order instanceof WC_Order || ! $order->get_meta( '_mtal_booking_suite_id' ) ) {
 					continue;
@@ -1459,7 +1543,11 @@ final class MTAL_My_Account_Bookings {
 
 
 			}
-			echo '</div>';
+			echo '</div></div>';
+		}
+
+		if ( self::$admin_context ) {
+			self::render_admin_table( $orders );
 		}
 
 		if ( $total_pages > 1 ) {
