@@ -16,6 +16,7 @@ final class MTAL_Suite_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_calendar_assets' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_suite_form_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( 'MTAL_My_Account_Suites', 'enqueue_admin_assets' ), 30 );
 		add_action( 'admin_post_mtal_save_suite', array( __CLASS__, 'handle_save_suite' ) );
 		add_action( 'admin_post_mtal_toggle_suite_hidden', array( __CLASS__, 'handle_toggle_hidden' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_dashboard_calendar_assets' ), 40 );
@@ -843,6 +844,18 @@ JS
 			wp_die( esc_html__( 'مدل سوئیت‌های MTAL در دسترس نیست.', 'mtal-persian-calendar' ) );
 		}
 
+		$discount_action = isset( $_GET['mtal_suite_action'] ) ? sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) : '';
+		if ( in_array( $discount_action, array( 'discounts', 'periodic-discounts' ), true ) ) {
+			$suite_id = isset( $_GET['suite_id'] ) ? absint( $_GET['suite_id'] ) : 0;
+			if ( ! $suite_id || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+				wp_die( esc_html__( 'شما اجازه مدیریت تخفیف این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+			}
+			if ( class_exists( 'MTAL_My_Account_Suites' ) ) {
+				MTAL_My_Account_Suites::render_admin_discount_page( $suite_id, $discount_action );
+				return;
+			}
+		}
+
 		$screen_action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
 		if ( 'add' === $screen_action && ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'ایجاد سوئیت جدید فقط توسط مدیر کل سایت امکان‌پذیر است.', '', array( 'response' => 403 ) );
@@ -938,7 +951,7 @@ JS
 				echo '<small style="display:block;color:#646970;margin:4px 0;">شناسه MTAL: #' . absint( $suite->ID ) . ' · عنوان از ' . esc_html( 'override' === $display['titleSource'] ? 'تنظیم اختصاصی' : ( 'source' === $display['titleSource'] ? 'نوشته منبع' : 'رکورد MTAL' ) ) . '</small>';
 				$edit_url = admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&action=edit&suite_id=' . absint( $suite->ID ) );
 				$calendar_url = add_query_arg( array( 'page' => self::CALENDAR_PAGE_SLUG, 'suite_id' => absint( $suite->ID ) ), admin_url( 'admin.php' ) );
-				echo '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;"><a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a><a class="button button-small" href="' . esc_url( $calendar_url ) . '">مدیریت تقویم</a></div>';
+				echo '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;"><a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a><a class="button button-small" href="' . esc_url( $calendar_url ) . '">مدیریت تقویم</a><a class="button button-small" href="' . esc_url( add_query_arg( array( 'page' => self::PAGE_SLUG, 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $suite->ID ) ), admin_url( 'admin.php' ) ) ) . '">تخفیف اقامت طولانی</a><a class="button button-small" href="' . esc_url( add_query_arg( array( 'page' => self::PAGE_SLUG, 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite->ID ) ), admin_url( 'admin.php' ) ) ) . '">تخفیف‌های دوره‌ای</a></div>';
 				if ( ! $source_post ) {
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin-top:5px;">';
 					wp_nonce_field( 'mtal_suite_hidden_' . $suite->ID . '_hide' );
@@ -964,7 +977,7 @@ JS
 			foreach ( $hidden_query->posts as $hidden_suite ) {
 				$hidden_display = MTAL_Suite_Registry::get_display_data( $hidden_suite->ID );
 				$restore_url = admin_url( 'admin-post.php' );
-				echo '<tr><td>' . esc_html( $hidden_display ? $hidden_display['title'] : get_the_title( $hidden_suite ) ) . '</td><td>#' . absint( $hidden_suite->ID ) . '</td><td><a class="button button-small" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&action=edit&suite_id=' . absint( $hidden_suite->ID ) ) ) . '">ویرایش</a> <form method="post" action="' . esc_url( $restore_url ) . '" style="display:inline-block;">';
+				echo '<tr><td>' . esc_html( $hidden_display ? $hidden_display['title'] : get_the_title( $hidden_suite ) ) . '</td><td>#' . absint( $hidden_suite->ID ) . '</td><td><a class="button button-small" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&action=edit&suite_id=' . absint( $hidden_suite->ID ) ) ) . '">ویرایش</a> <a class="button button-small" href="' . esc_url( add_query_arg( array( 'page' => self::PAGE_SLUG, 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $hidden_suite->ID ) ), admin_url( 'admin.php' ) ) ) . '">تخفیف اقامت طولانی</a> <a class="button button-small" href="' . esc_url( add_query_arg( array( 'page' => self::PAGE_SLUG, 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $hidden_suite->ID ) ), admin_url( 'admin.php' ) ) ) . '">تخفیف‌های دوره‌ای</a> <form method="post" action="' . esc_url( $restore_url ) . '" style="display:inline-block;">';
 				wp_nonce_field( 'mtal_suite_hidden_' . $hidden_suite->ID . '_restore' );
 				echo '<input type="hidden" name="action" value="mtal_toggle_suite_hidden"><input type="hidden" name="suite_id" value="' . absint( $hidden_suite->ID ) . '"><input type="hidden" name="hidden_mode" value="restore"><input type="hidden" name="redirect_to" value="' . esc_attr( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '"><button class="button button-small" type="submit">بازگردانی به پنل‌ها</button></form></td></tr>';
 			}
