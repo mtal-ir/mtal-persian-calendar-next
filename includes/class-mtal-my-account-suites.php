@@ -11,6 +11,7 @@ final class MTAL_My_Account_Suites {
 
 	const ENDPOINT = 'mtal-suites';
 	const REWRITE_VERSION = '2';
+	private static $admin_context = false;
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_endpoint' ) );
@@ -158,10 +159,8 @@ JS
 	}
 
 	private static function get_suite_discount_url( $suite_id ) {
-		return add_query_arg(
-			array( 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $suite_id ) ),
-			wc_get_account_endpoint_url( self::ENDPOINT )
-		);
+		$base_url = self::$admin_context ? admin_url( 'admin.php?page=' . MTAL_Suite_Admin::PAGE_SLUG ) : wc_get_account_endpoint_url( self::ENDPOINT );
+		return add_query_arg( array( 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $suite_id ) ), $base_url );
 	}
 
 	private static function get_suite_add_url() {
@@ -200,9 +199,9 @@ JS
 	/**
 	 * Render and save the per-suite long-stay discount settings.
 	 */
-	private static function render_long_stay_discounts( $suite_id, $account_url ) {
+	public static function render_long_stay_discounts( $suite_id, $account_url ) {
 		$rules = MTAL_Booking_Long_Stay_Discount::get_rules( $suite_id );
-		$back_url = self::get_suite_discount_url( $suite_id );
+		$back_url = add_query_arg( array( 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $suite_id ) ), $account_url );
 		$saved = isset( $_GET['mtal_discount_saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_discount_saved'] ) );
 		$error = isset( $_GET['mtal_discount_error'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_discount_error'] ) ) : '';
 
@@ -237,9 +236,9 @@ JS
 	/**
 	 * Render the independent periodic campaign manager for one suite.
 	 */
-	private static function render_periodic_discounts( $suite_id, $account_url ) {
+	public static function render_periodic_discounts( $suite_id, $account_url ) {
 		$campaigns = MTAL_Booking_Periodic_Discount::get_campaigns( $suite_id );
-		$back_url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), wc_get_account_endpoint_url( self::ENDPOINT ) );
+		$back_url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), $account_url );
 		$saved = isset( $_GET['mtal_periodic_saved'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mtal_periodic_saved'] ) );
 		$error = isset( $_GET['mtal_periodic_error'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_periodic_error'] ) ) : '';
 
@@ -399,7 +398,10 @@ JS
 		self::redirect_after_periodic_save( $suite_id, $error, $saved );
 	}
 	private static function redirect_after_periodic_save( $suite_id, $error = '', $saved = false ) {
-		$url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), wc_get_account_endpoint_url( self::ENDPOINT ) );
+		$url = isset( $_POST['return_to'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['return_to'] ) ), '' ) : '';
+		if ( ! $url || false === strpos( $url, 'mtal_suite_action=periodic-discounts' ) || false === strpos( $url, 'suite_id=' . absint( $suite_id ) ) ) {
+			$url = add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_id ) ), wc_get_account_endpoint_url( self::ENDPOINT ) );
+		}
 		if ( $saved ) {
 			$url = add_query_arg( 'mtal_periodic_saved', '1', $url );
 		} elseif ( $error ) {
@@ -466,7 +468,10 @@ JS
 		self::redirect_after_discount_save( $suite_id, $error, $saved );
 	}
 	private static function redirect_after_discount_save( $suite_id, $error = '', $saved = false ) {
-		$url = self::get_suite_discount_url( $suite_id );
+		$url = isset( $_POST['return_to'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['return_to'] ) ), '' ) : '';
+		if ( ! $url || false === strpos( $url, 'mtal_suite_action=discounts' ) || false === strpos( $url, 'suite_id=' . absint( $suite_id ) ) ) {
+			$url = self::get_suite_discount_url( $suite_id );
+		}
 		if ( $saved ) {
 			$url = add_query_arg( 'mtal_discount_saved', '1', $url );
 		} elseif ( $error ) {
@@ -474,6 +479,52 @@ JS
 		}
 		wp_safe_redirect( $url );
 		exit;
+	}
+
+
+	/** Render the WooCommerce discount interfaces inside the WordPress admin screen. */
+	public static function render_admin_discount_page( $suite_id, $action ) {
+		if ( ! self::can_manage() || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			wp_die( esc_html__( 'شما اجازه مدیریت این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$base_url = admin_url( 'admin.php?page=' . MTAL_Suite_Admin::PAGE_SLUG );
+		$screen_url = add_query_arg( array( 'mtal_suite_action' => $action, 'suite_id' => absint( $suite_id ) ), $base_url );
+		echo '<div class="wrap mtal-account-suites mtal-suite-admin-discounts" dir="rtl">';
+		echo '<h1>مدیریت سوئیت‌ها</h1>';
+		if ( 'periodic-discounts' === $action && class_exists( 'MTAL_Booking_Periodic_Discount' ) ) {
+			self::render_periodic_discounts( $suite_id, $base_url );
+		} elseif ( 'discounts' === $action && class_exists( 'MTAL_Booking_Long_Stay_Discount' ) ) {
+			self::render_long_stay_discounts( $suite_id, $base_url );
+		} else {
+			wp_die( 'صفحه مدیریت تخفیف در دسترس نیست.', '', array( 'response' => 404 ) );
+		}
+		echo '</div>';
+	}
+
+	/** Load suite discount styles and controls only on the dedicated admin screen. */
+	public static function enqueue_admin_assets( $hook_suffix ) {
+		if ( ! isset( $_GET['page'] ) || MTAL_Suite_Admin::PAGE_SLUG !== sanitize_key( wp_unslash( $_GET['page'] ) ) || ! isset( $_GET['mtal_suite_action'] ) ) {
+			return;
+		}
+		$action = sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
+		if ( ! in_array( $action, array( 'discounts', 'periodic-discounts' ), true ) ) {
+			return;
+		}
+		$css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-suites.css';
+		wp_enqueue_style( 'mtal-my-account-suites-admin', MTAL_PC_URL . 'assets/css/mtal-my-account-suites.css', array(), file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION );
+		if ( 'periodic-discounts' === $action ) {
+			$engine_path = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+			$picker_path = MTAL_PC_PATH . 'assets/js/mtal-periodic-date-picker.js';
+			wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), file_exists( $engine_path ) ? (string) filemtime( $engine_path ) : MTAL_PC_VERSION, true );
+			wp_enqueue_script( 'mtal-periodic-date-picker', MTAL_PC_URL . 'assets/js/mtal-periodic-date-picker.js', array( 'mtal-persian-calendar-engine' ), file_exists( $picker_path ) ? (string) filemtime( $picker_path ) : MTAL_PC_VERSION, true );
+		}
+		if ( 'discounts' === $action ) {
+			wp_enqueue_script( 'jquery' );
+			wp_add_inline_script( 'jquery', <<<'JS'
+(function($){$(function(){var $list=$('#mtal-long-stay-rules');var nextIndex=parseInt($list.attr('data-next-index'),10)||0;$('#mtal-add-long-stay-rule').on('click',function(e){e.preventDefault();var i=nextIndex++;var row='<div class="mtal-long-stay-rule" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin:12px 0;padding:14px;border:1px solid #ddd;border-radius:8px;"><label>حداقل شب<input type="number" min="1" step="1" required name="rules['+i+'][min_nights]" style="display:block;width:100%;"></label><label>حداکثر شب<input type="number" min="1" step="1" name="rules['+i+'][max_nights]" placeholder="بدون محدودیت" style="display:block;width:100%;"></label><label>درصد تخفیف<input type="number" min="0.01" max="100" step="0.01" required name="rules['+i+'][percentage]" style="display:block;width:100%;"></label><button type="button" class="button mtal-remove-long-stay-rule">حذف</button></div>';$list.append(row);});$list.on('click','.mtal-remove-long-stay-rule',function(){$(this).closest('.mtal-long-stay-rule').remove();});});})(jQuery);
+JS
+			);
+		}
 	}
 
 	public static function render_endpoint() {
