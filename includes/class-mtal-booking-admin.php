@@ -11,6 +11,7 @@ final class MTAL_Booking_Admin {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_booking_assets' ) );
 		add_filter( 'map_meta_cap', array( __CLASS__, 'restrict_order_meta_capabilities' ), 10, 4 );
 		add_action( 'pre_get_posts', array( __CLASS__, 'scope_legacy_order_list' ) );
 		add_filter( 'woocommerce_order_list_table_prepare_items_query_args', array( __CLASS__, 'scope_hpos_order_list' ) );
@@ -134,6 +135,29 @@ final class MTAL_Booking_Admin {
 		);
 	}
 
+	/** Load shared booking-management assets only on the MTAL bookings admin screen. */
+	public static function enqueue_booking_assets( $hook_suffix ) {
+		if ( 'mtal-booking_page_mtal-booking-management' !== $hook_suffix || ! self::current_user_can_manage_bookings() ) {
+			return;
+		}
+
+		$calendar_css = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
+		wp_enqueue_style( 'mtal-booking-edit-calendar', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $calendar_css ) ? (string) filemtime( $calendar_css ) : MTAL_PC_VERSION );
+
+		$calendar_engine = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+		wp_enqueue_script( 'mtal-booking-edit-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), file_exists( $calendar_engine ) ? (string) filemtime( $calendar_engine ) : MTAL_PC_VERSION, true );
+
+		$bookings_css = MTAL_PC_PATH . 'assets/css/mtal-admin-bookings.css';
+		wp_enqueue_style( 'mtal-admin-bookings', MTAL_PC_URL . 'assets/css/mtal-admin-bookings.css', array( 'mtal-booking-edit-calendar' ), file_exists( $bookings_css ) ? (string) filemtime( $bookings_css ) : MTAL_PC_VERSION );
+
+		$bookings_js = MTAL_PC_PATH . 'assets/js/mtal-my-account-bookings.js';
+		wp_enqueue_script( 'mtal-my-account-bookings', MTAL_PC_URL . 'assets/js/mtal-my-account-bookings.js', array( 'mtal-booking-edit-calendar-engine' ), file_exists( $bookings_js ) ? (string) filemtime( $bookings_js ) : MTAL_PC_VERSION, true );
+
+		$edit_js = MTAL_PC_PATH . 'assets/js/booking-edit.js';
+		wp_enqueue_script( 'mtal-booking-edit', MTAL_PC_URL . 'assets/js/booking-edit.js', array( 'mtal-booking-edit-calendar-engine' ), file_exists( $edit_js ) ? (string) filemtime( $edit_js ) : MTAL_PC_VERSION, true );
+		wp_localize_script( 'mtal-booking-edit', 'mtalBookingEditConfig', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
+	}
+
 	public static function render_page() {
 		if ( ! self::current_user_can_manage_bookings() ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ) );
@@ -145,6 +169,12 @@ final class MTAL_Booking_Admin {
 
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			echo '<div class="notice notice-warning"><p>برای مشاهده و مدیریت رزروها، ووکامرس باید فعال باشد.</p></div>';
+			echo '</div>';
+			return;
+		}
+
+		if ( class_exists( 'MTAL_My_Account_Bookings' ) && method_exists( 'MTAL_My_Account_Bookings', 'render_admin_page' ) ) {
+			MTAL_My_Account_Bookings::render_admin_page();
 			echo '</div>';
 			return;
 		}
