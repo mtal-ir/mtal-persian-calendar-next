@@ -1462,7 +1462,11 @@ final class MTAL_My_Account_Bookings {
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
 
 		if ( empty( $orders ) ) {
-			echo '<p>رزروی با این فیلتر پیدا نشد.</p>';
+			if ( self::$admin_context ) {
+				echo '<div class="mtal-admin-bookings-cards" hidden><p>رزروی با این فیلتر پیدا نشد.</p></div>';
+			} else {
+				echo '<p>رزروی با این فیلتر پیدا نشد.</p>';
+			}
 		} else {
 			echo '<div class="mtal-admin-bookings-cards"' . ( self::$admin_context ? ' hidden' : '' ) . '><div class="mtal-account-bookings-grid">';
 			foreach ( $orders as $order ) {
