@@ -1258,7 +1258,14 @@ final class MTAL_My_Account_Bookings {
 			if ( $expires && in_array( $status, array( 'mtal-pending', 'pending' ), true ) ) {
 				echo '<br><small>' . esc_html( $expires > time() ? 'مهلت باقی‌مانده: ' . human_time_diff( time(), $expires ) : 'مهلت پایان یافته' ) . '</small>';
 			}
-			echo '</td><td><a class="button button-small" href="' . esc_url( $detail_url ) . '">جزئیات</a></td></tr>';
+			echo '</td><td><a class="button button-small" href="' . esc_url( $detail_url ) . '">جزئیات</a>';
+			if ( 'mtal-pending' === $status && $expires > time() ) {
+				echo '<div class="mtal-admin-bookings-table__decisions">';
+				self::render_decision_form( $order_id, 'approve', 'تأیید', 'mtal-account-booking-row__approve' );
+				self::render_decision_form( $order_id, 'reject', 'رد', 'mtal-account-booking-row__reject' );
+				echo '</div>';
+			}
+			echo '</td></tr>';
 		}
 		if ( ! $has_rows ) {
 			echo '<tr><td colspan="8">رزروی با این فیلتر پیدا نشد.</td></tr>';
