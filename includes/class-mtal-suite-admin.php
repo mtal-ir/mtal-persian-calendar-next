@@ -888,13 +888,36 @@ JS
 		}
 		$suites_query = new WP_Query( $suite_query_args );
 		$hidden_query = new WP_Query( $hidden_query_args );
+		$suite_view = isset( $_GET['mtal_suite_view'] ) && 'cards' === sanitize_key( wp_unslash( $_GET['mtal_suite_view'] ) ) ? 'cards' : 'table';
 
 		echo '<div class="wrap">';
 		echo '<h1>مدیریت سوئیت‌ها</h1>';
 		echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&action=add' ) ) . '">افزودن سوئیت</a></p>';
 		echo '<p>این فهرست، سوئیت‌هایی را نشان می‌دهد که در مدل مستقل MTAL ثبت شده‌اند. اطلاعات نوشته منبع فقط برای نمایش عنوان و تصویر جایگزین استفاده می‌شود.</p>';
-
-		echo '<div style="overflow-x:auto;">';
+		$table_url = remove_query_arg( 'mtal_suite_view' );
+		$cards_url = add_query_arg( 'mtal_suite_view', 'cards' );
+		echo '<p class="mtal-suite-view-toggle"><a class="button ' . ( 'table' === $suite_view ? 'button-primary' : '' ) . '" href="' . esc_url( $table_url ) . '">نمای جدولی</a> <a class="button ' . ( 'cards' === $suite_view ? 'button-primary' : '' ) . '" href="' . esc_url( $cards_url ) . '">نمای کارتی</a></p>';
+		if ( 'cards' === $suite_view ) {
+			echo '<div class="mtal-suite-admin-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin:18px 0;">';
+			foreach ( $suites_query->posts as $suite_card ) {
+				$display_card = MTAL_Suite_Registry::get_display_data( $suite_card->ID );
+				if ( ! $display_card ) { continue; }
+				$source_card = MTAL_Suite_Registry::get_source_post( $suite_card->ID );
+				$card_image = ! empty( $display_card['imageId'] ) ? wp_get_attachment_image( $display_card['imageId'], 'medium', false, array( 'style' => 'width:100%;height:150px;object-fit:cover;border-radius:8px;' ) ) : '<div style="height:150px;display:grid;place-items:center;background:#f0f0f1;border-radius:8px;">بدون تصویر</div>';
+				$card_edit = admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&action=edit&suite_id=' . absint( $suite_card->ID ) );
+				$card_calendar = add_query_arg( array( 'page' => self::CALENDAR_PAGE_SLUG, 'suite_id' => absint( $suite_card->ID ) ), admin_url( 'admin.php' ) );
+				$card_discount = add_query_arg( array( 'page' => self::PAGE_SLUG, 'mtal_suite_action' => 'discounts', 'suite_id' => absint( $suite_card->ID ) ), admin_url( 'admin.php' ) );
+				$card_periodic = add_query_arg( array( 'page' => self::PAGE_SLUG, 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite_card->ID ) ), admin_url( 'admin.php' ) );
+				$card_status = get_post_status_object( $suite_card->post_status );
+				echo '<article style="padding:16px;border:1px solid #dcdcde;border-radius:10px;background:#fff;min-width:0;">' . $card_image . '<h2 style="font-size:16px;margin:12px 0 4px;">' . esc_html( $display_card['title'] ) . '</h2><p style="margin:0 0 10px;color:#646970;">شناسه MTAL: #' . absint( $suite_card->ID ) . ' · ' . esc_html( $card_status && ! empty( $card_status->label ) ? $card_status->label : $suite_card->post_status ) . '</p>';
+				echo '<p>ظرفیت پایه: ' . absint( get_post_meta( $suite_card->ID, '_mtal_base_capacity', true ) ?: 2 ) . ' نفر · حداکثر: ' . absint( get_post_meta( $suite_card->ID, '_mtal_suite_max_capacity', true ) ?: 5 ) . ' نفر</p>';
+				echo '<p>قیمت عادی: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_regular_price', true ) ) ) ) . ' · آخر هفته: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_weekend_price', true ) ) ) ) . '</p>';
+				echo '<p>نوشته منبع: ' . esc_html( $source_card ? get_the_title( $source_card ) . ' (#' . $source_card->ID . ')' : 'بدون اتصال' ) . '</p>';
+				echo '<p style="display:flex;flex-wrap:wrap;gap:6px;"><a class="button button-small" href="' . esc_url( $card_edit ) . '">ویرایش</a><a class="button button-small" href="' . esc_url( $card_calendar ) . '">تقویم</a><a class="button button-small" href="' . esc_url( $card_discount ) . '">تخفیف اقامت طولانی</a><a class="button button-small" href="' . esc_url( $card_periodic ) . '">تخفیف دوره‌ای</a></p></article>';
+			}
+			echo '</div>';
+		} else {
+			echo '<div style="overflow-x:auto;">';
 		echo '<table class="widefat striped" style="min-width:900px;">';
 		echo '<thead><tr>';
 		echo '<th style="width:280px;">سوئیت و مدیریت</th>';
@@ -971,6 +994,7 @@ JS
 		}
 
 		echo '</tbody></table></div>';
+		}
 
 		if ( $hidden_query->have_posts() ) {
 			echo '<h2 style="margin-top:28px;">سوئیت‌های پنهان</h2><p>این سوئیت‌ها در فهرست عمومی و مسیر رزرو جدید نمایش داده نمی‌شوند؛ اطلاعات آن‌ها محفوظ است.</p><div style="overflow-x:auto;"><table class="widefat striped"><thead><tr><th>سوئیت</th><th>شناسه MTAL</th><th>عملیات</th></tr></thead><tbody>';
