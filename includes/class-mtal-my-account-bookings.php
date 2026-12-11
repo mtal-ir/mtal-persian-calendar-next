@@ -1246,7 +1246,7 @@ final class MTAL_My_Account_Bookings {
 			echo '<tr>';
 			echo '<td><a href="' . esc_url( $detail_url ) . '">#' . esc_html( $order->get_order_number() ) . '</a>';
 			if ( $created ) {
-				echo '<br><small>' . esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( $created->date( 'Y-m-d H:i:s' ) ) : wc_format_datetime( $created ) ) . '</small>';
+				echo '<br><small>' . esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) . '</small>';
 			}
 			echo '</td>';
 			echo '<td>' . esc_html( $customer ) . '<br><small>' . esc_html( $phone ? $phone : '—' ) . '</small></td>';
