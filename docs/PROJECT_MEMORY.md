@@ -6703,4 +6703,4 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - در نمای کارتی مدیریت سوئیت‌ها، سوئیت‌های پنهان نیز اکنون به شکل کارت نمایش داده می‌شوند و عملیات ویرایش، دسترسی به هر دو بخش تخفیف و بازیابی در همان کارت موجود است.
 - نمای جدولی سوئیت‌های پنهان بدون حذف یا تغییر حفظ شده است.
 - commit کد: `6915ac914ff5dcc65a05b851eb04f1a3ba3a02d2`.
-- CI مربوط به این commit با run ID `48734704225` (شماره 1028) در زمان ثبت این یادداشت هنوز در حال اجرا بود.
+- CI مربوط به این commit با run ID `48734704225` (شماره 1028) با نتیجه `success` کامل شد؛ PHP Syntax و JavaScript Syntax هر دو موفق بودند. [مشاهده CI](https://github.com/mtal-ir/mtal-persian-calendar-next/actions/runs/48734704225).
