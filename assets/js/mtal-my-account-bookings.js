@@ -52,6 +52,29 @@
         if (!page) return;
 
         initBookingDetailNavigation(page);
+
+        function setAdminView(view) {
+            if (!page.classList.contains('mtal-wp-admin-bookings')) return;
+            const selected = view === 'cards' ? 'cards' : 'table';
+            page.dataset.mtalBookingsView = selected;
+            const table = page.querySelector('[data-mtal-bookings-table]');
+            const cards = page.querySelector('.mtal-admin-bookings-cards');
+            if (table) table.hidden = selected !== 'table';
+            if (cards) cards.hidden = selected !== 'cards';
+            page.querySelectorAll('[data-mtal-bookings-view-toggle]').forEach((button) => {
+                const active = button.dataset.mtalBookingsViewToggle === selected;
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                button.classList.toggle('button-primary', active);
+            });
+        }
+
+        page.addEventListener('click', function (event) {
+            const toggle = event.target.closest('[data-mtal-bookings-view-toggle]');
+            if (!toggle || !page.contains(toggle)) return;
+            setAdminView(toggle.dataset.mtalBookingsViewToggle);
+        });
+        setAdminView(page.dataset.mtalBookingsView || 'table');
+
         if (page.dataset.mtalAjaxReady === '1') return;
 
         const form = page.querySelector('.mtal-account-bookings-filter');
@@ -143,6 +166,7 @@
                 const nextResults = parsed.querySelector('.mtal-account-bookings-results');
                 if (!nextResults) throw new Error('Results container missing');
                 oldResults.replaceWith(nextResults);
+                setAdminView(page.dataset.mtalBookingsView || 'table');
                 if (typeof window.MTALBookingEditBoot === 'function') {
                     window.MTALBookingEditBoot(nextResults);
                 }
