@@ -32,6 +32,7 @@ final class MTAL_Suite_Registry {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 5 );
 		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 99 );
 		add_action( 'admin_init', array( __CLASS__, 'migrate_legacy_calendar_data' ), 20 );
+		add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'migrate_native_content_meta' ), 20, 3 );
 	}
 
 	public static function register_post_type() {
@@ -52,7 +53,7 @@ final class MTAL_Suite_Registry {
 				'public'              => $native_mode,
 				'publicly_queryable'  => $native_mode,
 				'exclude_from_search' => ! $native_mode,
-				'show_ui'             => false,
+				'show_ui'             => $native_mode,
 				'show_in_menu'        => false,
 				'show_in_rest'        => $native_mode,
 				'query_var'           => $native_mode,
@@ -60,12 +61,61 @@ final class MTAL_Suite_Registry {
 				'has_archive'         => false,
 				'can_export'          => false,
 				'delete_with_user'    => false,
-				'supports'            => $native_mode ? array( 'title', 'editor', 'thumbnail' ) : array( 'title' ),
+				'supports'            => $native_mode ? array( 'title', 'editor', 'thumbnail', 'custom-fields' ) : array( 'title' ),
 				'capability_type'     => 'post',
+				'capabilities'        => array(
+					'edit_post'              => 'manage_options',
+					'read_post'              => 'manage_options',
+					'delete_post'            => 'manage_options',
+					'edit_posts'             => 'manage_options',
+					'edit_others_posts'      => 'manage_options',
+					'publish_posts'          => 'manage_options',
+					'read_private_posts'     => 'manage_options',
+					'delete_posts'           => 'manage_options',
+					'delete_private_posts'   => 'manage_options',
+					'delete_published_posts' => 'manage_options',
+					'delete_others_posts'    => 'manage_options',
+					'edit_private_posts'     => 'manage_options',
+					'edit_published_posts'   => 'manage_options',
+					'create_posts'           => 'manage_options',
+				),
 				'map_meta_cap'        => true,
 			)
 		);
 
+	}
+
+	/**
+	 * Move legacy native-mode content overrides into the canonical post fields.
+	 *
+	 * Older suite-management forms stored title/image overrides even though
+	 * native suites now have their own title and featured-image fields. Migrate
+	 * the image only when no featured image exists, then remove the override so
+	 * future edits in WordPress/Elementor remain authoritative.
+	 */
+	public static function migrate_native_content_meta( $post_id, $post, $update ) {
+		if (
+			! $post instanceof WP_Post ||
+			self::POST_TYPE !== $post->post_type ||
+			wp_is_post_revision( $post_id ) ||
+			wp_is_post_autosave( $post_id ) ||
+			! current_user_can( 'manage_options' ) ||
+			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
+			'native' !== MTAL_Suite_Source_Settings::get_mode()
+		) {
+			return;
+		}
+
+		$image_override_id = absint( get_post_meta( $post_id, self::META_IMAGE_OVERRIDE, true ) );
+		if (
+			$image_override_id &&
+			! has_post_thumbnail( $post_id ) &&
+			wp_attachment_is_image( $image_override_id )
+		) {
+			set_post_thumbnail( $post_id, $image_override_id );
+		}
+		delete_post_meta( $post_id, self::META_IMAGE_OVERRIDE );
+		delete_post_meta( $post_id, self::META_TITLE_OVERRIDE );
 	}
 
 	/** Flush rewrites after all registered post types have completed init. */
