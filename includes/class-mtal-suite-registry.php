@@ -95,7 +95,7 @@ final class MTAL_Suite_Registry {
 	 */
 	public static function migrate_native_content_meta( $post_id, $post, $update ) {
 		if (
-			! $post instanceof WP_Post ||
+			! ( $post instanceof WP_Post ) ||
 			self::POST_TYPE !== $post->post_type ||
 			wp_is_post_revision( $post_id ) ||
 			wp_is_post_autosave( $post_id ) ||
