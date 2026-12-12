@@ -15,6 +15,7 @@ final class MTAL_Admin_Menu {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 5 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_dashboard_assets' ) );
 		add_action( 'admin_post_mtal_booking_save_lifecycle_settings', array( __CLASS__, 'save_lifecycle_settings' ) );
+		add_action( 'admin_post_mtal_booking_save_general_settings', array( __CLASS__, 'save_general_settings' ) );
 	}
 
 	public static function register_menu() {
@@ -161,6 +162,45 @@ final class MTAL_Admin_Menu {
 		echo '</form>';
 	}
 
+	/**
+	 * Save general MTAL settings, including the opt-in uninstall table cleanup.
+	 */
+	public static function save_general_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه تغییر تنظیمات عمومی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_booking_save_general_settings', 'mtal_booking_general_nonce' );
+		$enabled = isset( $_POST['delete_tables_on_uninstall'] ) && 'yes' === sanitize_key( wp_unslash( $_POST['delete_tables_on_uninstall'] ) );
+		update_option( 'mtal_delete_tables_on_uninstall', $enabled ? 'yes' : 'no', false );
+		$redirect = add_query_arg(
+			array( 'page' => self::SETTINGS_SLUG, 'tab' => 'general', 'mtal_general_saved' => '1' ),
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Render general settings. Destructive cleanup is opt-in and runs only on uninstall.
+	 */
+	private static function render_general_settings() {
+		$enabled = 'yes' === get_option( 'mtal_delete_tables_on_uninstall', 'no' );
+		if ( isset( $_GET['mtal_general_saved'] ) && '1' === (string) wp_unslash( $_GET['mtal_general_saved'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>تنظیمات عمومی ذخیره شد.</p></div>';
+		}
+		echo '<h2>تنظیمات عمومی</h2>';
+		echo '<p>این گزینه فقط جدول‌های اختصاصی ساخته‌شده توسط MTAL Booking را هنگام حذف کامل افزونه از وردپرس حذف می‌کند. غیرفعال‌کردن افزونه یا به‌روزرسانی آن هیچ جدولی را پاک نمی‌کند.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_booking_save_general_settings">';
+		wp_nonce_field( 'mtal_booking_save_general_settings', 'mtal_booking_general_nonce' );
+		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">حذف جدول‌ها هنگام حذف افزونه</th><td>';
+		echo '<label><input type="checkbox" name="delete_tables_on_uninstall" value="yes" ' . checked( $enabled, true, false ) . '> حذف جدول‌های اختصاصی MTAL Booking از دیتابیس هنگام Uninstall</label>';
+		echo '<p class="description">پیش‌فرض خاموش است. فقط دو جدول اختصاصی اعلان‌ها و گزارش پیامک‌های MTAL حذف می‌شوند؛ هیچ جدول وردپرس، ووکامرس یا افزونه دیگری تغییر نمی‌کند.</p>';
+		echo '</td></tr></tbody></table>';
+		submit_button( 'ذخیره تنظیمات عمومی' );
+		echo '</form>';
+	}
+
 	public static function render_settings() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -204,7 +244,7 @@ final class MTAL_Admin_Menu {
 				}
 				break;
 			default:
-				echo '<h2>تنظیمات عمومی</h2><p>تنظیمات عمومی MTAL Booking در این بخش قرار خواهد گرفت.</p>';
+				self::render_general_settings();
 				break;
 		}
 		echo '</div></div>';
