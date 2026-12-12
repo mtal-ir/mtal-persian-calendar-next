@@ -388,8 +388,12 @@ final class MTAL_Suite_Registry {
 			return;
 		}
 
-		$source_post_types = get_post_types( array(), 'names' );
-		unset( $source_post_types[ self::POST_TYPE ], $source_post_types['revision'], $source_post_types['nav_menu_item'], $source_post_types['attachment'] );
+		$source_post_types = class_exists( 'MTAL_Suite_Source_Settings' )
+			? MTAL_Suite_Source_Settings::get_migration_source_post_types()
+			: array();
+		if ( empty( $source_post_types ) ) {
+			return;
+		}
 		if ( empty( $source_post_types ) ) {
 			update_option( $option_key, array( 'complete' => true, 'processed' => 0, 'scanned' => 0 ), false );
 			return;
