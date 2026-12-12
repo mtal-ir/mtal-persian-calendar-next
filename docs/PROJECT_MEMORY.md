@@ -7157,3 +7157,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
   - ویجت نظرات کاربر داده نمایشی را از Resolver دریافت می‌کند.
   - داده تقویم از `MTAL_Persian_Calendar::resolve_suite_id()` عبور می‌کند.
   - ویجت جست‌وجوی ظرفیت منطق مستقلی برای source post ندارد و endpoint canonical را مصرف می‌کند.
+
+
+### تکمیل عزل حالت external از رابط‌های عمومی
+- CPT داخلی `mtal_suite` اکنون فقط در حالت native از REST API قابل مشاهده است و فقط در همین حالت، پشتیبانی editor/thumbnail فعال می‌شود.
+- در حالت external، CPT canonical همچنان خصوصی و صرفاً دارای title support است؛ اطلاعات عمومی از CPT منتخب دریافت می‌شود.
+- GitHub Actions run `1063` برای commit `b01754fa219ee2b4285f876881b608742adcfd47` با نتیجه `success` تکمیل شد.
