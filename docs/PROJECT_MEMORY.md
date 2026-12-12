@@ -7363,3 +7363,26 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - اصلاح در شاخه feature: capability اختصاصی `manage_mtal_suite_content` در init زودهنگام و فقط در حالت Native به نقش Administrator اعطا می‌شود؛ دسترسی CPT و زیرمنوی «محتوای سوئیت‌ها» به آن منتقل شد. این مجوز به مدیر اقامتگاه داده نمی‌شود.
 - بررسی ایستای فایل‌های Registry و Admin، وجود capability اختصاصی، اعطای آن به Administrator، و استفاده هماهنگ در CPT/menu/redirect/editor-link/migration را تأیید کرد.
 - آزمون CI برای commit اصلاح دسترسی هنگام ثبت این یادداشت در حال اجرا بود؛ نتیجه باید قبل از تحویل نهایی بررسی شود. هنوز نسخه اصلاح‌شده روی سایت نصب یا deploy نشده است.
+
+
+## 2026-12-12 — رفع اتصال پست‌تایپ Native به Elementor
+
+### تشخیص runtime
+- در سایت آزمون `https://f.mtal.ir` تنظیم `mtal_suite_source_settings` روی حالت `native` و `setup_completed=true` بود.
+- افزونه‌های Elementor و Elementor Pro هر دو فعال بودند (نسخه 4.4.3).
+- گزینه `elementor_cpt_support` شامل `post`, `page`, `suites` بود، اما پست‌تایپ canonical جدید MTAL یعنی `mtal_suite` در آن وجود نداشت. این علت مستقیم فعال نبودن ویرایش Elementor برای سوئیت‌های مستقل است.
+- سه رکورد سوئیت در پست‌تایپ `mtal_suite` وجود داشتند (شناسه‌های 76، 86 و 96). داده‌ها صرفاً خوانده شدند.
+
+### اصلاح کد در شاخه feature
+- شاخه: `feature/user-account-endpoint`.
+- فایل `includes/class-mtal-suite-source-settings.php` به‌روزرسانی شد.
+- متد `maybe_enable_elementor_support()` در `admin_init` اضافه شد؛ فقط در حالت Native اجرا می‌شود.
+- این متد مقدار موجود `elementor_cpt_support` را حفظ می‌کند و فقط در صورت نبودن، `mtal_suite` را به آن اضافه می‌کند؛ مقادیر قدیمی مانند `suites` یا انتخاب‌های دیگر حذف نمی‌شوند.
+- در حالت External تغییری در تنظیمات Elementor ایجاد نمی‌شود.
+- commit: `4576d36b97844f49ecacbaa338edc338b2c3eaff` — `Enable native MTAL suites in Elementor`.
+
+### موارد باز برای آزمون
+- پس از نصب نسخه جدید در محیط آزمون، بررسی شود `mtal_suite` در Elementor فعال شده و دکمه «ویرایش با Elementor» برای هر سوئیت نمایش داده می‌شود.
+- فهرست استاندارد `MTAL Booking → محتوای سوئیت‌ها` و مسیر ویرایش وردپرس باید با حساب مدیرکل باز شوند.
+- خطای REST `rest_forbidden_context` که از طریق اتصال WPVibe مشاهده شد، هنوز به‌طور قطعی از آزمون واقعی مرورگر تفکیک نشده است؛ نقش Administrator در WP-CLI دارای `manage_mtal_suite_content` است. این خطا را نباید تا پیش از آزمون مستقیم مرورگر، حل‌شده تلقی کرد.
+- هیچ تغییری روی سایت `f.mtal.ir` انجام نشد؛ فقط تنظیمات و رکوردها خوانده شدند. هیچ نصب، deploy، ذخیره تنظیمات، تغییر داده، PR یا merge انجام نشد.
