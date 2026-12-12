@@ -7394,3 +7394,29 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - اصلاح شد: منوی عملیاتی «مدیریت سوئیت‌ها» و صفحه تقویم همچنان پشت مجوز عملیاتی قبلی باقی می‌مانند؛ اما زیرمنوی «محتوای سوئیت‌ها» مستقل و فقط بر اساس capability اختصاصی و Native mode ثبت می‌شود. مدیران اقامتگاه همچنان این capability را ندارند.
 - commit: `431684fc26241a4c92894fc907b72d3f20bae631` — `Decouple suite content menu from booking access`.
 - این اصلاح در شاخه feature است و هنوز روی سایت نصب یا deploy نشده است.
+
+
+## 2026-12-12 — اصلاح تکمیلی مجوز ویرایش مستقیم پست‌تایپ سوئیت‌ها
+
+### گزارش runtime پس از نصب نسخه 0.6.9
+- کاربر نسخه جدید افزونه را روی `https://f.mtal.ir` نصب و فعال کرد، اما هنگام ورود به فهرست/ویرایش پست‌تایپ پیام «شما به یک مجوز سطح بالاتر نیاز دارید» دریافت شد.
+- بررسی read-only سایت تأیید کرد افزونه MTAL Booking نسخه `0.6.9` فعال است؛ Elementor و Elementor Pro نیز فعال‌اند.
+- پست‌تایپ `mtal_suite` ثبت شده و سه رکورد موجودند: شناسه‌های 76، 86 و 96. هیچ رکوردی تغییر یا حذف نشد.
+- نقش Administrator در WP-CLI دارای capability اختصاصی `manage_mtal_suite_content` بود.
+- با این وجود، درخواست REST به `/wp/v2/types/mtal_suite?context=edit` با 403 و کد `rest_forbidden_context` رد شد. بنابراین مشکل از کش مرورگر یا نبودن رکوردها نبود و به مجوزهای خود پست‌تایپ مربوط بود.
+- فایل نصب‌شده و فایل شاخه feature با هم تطبیق داده شدند. ثبت CPT از `capability_type => 'post'` استفاده می‌کرد و همه meta/primitive capabilities را به یک capability واحد `manage_mtal_suite_content` نگاشت می‌کرد؛ این طراحی برای مسیرهای مختلف بررسی مجوز وردپرس قابل اتکا نبود.
+
+### اصلاح کد در شاخه feature
+- فایل `includes/class-mtal-suite-registry.php` اصلاح شد.
+- پست‌تایپ اکنون از namespace مجوزهای استاندارد مستقل استفاده می‌کند: `capability_type => array( 'mtal_suite', 'mtal_suites' )` همراه با `map_meta_cap => true`.
+- مجموعه primitive capabilities موردنیاز، فقط در Native mode به نقش Administrator اعطا می‌شود.
+- capability اختصاصی `manage_mtal_suite_content` برای نمایش/دسترسی به زیرمنوی MTAL حفظ شده و از مجوزهای داخلی ویرایش پست‌تایپ جداست.
+- مدیران اقامتگاه این مجوزهای محتوایی را دریافت نمی‌کنند.
+- commit کد: `469aefa6c98c1cd35ffd90af51a64049fdbd8857` — `Use native WordPress capabilities for MTAL suite editor`.
+
+### وضعیت آزمون و اقدام بعدی
+- تغییر فقط روی شاخه `feature/user-account-endpoint` ثبت شد.
+- هنوز CI این commit بررسی نشده است.
+- هنوز بسته نصب جدید ساخته نشده و اصلاح روی سایت نصب/deploy نشده است.
+- پس از CI موفق، بسته نصب باید از همین HEAD ساخته شود و کاربر آن را نصب کند؛ سپس فهرست، صفحه ویرایش وردپرس، REST context=edit و دکمه Elementor دوباره آزمون شوند.
+- هیچ تغییری روی `main`، سایت `f.mtal.ir`، داده‌های سوئیت‌ها، تنظیمات سایت، پرداخت یا پیامک انجام نشد. هیچ PR، merge، release یا deploy انجام نشد.
