@@ -1083,6 +1083,52 @@
 					refreshState();
 				}
 			}, true);
+			if (form.classList.contains('mtal-booking-native-form') && !form.dataset.mtalNativeSubmitBound) {
+				form.dataset.mtalNativeSubmitBound = '1';
+				form.addEventListener('submit', (event) => {
+					event.preventDefault();
+					if (form._mtalNativeSubmitting || form._mtalBookingSubmitted) return;
+					const nonceField = form.querySelector('[name="mtal_booking_form_nonce"]');
+					const suiteField = form.querySelector('#form-field-mtal_post_id');
+					const dateField = form.querySelector('#form-field-checkin_checkout');
+					const guestsField = form.querySelector('#form-field-mtal_qty');
+					if (!cfg.ajaxUrl || !nonceField || !nonceField.value || !suiteField || !dateField || !guestsField) {
+						message.textContent = 'فرم مستقل رزرو کامل بارگذاری نشده است؛ صفحه را تازه‌سازی کنید.';
+						return;
+					}
+					const request = new FormData();
+					request.append('action', 'mtal_submit_booking');
+					request.append('nonce', nonceField.value);
+					request.append('suite_id', suiteField.value);
+					request.append('checkin_checkout', dateField.value);
+					request.append('mtal_qty', guestsField.value);
+					form._mtalNativeSubmitting = true;
+					button.disabled = true;
+					button.textContent = 'در حال ثبت درخواست...';
+					message.textContent = 'درخواست رزرو در حال بررسی و ثبت امن در سرور است.';
+					fetch(cfg.ajaxUrl, { method: 'POST', body: request, credentials: 'same-origin' })
+						.then((response) => response.json())
+						.then((result) => {
+							form._mtalNativeSubmitting = false;
+							if (!result || !result.success || !startBookingCountdown(form, result)) {
+								button.disabled = false;
+							refreshState();
+							message.textContent = result && result.data && result.data.message
+								? result.data.message
+								: 'ثبت درخواست انجام نشد؛ لطفاً دوباره تلاش کنید.';
+								return;
+							}
+							refreshState();
+							if (typeof refreshServerAvailability === 'function') refreshServerAvailability();
+						})
+						.catch(() => {
+							form._mtalNativeSubmitting = false;
+							button.disabled = false;
+							refreshState();
+							message.textContent = 'ارتباط با سرور برقرار نشد؛ وضعیت رزرو را بررسی و سپس دوباره تلاش کنید.';
+						});
+				}, false);
+			}
 			host.addEventListener('mtal:bookingFinalized', (event) => {
 				const status = event.detail && event.detail.status;
 				if (status === 'cancelled') {
