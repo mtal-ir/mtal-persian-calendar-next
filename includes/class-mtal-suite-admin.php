@@ -412,7 +412,11 @@ JS
 			}
 			echo '<option value="' . absint( $source_post->ID ) . '"' . selected( $source_id, $source_post->ID, false ) . '>' . esc_html( get_the_title( $source_post ) ) . ' (#' . absint( $source_post->ID ) . ')</option>';
 		}
-		echo '</select><p class="description">اتصال به نوشته منبع اختیاری است و هر نوشته فقط می‌تواند به یک سوئیت MTAL متصل باشد.</p></td></tr>';
+		if ( 'external' === $source_mode && $source_post_type ) {
+			echo '</select><p class="description">اتصال به نوشته منبع اختیاری است و هر نوشته فقط می‌تواند به یک سوئیت MTAL متصل باشد.</p></td></tr>';
+		} else {
+			echo '<tr><th>منبع محتوا</th><td><p class="description">محتوای این سوئیت مستقیماً توسط MTAL مدیریت می‌شود.</p></td></tr>';
+		}
 		echo '<tr><th><label for="mtal-suite-status">وضعیت</label></th><td><select id="mtal-suite-status" name="suite_status"><option value="draft"' . selected( $status, 'draft', false ) . '>پیش‌نویس</option><option value="publish"' . selected( $status, 'publish', false ) . '>منتشرشده</option></select></td></tr>';
 		echo '</tbody></table>';
 		echo '<div class="mtal-suite-form-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:20px;">';
