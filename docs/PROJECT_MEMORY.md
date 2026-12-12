@@ -7490,3 +7490,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - commit افزایش نسخه: `c51543249540aa6c9289f2d94b04e1ff2b1876f8`.
 - هنوز CI، PHP lint و آزمون runtime uninstall اجرا/تأیید نشده‌اند. برای آزمون runtime باید از دیتابیس آزمایشی و نسخه پشتیبان استفاده شود و دو حالت خاموش/روشن جداگانه تست شوند.
 - هیچ جدول واقعی حذف نشده است و گزینه در سایت‌ها فعال نشده است.
+
+
+### اصلاح فهرست جدول‌های اختصاصی در ممیزی تکمیلی همان روز
+- ممیزی تکمیلی سازنده‌های جدول در `class-mtal-booking-workflow.php` و `class-mtal-booking-event-dispatcher.php` دو جدول دیگر را نیز شناسایی کرد؛ بنابراین فهرست کامل فعلی چهار جدول است:
+  - `{$wpdb->prefix}mtal_booking_holds` — رزروهای موقت تاریخ‌ها.
+  - `{$wpdb->prefix}mtal_booking_events` — صف/Outbox رویدادهای دامنه رزرو.
+  - `{$wpdb->prefix}mtal_notifications` — صف اعلان‌ها.
+  - `{$wpdb->prefix}mtal_sms_logs` — گزارش پیامک‌ها.
+- فایل `uninstall.php` و توضیح گزینه تنظیمات اصلاح شدند تا هر چهار جدول اختصاصی حذف شوند؛ هیچ جدول دیگری در دامنه نیست.
+- commit اصلاح uninstall: `c5934fdceb69e41f1f162808c0fcfd76bc0198bf`.
+- commit اصلاح متن تنظیمات: `3d1622c0fefc7d23e98df69c526305ac06247ba2`.
