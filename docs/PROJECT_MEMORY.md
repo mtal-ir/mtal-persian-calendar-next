@@ -7326,7 +7326,7 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - `includes/class-mtal-suite-registry.php`:
   - `show_ui` فقط در حالت Native فعال است؛ `show_in_menu` خاموش می‌ماند تا CPT در منوی عمومی وردپرس پراکنده نشود.
   - پشتیبانی `title`, `editor`, `thumbnail`, `custom-fields` در Native فعال است.
-  - capabilityهای ویرایش/انتشار/حذف CPT به `manage_options` محدود شدند.
+  - پس از آزمون اتصال WPVibe روی سایت نصب‌شده مشخص شد نقش حساب Administrator است اما `manage_options` در زمینه اتصال مؤثر نیست؛ بنابراین capability اختصاصی `manage_mtal_suite_content` تعریف شد و فقط به نقش Administrator در حالت Native اعطا می‌شود. capabilityهای ویرایش/انتشار/حذف CPT، زیرمنو، هدایت ویرایشگر و مهاجرت متادیتا همگی از همین مجوز اختصاصی استفاده می‌کنند؛ مدیران اقامتگاه این مجوز را دریافت نمی‌کنند.
   - برچسب‌های صفحه فهرست، ویرایشگر و تصویر شاخص فارسی‌سازی شدند.
   - هنگام ذخیره واقعی پست توسط مدیر در حالت Native، متادیتای قدیمی عنوان/تصویر به‌صورت امن پاک‌سازی می‌شود؛ تصویر override قدیمی در صورت نبود تصویر شاخص به فیلد تصویر شاخص منتقل می‌شود.
 - `includes/class-mtal-suite-admin.php`:
@@ -7357,3 +7357,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 
 ### محدودیت اجرایی
 - تا مجوز جداگانه، هیچ تغییر روی سایت‌های Staging/Production، نصب یا فعال‌سازی نسخه، ارسال پیامک واقعی، پرداخت زنده، انتشار یا deploy انجام نمی‌شود.
+
+- آخرین اصلاح دسترسی پس از نصب آزمایشی: commit `1fd70674f6b74810fc657449ec40651872264ceb` — `Authorize suite content submenu with dedicated capability`.
+- علت خطای مشاهده‌شده: WPVibe `site_info` نقش اتصال را `administrator` گزارش کرد اما `manage_options=false`؛ endpoint ویرایش CPT نیز 403 با `rest_forbidden_context` داد. این وضعیت نشان داد تکیه مستقیم بر `manage_options` برای CPT محتوایی در این محیط قابل اتکا نیست.
+- اصلاح در شاخه feature: capability اختصاصی `manage_mtal_suite_content` در init زودهنگام و فقط در حالت Native به نقش Administrator اعطا می‌شود؛ دسترسی CPT و زیرمنوی «محتوای سوئیت‌ها» به آن منتقل شد. این مجوز به مدیر اقامتگاه داده نمی‌شود.
+- بررسی ایستای فایل‌های Registry و Admin، وجود capability اختصاصی، اعطای آن به Administrator، و استفاده هماهنگ در CPT/menu/redirect/editor-link/migration را تأیید کرد.
+- آزمون CI برای commit اصلاح دسترسی هنگام ثبت این یادداشت در حال اجرا بود؛ نتیجه باید قبل از تحویل نهایی بررسی شود. هنوز نسخه اصلاح‌شده روی سایت نصب یا deploy نشده است.
