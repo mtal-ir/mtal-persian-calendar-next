@@ -9,15 +9,25 @@ final class MTAL_Suite_Display_Resolver {
 		$suite_id = absint( $suite_id );
 		if ( ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) { return false; }
 		$suite = get_post( $suite_id );
-		$source = MTAL_Suite_Registry::get_source_post( $suite_id );
+		$mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
+		$source = 'native' === $mode ? null : MTAL_Suite_Registry::get_source_post( $suite_id );
 		$display = MTAL_Suite_Registry::get_display_data( $suite_id );
 		if ( ! is_array( $display ) ) { return false; }
 
-		$mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
 		$source_type = (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true );
 		$source_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) );
-		$source_status = ( $source_type || $source_id ) ? ( $source ? 'valid' : 'missing' ) : ( 'native' === $mode ? 'not_required' : 'none' );
+		$source_status = 'native' === $mode
+			? ( $source_type || $source_id ? 'ignored_in_native_mode' : 'not_required' )
+			: ( ( $source_type || $source_id ) ? ( $source ? 'valid' : 'missing' ) : 'none' );
 		$description_post = $source ? $source : $suite;
+		if ( 'native' === $mode ) {
+			$title_override = trim( (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, true ) );
+			$display['title'] = '' !== $title_override ? $title_override : get_the_title( $suite_id );
+			$image_override_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) );
+			$image_id = $image_override_id && wp_attachment_is_image( $image_override_id ) ? $image_override_id : absint( get_post_thumbnail_id( $suite_id ) );
+			$display['imageId'] = $image_id;
+			$display['imageUrl'] = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'full' ) : '';
+		}
 		$is_published = self::is_published( $suite_id );
 
 		return array(

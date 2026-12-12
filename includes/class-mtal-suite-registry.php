@@ -394,10 +394,6 @@ final class MTAL_Suite_Registry {
 		if ( empty( $source_post_types ) ) {
 			return;
 		}
-		if ( empty( $source_post_types ) ) {
-			update_option( $option_key, array( 'complete' => true, 'processed' => 0, 'scanned' => 0 ), false );
-			return;
-		}
 
 		$batch_size = 50;
 		$offset = isset( $state['offset'] ) ? absint( $state['offset'] ) : 0;

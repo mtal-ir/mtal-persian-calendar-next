@@ -15,6 +15,7 @@ final class MTAL_Suite_Identity_Resolver {
 		$actual_type = $post->post_type;
 		$requested_type = $source_post_type ? sanitize_key( $source_post_type ) : $actual_type;
 		if ( $requested_type !== $actual_type || MTAL_Suite_Registry::POST_TYPE === $requested_type ) { return 0; }
+		if ( class_exists( 'MTAL_Suite_Source_Settings' ) && 'native' === MTAL_Suite_Source_Settings::get_mode() ) { return 0; }
 		$configured_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
 		if ( $configured_type && $configured_type !== $requested_type ) { return 0; }
 		return self::get_by_source( $requested_type, $id );
@@ -30,6 +31,7 @@ final class MTAL_Suite_Identity_Resolver {
 		if ( ! $post_type || ! $post_id || ! class_exists( 'MTAL_Suite_Registry' ) || MTAL_Suite_Registry::POST_TYPE === $post_type ) { return 0; }
 		$post = get_post( $post_id );
 		if ( ! $post || $post->post_type !== $post_type || in_array( $post->post_status, array( 'trash', 'auto-draft' ), true ) ) { return 0; }
+		if ( class_exists( 'MTAL_Suite_Source_Settings' ) && 'native' === MTAL_Suite_Source_Settings::get_mode() ) { return 0; }
 		$configured_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
 		if ( $configured_type && $configured_type !== $post_type ) { return 0; }
 		return absint( MTAL_Suite_Registry::get_suite_by_source( $post_id, $post_type ) );

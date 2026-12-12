@@ -149,7 +149,7 @@ final class MTAL_Suite_Source_Settings {
 	public static function get_migration_source_post_types() {
 		if ( ! self::is_configured() || 'external' !== self::get_mode() ) { return array(); }
 		$type = self::get_source_post_type();
-		return $type ? array( $type ) : array();
+		return $type && post_type_exists( $type ) ? array( $type ) : array();
 	}
 
 	public static function get_setup_status() {
