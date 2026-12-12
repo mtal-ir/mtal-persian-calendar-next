@@ -10,6 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class MTAL_Suite_Admin {
 
 	const PAGE_SLUG = 'mtal-suite-management';
+	const CONTENT_PAGE_SLUG = 'mtal-suite-content';
 	const CALENDAR_PAGE_SLUG = 'mtal-suite-calendar';
 
 	public static function init() {
@@ -49,6 +50,21 @@ final class MTAL_Suite_Admin {
 			array( __CLASS__, 'render_page' )
 		);
 
+		if (
+			current_user_can( 'manage_options' ) &&
+			class_exists( 'MTAL_Suite_Source_Settings' ) &&
+			'native' === MTAL_Suite_Source_Settings::get_mode()
+		) {
+			add_submenu_page(
+				'mtal-booking',
+				'محتوای سوئیت‌ها',
+				'محتوای سوئیت‌ها',
+				'manage_options',
+				self::CONTENT_PAGE_SLUG,
+				array( __CLASS__, 'redirect_to_native_content' )
+			);
+		}
+
 		// Hidden screen: each suite links directly to its own calendar manager.
 		add_submenu_page(
 			'',
@@ -58,6 +74,24 @@ final class MTAL_Suite_Admin {
 			self::CALENDAR_PAGE_SLUG,
 			array( __CLASS__, 'render_calendar_page' )
 		);
+	}
+
+	/**
+	 * Open the standard WordPress editor for native MTAL suite content.
+	 * The CPT itself remains out of the global admin menu to keep navigation
+	 * grouped under MTAL Booking.
+	 */
+	public static function redirect_to_native_content() {
+		if (
+			! current_user_can( 'manage_options' ) ||
+			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
+			'native' !== MTAL_Suite_Source_Settings::get_mode()
+		) {
+			wp_die( esc_html__( 'شما اجازه مدیریت محتوای سوئیت‌ها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . MTAL_Suite_Registry::POST_TYPE ) );
+		exit;
 	}
 
 	/**
@@ -150,7 +184,9 @@ JS
 		if ( ! $suite_id && MTAL_Suite_Registry::get_unlinked_suite_id() ) {
 			wp_die( 'یک سوئیت مستقلِ بدون اتصال از قبل وجود دارد. لطفاً همان سوئیت را ویرایش کنید یا ابتدا آن را به نوشته منبع متصل کنید.', 'امکان افزودن سوئیت جدید وجود ندارد', array( 'response' => 409 ) );
 		}
-		$title = isset( $_POST['suite_title'] ) ? sanitize_text_field( wp_unslash( $_POST['suite_title'] ) ) : '';
+		$title = isset( $_POST['suite_title'] )
+			? sanitize_text_field( wp_unslash( $_POST['suite_title'] ) )
+			: ( $suite_id ? get_the_title( $suite_id ) : '' );
 		$status = isset( $_POST['suite_status'] ) ? sanitize_key( wp_unslash( $_POST['suite_status'] ) ) : 'draft';
 		$is_image_admin = current_user_can( 'manage_options' );
 		$image_id = $is_image_admin && isset( $_POST['suite_image_id'] ) ? absint( $_POST['suite_image_id'] ) : 0;
@@ -231,16 +267,22 @@ JS
 			MTAL_Suite_Registry::set_manager_ids( $suite_id, is_array( $raw_manager_ids ) ? $raw_manager_ids : array() );
 		}
 
-		update_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, $title );
+		if ( 'native' === $source_mode ) {
+			delete_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE );
+		} else {
+			update_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, $title );
+		}
 		update_post_meta( $suite_id, '_mtal_suite_max_capacity', $max_capacity );
 		update_post_meta( $suite_id, '_mtal_base_capacity', $base_capacity );
 		update_post_meta( $suite_id, '_mtal_regular_price', $regular_price );
 		update_post_meta( $suite_id, '_mtal_weekend_price', $weekend_price );
 		update_post_meta( $suite_id, '_mtal_extra_guest_price', $extra_guest_price );
-		if ( $image_id ) {
-			update_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, $image_id );
-		} else {
-			delete_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE );
+		if ( 'native' !== $source_mode ) {
+			if ( $image_id ) {
+				update_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, $image_id );
+			} else {
+				delete_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE );
+			}
 		}
 
 		if ( $source_post ) {
@@ -317,15 +359,22 @@ JS
 			wp_die( esc_html__( 'شما اجازه ویرایش این سوئیت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 
-		$title = $suite_id ? (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, true ) : '';
-		if ( '' === $title && $suite_id ) {
-			$title = get_the_title( $suite_id );
+		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
+		$title = '';
+		if ( $suite_id ) {
+			$title = 'native' === $source_mode
+				? get_the_title( $suite_id )
+				: (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, true );
+			if ( '' === $title ) {
+				$title = get_the_title( $suite_id );
+			}
 		}
-		$image_id = $suite_id ? absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) ) : 0;
+		$image_id = $suite_id && 'external' === $source_mode
+			? absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) )
+			: 0;
 		$display_data = $suite_id ? MTAL_Suite_Display_Resolver::get_data( $suite_id ) : null;
 		$preview_image_id = is_array( $display_data ) && ! empty( $display_data['image_id'] ) ? absint( $display_data['image_id'] ) : 0;
 		$is_image_admin = current_user_can( 'manage_options' );
-		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
 		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
 		$source = $suite_id && 'external' === $source_mode ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
 		$source_type_mismatch = $source && $source_post_type && $source->post_type !== $source_post_type;
@@ -389,27 +438,48 @@ JS
 		echo '<input type="hidden" name="action" value="mtal_save_suite">';
 		echo '<input type="hidden" name="suite_id" value="' . absint( $suite_id ) . '">';
 		wp_nonce_field( 'mtal_save_suite', 'mtal_suite_nonce' );
-		echo '<section class="mtal-suite-featured-image" style="margin:18px 0 24px;padding:18px;border:1px solid #dcdcde;border-radius:10px;background:#fff;">';
-		echo '<h2 style="margin-top:0;">تصویر شاخص سوئیت</h2>';
-		echo '<div id="mtal-suite-image-preview" style="margin:10px 0;">';
-		if ( $preview_image_id && wp_attachment_is_image( $preview_image_id ) ) {
-			echo wp_kses_post( wp_get_attachment_image( $preview_image_id, 'large', false, array( 'style' => 'display:block;width:auto;max-width:100%;max-height:260px;height:auto;object-fit:contain;border-radius:8px;' ) ) );
-		} else {
-			echo '<p class="description">تصویری برای این سوئیت ثبت نشده است.</p>';
-		}
-		echo '</div>';
-		if ( $is_image_admin ) {
-			echo '<input type="hidden" id="mtal-suite-image-id" name="suite_image_id" value="' . absint( $image_id ) . '">';
-			echo '<p><button type="button" class="button" id="mtal-suite-select-image">انتخاب تصویر</button> <button type="button" class="button" id="mtal-suite-remove-image"' . ( $image_id ? '' : ' hidden' ) . '>حذف تصویر اختصاصی</button></p>';
-			echo '<p class="description">' . ( 'native' === $source_mode ? 'در صورت حذف تصویر اختصاصی، تصویر شاخص ثبت‌شده برای خود سوئیت استفاده می‌شود.' : 'در صورت حذف تصویر اختصاصی، تصویر نوشته منبع (در صورت اتصال) قابل استفاده خواهد بود.' ) . '</p>';
-		} else {
-			echo '<p class="description">تصویر شاخص فقط توسط مدیر کل سایت قابل تغییر است.</p>';
-		}
-		echo '</section>';
-		echo '<table class="form-table"><tbody>';
-		echo '<tr><th><label for="mtal-suite-title">عنوان سوئیت</label></th><td><input class="regular-text" required type="text" id="mtal-suite-title" name="suite_title" value="' . esc_attr( $title ) . '"></td></tr>';
 		if ( 'native' === $source_mode ) {
-			echo '<tr><th><label for="mtal-suite-content">توضیحات سوئیت</label></th><td><textarea id="mtal-suite-content" name="suite_content" rows="8" class="large-text">' . esc_textarea( $suite ? $suite->post_content : '' ) . '</textarea><p class="description">این محتوا در صفحه عمومی مستقل سوئیت نمایش داده می‌شود.</p></td></tr>';
+			echo '<section class="mtal-suite-featured-image" style="margin:18px 0 24px;padding:18px;border:1px solid #dcdcde;border-radius:10px;background:#fff;">';
+			echo '<h2 style="margin-top:0;">محتوای سوئیت</h2>';
+			if ( $preview_image_id && wp_attachment_is_image( $preview_image_id ) ) {
+				echo wp_kses_post( wp_get_attachment_image( $preview_image_id, 'large', false, array( 'style' => 'display:block;width:auto;max-width:100%;max-height:220px;height:auto;object-fit:contain;border-radius:8px;margin-bottom:12px;' ) ) );
+			}
+			echo '<p class="description">عنوان، توضیحات، تصویر شاخص و فیلدهای متادیتا از ویرایشگر استاندارد وردپرس مدیریت می‌شوند تا Elementor و قالب تکی از همان محتوا استفاده کنند.</p>';
+			if ( $suite_id && current_user_can( 'manage_options' ) ) {
+				$content_edit_url = get_edit_post_link( $suite_id, 'raw' );
+				if ( $content_edit_url ) {
+					echo '<p><a class="button button-primary" href="' . esc_url( $content_edit_url ) . '">ویرایش محتوای سوئیت</a></p>';
+				}
+			} elseif ( $suite_id ) {
+				echo '<p class="description">ویرایش محتوای عمومی فقط در دسترس مدیر کل سایت است.</p>';
+			} else {
+				echo '<p class="description">پس از ایجاد سوئیت، از منوی «محتوای سوئیت‌ها» عنوان، توضیحات و تصویر شاخص را تکمیل کنید.</p>';
+			}
+			echo '</section>';
+		} else {
+			echo '<section class="mtal-suite-featured-image" style="margin:18px 0 24px;padding:18px;border:1px solid #dcdcde;border-radius:10px;background:#fff;">';
+			echo '<h2 style="margin-top:0;">تصویر شاخص سوئیت</h2>';
+			echo '<div id="mtal-suite-image-preview" style="margin:10px 0;">';
+			if ( $preview_image_id && wp_attachment_is_image( $preview_image_id ) ) {
+				echo wp_kses_post( wp_get_attachment_image( $preview_image_id, 'large', false, array( 'style' => 'display:block;width:auto;max-width:100%;max-height:260px;height:auto;object-fit:contain;border-radius:8px;' ) ) );
+			} else {
+				echo '<p class="description">تصویری برای این سوئیت ثبت نشده است.</p>';
+			}
+			echo '</div>';
+			if ( $is_image_admin ) {
+				echo '<input type="hidden" id="mtal-suite-image-id" name="suite_image_id" value="' . absint( $image_id ) . '">';
+				echo '<p><button type="button" class="button" id="mtal-suite-select-image">انتخاب تصویر</button> <button type="button" class="button" id="mtal-suite-remove-image"' . ( $image_id ? '' : ' hidden' ) . '>حذف تصویر اختصاصی</button></p>';
+				echo '<p class="description">در صورت حذف تصویر اختصاصی، تصویر نوشته منبع (در صورت اتصال) قابل استفاده خواهد بود.</p>';
+			} else {
+				echo '<p class="description">تصویر شاخص فقط توسط مدیر کل سایت قابل تغییر است.</p>';
+			}
+			echo '</section>';
+		}
+		echo '<table class="form-table"><tbody>';
+		if ( 'native' === $source_mode && $suite_id ) {
+			echo '<tr><th>عنوان سوئیت</th><td><strong>' . esc_html( $title ) . '</strong><p class="description">عنوان در ویرایشگر محتوای سوئیت تغییر می‌کند.</p></td></tr>';
+		} else {
+			echo '<tr><th><label for="mtal-suite-title">عنوان سوئیت</label></th><td><input class="regular-text" required type="text" id="mtal-suite-title" name="suite_title" value="' . esc_attr( $title ) . '"></td></tr>';
 		}
 		if ( self::can_assign_suite_managers() ) {
 			echo '<tr><th><label for="mtal-suite-manager-ids">مدیران اقامتگاه</label></th><td>';
