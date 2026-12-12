@@ -76,6 +76,10 @@ final class MTAL_Suite_Registry {
 	 * @return int Suite ID, or 0 when none exists.
 	 */
 	public static function get_unlinked_suite_id() {
+		if ( class_exists( 'MTAL_Suite_Source_Settings' ) && 'native' === MTAL_Suite_Source_Settings::get_mode() ) {
+			return 0;
+		}
+
 		$offset = 0;
 		$batch_size = 200;
 		$statuses = array( 'publish', 'private', 'draft', 'pending', 'future' );
@@ -109,9 +113,9 @@ final class MTAL_Suite_Registry {
 		return 0;
 	}
 
-	/** A suite may be hidden only while it has no valid source post. */
+	/** Hiding is an independent visibility setting and does not depend on source linkage. */
 	public static function can_hide( $suite_id ) {
-		return self::is_suite( $suite_id ) && ! self::get_source_post( $suite_id );
+		return self::is_suite( $suite_id );
 	}
 
 	/**

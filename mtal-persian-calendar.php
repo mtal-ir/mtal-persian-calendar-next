@@ -735,7 +735,6 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-suite-source-settings.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-registry.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-identity-resolver.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-display-resolver.php';
-require_once MTAL_PC_PATH . 'includes/class-mtal-suite-setup.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-pricing-snapshot.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-long-stay-discount.php';

@@ -110,7 +110,7 @@ JS
 		}
 		if ( 'hide' === $mode ) {
 			if ( ! MTAL_Suite_Registry::can_hide( $suite_id ) ) {
-				wp_die( 'فقط سوئیت بدون اتصال به نوشته منبع قابل پنهان‌کردن است.', '', array( 'response' => 409 ) );
+				wp_die( 'این سوئیت در وضعیت فعلی قابل پنهان‌سازی نیست.', '', array( 'response' => 409 ) );
 			}
 			update_post_meta( $suite_id, MTAL_Suite_Registry::META_HIDDEN, '1' );
 		} else {
@@ -134,10 +134,15 @@ JS
 
 		check_admin_referer( 'mtal_save_suite', 'mtal_suite_nonce' );
 
-		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) {
-			wp_die( esc_html__( 'مدل سوئیت‌های MTAL در دسترس نیست.', 'mtal-persian-calendar' ) );
+		if ( ! class_exists( 'MTAL_Suite_Registry' ) || ! class_exists( 'MTAL_Suite_Source_Settings' ) ) {
+			wp_die( esc_html__( 'مدل سوئیت‌ها یا تنظیمات منبع MTAL در دسترس نیست.', 'mtal-persian-calendar' ) );
+		}
+		if ( ! MTAL_Suite_Source_Settings::is_configured() ) {
+			wp_die( 'ابتدا راه‌اندازی MTAL را از بخش منبع سوئیت‌ها تکمیل کنید.', '', array( 'response' => 409 ) );
 		}
 
+		$source_mode = MTAL_Suite_Source_Settings::get_mode();
+		$configured_source_type = MTAL_Suite_Source_Settings::get_source_post_type();
 		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
 		if ( ! $suite_id && ! current_user_can( 'manage_options' ) ) {
 			wp_die( 'ایجاد سوئیت جدید فقط توسط مدیر کل سایت امکان‌پذیر است.', '', array( 'response' => 403 ) );
@@ -184,11 +189,14 @@ JS
 
 		$source_post = null;
 		if ( $source_post_id ) {
+			if ( 'external' !== $source_mode || ! $configured_source_type ) {
+				wp_die( 'در حالت مستقل MTAL اتصال به نوشته منبع خارجی امکان‌پذیر نیست.', '', array( 'response' => 400 ) );
+			}
 			$source_post = get_post( $source_post_id );
-			if ( ! $source_post || 'suites' !== $source_post->post_type || in_array( $source_post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+			if ( ! $source_post || $configured_source_type !== $source_post->post_type || in_array( $source_post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
 				wp_die( esc_html__( 'نوشته منبع انتخاب‌شده معتبر نیست.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
 			}
-			$linked_suite_id = MTAL_Suite_Registry::get_suite_by_source( $source_post_id, 'suites' );
+			$linked_suite_id = MTAL_Suite_Registry::get_suite_by_source( $source_post_id, $configured_source_type );
 			if ( $linked_suite_id && $linked_suite_id !== $suite_id ) {
 				wp_die( esc_html__( 'این نوشته منبع قبلاً به سوئیت دیگری متصل شده است.', 'mtal-persian-calendar' ), '', array( 'response' => 409 ) );
 			}
@@ -231,11 +239,14 @@ JS
 		}
 
 		if ( $source_post ) {
-			update_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, 'suites' );
+			update_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, $configured_source_type );
 			update_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, $source_post_id );
-		} else {
-			delete_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE );
-			delete_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID );
+		} elseif ( 'native' !== $source_mode ) {
+			$existing_source_type = (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true );
+			if ( ! $existing_source_type || $existing_source_type === $configured_source_type ) {
+				delete_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE );
+				delete_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID );
+			}
 		}
 
 		$return_to = isset( $_POST['return_to'] ) ? esc_url_raw( wp_unslash( $_POST['return_to'] ) ) : '';
@@ -315,15 +326,19 @@ JS
 		$extra_guest_price = $suite_id ? absint( get_post_meta( $suite_id, '_mtal_extra_guest_price', true ) ) : 0;
 		$manager_ids = $suite_id ? MTAL_Suite_Registry::get_manager_ids( $suite_id ) : array();
 		$manager_users = self::can_assign_suite_managers() ? get_users( array( 'role' => 'mtal_accommodation_manager', 'orderby' => 'display_name', 'order' => 'ASC', 'fields' => array( 'ID', 'display_name', 'user_email' ) ) ) : array();
-		$source_posts = get_posts(
-			array(
-				'post_type'      => 'suites',
-				'post_status'    => array( 'publish', 'private', 'draft', 'pending', 'future' ),
-				'posts_per_page' => 200,
-				'orderby'        => 'title',
-				'order'          => 'ASC',
+		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
+		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
+		$source_posts = 'external' === $source_mode && $source_post_type
+			? get_posts(
+				array(
+					'post_type'      => $source_post_type,
+					'post_status'    => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+					'posts_per_page' => 200,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+				)
 			)
-		);
+			: array();
 		$linked_source_ids = array();
 		$linked_suites = get_posts(
 			array(
@@ -336,7 +351,7 @@ JS
 		foreach ( $linked_suites as $linked_suite_id ) {
 			$linked_type = (string) get_post_meta( $linked_suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true );
 			$linked_id = absint( get_post_meta( $linked_suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) );
-			if ( 'suites' === $linked_type && $linked_id ) {
+			if ( $source_post_type === $linked_type && $linked_id ) {
 				$linked_source_ids[ $linked_id ] = absint( $linked_suite_id );
 			}
 		}
@@ -387,7 +402,9 @@ JS
 		echo '<tr><th><label for="mtal-suite-regular-price">قیمت عادی هر شب</label></th><td><input class="regular-text mtal-price-input" inputmode="numeric" type="text" id="mtal-suite-regular-price" name="suite_regular_price" value="' . esc_attr( number_format( $regular_price, 0, '', ',' ) ) . '"><p class="description">مبلغ به واحد پولی فعلی افزونه.</p></td></tr>';
 		echo '<tr><th><label for="mtal-suite-weekend-price">قیمت آخر هفته هر شب</label></th><td><input class="regular-text mtal-price-input" inputmode="numeric" type="text" id="mtal-suite-weekend-price" name="suite_weekend_price" value="' . esc_attr( number_format( $weekend_price, 0, '', ',' ) ) . '"><p class="description">در صورت صفر بودن، قیمت عادی اعمال می‌شود.</p></td></tr>';
 		echo '<tr><th><label for="mtal-suite-extra-guest-price">هزینه هر نفر اضافه در هر شب</label></th><td><input class="regular-text mtal-price-input" inputmode="numeric" type="text" id="mtal-suite-extra-guest-price" name="suite_extra_guest_price" value="' . esc_attr( number_format( $extra_guest_price, 0, '', ',' ) ) . '"></td></tr>';
-		echo '<tr><th><label for="mtal-suite-source">نوشته منبع</label></th><td><select id="mtal-suite-source" name="source_post_id"><option value="0">بدون نوشته منبع</option>';
+		if ( 'external' === $source_mode && $source_post_type ) {
+			echo '<tr><th><label for="mtal-suite-source">نوشته منبع (' . esc_html( $source_post_type ) . ')</label></th><td><select id="mtal-suite-source" name="source_post_id"><option value="0">بدون نوشته منبع</option>';
+		}
 		foreach ( $source_posts as $source_post ) {
 			$linked_suite_id = isset( $linked_source_ids[ $source_post->ID ] ) ? $linked_source_ids[ $source_post->ID ] : 0;
 			if ( $linked_suite_id && $linked_suite_id !== $suite_id ) {
@@ -766,10 +783,11 @@ JS
 		$statuses = array( 'publish', 'private', 'draft', 'pending', 'future' );
 
 
-		$source_status_counts = wp_count_posts( 'suites' );
+		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
+		$source_status_counts = $source_post_type && post_type_exists( $source_post_type ) ? wp_count_posts( $source_post_type ) : false;
 		$all_sources_count = 0;
 		foreach ( $statuses as $status ) {
-			if ( isset( $source_status_counts->$status ) ) {
+			if ( $source_status_counts && isset( $source_status_counts->$status ) ) {
 				$all_sources_count += (int) $source_status_counts->$status;
 			}
 		}
@@ -784,9 +802,9 @@ JS
 			}
 		}
 
-		$source_samples = new WP_Query(
+		$source_samples = $source_post_type && post_type_exists( $source_post_type ) ? new WP_Query(
 			array(
-				'post_type'              => 'suites',
+				'post_type'              => $source_post_type,
 				'post_status'            => $statuses,
 				'posts_per_page'         => 10,
 				'orderby'                => 'ID',
@@ -796,14 +814,15 @@ JS
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
 			)
-		);
+		) : (object) array( 'posts' => array() );
 
 		echo '<div class="notice notice-info" style="padding:12px 16px;margin:16px 0;">';
 		echo '<h2 style="margin-top:0;">گزارش وضعیت مهاجرت (فقط خواندنی)</h2>';
 		echo '<p>این گزارش فقط برای مدیرکل نمایش داده می‌شود. از مقادیر متاهای ذخیره‌شده هیچ‌کدام نمایش داده نمی‌شود.</p>';
 		echo '<ul style="list-style:disc;padding-right:20px;">';
-		echo '<li>وضعیت ثبت نوع نوشته <code>suites</code>: <strong>' . ( post_type_exists( 'suites' ) ? 'ثبت شده' : 'ثبت نشده' ) . '</strong></li>';
-		echo '<li>تعداد کل نوشته‌های <code>suites</code> در وضعیت‌های بررسی‌شده: <strong>' . absint( $all_sources_count ) . '</strong></li>';
+		echo '<li>نوع نوشته منبع انتخاب‌شده: <strong>' . esc_html( $source_post_type ? $source_post_type : 'حالت مستقل MTAL' ) . '</strong></li>';
+		echo '<li>وضعیت ثبت منبع: <strong>' . ( $source_post_type && post_type_exists( $source_post_type ) ? 'ثبت شده' : ( $source_post_type ? 'در دسترس نیست' : 'بدون منبع خارجی' ) ) . '</strong></li>';
+		echo '<li>تعداد کل نوشته‌های منبع در وضعیت‌های بررسی‌شده: <strong>' . absint( $all_sources_count ) . '</strong></li>';
 
 		echo '<li>تعداد رکوردهای مستقل <code>' . esc_html( MTAL_Suite_Registry::POST_TYPE ) . '</code>: <strong>' . absint( $mtal_count ) . '</strong></li>';
 		echo '<li>وضعیت مهاجرت v1: <code>' . esc_html( wp_json_encode( $state_v1 ) ) . '</code></li>';
@@ -812,7 +831,7 @@ JS
 		echo '</ul>';
 
 		if ( ! empty( $source_samples->posts ) ) {
-			echo '<h3>نمونه نوشته‌های suites و نام کلیدهای متا (حداکثر ۱۰ مورد)</h3>';
+			echo '<h3>نمونه نوشته‌های منبع و نام کلیدهای متا (حداکثر ۱۰ مورد)</h3>';
 			echo '<table class="widefat striped"><thead><tr><th>شناسه</th><th>عنوان</th><th>نام کلیدهای متا</th></tr></thead><tbody>';
 			foreach ( $source_samples->posts as $source_post_id ) {
 				$all_meta = get_post_meta( $source_post_id );
