@@ -51,9 +51,42 @@ final class MTAL_Suite_Registry {
 		}
 
 		$administrator = get_role( 'administrator' );
-		if ( $administrator && ! $administrator->has_cap( self::CONTENT_CAPABILITY ) ) {
-			$administrator->add_cap( self::CONTENT_CAPABILITY );
+		if ( ! $administrator ) {
+			return;
 		}
+
+		// Keep the menu gate separate from WordPress's per-post-type capabilities.
+		$administrator->add_cap( self::CONTENT_CAPABILITY );
+
+		foreach ( self::get_native_content_capabilities() as $capability ) {
+			$administrator->add_cap( $capability );
+		}
+	}
+
+	/**
+	 * Primitive capabilities used by the native MTAL suite post type.
+	 *
+	 * These are granted only to site administrators in Native mode. The
+	 * dedicated CONTENT_CAPABILITY remains the menu/feature gate.
+	 *
+	 * @return string[]
+	 */
+	private static function get_native_content_capabilities() {
+		return array(
+			'edit_mtal_suite',
+			'read_mtal_suite',
+			'delete_mtal_suite',
+			'edit_mtal_suites',
+			'edit_others_mtal_suites',
+			'publish_mtal_suites',
+			'read_private_mtal_suites',
+			'delete_mtal_suites',
+			'delete_private_mtal_suites',
+			'delete_published_mtal_suites',
+			'delete_others_mtal_suites',
+			'edit_private_mtal_suites',
+			'edit_published_mtal_suites',
+		);
 	}
 
 	public static function register_post_type() {
@@ -113,23 +146,9 @@ final class MTAL_Suite_Registry {
 				'can_export'          => false,
 				'delete_with_user'    => false,
 				'supports'            => $native_mode ? array( 'title', 'editor', 'thumbnail', 'custom-fields' ) : array( 'title' ),
-				'capability_type'     => 'post',
-				'capabilities'        => array(
-					'edit_post'              => self::CONTENT_CAPABILITY,
-					'read_post'              => self::CONTENT_CAPABILITY,
-					'delete_post'            => self::CONTENT_CAPABILITY,
-					'edit_posts'             => self::CONTENT_CAPABILITY,
-					'edit_others_posts'      => self::CONTENT_CAPABILITY,
-					'publish_posts'          => self::CONTENT_CAPABILITY,
-					'read_private_posts'     => self::CONTENT_CAPABILITY,
-					'delete_posts'           => self::CONTENT_CAPABILITY,
-					'delete_private_posts'   => self::CONTENT_CAPABILITY,
-					'delete_published_posts' => self::CONTENT_CAPABILITY,
-					'delete_others_posts'    => self::CONTENT_CAPABILITY,
-					'edit_private_posts'     => self::CONTENT_CAPABILITY,
-					'edit_published_posts'   => self::CONTENT_CAPABILITY,
-					'create_posts'           => self::CONTENT_CAPABILITY,
-				),
+				// Use a dedicated capability namespace so WordPress can map
+				// edit_post/read_post meta capabilities to the correct primitives.
+				'capability_type'     => array( 'mtal_suite', 'mtal_suites' ),
 				'map_meta_cap'        => true,
 			)
 		);
