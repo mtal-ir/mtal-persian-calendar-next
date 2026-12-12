@@ -39,11 +39,52 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 		);
 	}
 
+	private static function get_suite_options() {
+		$options = array( '' => esc_html__( 'انتخاب سوئیت', 'mtal-persian-calendar' ) );
+		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) { return $options; }
+		$suite_ids = get_posts( array(
+			'post_type' => MTAL_Suite_Registry::POST_TYPE,
+			'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+			'posts_per_page' => -1,
+			'orderby' => 'title',
+			'order' => 'ASC',
+			'fields' => 'ids',
+			'no_found_rows' => true,
+		) );
+		foreach ( $suite_ids as $suite_id ) {
+			$title = class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::get_title( $suite_id ) : get_the_title( $suite_id );
+			$options[ absint( $suite_id ) ] = $title . ' (#' . absint( $suite_id ) . ')';
+		}
+		return $options;
+	}
+
 	protected function register_controls() {
 		$this->start_controls_section(
 			'section_calendar_settings',
 			array(
 				'label' => esc_html__( 'تنظیمات تقویم MTAL', 'mtal-persian-calendar' ),
+			)
+		);
+
+		$this->add_control(
+			'suite_reference_mode',
+			array(
+				'label' => esc_html__( 'منبع انتخاب سوئیت', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SELECT,
+				'default' => 'current',
+				'options' => array(
+					'current' => esc_html__( 'تشخیص خودکار از صفحه جاری (سازگاری قبلی)', 'mtal-persian-calendar' ),
+					'manual' => esc_html__( 'انتخاب مستقیم سوئیت MTAL', 'mtal-persian-calendar' ),
+				),
+			)
+		);
+		$this->add_control(
+			'suite_id',
+			array(
+				'label' => esc_html__( 'سوئیت MTAL', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SELECT2,
+				'options' => self::get_suite_options(),
+				'condition' => array( 'suite_reference_mode' => 'manual' ),
 			)
 		);
 
@@ -406,12 +447,14 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 		$target_extra_guest   = ! empty( $settings['target_extra_guest_selector'] ) ? esc_attr( $settings['target_extra_guest_selector'] ) : '';
 		$trigger_label        = ! empty( $settings['trigger_label'] ) ? esc_html( $settings['trigger_label'] ) : esc_html__( 'انتخاب تاریخ سفر', 'mtal-persian-calendar' );
 		$widget_id            = 'mtal-cal-widget-' . esc_attr( $this->get_id() );
-		$post_id              = get_the_ID();
-		$storage_scope        = 'suite_' . $post_id;
-		$host_class           = 'modal_3months' === $mode ? 'mtal-cal-modal-host' : 'mtal-cal-inline-host';
-		$suite_data = class_exists( 'MTAL_Calendar_Data' )
+		$reference_mode = isset( $settings['suite_reference_mode'] ) ? sanitize_key( $settings['suite_reference_mode'] ) : 'current';
+		$reference_id = 'manual' === $reference_mode && ! empty( $settings['suite_id'] ) ? absint( $settings['suite_id'] ) : absint( get_the_ID() );
+		$post_id = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::resolve_suite_id( $reference_id ) : 0;
+		$storage_scope = 'suite_' . $post_id;
+		$host_class = 'modal_3months' === $mode ? 'mtal-cal-modal-host' : 'mtal-cal-inline-host';
+		$suite_data = $post_id && class_exists( 'MTAL_Calendar_Data' )
 			? MTAL_Calendar_Data::get_snapshot( $post_id )
-			: new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سرویس یکپارچه تقویم در دسترس نیست.' );
+			: new WP_Error( 'mtal_calendar_snapshot_unavailable', 'سوئیت مشخص‌شده برای این تقویم معتبر نیست یا راه‌اندازی MTAL تکمیل نشده است.' );
 
 		$snapshot_array_fields = array( 'blockedDates', 'heldDates', 'holidayDates', 'manualPrices', 'periodicDiscountCampaigns' );
 		$snapshot_scalar_fields = array( 'regularPrice', 'weekendPrice', 'baseCapacity', 'extraGuestPrice', 'maxCapacity' );

@@ -29,9 +29,9 @@ final class MTAL_Booking_Form {
 			'mtal_booking_form'
 		);
 		$suite_reference_id = absint( $atts['suite_id'] );
-		if ( ! $suite_reference_id ) {
-			$suite_reference_id = absint( get_the_ID() );
-		}
+		if ( ! $suite_reference_id ) { $suite_reference_id = absint( get_the_ID() ); }
+		$canonical_suite_id = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::resolve_suite_id( $suite_reference_id ) : 0;
+		if ( $canonical_suite_id ) { $suite_reference_id = $canonical_suite_id; }
 
 		$form_id = 'mtal-booking-native-form-' . wp_unique_id();
 		ob_start();

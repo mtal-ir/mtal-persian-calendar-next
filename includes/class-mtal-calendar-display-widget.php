@@ -425,21 +425,14 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 				continue;
 			}
 
-			$source = MTAL_Suite_Registry::get_source_post( $suite_id );
-			if ( ! $source || 'publish' !== $source->post_status ) {
-				continue;
-			}
-
-			$display = MTAL_Suite_Registry::get_display_data( $suite_id );
-			if ( ! $display ) {
-				continue;
-			}
-
+			if ( ! class_exists( 'MTAL_Suite_Display_Resolver' ) || ! MTAL_Suite_Display_Resolver::is_published( $suite_id ) ) { continue; }
+			$display = MTAL_Suite_Display_Resolver::get_data( $suite_id );
+			if ( ! $display || empty( $display['is_published'] ) ) { continue; }
 			$suites[] = array(
-				'referenceId' => absint( $source->ID ),
-				'suiteId'     => $suite_id,
-				'title'       => $display['title'],
-				'url'         => get_permalink( $source->ID ),
+				'referenceId' => $suite_id,
+				'suiteId' => $suite_id,
+				'title' => $display['title'],
+				'url' => $display['permalink'],
 			);
 		}
 
