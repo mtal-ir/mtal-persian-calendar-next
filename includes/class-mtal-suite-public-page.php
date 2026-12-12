@@ -6,26 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MTAL_Suite_Public_Page {
 	public static function init() {
-		add_filter( 'template_include', array( __CLASS__, 'filter_template' ), 5 );
 		add_shortcode( 'mtal_suite_calendar', array( __CLASS__, 'render_calendar_shortcode' ) );
-	}
-
-	public static function filter_template( $template ) {
-		if ( ! function_exists( 'is_singular' ) || ! is_singular( MTAL_Suite_Registry::POST_TYPE ) ) {
-			return $template;
-		}
-		if ( ! class_exists( 'MTAL_Suite_Source_Settings' ) || 'native' !== MTAL_Suite_Source_Settings::get_mode() ) {
-			return $template;
-		}
-		$plugin_template = MTAL_PC_PATH . 'templates/single-mtal-suite.php';
-		if ( ! file_exists( $plugin_template ) ) { return $template; }
-		wp_enqueue_style(
-			'mtal-suite-single',
-			MTAL_PC_URL . 'assets/css/mtal-suite-single.css',
-			array(),
-			(string) filemtime( MTAL_PC_PATH . 'assets/css/mtal-suite-single.css' )
-		);
-		return $plugin_template;
 	}
 
 	/**
