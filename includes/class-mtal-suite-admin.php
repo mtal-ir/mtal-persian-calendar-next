@@ -248,7 +248,13 @@ JS
 			update_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, $source_post_id );
 		} elseif ( 'native' !== $source_mode ) {
 			$existing_source_type = (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true );
-			if ( ! $existing_source_type || $existing_source_type === $configured_source_type ) {
+			$existing_source_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) );
+			$existing_source_post = $existing_source_id ? get_post( $existing_source_id ) : null;
+			$existing_source_is_valid = $existing_source_post
+				&& $existing_source_post->post_type === $existing_source_type
+				&& ! in_array( $existing_source_post->post_status, array( 'trash', 'auto-draft' ), true );
+			$unlink_missing_source = isset( $_POST['unlink_missing_source'] ) && '1' === (string) wp_unslash( $_POST['unlink_missing_source'] );
+			if ( ! $existing_source_type || ( $existing_source_type === $configured_source_type && $existing_source_is_valid ) || $unlink_missing_source ) {
 				delete_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE );
 				delete_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID );
 			}
@@ -428,7 +434,7 @@ JS
 			if ( $source_type_mismatch ) {
 				echo '<p class="description" style="color:#b32d2e;">اتصال قبلی به نوع نوشته <code>' . esc_html( $source->post_type ) . '</code> حفظ شده اما با منبع فعلی هم‌خوان نیست؛ برای اتصال مجدد، یک نوشته از منبع فعلی انتخاب کنید.</p>';
 			} elseif ( $source_missing ) {
-				echo '<p class="description" style="color:#b32d2e;">نوشته منبع قبلی در دسترس نیست؛ اطلاعات اتصال قبلی حفظ شده است. برای اتصال مجدد، یک نوشته از منبع فعلی انتخاب کنید.</p>';
+				echo '<p class="description" style="color:#b32d2e;">نوشته منبع قبلی در دسترس نیست؛ اتصال قبلی حفظ می‌شود. برای پاک‌کردن همین اتصال خراب، گزینه زیر را آگاهانه انتخاب کنید.</p><label><input type="checkbox" name="unlink_missing_source" value="1"> پاک‌کردن اتصال منبع حذف‌شده</label>';
 			}
 			echo '</td></tr>';
 		} else {
