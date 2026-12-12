@@ -141,6 +141,9 @@ final class MTAL_Suite_Source_Settings {
 			'setup_completed' => true,
 			'updated_at' => current_time( 'mysql', true ),
 		);
+		if ( $current['mode'] !== $new_mode ) {
+			update_option( '_mtal_suite_rewrite_flush_pending', 1, false );
+		}
 		update_option( self::OPTION_KEY, $option, false );
 		self::$legacy_settings = $option;
 		return true;

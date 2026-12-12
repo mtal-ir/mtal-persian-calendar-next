@@ -38,6 +38,9 @@ final class MTAL_Suite_Registry {
 			return;
 		}
 
+		$native_mode = class_exists( 'MTAL_Suite_Source_Settings' )
+			&& 'native' === MTAL_Suite_Source_Settings::get_mode();
+
 		register_post_type(
 			self::POST_TYPE,
 			array(
@@ -45,22 +48,27 @@ final class MTAL_Suite_Registry {
 					'name'          => 'سوئیت‌های MTAL',
 					'singular_name' => 'سوئیت MTAL',
 				),
-				'public'              => false,
-				'publicly_queryable'  => false,
-				'exclude_from_search' => true,
+				'public'              => $native_mode,
+				'publicly_queryable'  => $native_mode,
+				'exclude_from_search' => ! $native_mode,
 				'show_ui'             => false,
 				'show_in_menu'        => false,
-				'show_in_rest'        => false,
-				'query_var'           => false,
-				'rewrite'             => false,
+				'show_in_rest'        => true,
+				'query_var'           => $native_mode,
+				'rewrite'             => $native_mode ? array( 'slug' => 'mtal-suite', 'with_front' => false ) : false,
 				'has_archive'         => false,
 				'can_export'          => false,
 				'delete_with_user'    => false,
-				'supports'            => array( 'title' ),
+				'supports'            => array( 'title', 'editor', 'thumbnail' ),
 				'capability_type'     => 'post',
 				'map_meta_cap'        => true,
 			)
 		);
+
+		if ( get_option( '_mtal_suite_rewrite_flush_pending' ) ) {
+			flush_rewrite_rules( false );
+			delete_option( '_mtal_suite_rewrite_flush_pending' );
+		}
 	}
 
 	/** Determine whether an independent suite is hidden from management and booking entry points. */

@@ -206,10 +206,15 @@ JS
 			wp_die( 'برای اتصال سوئیت پنهان به نوشته منبع، ابتدا آن را به پنل‌ها بازگردانی کنید.', '', array( 'response' => 409 ) );
 		}
 
+		$current_suite_post = $suite_id ? get_post( $suite_id ) : null;
+		$suite_content = 'native' === $source_mode && isset( $_POST['suite_content'] )
+			? wp_kses_post( wp_unslash( $_POST['suite_content'] ) )
+			: ( $current_suite_post ? (string) $current_suite_post->post_content : '' );
 		$post_data = array(
-			'post_type'   => MTAL_Suite_Registry::POST_TYPE,
-			'post_status' => $status,
-			'post_title'  => $title,
+			'post_type'    => MTAL_Suite_Registry::POST_TYPE,
+			'post_status'  => $status,
+			'post_title'   => $title,
+			'post_content' => $suite_content,
 		);
 		if ( $suite_id ) {
 			$post_data['ID'] = $suite_id;
@@ -382,6 +387,9 @@ JS
 		echo '</section>';
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th><label for="mtal-suite-title">عنوان سوئیت</label></th><td><input class="regular-text" required type="text" id="mtal-suite-title" name="suite_title" value="' . esc_attr( $title ) . '"></td></tr>';
+		if ( 'native' === $source_mode ) {
+			echo '<tr><th><label for="mtal-suite-content">توضیحات سوئیت</label></th><td><textarea id="mtal-suite-content" name="suite_content" rows="8" class="large-text">' . esc_textarea( $suite ? $suite->post_content : '' ) . '</textarea><p class="description">این محتوا در صفحه عمومی مستقل سوئیت نمایش داده می‌شود.</p></td></tr>';
+		}
 		if ( self::can_assign_suite_managers() ) {
 			echo '<tr><th><label for="mtal-suite-manager-ids">مدیران اقامتگاه</label></th><td>';
 			echo '<input type="hidden" name="suite_manager_ids_present" value="1">';
