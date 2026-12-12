@@ -34,22 +34,33 @@ final class MTAL_Suite_Admin {
 			array( __CLASS__, 'render_diagnostics_page' )
 		);
 
-		if (
-			! class_exists( 'MTAL_Booking_Admin' ) ||
-			! MTAL_Booking_Admin::current_user_can_manage_bookings()
-		) {
-			return;
+		$can_manage_bookings = class_exists( 'MTAL_Booking_Admin' )
+			&& MTAL_Booking_Admin::current_user_can_manage_bookings();
+
+		if ( $can_manage_bookings ) {
+			add_submenu_page(
+				'mtal-booking',
+				'مدیریت سوئیت‌ها',
+				'مدیریت سوئیت‌ها',
+				'read',
+				self::PAGE_SLUG,
+				array( __CLASS__, 'render_page' )
+			);
+
+			// Hidden screen: each suite links directly to its own calendar manager.
+			add_submenu_page(
+				'',
+				'مدیریت تقویم سوئیت',
+				'',
+				'read',
+				self::CALENDAR_PAGE_SLUG,
+				array( __CLASS__, 'render_calendar_page' )
+			);
 		}
 
-		add_submenu_page(
-			'mtal-booking',
-			'مدیریت سوئیت‌ها',
-			'مدیریت سوئیت‌ها',
-			'read',
-			self::PAGE_SLUG,
-			array( __CLASS__, 'render_page' )
-		);
-
+		// Content editing is deliberately independent from operational booking
+		// access: a site administrator may have the dedicated content capability
+		// even when a hosting integration filters manage_options.
 		if (
 			current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY ) &&
 			class_exists( 'MTAL_Suite_Source_Settings' ) &&
@@ -64,16 +75,6 @@ final class MTAL_Suite_Admin {
 				array( __CLASS__, 'redirect_to_native_content' )
 			);
 		}
-
-		// Hidden screen: each suite links directly to its own calendar manager.
-		add_submenu_page(
-			'',
-			'مدیریت تقویم سوئیت',
-			'',
-			'read',
-			self::CALENDAR_PAGE_SLUG,
-			array( __CLASS__, 'render_calendar_page' )
-		);
 	}
 
 	/**
