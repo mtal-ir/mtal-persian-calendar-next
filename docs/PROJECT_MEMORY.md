@@ -7431,3 +7431,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - برای اینکه بسته اصلاح مجوزها با نسخه نصب‌شده قبلی قابل تشخیص و جایگزینی باشد، نسخه افزونه از `0.6.9` به `0.6.10` افزایش یافت؛ هم Plugin Header و هم ثابت `MTAL_PC_VERSION` هماهنگ شدند.
 - commit: `c7783fc460ef48c1edf7924e16894e6774c0d4e8` — `Bump MTAL Booking version to 0.6.10`.
 - نسخه 0.6.10 هنوز روی سایت نصب نشده است.
+
+
+### نتیجه نهایی CI نسخه 0.6.10
+- GitHub Actions run `48988334404` (run 1093، Plugin syntax checks) برای commit نسخه `c7783fc460ef48c1edf7924e16894e6774c0d4e8` با وضعیت `completed/success` پایان یافت.
+- مراحل PHP syntax و JavaScript syntax هر دو موفق بودند.
+- این نتیجه آزمون‌های ایستای CI است و به‌معنی آزمون runtime ویرایشگر نیست.
