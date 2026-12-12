@@ -12,6 +12,32 @@ final class MTAL_Suite_Source_Settings {
 
 	public static function init() {
 		add_action( 'admin_init', array( __CLASS__, 'maybe_migrate_legacy_settings' ), 5 );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_enable_elementor_support' ), 10 );
+	}
+
+	/**
+	 * Keep the canonical native suite post type enabled in Elementor without
+	 * overwriting the site's existing supported post types.
+	 *
+	 * Elementor stores this preference in `elementor_cpt_support`. Older MTAL
+	 * installations may still have the legacy `suites` post type selected;
+	 * native mode must additionally enable `mtal_suite` so suite content can
+	 * be edited with Elementor.
+	 */
+	public static function maybe_enable_elementor_support() {
+		if ( 'native' !== self::get_mode() ) {
+			return;
+		}
+
+		$supported_types = get_option( 'elementor_cpt_support', array( 'post', 'page' ) );
+		if ( ! is_array( $supported_types ) ) {
+			$supported_types = array( 'post', 'page' );
+		}
+
+		if ( ! in_array( MTAL_Suite_Registry::POST_TYPE, $supported_types, true ) ) {
+			$supported_types[] = MTAL_Suite_Registry::POST_TYPE;
+			update_option( 'elementor_cpt_support', array_values( array_unique( $supported_types ) ) );
+		}
 	}
 
 	public static function get_defaults() {
