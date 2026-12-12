@@ -380,7 +380,7 @@ JS
 		if ( $is_image_admin ) {
 			echo '<input type="hidden" id="mtal-suite-image-id" name="suite_image_id" value="' . absint( $image_id ) . '">';
 			echo '<p><button type="button" class="button" id="mtal-suite-select-image">انتخاب تصویر</button> <button type="button" class="button" id="mtal-suite-remove-image"' . ( $image_id ? '' : ' hidden' ) . '>حذف تصویر اختصاصی</button></p>';
-			echo '<p class="description">در صورت حذف تصویر اختصاصی، تصویر نوشته منبع (در صورت اتصال) قابل استفاده خواهد بود.</p>';
+			echo '<p class="description">' . ( 'native' === $source_mode ? 'در صورت حذف تصویر اختصاصی، تصویر شاخص ثبت‌شده برای خود سوئیت استفاده می‌شود.' : 'در صورت حذف تصویر اختصاصی، تصویر نوشته منبع (در صورت اتصال) قابل استفاده خواهد بود.' ) . '</p>';
 		} else {
 			echo '<p class="description">تصویر شاخص فقط توسط مدیر کل سایت قابل تغییر است.</p>';
 		}

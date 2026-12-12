@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 final class MTAL_Suite_Public_Page {
 	public static function init() {
-		add_filter( 'template_include', array( __CLASS__, 'filter_template' ), 99 );
+		add_filter( 'template_include', array( __CLASS__, 'filter_template' ), 5 );
 		add_shortcode( 'mtal_suite_calendar', array( __CLASS__, 'render_calendar_shortcode' ) );
 	}
 
