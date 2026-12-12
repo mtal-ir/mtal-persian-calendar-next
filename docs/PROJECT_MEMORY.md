@@ -7501,3 +7501,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - فایل `uninstall.php` و توضیح گزینه تنظیمات اصلاح شدند تا هر چهار جدول اختصاصی حذف شوند؛ هیچ جدول دیگری در دامنه نیست.
 - commit اصلاح uninstall: `c5934fdceb69e41f1f162808c0fcfd76bc0198bf`.
 - commit اصلاح متن تنظیمات: `3d1622c0fefc7d23e98df69c526305ac06247ba2`.
+
+
+### نتیجه بررسی ایستای نسخه 0.6.12
+- GitHub Actions run `48999686032` برای HEAD `a62d7bfd8b9498a34c7b67e9cc6b5fb42b3f51ec` با وضعیت `completed/success` پایان یافت.
+- مرحله PHP syntax و JavaScript syntax هر دو موفق بودند.
+- این CI فقط صحت نحوی فایل‌ها را تأیید می‌کند؛ آزمون runtime حذف افزونه و بررسی واقعی حذف چهار جدول هنوز انجام نشده است.
