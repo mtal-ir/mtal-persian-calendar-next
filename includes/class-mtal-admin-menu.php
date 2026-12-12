@@ -195,7 +195,7 @@ final class MTAL_Admin_Menu {
 		wp_nonce_field( 'mtal_booking_save_general_settings', 'mtal_booking_general_nonce' );
 		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">حذف جدول‌ها هنگام حذف افزونه</th><td>';
 		echo '<label><input type="checkbox" name="delete_tables_on_uninstall" value="yes" ' . checked( $enabled, true, false ) . '> حذف جدول‌های اختصاصی MTAL Booking از دیتابیس هنگام Uninstall</label>';
-		echo '<p class="description">پیش‌فرض خاموش است. فقط دو جدول اختصاصی اعلان‌ها و گزارش پیامک‌های MTAL حذف می‌شوند؛ هیچ جدول وردپرس، ووکامرس یا افزونه دیگری تغییر نمی‌کند.</p>';
+		echo '<p class="description">پیش‌فرض خاموش است. فقط جدول‌های اختصاصی رزروهای موقت، رویدادهای رزرو، اعلان‌ها و گزارش پیامک MTAL حذف می‌شوند؛ هیچ جدول وردپرس، ووکامرس یا افزونه دیگری تغییر نمی‌کند.</p>';
 		echo '</td></tr></tbody></table>';
 		submit_button( 'ذخیره تنظیمات عمومی' );
 		echo '</form>';
