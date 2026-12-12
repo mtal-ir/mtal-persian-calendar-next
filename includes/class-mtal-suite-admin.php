@@ -319,8 +319,14 @@ JS
 		$display_data = $suite_id ? MTAL_Suite_Display_Resolver::get_data( $suite_id ) : null;
 		$preview_image_id = is_array( $display_data ) && ! empty( $display_data['image_id'] ) ? absint( $display_data['image_id'] ) : 0;
 		$is_image_admin = current_user_can( 'manage_options' );
-		$source = $suite_id && ( ! class_exists( 'MTAL_Suite_Source_Settings' ) || 'native' !== MTAL_Suite_Source_Settings::get_mode() ) ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
-		$source_id = $source ? absint( $source->ID ) : 0;
+		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
+		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
+		$source = $suite_id && 'external' === $source_mode ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
+		$source_type_mismatch = $source && $source_post_type && $source->post_type !== $source_post_type;
+		$stored_source_type = $suite_id ? (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true ) : '';
+		$stored_source_id = $suite_id ? absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) ) : 0;
+		$source_missing = $stored_source_id && ! $source;
+		$source_id = $source && ! $source_type_mismatch ? absint( $source->ID ) : 0;
 		$status = $suite_id ? $suite->post_status : 'draft';
 		$max_capacity = $suite_id ? absint( get_post_meta( $suite_id, '_mtal_suite_max_capacity', true ) ) : 5;
 		$max_capacity = $max_capacity > 0 ? min( 50, $max_capacity ) : 5;
@@ -331,8 +337,6 @@ JS
 		$extra_guest_price = $suite_id ? absint( get_post_meta( $suite_id, '_mtal_extra_guest_price', true ) ) : 0;
 		$manager_ids = $suite_id ? MTAL_Suite_Registry::get_manager_ids( $suite_id ) : array();
 		$manager_users = self::can_assign_suite_managers() ? get_users( array( 'role' => 'mtal_accommodation_manager', 'orderby' => 'display_name', 'order' => 'ASC', 'fields' => array( 'ID', 'display_name', 'user_email' ) ) ) : array();
-		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
-		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
 		$source_posts = 'external' === $source_mode && $source_post_type
 			? get_posts(
 				array(
@@ -421,7 +425,13 @@ JS
 			echo '<option value="' . absint( $source_post->ID ) . '"' . selected( $source_id, $source_post->ID, false ) . '>' . esc_html( get_the_title( $source_post ) ) . ' (#' . absint( $source_post->ID ) . ')</option>';
 		}
 		if ( 'external' === $source_mode && $source_post_type ) {
-			echo '</select><p class="description">اتصال به نوشته منبع اختیاری است و هر نوشته فقط می‌تواند به یک سوئیت MTAL متصل باشد.</p></td></tr>';
+			echo '</select><p class="description">اتصال به نوشته منبع اختیاری است و هر نوشته فقط می‌تواند به یک سوئیت MTAL متصل باشد.</p>';
+			if ( $source_type_mismatch ) {
+				echo '<p class="description" style="color:#b32d2e;">اتصال قبلی به نوع نوشته <code>' . esc_html( $source->post_type ) . '</code> حفظ شده اما با منبع فعلی هم‌خوان نیست؛ برای اتصال مجدد، یک نوشته از منبع فعلی انتخاب کنید.</p>';
+			} elseif ( $source_missing ) {
+				echo '<p class="description" style="color:#b32d2e;">نوشته منبع قبلی در دسترس نیست؛ اطلاعات اتصال قبلی حفظ شده است. برای اتصال مجدد، یک نوشته از منبع فعلی انتخاب کنید.</p>';
+			}
+			echo '</td></tr>';
 		} else {
 			echo '<tr><th>منبع محتوا</th><td><p class="description">محتوای این سوئیت مستقیماً توسط MTAL مدیریت می‌شود.</p></td></tr>';
 		}
@@ -948,6 +958,7 @@ JS
 				$display_card = MTAL_Suite_Display_Resolver::get_data( $suite_card->ID );
 				if ( ! $display_card ) { continue; }
 				$source_card = 'native' === $source_mode ? null : MTAL_Suite_Registry::get_source_post( $suite_card->ID );
+				$card_source_status = isset( $display_card['source_status'] ) ? $display_card['source_status'] : 'none';
 				$card_image = ! empty( $display_card['image_id'] ) ? wp_get_attachment_image( $display_card['image_id'], 'medium', false, array( 'style' => 'width:100%;height:150px;object-fit:cover;border-radius:8px;' ) ) : '<div style="height:150px;display:grid;place-items:center;background:#f0f0f1;border-radius:8px;">بدون تصویر</div>';
 				$card_edit = admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&action=edit&suite_id=' . absint( $suite_card->ID ) );
 				$card_calendar = add_query_arg( array( 'page' => self::CALENDAR_PAGE_SLUG, 'suite_id' => absint( $suite_card->ID ) ), admin_url( 'admin.php' ) );
@@ -957,7 +968,8 @@ JS
 				echo '<article style="padding:16px;border:1px solid #dcdcde;border-radius:10px;background:#fff;min-width:0;">' . $card_image . '<h2 style="font-size:16px;margin:12px 0 4px;">' . esc_html( $display_card['title'] ) . '</h2><p style="margin:0 0 10px;color:#646970;">شناسه MTAL: #' . absint( $suite_card->ID ) . ' · ' . esc_html( $card_status && ! empty( $card_status->label ) ? $card_status->label : $suite_card->post_status ) . '</p>';
 				echo '<p>ظرفیت پایه: ' . absint( get_post_meta( $suite_card->ID, '_mtal_base_capacity', true ) ?: 2 ) . ' نفر · حداکثر: ' . absint( get_post_meta( $suite_card->ID, '_mtal_suite_max_capacity', true ) ?: 5 ) . ' نفر</p>';
 				echo '<p>قیمت عادی: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_regular_price', true ) ) ) ) . ' · آخر هفته: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_weekend_price', true ) ) ) ) . '</p>';
-				echo '<p>منبع محتوا: ' . esc_html( 'native' === $source_mode ? 'مدیریت مستقل MTAL' : ( $source_card ? get_the_title( $source_card ) . ' (#' . $source_card->ID . ')' : 'بدون اتصال' ) ) . '</p>';
+				$card_source_label = 'native' === $source_mode ? 'مدیریت مستقل MTAL' : ( 'source_type_mismatch' === $card_source_status ? 'اتصال قدیمی — نیازمند بازبینی' : ( 'missing' === $card_source_status ? 'منبع قبلی در دسترس نیست' : ( $source_card ? get_the_title( $source_card ) . ' (#' . $source_card->ID . ')' : 'بدون اتصال' ) ) );
+				echo '<p>منبع محتوا: ' . esc_html( $card_source_label ) . '</p>';
 				echo '<p style="display:flex;flex-wrap:wrap;gap:6px;"><a class="button button-small" href="' . esc_url( $card_edit ) . '">ویرایش</a><a class="button button-small" href="' . esc_url( $card_calendar ) . '">تقویم</a><a class="button button-small" href="' . esc_url( $card_discount ) . '">تخفیف اقامت طولانی</a><a class="button button-small" href="' . esc_url( $card_periodic ) . '">تخفیف دوره‌ای</a></p></article>';
 			}
 			echo '</div>';
@@ -981,8 +993,8 @@ JS
 				}
 
 				$source_post = 'native' === $source_mode ? null : MTAL_Suite_Registry::get_source_post( $suite->ID );
-				$source_label = 'native' === $source_mode ? 'مدیریت مستقل MTAL' : '—';
-				if ( $source_post ) {
+				$source_label = 'native' === $source_mode ? 'مدیریت مستقل MTAL' : ( 'source_type_mismatch' === $display['source_status'] ? 'اتصال قدیمی — نیازمند بازبینی' : ( 'missing' === $display['source_status'] ? 'منبع قبلی در دسترس نیست' : '—' ) );
+				if ( $source_post && 'valid' === $display['source_status'] ) {
 					$source_type = get_post_type_object( $source_post->post_type );
 					$source_name = $source_type && isset( $source_type->labels->singular_name )
 						? $source_type->labels->singular_name

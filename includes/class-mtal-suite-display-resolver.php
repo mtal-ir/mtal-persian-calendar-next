@@ -11,16 +11,21 @@ final class MTAL_Suite_Display_Resolver {
 		$suite = get_post( $suite_id );
 		$mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
 		$source = 'native' === $mode ? null : MTAL_Suite_Registry::get_source_post( $suite_id );
+		$source_type = (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true );
+		$source_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) );
+		$configured_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
+		$source_type_mismatch = $source && $configured_type && $source->post_type !== $configured_type;
+		if ( $source_type_mismatch ) {
+			$source = null;
+		}
 		$display = MTAL_Suite_Registry::get_display_data( $suite_id );
 		if ( ! is_array( $display ) ) { return false; }
 
-		$source_type = (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true );
-		$source_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) );
 		$source_status = 'native' === $mode
 			? ( $source_type || $source_id ? 'ignored_in_native_mode' : 'not_required' )
-			: ( ( $source_type || $source_id ) ? ( $source ? 'valid' : 'missing' ) : 'none' );
+			: ( ! ( $source_type || $source_id ) ? 'none' : ( $source_type_mismatch ? 'source_type_mismatch' : ( $source ? 'valid' : 'missing' ) ) );
 		$description_post = $source ? $source : $suite;
-		if ( 'native' === $mode ) {
+		if ( 'native' === $mode || $source_type_mismatch ) {
 			$title_override = trim( (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, true ) );
 			$display['title'] = '' !== $title_override ? $title_override : get_the_title( $suite_id );
 			$image_override_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) );
