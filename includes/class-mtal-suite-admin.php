@@ -51,7 +51,7 @@ final class MTAL_Suite_Admin {
 		);
 
 		if (
-			current_user_can( 'manage_options' ) &&
+			current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY ) &&
 			class_exists( 'MTAL_Suite_Source_Settings' ) &&
 			'native' === MTAL_Suite_Source_Settings::get_mode()
 		) {
@@ -59,7 +59,7 @@ final class MTAL_Suite_Admin {
 				'mtal-booking',
 				'محتوای سوئیت‌ها',
 				'محتوای سوئیت‌ها',
-				'manage_options',
+				MTAL_Suite_Registry::CONTENT_CAPABILITY,
 				self::CONTENT_PAGE_SLUG,
 				array( __CLASS__, 'redirect_to_native_content' )
 			);
@@ -83,7 +83,7 @@ final class MTAL_Suite_Admin {
 	 */
 	public static function redirect_to_native_content() {
 		if (
-			! current_user_can( 'manage_options' ) ||
+			! current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY ) ||
 			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
 			'native' !== MTAL_Suite_Source_Settings::get_mode()
 		) {
@@ -445,7 +445,7 @@ JS
 				echo wp_kses_post( wp_get_attachment_image( $preview_image_id, 'large', false, array( 'style' => 'display:block;width:auto;max-width:100%;max-height:220px;height:auto;object-fit:contain;border-radius:8px;margin-bottom:12px;' ) ) );
 			}
 			echo '<p class="description">عنوان، توضیحات، تصویر شاخص و فیلدهای متادیتا از ویرایشگر استاندارد وردپرس مدیریت می‌شوند تا Elementor و قالب تکی از همان محتوا استفاده کنند.</p>';
-			if ( $suite_id && current_user_can( 'manage_options' ) ) {
+			if ( $suite_id && current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY ) ) {
 				$content_edit_url = get_edit_post_link( $suite_id, 'raw' );
 				if ( $content_edit_url ) {
 					echo '<p><a class="button button-primary" href="' . esc_url( $content_edit_url ) . '">ویرایش محتوای سوئیت</a></p>';
