@@ -25,7 +25,26 @@ final class MTAL_Suite_Display_Resolver {
 			? ( $source_type || $source_id ? 'ignored_in_native_mode' : 'not_required' )
 			: ( ! ( $source_type || $source_id ) ? 'none' : ( $source_type_mismatch ? 'source_type_mismatch' : ( $source ? 'valid' : 'missing' ) ) );
 		$description_post = $source ? $source : $suite;
-		if ( 'native' === $mode || $source_type_mismatch ) {
+		if ( 'native' === $mode ) {
+			// The native WordPress post is the single source of truth for content.
+			// Keep the legacy image override as a fallback until it is migrated
+			// into the featured-image field by the registry save hook.
+			$title = get_the_title( $suite_id );
+			$image_id = absint( get_post_thumbnail_id( $suite_id ) );
+			$image_source = $image_id ? 'suite' : 'none';
+			if ( ! $image_id ) {
+				$legacy_image_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) );
+				if ( $legacy_image_id && wp_attachment_is_image( $legacy_image_id ) ) {
+					$image_id = $legacy_image_id;
+					$image_source = 'override';
+				}
+			}
+			$display['title'] = $title;
+			$display['imageId'] = $image_id;
+			$display['imageUrl'] = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'full' ) : '';
+			$display['titleSource'] = 'suite';
+			$display['imageSource'] = $image_source;
+		} elseif ( $source_type_mismatch ) {
 			$title_override = trim( (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_TITLE_OVERRIDE, true ) );
 			$display['title'] = '' !== $title_override ? $title_override : get_the_title( $suite_id );
 			$image_override_id = absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_IMAGE_OVERRIDE, true ) );
