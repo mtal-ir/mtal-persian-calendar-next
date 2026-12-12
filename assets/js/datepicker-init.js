@@ -164,6 +164,9 @@
 			targetHost.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => {
 				control.disabled = false;
 			});
+			if (typeof targetHost._mtalRefreshGuestCounter === 'function') {
+				targetHost._mtalRefreshGuestCounter();
+			}
 		}
 		if (targetForm) {
 			targetForm.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
@@ -395,6 +398,11 @@
 				entry.cal.emitChange(true);
 				if (entry.host) {
 					syncHostCounterDisplay(entry.host, entry.cal.guestsCount);
+					// Calendar rendering updates its own controls; refresh the separate
+					// guest counter too so its disabled state follows the current lock/capacity.
+					if (typeof entry.host._mtalRefreshGuestCounter === 'function') {
+						entry.host._mtalRefreshGuestCounter();
+					}
 				}
 			}
 		});
@@ -803,6 +811,8 @@
 			minusBtn.disabled = cal.interactionLocked || cal.guestsCount <= 1;
 			plusBtn.disabled = cal.interactionLocked || cal.guestsCount >= getCurrentMaxGuests();
 		}
+		// Keep this external counter in sync when availability or booking locks change.
+		host._mtalRefreshGuestCounter = refreshCounterUI;
 
 		plusBtn.addEventListener('click', () => {
 			if (cal.guestsCount < getCurrentMaxGuests()) {
@@ -1391,6 +1401,9 @@
 					host.setAttribute('data-mtal-post-id', String(postId));
 					host.setAttribute('data-mtal-max-guests', String(maxGuests));
 					host.setAttribute('data-mtal-base-capacity', String(baseCapacity));
+					if (typeof host._mtalRefreshGuestCounter === 'function') {
+						host._mtalRefreshGuestCounter();
+					}
 					host.setAttribute('data-mtal-regular-price', String(parsePositiveInt(rules.regularPrice, 0)));
 					host.setAttribute('data-mtal-weekend-price', String(parsePositiveInt(rules.weekendPrice, 0)));
 				host.setAttribute('data-mtal-extra-guest-price', String(parsePositiveInt(rules.extraGuestPrice, 0)));
