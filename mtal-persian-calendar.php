@@ -245,7 +245,21 @@ final class MTAL_Persian_Calendar {
 		wp_enqueue_script( 'mtal-all-reviews-modal' );
 
 		$current_post_id = is_singular() ? get_the_ID() : 0;
-		$suite_data      = self::get_suite_calendar_data( $current_post_id );
+		$current_suite_id = $current_post_id ? self::resolve_suite_id( $current_post_id ) : 0;
+		$suite_data = $current_suite_id ? self::get_suite_calendar_data( $current_suite_id ) : false;
+		if ( ! is_array( $suite_data ) || is_wp_error( $suite_data ) ) {
+			$suite_data = array(
+				'blockedDates' => array(),
+				'holidayDates' => array(),
+				'manualPrices' => array(),
+				'periodicDiscountCampaigns' => array(),
+				'regularPrice' => 0,
+				'weekendPrice' => 0,
+				'baseCapacity' => 2,
+				'extraGuestPrice' => 0,
+				'maxCapacity' => 5,
+			);
+		}
 
 		wp_localize_script(
 			'mtal-persian-calendar-init',
@@ -256,7 +270,7 @@ final class MTAL_Persian_Calendar {
 				'loginUrl'        => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
 				'nonce'           => wp_create_nonce( 'mtal_calendar_rules_nonce' ),
 				'maxMonths'       => 3,
-				'postId'          => $current_post_id,
+				'postId'          => $current_suite_id,
 				'blockedDates'    => $suite_data['blockedDates'],
 				'holidayDates'    => $suite_data['holidayDates'],
 				'manualPrices'    => $suite_data['manualPrices'],
