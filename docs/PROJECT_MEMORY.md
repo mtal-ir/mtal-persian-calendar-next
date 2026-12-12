@@ -7420,3 +7420,8 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - هنوز بسته نصب جدید ساخته نشده و اصلاح روی سایت نصب/deploy نشده است.
 - پس از CI موفق، بسته نصب باید از همین HEAD ساخته شود و کاربر آن را نصب کند؛ سپس فهرست، صفحه ویرایش وردپرس، REST context=edit و دکمه Elementor دوباره آزمون شوند.
 - هیچ تغییری روی `main`، سایت `f.mtal.ir`، داده‌های سوئیت‌ها، تنظیمات سایت، پرداخت یا پیامک انجام نشد. هیچ PR، merge، release یا deploy انجام نشد.
+
+
+### نتیجه CI پس از اصلاح مجوزها
+- GitHub Actions run `48988221042` (run 1090، Plugin syntax checks) برای commit کد `469aefa6c98c1cd35ffd90af51a64049fdbd8857` با وضعیت `completed/success` پایان یافت.
+- این workflow فقط کنترل‌های Syntax تعریف‌شده را تأیید می‌کند؛ آزمون runtime ویرایشگر وردپرس/Elementor همچنان پس از نصب بسته جدید لازم است.
