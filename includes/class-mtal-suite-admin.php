@@ -875,6 +875,19 @@ JS
 			wp_die( esc_html__( 'مدل سوئیت‌های MTAL در دسترس نیست.', 'mtal-persian-calendar' ) );
 		}
 		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
+		if ( class_exists( 'MTAL_Suite_Source_Settings' ) ) {
+			$source_setup = MTAL_Suite_Source_Settings::get_setup_status();
+			if ( 'configured' !== $source_setup['status'] ) {
+				echo '<div class="wrap" dir="rtl"><div class="notice notice-error"><p><strong>مدیریت سوئیت‌ها موقتاً متوقف است.</strong> ' . esc_html( $source_setup['message'] ) . '</p>';
+				if ( current_user_can( 'manage_options' ) ) {
+					echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=mtal-suite-source' ) ) . '">تنظیم منبع سوئیت‌ها</a></p>';
+				} else {
+					echo '<p>لطفاً از مدیر کل سایت بخواهید تنظیمات منبع سوئیت‌ها را بررسی کند.</p>';
+				}
+				echo '</div></div>';
+				return;
+			}
+		}
 
 		$discount_action = isset( $_GET['mtal_suite_action'] ) ? sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) : '';
 		if ( in_array( $discount_action, array( 'discounts', 'periodic-discounts' ), true ) ) {
