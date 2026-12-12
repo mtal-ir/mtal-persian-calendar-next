@@ -7425,3 +7425,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 ### نتیجه CI پس از اصلاح مجوزها
 - GitHub Actions run `48988221042` (run 1090، Plugin syntax checks) برای commit کد `469aefa6c98c1cd35ffd90af51a64049fdbd8857` با وضعیت `completed/success` پایان یافت.
 - این workflow فقط کنترل‌های Syntax تعریف‌شده را تأیید می‌کند؛ آزمون runtime ویرایشگر وردپرس/Elementor همچنان پس از نصب بسته جدید لازم است.
+
+
+### نسخه بسته اصلاحی
+- برای اینکه بسته اصلاح مجوزها با نسخه نصب‌شده قبلی قابل تشخیص و جایگزینی باشد، نسخه افزونه از `0.6.9` به `0.6.10` افزایش یافت؛ هم Plugin Header و هم ثابت `MTAL_PC_VERSION` هماهنگ شدند.
+- commit: `c7783fc460ef48c1edf7924e16894e6774c0d4e8` — `Bump MTAL Booking version to 0.6.10`.
+- نسخه 0.6.10 هنوز روی سایت نصب نشده است.
