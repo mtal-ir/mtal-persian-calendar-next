@@ -173,12 +173,12 @@
 	function toCanonicalKey(input) {
 		if (!input) return '';
 		if (typeof input === 'object' && input.jy && input.jm && input.jd) {
-			return `${parseInt(input.jy, 10)}/${parseInt(input.jm, 10)}/${parseInt(input.jd, 10)}`;
+			return `${parseInt(input.jy, 10)}/${pad2(parseInt(input.jm, 10))}/${pad2(parseInt(input.jd, 10))}`;
 		}
 		const clean = toEnglishDigits(String(input)).trim();
 		const m = clean.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
 		if (!m) return '';
-		return `${parseInt(m[1], 10)}/${parseInt(m[2], 10)}/${parseInt(m[3], 10)}`;
+		return `${parseInt(m[1], 10)}/${pad2(parseInt(m[2], 10))}/${pad2(parseInt(m[3], 10))}`;
 	}
 
 	function formatShortPersian(d) {
@@ -225,7 +225,16 @@
 			this.responsiveDesktop = this.mode === 'inline_responsive' && window.matchMedia('(min-width: 1025px)').matches;
 			this.mountEl = options.mountEl || null;
 			this.triggerLabel = options.triggerLabel || 'انتخاب تاریخ سفر';
-			this.maxMonths = Math.max(1, Math.min(3, parseInt(options.maxMonths || 3, 10)));
+			const legacyMaxMonths = Math.max(1, Math.min(3, parseInt(options.maxMonths || 3, 10)));
+			this.maxMonths = legacyMaxMonths; // Backward-compatible alias for legacy integrations.
+			this.context = ['customer_booking', 'public_availability_search', 'manager_calendar_rules', 'manager_booking_edit'].includes(options.context)
+				? options.context
+				: 'customer_booking';
+			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
+			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
+			this.selectionPolicy = options.selectionPolicy === 'unbounded' ? 'unbounded' : 'limited';
+			this.browseMaxMonths = Math.max(1, Math.min(3, parseInt(options.browseMaxMonths || legacyMaxMonths, 10)));
+			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
 			this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
 			this.onRangeCompleted =
 				typeof options.onRangeCompleted === 'function' ? options.onRangeCompleted : null;
@@ -233,6 +242,7 @@
 			this.blockedSet = normalizeDateSet(options.blockedDates || []);
 			this.holidaySet = normalizeDateSet(options.holidayDates || []);
 			this.manualPrices = normalizeManualPriceMap(options.manualPrices || {});
+			this.periodicDiscountCampaigns = Array.isArray(options.periodicDiscountCampaigns) ? options.periodicDiscountCampaigns : [];
 			this.regularPrice = Math.max(0, parseInt(options.regularPrice || 0, 10));
 			this.weekendPrice = Math.max(0, parseInt(options.weekendPrice || 0, 10));
 
@@ -243,19 +253,28 @@
 			this.today = getTodayJalali();
 			this.minDate = { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
 
-			const horizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.maxMonths - 1);
-			const horizonLastDay = getJalaliMonthDays(horizonMonth.jy, horizonMonth.jm);
-			this.maxDate = {
-				jy: horizonMonth.jy,
-				jm: horizonMonth.jm,
-				jd: horizonLastDay,
+			const selectionHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.selectionMaxMonths - 1);
+			const selectionHorizonDate = {
+				jy: selectionHorizonMonth.jy,
+				jm: selectionHorizonMonth.jm,
+				jd: getJalaliMonthDays(selectionHorizonMonth.jy, selectionHorizonMonth.jm),
 			};
+			const browseHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.browseMaxMonths - 1);
+			const browseHorizonDate = {
+				jy: browseHorizonMonth.jy,
+				jm: browseHorizonMonth.jm,
+				jd: getJalaliMonthDays(browseHorizonMonth.jy, browseHorizonMonth.jm),
+			};
+			const supportedMaxDate = { jy: 1500, jm: 12, jd: getJalaliMonthDays(1500, 12) };
+			this.maxDate = this.selectionPolicy === 'limited' ? selectionHorizonDate : supportedMaxDate;
+			this.browseMaxDate = this.browseHorizon === 'limited' ? browseHorizonDate : supportedMaxDate;
 
 			this.startDate = null;
 			this.endDate = null;
 			this.draftStart = null;
 			this.draftEnd = null;
 			this.warningMessage = '';
+			this.interactionLocked = false;
 
 			this.viewYear = this.today.jy;
 			this.viewMonth = this.today.jm;
@@ -289,6 +308,9 @@
 			if (rules.manualPrices && typeof rules.manualPrices === 'object') {
 				this.manualPrices = normalizeManualPriceMap(rules.manualPrices);
 			}
+			if (Array.isArray(rules.periodicDiscountCampaigns)) {
+				this.periodicDiscountCampaigns = rules.periodicDiscountCampaigns;
+			}
 			if (rules.regularPrice !== undefined) {
 				this.regularPrice = Math.max(0, parseInt(rules.regularPrice, 10) || 0);
 			}
@@ -306,14 +328,61 @@
 			this.render();
 		}
 
+		setInteractionLocked(locked = true) {
+			this.interactionLocked = Boolean(locked);
+			this.render();
+		}
+
 		setGuestsCount(count, options = {}) {
 			const notify = options.notify !== undefined ? options.notify : true;
 			const nextVal = Math.max(1, parseInt(count, 10) || 1);
+			if (this.interactionLocked && nextVal !== this.guestsCount && !options.force) return;
 			if (nextVal === this.guestsCount) return;
 			this.guestsCount = nextVal;
 			this.enforceValidState();
 			this.render();
 			this.emitChange(notify);
+		}
+
+		/**
+		 * Shared calendar primitives for every MTAL calendar surface.
+		 * Management calendars may browse beyond the customer booking horizon,
+		 * but date math, weekday layout and day-price formatting stay canonical.
+		 */
+		getMonthGridInfo(jy, jm) {
+			return {
+				firstWeekday: getJalaliWeekdayIndex(jy, jm, 1),
+				totalDays: getJalaliMonthDays(jy, jm),
+			};
+		}
+
+		addMonths(jy, jm, offset) {
+			return addMonthsJalali(jy, jm, offset);
+		}
+
+		formatDateKey(d) {
+			return formatSlash(d);
+		}
+
+		getMonthTitle(jy, jm) {
+			return `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
+		}
+
+		getWeekdayLabels() {
+			return [...PERSIAN_WEEKDAYS_SHORT];
+		}
+
+		isPastDate(d) {
+			return compareDates(d, this.today) < 0;
+		}
+
+		formatDayNumber(day) {
+			return toPersianDigits(day);
+		}
+
+		formatDayPrice(price, isDiscounted = false) {
+			const amount = Math.max(0, Number(price) || 0);
+			return formatShortPricePersian(isDiscounted ? Math.round(amount / 10000) * 10000 : amount);
 		}
 
 		isPastOrOutOfHorizon(d) {
@@ -354,6 +423,7 @@
 		}
 
 		enforceValidState() {
+			if (this.interactionLocked) return;
 			if (this.startDate && this.endDate && !this.isRangeAllowed(this.startDate, this.endDate)) {
 				this.endDate = null;
 				if (!this.warningMessage) {
@@ -375,16 +445,46 @@
 			return canon ? this.holidaySet.has(canon) : false;
 		}
 
+		getApplicablePeriodicCampaign(dateKey) {
+			let selected = null;
+			(this.periodicDiscountCampaigns || []).forEach((campaign) => {
+				if (!campaign || !campaign.enabled || !campaign.start_date || !campaign.end_date) return;
+				if (dateKey < campaign.start_date || dateKey > campaign.end_date) return;
+				const amount = Math.max(0, parseInt(campaign.amount_per_night, 10) || 0);
+				if (!amount) return;
+				const createdAt = Math.max(0, parseInt(campaign.created_at, 10) || 0);
+				const currentCreatedAt = selected ? Math.max(0, parseInt(selected.created_at, 10) || 0) : 0;
+				if (!selected || amount > selected.amount_per_night
+					|| (amount === selected.amount_per_night && (createdAt < currentCreatedAt
+						|| (createdAt === currentCreatedAt && String(campaign.id) < String(selected.id))))) {
+					selected = Object.assign({}, campaign, { amount_per_night: amount });
+				}
+			});
+			return selected;
+		}
+
 		getDayPrice(d) {
 			const canon = toCanonicalKey(d);
+			let base;
 			if (canon && this.manualPrices.has(canon)) {
-				return { price: this.manualPrices.get(canon), source: 'manual' };
+				base = { price: this.manualPrices.get(canon), source: 'manual' };
+			} else {
+				const weekday = getJalaliWeekdayIndex(d.jy, d.jm, d.jd);
+				if ((weekday === 4 || weekday === 5) && this.weekendPrice > 0) {
+					base = { price: this.weekendPrice, source: 'weekend' };
+				} else {
+					base = { price: this.regularPrice, source: 'regular' };
+				}
 			}
-			const weekday = getJalaliWeekdayIndex(d.jy, d.jm, d.jd);
-			if ((weekday === 4 || weekday === 5) && this.weekendPrice > 0) {
-				return { price: this.weekendPrice, source: 'weekend' };
-			}
-			return { price: this.regularPrice, source: 'regular' };
+			const campaign = canon ? this.getApplicablePeriodicCampaign(canon) : null;
+			const discount = campaign ? Math.min(base.price, campaign.amount_per_night) : 0;
+			return {
+				price: Math.max(0, base.price - discount),
+				source: base.source,
+				originalPrice: campaign && discount > 0 ? base.price : null,
+				campaignDiscount: discount,
+				campaign: campaign && discount > 0 ? campaign : null,
+			};
 		}
 
 		calculateRangePricing(start, end) {
@@ -548,6 +648,7 @@
 		setRange(start, end, options = {}) {
 			const notify = options.notify !== undefined ? options.notify : true;
 			const syncDraft = options.syncDraft !== undefined ? options.syncDraft : true;
+			if (this.interactionLocked && !options.force) return;
 
 			this.warningMessage = '';
 
@@ -566,8 +667,8 @@
 			const s = { jy: start.jy, jm: start.jm, jd: start.jd };
 			let e = end ? { jy: end.jy, jm: end.jm, jd: end.jd } : null;
 
-			if (this.isDateDisabled(s)) return;
-			if (e && !this.isRangeAllowed(s, e)) {
+			if ( ! options.force && this.isDateDisabled(s) ) return;
+			if (e && !options.force && !this.isRangeAllowed(s, e)) {
 				e = null;
 				this.warningMessage =
 					'امکان انتخاب بازه‌ای که روز مسدود بین آن قرار دارد وجود ندارد؛ لطفاً بازه دیگری انتخاب کنید.';
@@ -581,7 +682,7 @@
 			}
 
 			const minMonthIndex = this.minDate.jy * 12 + (this.minDate.jm - 1);
-			const maxMonthIndex = this.maxDate.jy * 12 + (this.maxDate.jm - 1);
+			const maxMonthIndex = this.browseMaxDate.jy * 12 + (this.browseMaxDate.jm - 1);
 			let targetIdx = s.jy * 12 + (s.jm - 1);
 			if (targetIdx < minMonthIndex) targetIdx = minMonthIndex;
 			if (targetIdx > maxMonthIndex) targetIdx = maxMonthIndex;
@@ -589,12 +690,13 @@
 			this.viewYear = Math.floor(targetIdx / 12);
 			this.viewMonth = (targetIdx % 12) + 1;
 
-			this.enforceValidState();
+			if (!options.force) this.enforceValidState();
 			this.render();
 			this.emitChange(notify);
 		}
 
 		clear(options = {}) {
+			if (this.interactionLocked) return;
 			const notify = options.notify !== undefined ? options.notify : true;
 			this.startDate = null;
 			this.endDate = null;
@@ -657,6 +759,7 @@
 		}
 
 		handleDaySelect(dayObj) {
+			if (this.interactionLocked) return;
 			if (this.isPastOrOutOfHorizon(dayObj)) return;
 
 			const blockedRangeRejectedMsg =
@@ -757,6 +860,47 @@
 
 				this.modalBackdropEl = document.createElement('div');
 				this.modalBackdropEl.className = 'mtal-cal-modal-backdrop';
+
+				// Elementor's generated CSS variables live on the widget wrapper.
+				// The modal is portaled to document.body, so copy only this instance's
+				// calendar variables onto its own backdrop before it is displayed.
+				const styleScope = this.mountEl.closest('.elementor-element') || this.mountEl;
+				const computedStyle = window.getComputedStyle(styleScope);
+				[
+					'--mtal-calendar-panel-bg',
+					'--mtal-calendar-panel-border-color',
+					'--mtal-calendar-panel-border-width',
+					'--mtal-calendar-panel-radius',
+					'--mtal-calendar-panel-padding',
+					'--mtal-calendar-accent',
+					'--mtal-calendar-month-title-color',
+					'--mtal-calendar-month-title-size',
+					'--mtal-calendar-weekday-color',
+					'--mtal-calendar-day-color',
+					'--mtal-calendar-day-border-style',
+					'--mtal-calendar-day-border-color',
+					'--mtal-calendar-day-border-width',
+					'--mtal-calendar-day-radius',
+					'--mtal-calendar-selected-bg',
+					'--mtal-calendar-selected-color',
+					'--mtal-calendar-holiday-bg',
+					'--mtal-calendar-holiday-color',
+					'--mtal-calendar-blocked-bg',
+					'--mtal-calendar-blocked-color',
+					'--mtal-calendar-price-color',
+					'--mtal-calendar-discount-price-color',
+					'--mtal-calendar-button-bg',
+					'--mtal-calendar-button-color',
+					'--mtal-calendar-button-radius',
+					'--mtal-calendar-summary-bg',
+					'--mtal-calendar-summary-color',
+					'--mtal-calendar-summary-total-color',
+					'--mtal-calendar-summary-radius'
+				].forEach((property) => {
+					const value = computedStyle.getPropertyValue(property).trim();
+					if (value) this.modalBackdropEl.style.setProperty(property, value);
+				});
+
 				this.modalBackdropEl.setAttribute('role', 'dialog');
 				this.modalBackdropEl.setAttribute('aria-modal', 'true');
 
@@ -826,9 +970,11 @@
 			const prevMonth = addMonthsJalali(this.viewYear, this.viewMonth, -1);
 
 			const minMonthIndex = this.minDate.jy * 12 + (this.minDate.jm - 1);
-			const maxMonthIndex = this.maxDate.jy * 12 + (this.maxDate.jm - 1);
+			const maxMonthIndex = this.browseMaxDate.jy * 12 + (this.browseMaxDate.jm - 1);
 			const currMonthIndex = this.viewYear * 12 + (this.viewMonth - 1);
-			const visibleSpan = this.mode === 'inline_2col' || (this.mode === 'inline_responsive' && window.matchMedia('(min-width: 1025px)').matches) ? 2 : 1;
+			const visibleSpan = this.mode === 'inline_responsive'
+				? (window.matchMedia('(min-width: 1025px)').matches ? this.visibleMonthCount : 1)
+				: this.visibleMonthCount;
 			const lastVisibleMonthIndex = currMonthIndex + (visibleSpan - 1);
 
 			if (showNext) {
@@ -862,10 +1008,10 @@
 			titleEl.textContent = `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
 			titleWrap.appendChild(titleEl);
 
-			if (showBadge) {
+			if (showBadge && this.selectionPolicy === 'limited') {
 				const badgeEl = document.createElement('span');
 				badgeEl.className = 'mtal-cal-horizon-badge';
-				badgeEl.textContent = `حداکثر ${toPersianDigits(this.maxMonths)} ماه`;
+				badgeEl.textContent = `حداکثر ${toPersianDigits(this.selectionMaxMonths)} ماه`;
 				titleWrap.appendChild(badgeEl);
 			}
 
@@ -958,14 +1104,21 @@
 					compareDates(dObj, activeStart) > 0 &&
 					!this.hasBlockedBetween(activeStart, dObj);
 
-				const disabled = pastOrOut || (blocked && !allowCheckoutOnBlocked);
+				const disabled = this.interactionLocked || pastOrOut || (blocked && !allowCheckoutOnBlocked);
 
 				if (!pastOrOut && !blocked) {
 					const dayPriceInfo = this.getDayPrice(dObj);
-					if (dayPriceInfo.price > 0) {
+					if (dayPriceInfo.originalPrice !== null && dayPriceInfo.originalPrice !== undefined && dayPriceInfo.campaignDiscount > 0) {
+						const originalTag = document.createElement('span');
+						originalTag.className = 'mtal-day-price mtal-day-price-original';
+						originalTag.textContent = formatShortPricePersian(Math.round(dayPriceInfo.originalPrice / 10000) * 10000);
+						btn.appendChild(originalTag);
+					}
+					if (dayPriceInfo.price > 0 || dayPriceInfo.campaignDiscount > 0) {
 						const priceTag = document.createElement('span');
-						priceTag.className = 'mtal-day-price';
-						priceTag.textContent = formatShortPricePersian(dayPriceInfo.price);
+						priceTag.className = 'mtal-day-price' + (dayPriceInfo.campaignDiscount > 0 ? ' mtal-day-price-discounted' : '');
+						const displayPrice = dayPriceInfo.campaignDiscount > 0 ? Math.round(dayPriceInfo.price / 10000) * 10000 : dayPriceInfo.price;
+						priceTag.textContent = formatShortPricePersian(displayPrice);
 						btn.appendChild(priceTag);
 					}
 				}
@@ -1242,7 +1395,7 @@
 
 			this.panelEl.innerHTML = '';
 
-			for (let offset = 0; offset < 3; offset++) {
+			for (let offset = 0; offset < this.visibleMonthCount; offset++) {
 				const m = addMonthsJalali(this.today.jy, this.today.jm, offset);
 				const block = this.renderMonthBlock(
 					m.jy,
@@ -1281,5 +1434,51 @@
 		}
 	}
 
+	// Shared date primitives for small MTAL date controls that do not need
+	// the full booking-calendar UI. Keep all Jalali math in this engine.
+	MTALPersianCalendar.dateUtils = Object.freeze({
+		normalizeDigits: toEnglishDigits,
+		toPersianDigits: toPersianDigits,
+		parseDate(input) {
+			const clean = toEnglishDigits(String(input || '')).trim();
+			const match = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+			if (!match) return null;
+			const date = { jy: parseInt(match[1], 10), jm: parseInt(match[2], 10), jd: parseInt(match[3], 10) };
+			if (date.jy < 1300 || date.jy > 1500 || date.jm < 1 || date.jm > 12
+				|| date.jd < 1 || date.jd > getJalaliMonthDays(date.jy, date.jm)) return null;
+			return date;
+		},
+		parseGregorianDate(input) {
+			const clean = toEnglishDigits(String(input || '')).trim();
+			const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+			if (!match) return null;
+			const gy = parseInt(match[1], 10);
+			const gm = parseInt(match[2], 10);
+			const gd = parseInt(match[3], 10);
+			if (gm < 1 || gm > 12 || gd < 1 || gd > 31) return null;
+			const converted = toJalaali(gy, gm, gd);
+			const roundTrip = jdnToGregorian(jalaliToJdn(converted.jy, converted.jm, converted.jd));
+			return roundTrip.gy === gy && roundTrip.gm === gm && roundTrip.gd === gd ? converted : null;
+		},
+		toJalali: toJalaali,
+		toGregorian(date) {
+			if (!date || date.jy < 1300 || date.jy > 1500 || date.jm < 1 || date.jm > 12
+				|| date.jd < 1 || date.jd > getJalaliMonthDays(date.jy, date.jm)) return null;
+			return jdnToGregorian(jalaliToJdn(date.jy, date.jm, date.jd));
+		},
+		formatGregorianDate(date) {
+			if (!date) return '';
+			return date.gy + '-' + pad2(date.gm) + '-' + pad2(date.gd);
+		},
+		formatFullDate: formatFullPersian,
+		formatShortDate: formatShortPersian,
+		getMonthName: (month) => PERSIAN_MONTHS[month - 1] || '',
+		formatDate: formatSlash,
+		getToday: getTodayJalali,
+		getMonthDays: getJalaliMonthDays,
+		getWeekdayIndex: getJalaliWeekdayIndex,
+		compareDates: compareDates,
+		addMonths: addMonthsJalali,
+	});
 	window.MTALPersianCalendar = MTALPersianCalendar;
 })(window, document);

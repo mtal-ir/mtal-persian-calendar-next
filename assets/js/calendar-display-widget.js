@@ -85,6 +85,7 @@
 		const message = host.querySelector('.mtal-cal-display-calendar > .mtal-cal-display-message');
 		const targetSelector = host.getAttribute('data-mtal-target-widget') || '.mtal-cal-inline-host, .mtal-cal-modal-host';
 		const isLockedSuitePage = host.getAttribute('data-mtal-display-locked') === '1';
+		const hasFixedDefaultSuite = !isLockedSuitePage && Number(host.getAttribute('data-mtal-display-suite')) > 0;
 		let selectedReference = 0;
 		let calendar = null;
 		let latestRules = null;
@@ -198,10 +199,15 @@
 		}
 
 		function fetchSuiteRules(referenceId) {
-			return postAjax({
+			const fields = {
 				action: 'mtal_get_suite_calendar_rules',
 				post_id: referenceId
-			}).then((result) => {
+			};
+			const request = window.MTALSuiteRulesRequestBroker &&
+				typeof window.MTALSuiteRulesRequestBroker.request === 'function'
+				? window.MTALSuiteRulesRequestBroker.request(cfg.ajaxUrl, fields)
+				: postAjax(fields);
+			return request.then((result) => {
 				if (!result || !result.success || !result.data) {
 					throw new Error(result && result.data && result.data.message ? result.data.message : 'اطلاعات تقویم سوئیت دریافت نشد.');
 				}
@@ -231,9 +237,14 @@
 			host.setAttribute('data-mtal-post-id', String(selectedReference));
 			const options = {
 				mode: 'inline_responsive',
+				context: 'public_availability_search',
+				browseHorizon: 'limited',
+				selectionPolicy: 'limited',
+				visibleMonthCount: 2,
 				mountEl: mount,
 				maxMonths: 3,
 				blockedDates: rules.blockedDates || [],
+				periodicDiscountCampaigns: rules.periodicDiscountCampaigns || [],
 				holidayDates: rules.holidayDates || [],
 				manualPrices: rules.manualPrices || {},
 				regularPrice: rules.regularPrice || 0,
@@ -286,14 +297,15 @@
 				return;
 			}
 
-			calendarWrap.hidden = true;
+			// Keep the calendar area open for a fixed default suite while its rules load.
+			calendarWrap.hidden = !hasFixedDefaultSuite;
 			if (guestWrap) guestWrap.hidden = true;
 			setMessage('در حال دریافت تقویم و قیمت‌های سوئیت...');
 			fetchSuiteRules(id).then((rules) => {
 				if (Number(select.value) !== id) return;
 				applySuiteRules(id, rules);
 			}).catch((error) => {
-				calendarWrap.hidden = true;
+				calendarWrap.hidden = !hasFixedDefaultSuite;
 				setMessage(error.message || 'دریافت اطلاعات سوئیت انجام نشد.');
 			});
 		}

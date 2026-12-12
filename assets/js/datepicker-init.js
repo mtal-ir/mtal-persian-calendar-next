@@ -10,6 +10,47 @@
 	}
 
 	const cfg = window.mtalCalendarConfig || {};
+
+	// Share identical in-flight suite-rules requests between the booking and display calendars.
+	// The complete request fields are part of the key so booking-token requests never
+	// share a response with ordinary public requests.
+	const rulesRequestBroker = window.MTALSuiteRulesRequestBroker || (function () {
+		const inFlight = new Map();
+
+		return {
+			request: function (url, fields) {
+				const normalizedFields = {};
+				Object.keys(fields || {}).sort().forEach((key) => {
+					normalizedFields[key] = String(fields[key]);
+				});
+				const requestKey = String(url) + '|' + JSON.stringify(normalizedFields);
+
+				if (inFlight.has(requestKey)) {
+					return inFlight.get(requestKey);
+				}
+
+				const body = new FormData();
+				Object.keys(normalizedFields).forEach((key) => body.append(key, normalizedFields[key]));
+
+				const request = fetch(url, {
+					method: 'POST',
+					body: body,
+					credentials: 'same-origin'
+				}).then((response) => {
+					if (!response.ok) throw new Error('Suite rules request failed');
+					return response.json();
+				});
+
+				inFlight.set(requestKey, request);
+				const clearRequest = () => {
+					if (inFlight.get(requestKey) === request) inFlight.delete(requestKey);
+				};
+				request.then(clearRequest, clearRequest);
+				return request;
+			}
+		};
+	})();
+	window.MTALSuiteRulesRequestBroker = rulesRequestBroker;
 	// WordPress may localize a guest boolean as an empty string.
 	const isGuestUser = [false, '', null, 0, '0'].includes(cfg.isUserLoggedIn);
 	const globalMaxMonths = cfg.maxMonths ? parseInt(cfg.maxMonths, 10) : 3;
@@ -108,6 +149,32 @@
 			return active;
 		} catch (e) {
 			return null;
+		}
+	}
+
+	// Release the customer-side selection lock before clearing a terminal request.
+	// Refresh handlers will then restore any normal capacity-based disabled states.
+	function unlockBookingSelection(host, form) {
+		const targetHost = host || (form && (form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]')));
+		const targetForm = form || (targetHost && (targetHost._mtalBookingForm || targetHost.closest('form')));
+		const cal = targetHost && targetHost._mtalCalendarInstance;
+		if (cal && typeof cal.setInteractionLocked === 'function') cal.setInteractionLocked(false);
+		if (targetHost) {
+			targetHost.classList.remove('mtal-booking-selection-locked');
+			targetHost.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => {
+				control.disabled = false;
+			});
+			if (typeof targetHost._mtalRefreshGuestCounter === 'function') {
+				targetHost._mtalRefreshGuestCounter();
+			}
+		}
+		if (targetForm) {
+			targetForm.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
+				input.readOnly = false;
+				input.removeAttribute('aria-readonly');
+			});
+			targetForm._mtalBookingApproved = false;
+			targetForm._mtalBookingSelectionSynced = false;
 		}
 	}
 
@@ -238,9 +305,12 @@
 		const normalized = {};
 
 		if (Array.isArray(rules.blockedDates)) {
-			normalized.blockedDates = rules.blockedDates;
+			normalized.blockedDates = [...rules.blockedDates];
 		} else if (Array.isArray(rules.blocked_dates)) {
-			normalized.blockedDates = rules.blocked_dates;
+			normalized.blockedDates = [...rules.blocked_dates];
+		}
+		if (Array.isArray(rules.reservedDates)) {
+			normalized.blockedDates = [...new Set([...(normalized.blockedDates || []), ...rules.reservedDates])];
 		}
 
 		if (Array.isArray(rules.holidayDates)) {
@@ -255,22 +325,23 @@
 			normalized.manualPrices = rules.manual_prices;
 		}
 
+		if (Array.isArray(rules.periodicDiscountCampaigns)) {
+			normalized.periodicDiscountCampaigns = rules.periodicDiscountCampaigns;
+		}
+
 		const regRaw = rules.regularPrice !== undefined ? rules.regularPrice : rules.regular_price;
 		if (regRaw !== undefined) {
 			normalized.regularPrice = Math.max(0, parsePositiveInt(regRaw, 0));
-			cfg.regularPrice = normalized.regularPrice;
 		}
 
 		const wkRaw = rules.weekendPrice !== undefined ? rules.weekendPrice : rules.weekend_price;
 		if (wkRaw !== undefined) {
 			normalized.weekendPrice = Math.max(0, parsePositiveInt(wkRaw, 0));
-			cfg.weekendPrice = normalized.weekendPrice;
 		}
 
 		const capRaw = rules.baseCapacity !== undefined ? rules.baseCapacity : rules.base_capacity;
 		if (capRaw !== undefined) {
 			normalized.baseCapacity = Math.max(1, parsePositiveInt(capRaw, 2));
-			cfg.baseCapacity = normalized.baseCapacity;
 		}
 
 		const extraRaw =
@@ -284,13 +355,24 @@
 
 		if (extraRaw !== undefined) {
 			normalized.extraGuestPrice = Math.max(0, parsePositiveInt(extraRaw, 0));
-			cfg.extraGuestPrice = normalized.extraGuestPrice;
 		}
 
 		calendarEntries.forEach((entry) => {
 			const matchesPost = !postId || !entry.postId || Number(entry.postId) === Number(postId);
 			if (matchesPost) {
 				if (entry.host) {
+					if (normalized.blockedDates !== undefined) {
+						entry.host.setAttribute('data-mtal-blocked-dates', JSON.stringify(normalized.blockedDates));
+					}
+					if (normalized.holidayDates !== undefined) {
+						entry.host.setAttribute('data-mtal-holiday-dates', JSON.stringify(normalized.holidayDates));
+					}
+					if (normalized.manualPrices !== undefined) {
+						entry.host.setAttribute('data-mtal-manual-prices', JSON.stringify(normalized.manualPrices));
+					}
+					if (normalized.periodicDiscountCampaigns !== undefined) {
+						entry.host.setAttribute('data-mtal-periodic-campaigns', JSON.stringify(normalized.periodicDiscountCampaigns));
+					}
 					if (normalized.regularPrice !== undefined) {
 						entry.host.setAttribute('data-mtal-regular-price', String(normalized.regularPrice));
 					}
@@ -305,9 +387,22 @@
 					}
 				}
 				entry.cal.updateRules(normalized);
+				if (entry.awaitingAvailability) {
+					entry.cal.setInteractionLocked(false);
+					entry.awaitingAvailability = false;
+					if (entry.pendingRange && entry.pendingRange.start) {
+						entry.cal.setRange(entry.pendingRange.start, entry.pendingRange.end, { notify: false, syncDraft: true });
+						entry.pendingRange = null;
+					}
+				}
 				entry.cal.emitChange(true);
 				if (entry.host) {
 					syncHostCounterDisplay(entry.host, entry.cal.guestsCount);
+					// Calendar rendering updates its own controls; refresh the separate
+					// guest counter too so its disabled state follows the current lock/capacity.
+					if (typeof entry.host._mtalRefreshGuestCounter === 'function') {
+						entry.host._mtalRefreshGuestCounter();
+					}
 				}
 			}
 		});
@@ -525,13 +620,13 @@
 		update();
 		return update;
 	}
-
 	function buildExternalStaySummary(host, cal) {
 		const summary = document.createElement('div');
 		summary.className = 'mtal-external-stay-summary';
 		summary.setAttribute('dir', 'rtl');
 		summary.setAttribute('aria-live', 'polite');
 		host.appendChild(summary);
+		let bookingSnapshotPricing = null;
 		const update = (payload) => {
 			const checkIn = payload ? payload.checkIn : cal.startDate;
 			const checkOut = payload ? payload.checkOut : cal.endDate;
@@ -551,6 +646,103 @@
 					totalValue.textContent = toPersianDigits(total.toLocaleString('en-US')) + ' تومان';
 				}
 				summary.appendChild(breakdown);
+				if (bookingSnapshotPricing) {
+					update.setConfirmedPricing(bookingSnapshotPricing);
+				} else if (payload && payload.serverPricing) {
+					update.setConfirmedPricing(payload.serverPricing);
+				}
+			}
+		};
+		update.setBookingSnapshotPricing = (pricing) => {
+			if (!pricing || Number(pricing.grandTotal || 0) <= 0) return;
+			bookingSnapshotPricing = Object.assign({}, pricing);
+			update.setConfirmedPricing(bookingSnapshotPricing);
+		};
+		update.setConfirmedPricing = (pricing) => {
+			const breakdown = summary.querySelector('.mtal-pricing-breakdown');
+			if (!breakdown || !pricing) return;
+			const totalRow = breakdown.querySelector('.mtal-breakdown-row.is-total');
+			const totalValue = totalRow && totalRow.querySelector('strong');
+			const grandTotal = Math.max(0, Number(pricing.grandTotal || pricing.totalPrice) || 0);
+			const longStayDiscountTotal = Math.max(0, Number(pricing.longStayDiscountTotal) || 0);
+			const longStayDiscountPercentage = Math.max(0, Number(pricing.longStayDiscountPercentage) || 0);
+			const discountTotal = Math.max(0, Number(pricing.manualDiscountTotal) || 0);
+			const periodicDiscountTotal = Math.max(0, Number(pricing.periodicDiscountTotal || pricing.campaignDiscountTotal) || 0);
+			const periodicCampaignTitles = Array.isArray(pricing.periodicDiscountCampaignTitles)
+				? pricing.periodicDiscountCampaignTitles.filter(Boolean)
+				: Array.from(new Set((Array.isArray(pricing.breakdown) ? pricing.breakdown : [])
+					.map((night) => night && night.campaign && night.campaign.title ? String(night.campaign.title) : '')
+					.filter(Boolean)));
+
+			if (totalValue && grandTotal > 0) {
+				totalValue.textContent = toPersianDigits(grandTotal.toLocaleString('en-US')) + ' تومان';
+			}
+			let longStayDiscountRow = breakdown.querySelector('.mtal-breakdown-row.is-long-stay-discount');
+			if (longStayDiscountTotal > 0) {
+				if (!longStayDiscountRow) {
+					longStayDiscountRow = document.createElement('div');
+					longStayDiscountRow.className = 'mtal-breakdown-row is-long-stay-discount';
+					const label = document.createElement('span');
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					longStayDiscountRow.appendChild(label);
+					longStayDiscountRow.appendChild(value);
+					const manualRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
+					if (manualRow) breakdown.insertBefore(longStayDiscountRow, manualRow);
+					else if (totalRow) breakdown.insertBefore(longStayDiscountRow, totalRow);
+					else breakdown.appendChild(longStayDiscountRow);
+				}
+				const label = longStayDiscountRow.querySelector('span');
+				const value = longStayDiscountRow.querySelector('strong');
+				if (label) {
+					label.textContent = 'تخفیف اقامت طولانی' +
+						(longStayDiscountPercentage > 0 ? ' (' + toPersianDigits(longStayDiscountPercentage) + '٪)' : '');
+				}
+				if (value) {
+					value.textContent = '−' + toPersianDigits(longStayDiscountTotal.toLocaleString('en-US')) + ' تومان';
+				}
+			} else if (longStayDiscountRow) {
+				longStayDiscountRow.remove();
+			}
+			let discountRow = breakdown.querySelector('.mtal-breakdown-row.is-manual-discount');
+			if (discountTotal > 0) {
+				if (!discountRow) {
+					discountRow = document.createElement('div');
+					discountRow.className = 'mtal-breakdown-row is-manual-discount';
+					const label = document.createElement('span');
+					label.textContent = 'تخفیف دستی';
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					discountRow.appendChild(label);
+					discountRow.appendChild(value);
+					if (totalRow) breakdown.insertBefore(discountRow, totalRow);
+					else breakdown.appendChild(discountRow);
+				}
+				const discountValue = discountRow.querySelector('strong');
+				if (discountValue) {
+					discountValue.textContent = '−' + toPersianDigits(discountTotal.toLocaleString('en-US')) + ' تومان';
+				}
+			} else if (discountRow) {
+				discountRow.remove();
+			}
+			let periodicRow = breakdown.querySelector('.mtal-breakdown-row.is-periodic-discount');
+			if (periodicDiscountTotal > 0) {
+				if (!periodicRow) {
+					periodicRow = document.createElement('div');
+					periodicRow.className = 'mtal-breakdown-row is-periodic-discount';
+					const label = document.createElement('span');
+					label.textContent = 'تخفیف دوره‌ای' + (periodicCampaignTitles.length ? ' (' + periodicCampaignTitles.join('، ') + ')' : '');
+					const value = document.createElement('strong');
+					value.setAttribute('dir', 'rtl');
+					periodicRow.appendChild(label);
+					periodicRow.appendChild(value);
+					if (totalRow) breakdown.insertBefore(periodicRow, totalRow);
+					else breakdown.appendChild(periodicRow);
+				}
+				const periodicValue = periodicRow.querySelector('strong');
+				if (periodicValue) periodicValue.textContent = '−' + toPersianDigits(periodicDiscountTotal.toLocaleString('en-US')) + ' تومان';
+			} else if (periodicRow) {
+				periodicRow.remove();
 			}
 		};
 		update();
@@ -616,9 +808,11 @@
 			if (lbl) {
 				lbl.textContent = `${toPersianDigits(cal.guestsCount)} نفر`;
 			}
-			minusBtn.disabled = cal.guestsCount <= 1;
-			plusBtn.disabled = cal.guestsCount >= getCurrentMaxGuests();
+			minusBtn.disabled = cal.interactionLocked || cal.guestsCount <= 1;
+			plusBtn.disabled = cal.interactionLocked || cal.guestsCount >= getCurrentMaxGuests();
 		}
+		// Keep this external counter in sync when availability or booking locks change.
+		host._mtalRefreshGuestCounter = refreshCounterUI;
 
 		plusBtn.addEventListener('click', () => {
 			if (cal.guestsCount < getCurrentMaxGuests()) {
@@ -650,6 +844,10 @@
 			input.setAttribute('min', '1');
 			input.setAttribute('max', String(maxGuests));
 			const onExternalQty = () => {
+				if (cal.interactionLocked) {
+					input.value = String(cal.guestsCount);
+					return;
+				}
 				let v = parsePositiveInt(input.value, NaN);
 				if (Number.isNaN(v)) return;
 				if (v > maxGuests) v = maxGuests;
@@ -847,6 +1045,7 @@
 					// Clear the cancelled stay from every synchronized calendar and its persisted state.
 					const synchronizedCalendars = instancesByKey.get(host._mtalGroupKey || groupKey) || [];
 					synchronizedCalendars.forEach((item) => {
+						unlockBookingSelection(item.host, form);
 						item.cal.clear({ notify: true });
 						item.cal.setGuestsCount(item.cal.baseCapacity, { notify: true });
 					});
@@ -894,6 +1093,52 @@
 					refreshState();
 				}
 			}, true);
+			if (form.classList.contains('mtal-booking-native-form') && !form.dataset.mtalNativeSubmitBound) {
+				form.dataset.mtalNativeSubmitBound = '1';
+				form.addEventListener('submit', (event) => {
+					event.preventDefault();
+					if (form._mtalNativeSubmitting || form._mtalBookingSubmitted) return;
+					const nonceField = form.querySelector('[name="mtal_booking_form_nonce"]');
+					const suiteField = form.querySelector('#form-field-mtal_post_id');
+					const dateField = form.querySelector('#form-field-checkin_checkout');
+					const guestsField = form.querySelector('#form-field-mtal_qty');
+					if (!cfg.ajaxUrl || !nonceField || !nonceField.value || !suiteField || !dateField || !guestsField) {
+						message.textContent = 'فرم مستقل رزرو کامل بارگذاری نشده است؛ صفحه را تازه‌سازی کنید.';
+						return;
+					}
+					const request = new FormData();
+					request.append('action', 'mtal_submit_booking');
+					request.append('nonce', nonceField.value);
+					request.append('suite_id', suiteField.value);
+					request.append('checkin_checkout', dateField.value);
+					request.append('mtal_qty', guestsField.value);
+					form._mtalNativeSubmitting = true;
+					button.disabled = true;
+					button.textContent = 'در حال ثبت درخواست...';
+					message.textContent = 'درخواست رزرو در حال بررسی و ثبت امن در سرور است.';
+					fetch(cfg.ajaxUrl, { method: 'POST', body: request, credentials: 'same-origin' })
+						.then((response) => response.json())
+						.then((result) => {
+							form._mtalNativeSubmitting = false;
+							if (!result || !result.success || !startBookingCountdown(form, result)) {
+								button.disabled = false;
+							refreshState();
+							message.textContent = result && result.data && result.data.message
+								? result.data.message
+								: 'ثبت درخواست انجام نشد؛ لطفاً دوباره تلاش کنید.';
+								return;
+							}
+							refreshState();
+							if (typeof refreshServerAvailability === 'function') refreshServerAvailability();
+						})
+						.catch(() => {
+							form._mtalNativeSubmitting = false;
+							button.disabled = false;
+							refreshState();
+							message.textContent = 'ارتباط با سرور برقرار نشد؛ وضعیت رزرو را بررسی و سپس دوباره تلاش کنید.';
+						});
+				}, false);
+			}
 			host.addEventListener('mtal:bookingFinalized', (event) => {
 				const status = event.detail && event.detail.status;
 				if (status === 'cancelled') {
@@ -904,6 +1149,7 @@
 					// Reset every calendar linked to this suite as soon as cancellation is final.
 					const synchronizedCalendars = instancesByKey.get(host._mtalGroupKey || groupKey) || [];
 					synchronizedCalendars.forEach((item) => {
+						unlockBookingSelection(item.host, form);
 						item.cal.clear({ notify: true });
 						item.cal.setGuestsCount(item.cal.baseCapacity, { notify: true });
 					});
@@ -942,12 +1188,13 @@
 	}
 
 	function initCalendarHosts(root = document) {
-		const hosts = root.querySelectorAll(
-			'.mtal-cal-inline-host:not([data-mtal-initialized="1"]), .mtal-cal-modal-host:not([data-mtal-initialized="1"])'
-		);
+		const scope = root && root.jquery ? root[0] : root;
+		const selector = '.mtal-cal-inline-host:not([data-mtal-initialized="1"]), .mtal-cal-modal-host:not([data-mtal-initialized="1"])';
+		const hosts = [];
+		if (scope && scope.matches && scope.matches(selector)) hosts.push(scope);
+		if (scope && scope.querySelectorAll) hosts.push(...scope.querySelectorAll(selector));
 
 		hosts.forEach((host) => {
-			host.setAttribute('data-mtal-initialized', '1');
 
 			const modeAttr = host.getAttribute('data-mtal-mode');
 			const mode = VALID_MODES.includes(modeAttr) ? modeAttr : 'inline';
@@ -964,6 +1211,10 @@
 			const blockedDates = parseJsonAttr(host.getAttribute('data-mtal-blocked-dates'), cfg.blockedDates || []);
 			const holidayDates = parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), cfg.holidayDates || []);
 			const manualPrices = parseJsonAttr(host.getAttribute('data-mtal-manual-prices'), cfg.manualPrices || {});
+			const periodicDiscountCampaigns = parseJsonAttr(
+				host.getAttribute('data-mtal-periodic-campaigns'),
+				cfg.periodicDiscountCampaigns || []
+			);
 			const regularPrice = parsePositiveInt(
 				host.getAttribute('data-mtal-regular-price') || cfg.regularPrice,
 				0
@@ -1010,24 +1261,33 @@
 			let updateExternalDateFields = null;
 			let updateExternalStaySummary = null;
 
+			const initialAvailabilityPending = Boolean(cfg.ajaxUrl && postId && !isElementorEditorPreview());
 			const cal = new window.MTALPersianCalendar({
 				mode,
+				context: 'customer_booking',
+				browseHorizon: 'limited',
+				selectionPolicy: 'limited',
+				visibleMonthCount: mode === 'modal_3months' ? 3 : (mode === 'inline_2col' || mode === 'inline_responsive' ? 2 : 1),
 				mountEl,
 				triggerLabel,
 				maxMonths,
 				blockedDates,
 				holidayDates,
 				manualPrices,
+				periodicDiscountCampaigns,
 				regularPrice,
 				weekendPrice,
 				baseCapacity,
 				extraGuestPrice,
 				guestsCount: initialGuests,
 				onChange(payload) {
+					if (isElementorEditorPreview()) return;
 					host._mtalLatestPayload = payload;
-					if (updateExternalDateFields) updateExternalDateFields(payload);
-				if (updateExternalStaySummary) updateExternalStaySummary(payload);
 					if (payload && payload.checkIn && payload.checkOut && cfg.ajaxUrl && postId) {
+						payload.totalPrice = 0;
+						delete payload.serverPricing;
+						if (updateExternalDateFields) updateExternalDateFields(payload);
+						if (updateExternalStaySummary) updateExternalStaySummary(payload);
 						const requestId = (host._mtalPriceRequestId || 0) + 1;
 						host._mtalPriceRequestId = requestId;
 						payload.totalPrice = 0;
@@ -1051,11 +1311,14 @@
 								if (host._mtalPriceRequestId !== requestId) return;
 								if (!result || !result.success || !result.data) {
 									payload.totalPrice = 0;
+									const totalValue = host.querySelector('.mtal-pricing-breakdown .mtal-breakdown-row.is-total strong');
+									if (totalValue) totalValue.textContent = 'محاسبه قیمت ناموفق بود؛ دوباره تلاش کنید';
 									host.dispatchEvent(new CustomEvent('mtal:serverPriceError', { detail: result && result.data ? result.data : {}, bubbles: true }));
 									return;
 								}
 								payload.totalPrice = Number(result.data.totalPrice) || 0;
 								payload.serverPricing = result.data;
+								if (updateExternalStaySummary) updateExternalStaySummary(payload);
 								syncAllHiddenFormFields(host, cal, payload);
 								syncSiblings(groupKey, cal, payload, storageKey, guestsStorageKey);
 								host.dispatchEvent(new CustomEvent('mtal:serverPriceCalculated', { detail: result.data, bubbles: true }));
@@ -1063,9 +1326,13 @@
 							.catch(() => {
 								if (host._mtalPriceRequestId !== requestId) return;
 								payload.totalPrice = 0;
+								const totalValue = host.querySelector('.mtal-pricing-breakdown .mtal-breakdown-row.is-total strong');
+								if (totalValue) totalValue.textContent = 'محاسبه قیمت ناموفق بود؛ دوباره تلاش کنید';
 								host.dispatchEvent(new CustomEvent('mtal:serverPriceError', { detail: { message: 'محاسبه مبلغ در سرور انجام نشد.' }, bubbles: true }));
 							});
 					} else {
+						if (updateExternalDateFields) updateExternalDateFields(payload);
+						if (updateExternalStaySummary) updateExternalStaySummary(payload);
 						host._mtalPriceRequestId = (host._mtalPriceRequestId || 0) + 1;
 						syncAllHiddenFormFields(host, cal, payload);
 					}
@@ -1080,7 +1347,8 @@
 					);
 				},
 				onRangeCompleted(payload) {
-					if (!openGuestModalAfterCheckout || !payload || !payload.checkOut) return;
+					if (isElementorEditorPreview()) return;
+					if (cal.interactionLocked || !openGuestModalAfterCheckout || !payload || !payload.checkOut) return;
 					window.setTimeout(() => {
 						openGuestModalForHost(host, cal, maxGuests, (selectedCount) => {
 							cal.setGuestsCount(selectedCount, { notify: true });
@@ -1089,13 +1357,20 @@
 					}, 180);
 				},
 			});
+			if (initialAvailabilityPending && typeof cal.setInteractionLocked === 'function') {
+				cal.setInteractionLocked(true);
+			}
 
+			host.setAttribute('data-mtal-initialized', '1');
+			host._mtalCalendarInstance = cal;
 			updateExternalDateFields = buildExternalDateFields(host, cal);
 			buildGuestCounterBox(host, cal, maxGuests);
 			updateExternalStaySummary = buildExternalStaySummary(host, cal);
 			host._mtalUpdateStaySummary = updateExternalStaySummary;
 			if (cal.triggerBtnEl) cal.triggerBtnEl.remove();
-			buildCalendarBookingAction(host, cal, groupKey);
+			if (!isElementorEditorPreview()) {
+				buildCalendarBookingAction(host, cal, groupKey);
+			}
 
 			const syncItem = { cal, targetSelector, storageKey, guestsStorageKey, host };
 			const calendarEntry = {
@@ -1104,6 +1379,8 @@
 				host,
 				maxGuests,
 				syncItem,
+				awaitingAvailability: initialAvailabilityPending,
+				pendingRange: null,
 				switchSuite(nextPostId, rules) {
 					const nextId = parsePositiveInt(nextPostId, 0);
 					if (!nextId || !rules || typeof rules !== 'object') return false;
@@ -1124,12 +1401,16 @@
 					host.setAttribute('data-mtal-post-id', String(postId));
 					host.setAttribute('data-mtal-max-guests', String(maxGuests));
 					host.setAttribute('data-mtal-base-capacity', String(baseCapacity));
+					if (typeof host._mtalRefreshGuestCounter === 'function') {
+						host._mtalRefreshGuestCounter();
+					}
 					host.setAttribute('data-mtal-regular-price', String(parsePositiveInt(rules.regularPrice, 0)));
 					host.setAttribute('data-mtal-weekend-price', String(parsePositiveInt(rules.weekendPrice, 0)));
 				host.setAttribute('data-mtal-extra-guest-price', String(parsePositiveInt(rules.extraGuestPrice, 0)));
 					host.setAttribute('data-mtal-blocked-dates', JSON.stringify(rules.blockedDates || []));
 					host.setAttribute('data-mtal-holiday-dates', JSON.stringify(rules.holidayDates || []));
 					host.setAttribute('data-mtal-manual-prices', JSON.stringify(rules.manualPrices || {}));
+					host.setAttribute('data-mtal-periodic-campaigns', JSON.stringify(rules.periodicDiscountCampaigns || []));
 					if (host._mtalBookingForm) {
 						host._mtalBookingForm.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
 							input.setAttribute('min', '1');
@@ -1187,10 +1468,14 @@
 			if (savedRaw) {
 				const parsed = parseRangeString(savedRaw);
 				if (parsed && parsed.start) {
-					cal.setRange(parsed.start, parsed.end, {
-						notify: true,
-						syncDraft: true,
-					});
+					if (calendarEntry.awaitingAvailability) {
+						calendarEntry.pendingRange = parsed;
+					} else {
+						cal.setRange(parsed.start, parsed.end, {
+							notify: true,
+							syncDraft: true,
+						});
+					}
 				}
 			} else {
 				syncAllHiddenFormFields(host, cal, cal.buildPayload(null, null));
@@ -1298,11 +1583,6 @@
 		const adminHosts = root.querySelectorAll('.mtal-admin-cal-host:not([data-mtal-admin-init="1"])');
 		if (!adminHosts.length) return;
 
-		const helperCal = new window.MTALPersianCalendar({
-			mode: 'inline',
-			mountEl: document.createElement('div'),
-		});
-
 		adminHosts.forEach((host) => {
 			host.setAttribute('data-mtal-admin-init', '1');
 			const mount = host.querySelector('.mtal-admin-cal-mount') || host;
@@ -1314,18 +1594,41 @@
 			let holidayList = Array.isArray(parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), []))
 				? [...parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), [])]
 				: [];
+			let reservedList = Array.isArray(parseJsonAttr(host.getAttribute('data-mtal-reserved-dates'), []))
+				? [...parseJsonAttr(host.getAttribute('data-mtal-reserved-dates'), [])]
+				: [];
 			let manualPricesObj = Object.assign({}, parseJsonAttr(host.getAttribute('data-mtal-manual-prices'), {}));
+			let periodicCampaigns = parseJsonAttr(host.getAttribute('data-mtal-periodic-campaigns'), []);
+			const helperCal = new window.MTALPersianCalendar({
+				mode: 'inline',
+				context: 'manager_calendar_rules',
+				browseHorizon: 'unbounded',
+				selectionPolicy: 'unbounded',
+				visibleMonthCount: 1,
+				context: 'manager_calendar_rules',
+				browseHorizon: 'unbounded',
+				selectionPolicy: 'unbounded',
+				visibleMonthCount: 1,
+				mountEl: document.createElement('div'),
+				blockedDates: blockedList,
+				holidayDates: holidayList,
+				manualPrices: manualPricesObj,
+				periodicDiscountCampaigns: Array.isArray(periodicCampaigns) ? periodicCampaigns : [],
+				regularPrice: parsePositiveInt(host.getAttribute('data-mtal-regular-price'), 0),
+				weekendPrice: parsePositiveInt(host.getAttribute('data-mtal-weekend-price'), 0),
+				baseCapacity: parsePositiveInt(host.getAttribute('data-mtal-base-capacity'), 2),
+				extraGuestPrice: parsePositiveInt(host.getAttribute('data-mtal-extra-guest-price'), 0),
+			});
 			let actionMode = 'free';
 			let selectedManualDate = '';
+			let saveStatus = '';
+			let saveStatusType = '';
+			let isSaving = false;
 			let viewYear = helperCal.today.jy;
 			let viewMonth = helperCal.today.jm;
 
-			function pad2(n) {
-				return n < 10 ? '0' + n : String(n);
-			}
-
 			function toSlash(d) {
-				return `${d.jy}/${pad2(d.jm)}/${pad2(d.jd)}`;
+				return helperCal.formatDateKey(d);
 			}
 
 			function isBlocked(s) {
@@ -1334,6 +1637,10 @@
 
 			function isHoliday(s) {
 				return holidayList.includes(s);
+			}
+
+			function isReserved(s) {
+				return reservedList.includes(s);
 			}
 
 			function toggleItem(arr, s) {
@@ -1350,6 +1657,7 @@
 				return {
 					postId,
 					blockedDates: [...blockedList],
+					reservedDates: [...reservedList],
 					holidayDates: [...holidayList],
 					manualPrices: Object.assign({}, manualPricesObj),
 				};
@@ -1372,6 +1680,7 @@
 
 				modeBar.querySelectorAll('.mtal-admin-mode-btn').forEach((btn) => {
 					btn.addEventListener('click', () => {
+						if (isSaving) return;
 						actionMode = btn.getAttribute('data-mode');
 						renderAdminUI();
 					});
@@ -1397,19 +1706,16 @@
 				nextBtn.setAttribute('aria-label', 'ماه بعد');
 				nextBtn.textContent = '›';
 				nextBtn.addEventListener('click', () => {
-					const total = viewYear * 12 + (viewMonth - 1) + 1;
-					viewYear = Math.floor(total / 12);
-					viewMonth = (total % 12) + 1;
+					if (isSaving) return;
+					const nextMonth = helperCal.addMonths(viewYear, viewMonth, 1);
+					viewYear = nextMonth.jy;
+					viewMonth = nextMonth.jm;
 					renderAdminUI();
 				});
 
 				const title = document.createElement('div');
 				title.className = 'mtal-cal-month-title';
-				const monthNames = [
-					'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-					'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-				];
-				title.textContent = `${monthNames[viewMonth - 1]} ${viewYear}`;
+				title.textContent = helperCal.getMonthTitle(viewYear, viewMonth);
 
 				const prevBtn = document.createElement('button');
 				prevBtn.type = 'button';
@@ -1417,11 +1723,13 @@
 				prevBtn.setAttribute('aria-label', 'ماه قبل');
 				prevBtn.textContent = '‹';
 				prevBtn.addEventListener('click', () => {
-					const total = viewYear * 12 + (viewMonth - 1) - 1;
+					if (isSaving) return;
+					const previousMonth = helperCal.addMonths(viewYear, viewMonth, -1);
 					const minIdx = helperCal.today.jy * 12 + (helperCal.today.jm - 1);
-					if (total >= minIdx) {
-						viewYear = Math.floor(total / 12);
-						viewMonth = (total % 12) + 1;
+					const previousIdx = previousMonth.jy * 12 + (previousMonth.jm - 1);
+					if (previousIdx >= minIdx) {
+						viewYear = previousMonth.jy;
+						viewMonth = previousMonth.jm;
 						renderAdminUI();
 					}
 				});
@@ -1433,7 +1741,7 @@
 
 				const weekdayRow = document.createElement('div');
 				weekdayRow.className = 'mtal-admin-weekdays';
-				['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach((label) => {
+				helperCal.getWeekdayLabels().forEach((label) => {
 					const dayLabel = document.createElement('div');
 					dayLabel.textContent = label;
 					weekdayRow.appendChild(dayLabel);
@@ -1442,38 +1750,9 @@
 
 				const grid = document.createElement('div');
 				grid.className = 'mtal-cal-days';
-				const parts = toSlash({ jy: viewYear, jm: viewMonth, jd: 1 }).split('/').map(Number);
-				const gFirst = (function () {
-					const jdn = (function (jy, jm, jd) {
-						const epbase = jy - (jy >= 0 ? 474 : 473);
-						const epyear = 474 + (epbase - 2820 * Math.floor(epbase / 2820));
-						return (
-							jd +
-							(jm <= 7 ? (jm - 1) * 31 : (jm - 1) * 30 + 6) +
-							Math.floor((epyear * 682 - 110) / 2816) +
-							(epyear - 1) * 365 +
-							Math.floor(epbase / 2820) * 1029983 +
-							1948320
-						);
-					})(parts[0], parts[1], 1);
-					return (jdn + 2) % 7;
-				})();
-
-				const totalDays = (function (jy, jm) {
-					if (jm >= 1 && jm <= 6) return 31;
-					if (jm >= 7 && jm <= 11) return 30;
-					const d1 = (function (y) {
-						const epbase = y - (y >= 0 ? 474 : 473);
-						const epyear = 474 + (epbase - 2820 * Math.floor(epbase / 2820));
-						return 1 + Math.floor((epyear * 682 - 110) / 2816) + (epyear - 1) * 365 + Math.floor(epbase / 2820) * 1029983 + 1948320;
-					})(jy);
-					const d2 = (function (y) {
-						const epbase = y + 1 - (y + 1 >= 0 ? 474 : 473);
-						const epyear = 474 + (epbase - 2820 * Math.floor(epbase / 2820));
-						return 1 + Math.floor((epyear * 682 - 110) / 2816) + (epyear - 1) * 365 + Math.floor(epbase / 2820) * 1029983 + 1948320;
-					})(jy);
-					return d2 - d1 === 366 ? 30 : 29;
-				})(viewYear, viewMonth);
+				const monthGridInfo = helperCal.getMonthGridInfo(viewYear, viewMonth);
+				const gFirst = monthGridInfo.firstWeekday;
+				const totalDays = monthGridInfo.totalDays;
 
 				for (let i = 0; i < gFirst; i++) {
 					const emp = document.createElement('div');
@@ -1487,18 +1766,59 @@
 					const btn = document.createElement('button');
 					btn.type = 'button';
 					btn.className = 'mtal-cal-day';
-					btn.textContent = String(d);
 
-					if (isBlocked(s)) btn.classList.add('is-blocked', 'is-disabled');
-					if (isHoliday(s)) btn.classList.add('is-holiday');
-					if (manualPricesObj[s]) btn.classList.add('has-manual-price');
+					const dayNumber = document.createElement('span');
+					dayNumber.className = 'mtal-day-num';
+					dayNumber.textContent = helperCal.formatDayNumber(d);
+					btn.appendChild(dayNumber);
+
+					const past = helperCal.isPastDate(dObj);
+					const reserved = isReserved(s);
+					const blocked = isBlocked(s);
+					if (blocked) btn.classList.add('is-blocked', 'is-disabled');
+					if (reserved) {
+						btn.classList.add('is-reserved', 'is-disabled');
+						btn.disabled = true;
+						btn.title = 'این شب به‌واسطه رزرو فعال یا نگهداری معتبر اشغال است.';
+					}
+					if (past) {
+						btn.classList.add('is-past', 'is-disabled');
+						btn.disabled = true;
+						btn.title = 'تاریخ گذشته قابل ویرایش نیست.';
+					}
+					if (!past && (isHoliday(s) || helperCal.isHoliday(dObj))) btn.classList.add('is-holiday');
+					if (!past && helperCal.isFriday(dObj)) btn.classList.add('is-friday');
+					if (s === toSlash(helperCal.today)) btn.classList.add('is-today');
+					if (!past && !reserved && manualPricesObj[s]) btn.classList.add('has-manual-price');
+
+					if (reserved) {
+						const reservedLabel = document.createElement('span');
+						reservedLabel.className = 'mtal-day-status';
+						reservedLabel.textContent = 'رزرو';
+						btn.appendChild(reservedLabel);
+					} else if (!past && !blocked) {
+						const dayPrice = helperCal.getDayPrice(dObj);
+						if (dayPrice.originalPrice && dayPrice.campaignDiscount > 0) {
+							const originalTag = document.createElement('span');
+							originalTag.className = 'mtal-day-price mtal-day-price-original';
+							originalTag.textContent = helperCal.formatDayPrice(dayPrice.originalPrice, true);
+							btn.appendChild(originalTag);
+						}
+						if (dayPrice.price > 0 || dayPrice.campaignDiscount > 0) {
+							const priceTag = document.createElement('span');
+							priceTag.className = 'mtal-day-price' + (dayPrice.campaignDiscount > 0 ? ' mtal-day-price-discounted' : '');
+							priceTag.textContent = helperCal.formatDayPrice(dayPrice.price, dayPrice.campaignDiscount > 0);
+							btn.appendChild(priceTag);
+						}
+					}
 
 					btn.addEventListener('click', () => {
-						if (actionMode === 'free') return;
+						if (isSaving || actionMode === 'free' || reserved || past) return;
 						if (actionMode === 'toggle_block') {
 							toggleItem(blockedList, s);
 						} else if (actionMode === 'toggle_holiday') {
 							toggleItem(holidayList, s);
+							helperCal.updateRules({ holidayDates: holidayList });
 						} else if (actionMode === 'set_manual_price') {
 							selectedManualDate = s;
 						}
@@ -1509,6 +1829,16 @@
 				}
 
 				box.appendChild(grid);
+
+				const legend = document.createElement('div');
+				legend.className = 'mtal-admin-legend';
+				legend.innerHTML = `
+					<span><i class="is-reserved"></i>رزرو فعال</span>
+					<span><i class="is-blocked"></i>مسدود دستی</span>
+					<span><i class="is-holiday"></i>تعطیل رسمی</span>
+					<span><i class="has-manual-price"></i>قیمت دستی</span>
+				`;
+				box.appendChild(legend);
 
 				if (actionMode === 'set_manual_price' && selectedManualDate) {
 					const editor = document.createElement('div');
@@ -1534,11 +1864,13 @@
 						const amount = parsePositiveInt(priceInput.value, 0);
 						if (amount > 0) manualPricesObj[selectedManualDate] = amount;
 						else delete manualPricesObj[selectedManualDate];
+						helperCal.updateRules({ manualPrices: manualPricesObj });
 						selectedManualDate = '';
 						renderAdminUI();
 					});
 					editor.querySelector('.mtal-admin-manual-remove').addEventListener('click', () => {
 						delete manualPricesObj[selectedManualDate];
+						helperCal.updateRules({ manualPrices: manualPricesObj });
 						selectedManualDate = '';
 						renderAdminUI();
 					});
@@ -1557,15 +1889,28 @@
 				saveBtn.textContent = 'ذخیره تغییرات تقویم';
 
 				const statusMsg = document.createElement('div');
-				statusMsg.className = 'mtal-admin-status';
+				statusMsg.className = 'mtal-admin-status' + (saveStatusType ? ' is-' + saveStatusType : '');
+				statusMsg.setAttribute('role', 'status');
+				statusMsg.setAttribute('aria-live', 'polite');
+				statusMsg.textContent = saveStatus;
+				saveBtn.disabled = isSaving;
+				if (isSaving) {
+					saveBtn.classList.add('is-saving');
+					saveBtn.setAttribute('aria-busy', 'true');
+					saveBtn.textContent = 'در حال ذخیره...';
+				}
 
 				saveBtn.addEventListener('click', () => {
+					if (isSaving) return;
 					const payload = getCurrentRulesPayload();
-					applyRulesToSuiteCalendars(postId, payload);
-					host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: payload, bubbles: true }));
 
 					if (!cfg.ajaxUrl || !postId) {
-						statusMsg.textContent = 'تنظیمات روی تقویم‌های صفحه اعمال شد.';
+						applyRulesToSuiteCalendars(postId, payload);
+						host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: payload, bubbles: true }));
+						saveStatus = 'تغییرات فقط روی تقویم‌های همین صفحه اعمال شد؛ ذخیره در سرور انجام نشد.';
+						saveStatusType = 'info';
+						statusMsg.className = 'mtal-admin-status is-info';
+						statusMsg.textContent = saveStatus;
 						return;
 					}
 
@@ -1577,28 +1922,64 @@
 					fd.append('holiday_dates', JSON.stringify(holidayList));
 					fd.append('manual_prices', JSON.stringify(manualPricesObj));
 
+					isSaving = true;
 					saveBtn.disabled = true;
+					saveBtn.classList.add('is-saving');
+					saveBtn.setAttribute('aria-busy', 'true');
+					saveBtn.textContent = 'در حال ذخیره...';
+					saveStatus = 'در حال ذخیره تغییرات...';
+					saveStatusType = 'saving';
+					statusMsg.className = 'mtal-admin-status is-saving';
+					statusMsg.textContent = saveStatus;
+					let refreshAfterSave = false;
+
 					fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
 						.then((r) => r.json())
 						.then((res) => {
 							if (res && res.success) {
 								const d = res.data || {};
 								const savedObj = d.data && typeof d.data === 'object' ? d.data : d;
-								applyRulesToSuiteCalendars(postId, {
-									...payload,
-									...savedObj,
+								const syncedPayload = { ...payload, ...savedObj };
+								if (Array.isArray(savedObj.blockedDates)) blockedList = [...savedObj.blockedDates];
+								if (Array.isArray(savedObj.holidayDates)) holidayList = [...savedObj.holidayDates];
+								if (savedObj.manualPrices && typeof savedObj.manualPrices === 'object') manualPricesObj = { ...savedObj.manualPrices };
+								if (Array.isArray(savedObj.periodicDiscountCampaigns)) periodicCampaigns = [...savedObj.periodicDiscountCampaigns];
+								if (Array.isArray(savedObj.reservedDates)) reservedList = [...savedObj.reservedDates];
+								if (selectedManualDate && reservedList.includes(selectedManualDate)) selectedManualDate = '';
+								helperCal.updateRules({
+									blockedDates: syncedPayload.blockedDates || blockedList,
+									holidayDates: syncedPayload.holidayDates || holidayList,
+									manualPrices: syncedPayload.manualPrices || manualPricesObj,
+									periodicDiscountCampaigns: syncedPayload.periodicDiscountCampaigns || periodicCampaigns,
 								});
-								statusMsg.textContent = d.message ? d.message : 'ذخیره شد.';
+								applyRulesToSuiteCalendars(postId, syncedPayload);
+								host.dispatchEvent(new CustomEvent('mtal:rulesUpdated', { detail: syncedPayload, bubbles: true }));
+								saveStatus = d.message ? d.message : 'تغییرات با موفقیت ذخیره شد.';
+								saveStatusType = 'success';
+								refreshAfterSave = true;
 							} else {
-								statusMsg.textContent =
-									res && res.data && res.data.message ? res.data.message : 'خطا در ذخیره.';
+								saveStatus = res && res.data && res.data.message ? res.data.message : 'ذخیره تغییرات انجام نشد.';
+								saveStatusType = 'error';
+								statusMsg.className = 'mtal-admin-status is-error';
+								statusMsg.textContent = saveStatus;
 							}
 						})
 						.catch(() => {
-							statusMsg.textContent = 'خطای ارتباط با سرور.';
+							saveStatus = 'خطای ارتباط با سرور؛ ذخیره انجام نشد.';
+							saveStatusType = 'error';
+							statusMsg.className = 'mtal-admin-status is-error';
+							statusMsg.textContent = saveStatus;
 						})
 						.finally(() => {
-							saveBtn.disabled = false;
+							isSaving = false;
+							if (refreshAfterSave) {
+								renderAdminUI();
+							} else {
+								saveBtn.disabled = false;
+								saveBtn.classList.remove('is-saving');
+								saveBtn.removeAttribute('aria-busy');
+							saveBtn.textContent = 'ذخیره تغییرات تقویم';
+							}
 						});
 				});
 
@@ -1634,16 +2015,54 @@
 		}
 	});
 
+	function isElementorEditorPreview() {
+		const frontend = window.elementorFrontend;
+		return Boolean(
+			(frontend && typeof frontend.isEditMode === 'function' && frontend.isEditMode()) ||
+			(document.body && (
+				document.body.classList.contains('elementor-editor-active') ||
+				document.body.classList.contains('elementor-editor-preview')
+			))
+		);
+	}
+
 	function bootAll(root = document) {
 		initCalendarHosts(root);
 		initAdminHosts(root);
 	}
 
+	document.addEventListener('mtal:calendar-content-loaded', (event) => {
+		const root = event && event.detail && event.detail.root ? event.detail.root : document;
+		bootAll(root);
+	});
+
+	function registerElementorCalendarHook() {
+		const frontend = window.elementorFrontend;
+		if (
+			!frontend ||
+			!frontend.hooks ||
+			typeof frontend.hooks.addAction !== 'function' ||
+			window._mtalElementorCalendarHookRegistered
+		) {
+			return;
+		}
+		frontend.hooks.addAction('frontend/element_ready/mtal_inline_persian_calendar.default', ($scope) => {
+			const root = $scope && $scope.jquery ? $scope[0] : $scope;
+			bootAll(root || document);
+		});
+		window._mtalElementorCalendarHookRegistered = true;
+	}
+
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', () => bootAll());
+		document.addEventListener('DOMContentLoaded', () => bootAll(), { once: true });
 	} else {
 		bootAll();
 	}
+
+	if (window.jQuery) {
+		window.jQuery(window).on('elementor/frontend/init', registerElementorCalendarHook);
+	}
+	registerElementorCalendarHook();
 
 	window.addEventListener('elementor/popup/show', (event) => {
 		const popupEl =
@@ -1708,19 +2127,22 @@
 				fd.append('order_id', String(activeBooking.orderId));
 				fd.append('token', String(activeBooking.token));
 			}
-			return fetch(cfg.ajaxUrl, {
-				method: 'POST',
-				body: fd,
-				credentials: 'same-origin'
-			})
-				.then((response) => {
-					if (!response.ok) throw new Error('Availability refresh failed');
-					return response.json();
-				})
+			const requestFields = {
+				action: 'mtal_get_suite_calendar_rules',
+				post_id: postId
+			};
+			if (activeBooking) {
+				requestFields.order_id = activeBooking.orderId;
+				requestFields.token = activeBooking.token;
+			}
+			return rulesRequestBroker.request(cfg.ajaxUrl, requestFields)
 				.then((result) => {
 					if (!result || !result.success || !result.data) return;
 					const snapshot = JSON.stringify(result.data);
-					if (availabilitySnapshots.get(postId) === snapshot) return;
+					const hasPendingAvailability = calendarEntries.some(
+						(entry) => Number(entry.postId) === Number(postId) && entry.awaitingAvailability
+					);
+					if (availabilitySnapshots.get(postId) === snapshot && !hasPendingAvailability) return;
 					availabilitySnapshots.set(postId, snapshot);
 					applyRulesToSuiteCalendars(postId, result.data);
 				})
@@ -1832,6 +2254,56 @@
 		render();
 		timer._mtalInterval = window.setInterval(render, 1000);
 		if (orderId && requestToken && cfg.ajaxUrl) {
+			const lockBookingSelection = (statusData) => {
+				const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
+				const cal = host && host._mtalCalendarInstance;
+				const guests = Math.max(1, parseInt(statusData && statusData.guests, 10) || 1);
+				const parseDate = (value) => {
+					const ascii = String(value || '').replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+					const match = ascii.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/);
+					return match ? { jy: parseInt(match[1], 10), jm: parseInt(match[2], 10), jd: parseInt(match[3], 10) } : null;
+				};
+				if (cal) {
+					const start = parseDate(statusData && statusData.checkIn);
+					const end = parseDate(statusData && statusData.checkOut);
+					const sameDate = (left, right) => Boolean(left && right && left.jy === right.jy && left.jm === right.jm && left.jd === right.jd);
+					const needsSync = !form._mtalBookingSelectionSynced || cal.guestsCount !== guests
+						|| (start && !sameDate(cal.startDate, start)) || (end && !sameDate(cal.endDate, end));
+					if (needsSync) {
+						cal.setGuestsCount(guests, { notify: false, force: true });
+						if (start && end) cal.setRange(start, end, { notify: true, force: true });
+					}
+					cal.setInteractionLocked(true);
+				}
+				if (host) {
+					host.classList.add('mtal-booking-selection-locked');
+					host.querySelectorAll('.mtal-qty-btn, .mtal-cal-clear-btn, .mtal-guest-modal button, .mtal-guest-modal select').forEach((control) => { control.disabled = true; });
+				}
+				form.querySelectorAll('#form-field-mtal_qty, input[name*="mtal_qty"]').forEach((input) => {
+					input.value = String(guests);
+					if ('hidden' !== input.type) {
+						input.readOnly = true;
+						input.setAttribute('aria-readonly', 'true');
+					}
+				});
+				const isApproved = Boolean(statusData && statusData.status === 'pending');
+				const bookingMessage = form._mtalBookingActionButton && form._mtalBookingActionButton.parentElement
+					? form._mtalBookingActionButton.parentElement.querySelector('.mtal-booking-form-hint')
+					: null;
+				if (bookingMessage) {
+					bookingMessage.textContent = isApproved
+						? 'رزرو توسط مدیر تأیید شد؛ تاریخ‌ها و تعداد نفرات قفل شده‌اند و برای تغییر آن‌ها با مدیر هماهنگ کنید.'
+						: 'درخواست رزرو با موفقیت ثبت شد و در انتظار بررسی مدیر است؛ تا اعلام نتیجه امکان تغییر تاریخ‌ها و تعداد نفرات وجود ندارد.';
+				}
+				form._mtalBookingApproved = isApproved;
+				form._mtalBookingSelectionSynced = true;
+			};
+			const initialSelection = activeRequest || {
+				checkIn: pick('mtal_booking_check_in') || '',
+				checkOut: pick('mtal_booking_check_out') || '',
+				guests: pick('mtal_booking_guests') || ''
+			};
+			lockBookingSelection(initialSelection);
 			const checkStatus = () => {
 				const fd = new FormData();
 				fd.append('action', 'mtal_booking_status');
@@ -1839,10 +2311,48 @@
 				fd.append('token', requestToken);
 				fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(r => r.json()).then(result => {
 					if (!result || !result.success || !result.data) return;
-					if (result.data.status === 'mtal-pending') return;
 					const paymentButton = form._mtalBookingPaymentButton;
+					lockBookingSelection(result.data);
+					if (result.data.status === 'mtal-pending') {
+						approvedForPayment = false;
+						timer.classList.remove('is-approved-payment');
+						if (paymentButton) {
+							paymentButton._mtalPaymentUrl = '';
+							paymentButton.hidden = true;
+							paymentButton.style.display = 'none';
+						}
+						render();
+						return;
+					}
+					const confirmedPricing = result.data.pricing || null;
+					if (confirmedPricing && Number(confirmedPricing.grandTotal || 0) > 0) {
+						const pricingHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
+						const summaryUpdater = pricingHost && pricingHost._mtalUpdateStaySummary;
+						if (typeof summaryUpdater === 'function' && typeof summaryUpdater.setBookingSnapshotPricing === 'function') {
+							summaryUpdater.setBookingSnapshotPricing(confirmedPricing);
+						} else if (typeof summaryUpdater === 'function' && typeof summaryUpdater.setConfirmedPricing === 'function') {
+							summaryUpdater.setConfirmedPricing(confirmedPricing);
+						} else {
+							let pricingNotice = form._mtalBookingPricingNotice;
+						if (!pricingNotice) {
+							pricingNotice = document.createElement('div');
+							pricingNotice.className = 'mtal-booking-confirmed-pricing';
+							pricingNotice.setAttribute('role', 'status');
+							pricingNotice.setAttribute('aria-live', 'polite');
+							timer.insertAdjacentElement('afterend', pricingNotice);
+							form._mtalBookingPricingNotice = pricingNotice;
+						}
+						const symbol = result.data.currencySymbol || '';
+						const money = (amount) => Math.max(0, Number(amount) || 0).toLocaleString('fa-IR') + (symbol ? ' ' + symbol : '');
+						const lines = [];
+						if (Number(confirmedPricing.manualDiscountTotal || 0) > 0) lines.push('تخفیف دستی: ' + money(confirmedPricing.manualDiscountTotal));
+						lines.push('مبلغ نهایی رزرو: ' + money(confirmedPricing.grandTotal));
+						pricingNotice.textContent = lines.join(' — ');
+						}
+					}
 					if (result.data.status === 'pending') {
 						approvedForPayment = true;
+						lockBookingSelection(result.data);
 						timer.classList.add('is-approved-payment');
 						if (paymentButton) {
 							paymentButton._mtalPaymentUrl = result.data.paymentUrl || '';
@@ -1883,6 +2393,7 @@
 					if (result.data.status === 'cancelled') {
 						const finalSuiteId = Number(result.data.suiteId || (activeRequest && activeRequest.postId) || 0);
 						calendarEntries.filter((entry) => !finalSuiteId || Number(entry.postId) === finalSuiteId).forEach((entry) => {
+							unlockBookingSelection(entry.host, form);
 							entry.cal.clear({ notify: true });
 							entry.cal.setGuestsCount(entry.cal.baseCapacity, { notify: true });
 							const group = instancesByKey.get(entry.host && entry.host.getAttribute('data-mtal-sync-key')) || [];

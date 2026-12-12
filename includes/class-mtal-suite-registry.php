@@ -13,12 +13,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class MTAL_Suite_Registry {
 
 	const POST_TYPE = 'mtal_suite';
+	const CONTENT_CAPABILITY = 'manage_mtal_suite_content';
+	const REWRITE_VERSION = '1';
 
 	const META_SOURCE_POST_TYPE = '_mtal_suite_source_post_type';
 	const META_SOURCE_POST_ID   = '_mtal_suite_source_post_id';
 	const META_TITLE_OVERRIDE  = '_mtal_suite_title_override';
 	const META_IMAGE_OVERRIDE  = '_mtal_suite_image_override_id';
 	const META_HIDDEN          = '_mtal_suite_hidden';
+	const META_MANAGER_IDS     = '_mtal_suite_manager_ids';
+
+	/**
+	 * Register suite rewrite rules once on activation.
+	 * The uninstall preference is created disabled and never overwrites an existing choice.
+	 */
+	public static function activate() {
+		add_option( 'mtal_delete_tables_on_uninstall', 'no', '', false );
+		self::register_post_type();
+		flush_rewrite_rules( false );
+		update_option( '_mtal_suite_rewrite_version', self::REWRITE_VERSION, false );
+	}
 
 	/**
 	 * Register the internal suite entity.
@@ -28,8 +42,63 @@ final class MTAL_Suite_Registry {
 	 * records as ordinary website content.
 	 */
 	public static function init() {
+		add_action( 'init', array( __CLASS__, 'grant_native_content_capability' ), 0 );
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 5 );
+		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 99 );
 		add_action( 'admin_init', array( __CLASS__, 'migrate_legacy_calendar_data' ), 20 );
+		add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'migrate_native_content_meta' ), 20, 3 );
+	}
+
+	/**
+	 * Grant native suite content editing to site administrators through a
+	 * dedicated capability, independent of manage_options filters used by
+	 * hosting/security integrations.
+	 */
+	public static function grant_native_content_capability() {
+		if (
+			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
+			'native' !== MTAL_Suite_Source_Settings::get_mode()
+		) {
+			return;
+		}
+
+		$administrator = get_role( 'administrator' );
+		if ( ! $administrator ) {
+			return;
+		}
+
+		// Keep the menu gate separate from WordPress's per-post-type capabilities.
+		$administrator->add_cap( self::CONTENT_CAPABILITY );
+
+		foreach ( self::get_native_content_capabilities() as $capability ) {
+			$administrator->add_cap( $capability );
+		}
+	}
+
+	/**
+	 * Primitive capabilities used by the native MTAL suite post type.
+	 *
+	 * These are granted only to site administrators in Native mode. The
+	 * dedicated CONTENT_CAPABILITY remains the menu/feature gate.
+	 *
+	 * @return string[]
+	 */
+	private static function get_native_content_capabilities() {
+		return array(
+			'edit_mtal_suite',
+			'read_mtal_suite',
+			'delete_mtal_suite',
+			'edit_mtal_suites',
+			'edit_others_mtal_suites',
+			'publish_mtal_suites',
+			'read_private_mtal_suites',
+			'delete_mtal_suites',
+			'delete_private_mtal_suites',
+			'delete_published_mtal_suites',
+			'delete_others_mtal_suites',
+			'edit_private_mtal_suites',
+			'edit_published_mtal_suites',
+		);
 	}
 
 	public static function register_post_type() {
@@ -37,29 +106,109 @@ final class MTAL_Suite_Registry {
 			return;
 		}
 
+		$native_mode = class_exists( 'MTAL_Suite_Source_Settings' )
+			&& 'native' === MTAL_Suite_Source_Settings::get_mode();
+
 		register_post_type(
 			self::POST_TYPE,
 			array(
 				'labels'              => array(
-					'name'          => 'سوئیت‌های MTAL',
-					'singular_name' => 'سوئیت MTAL',
-				),
-				'public'              => false,
-				'publicly_queryable'  => false,
-				'exclude_from_search' => true,
-				'show_ui'             => false,
+					'name'                  => 'سوئیت‌های MTAL',
+					'singular_name'         => 'سوئیت MTAL',
+					'menu_name'             => 'محتوای سوئیت‌ها',
+					'name_admin_bar'        => 'سوئیت MTAL',
+					'add_new'               => 'افزودن',
+					'add_new_item'          => 'افزودن سوئیت جدید',
+					'new_item'              => 'سوئیت جدید',
+					'edit_item'             => 'ویرایش محتوای سوئیت',
+					'view_item'             => 'مشاهده سوئیت',
+					'all_items'             => 'همه سوئیت‌ها',
+				'search_items'           => 'جست‌وجوی سوئیت‌ها',
+				'not_found'              => 'سوئیتی پیدا نشد.',
+				'not_found_in_trash'     => 'سوئیتی در زباله‌دان نیست.',
+				'featured_image'         => 'تصویر شاخص سوئیت',
+				'set_featured_image'     => 'انتخاب تصویر شاخص',
+				'remove_featured_image'  => 'حذف تصویر شاخص',
+				'use_featured_image'     => 'استفاده به‌عنوان تصویر شاخص',
+				'archives'               => 'بایگانی سوئیت‌ها',
+				'insert_into_item'       => 'افزودن به سوئیت',
+				'uploaded_to_this_item'  => 'بارگذاری‌شده برای این سوئیت',
+				'filter_items_list'      => 'فیلتر فهرست سوئیت‌ها',
+				'items_list_navigation'  => 'پیمایش فهرست سوئیت‌ها',
+				'items_list'             => 'فهرست سوئیت‌ها',
+				'parent_item_colon'      => 'سوئیت مادر:',
+				'update_item'            => 'به‌روزرسانی سوئیت',
+				'view_items'             => 'مشاهده سوئیت‌ها',
+				'attributes'             => 'ویژگی‌های سوئیت',
+				'item_published'         => 'سوئیت منتشر شد.',
+				'item_updated'           => 'سوئیت به‌روزرسانی شد.',
+				'item_reverted_to_draft' => 'سوئیت به پیش‌نویس برگشت.',
+				'item_scheduled'         => 'انتشار سوئیت زمان‌بندی شد.',
+				'item_published_privately' => 'سوئیت به‌صورت خصوصی منتشر شد.',
+			),
+				'public'              => $native_mode,
+				'publicly_queryable'  => $native_mode,
+				'exclude_from_search' => ! $native_mode,
+				'show_ui'             => $native_mode,
 				'show_in_menu'        => false,
-				'show_in_rest'        => false,
-				'query_var'           => false,
-				'rewrite'             => false,
+				'show_in_rest'        => $native_mode,
+				'query_var'           => $native_mode,
+				'rewrite'             => $native_mode ? array( 'slug' => 'mtal-suite', 'with_front' => false ) : false,
 				'has_archive'         => false,
 				'can_export'          => false,
 				'delete_with_user'    => false,
-				'supports'            => array( 'title' ),
-				'capability_type'     => 'post',
+				'supports'            => $native_mode ? array( 'title', 'editor', 'thumbnail', 'custom-fields' ) : array( 'title' ),
+				// Use a dedicated capability namespace so WordPress can map
+				// edit_post/read_post meta capabilities to the correct primitives.
+				'capability_type'     => array( 'mtal_suite', 'mtal_suites' ),
 				'map_meta_cap'        => true,
 			)
 		);
+
+	}
+
+	/**
+	 * Move legacy native-mode content overrides into the canonical post fields.
+	 *
+	 * Older suite-management forms stored title/image overrides even though
+	 * native suites now have their own title and featured-image fields. Migrate
+	 * the image only when no featured image exists, then remove the override so
+	 * future edits in WordPress/Elementor remain authoritative.
+	 */
+	public static function migrate_native_content_meta( $post_id, $post, $update ) {
+		if (
+			! ( $post instanceof WP_Post ) ||
+			self::POST_TYPE !== $post->post_type ||
+			wp_is_post_revision( $post_id ) ||
+			wp_is_post_autosave( $post_id ) ||
+			! current_user_can( self::CONTENT_CAPABILITY ) ||
+			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
+			'native' !== MTAL_Suite_Source_Settings::get_mode()
+		) {
+			return;
+		}
+
+		$image_override_id = absint( get_post_meta( $post_id, self::META_IMAGE_OVERRIDE, true ) );
+		if (
+			$image_override_id &&
+			! has_post_thumbnail( $post_id ) &&
+			wp_attachment_is_image( $image_override_id )
+		) {
+			set_post_thumbnail( $post_id, $image_override_id );
+		}
+		delete_post_meta( $post_id, self::META_IMAGE_OVERRIDE );
+		delete_post_meta( $post_id, self::META_TITLE_OVERRIDE );
+	}
+
+	/** Flush rewrites after all registered post types have completed init. */
+	public static function maybe_flush_rewrite_rules() {
+		$stored_version = (string) get_option( '_mtal_suite_rewrite_version', '' );
+		$flush_pending = get_option( '_mtal_suite_rewrite_flush_pending' );
+		if ( $flush_pending || self::REWRITE_VERSION !== $stored_version ) {
+			flush_rewrite_rules( false );
+			update_option( '_mtal_suite_rewrite_version', self::REWRITE_VERSION, false );
+			delete_option( '_mtal_suite_rewrite_flush_pending' );
+		}
 	}
 
 	/** Determine whether an independent suite is hidden from management and booking entry points. */
@@ -75,6 +224,10 @@ final class MTAL_Suite_Registry {
 	 * @return int Suite ID, or 0 when none exists.
 	 */
 	public static function get_unlinked_suite_id() {
+		if ( class_exists( 'MTAL_Suite_Source_Settings' ) && 'native' === MTAL_Suite_Source_Settings::get_mode() ) {
+			return 0;
+		}
+
 		$offset = 0;
 		$batch_size = 200;
 		$statuses = array( 'publish', 'private', 'draft', 'pending', 'future' );
@@ -108,9 +261,9 @@ final class MTAL_Suite_Registry {
 		return 0;
 	}
 
-	/** A suite may be hidden only while it has no valid source post. */
+	/** Hiding is an independent visibility setting and does not depend on source linkage. */
 	public static function can_hide( $suite_id ) {
-		return self::is_suite( $suite_id ) && ! self::get_source_post( $suite_id );
+		return self::is_suite( $suite_id );
 	}
 
 	/**
@@ -121,6 +274,137 @@ final class MTAL_Suite_Registry {
 		return $suite && self::POST_TYPE === $suite->post_type;
 	}
 
+
+	/**
+	 * Return the accommodation-manager user IDs assigned to one suite.
+	 *
+	 * @return int[]
+	 */
+	public static function get_manager_ids( $suite_id ) {
+		$suite_id = absint( $suite_id );
+		if ( ! self::is_suite( $suite_id ) ) {
+			return array();
+		}
+
+		$raw_ids = get_post_meta( $suite_id, self::META_MANAGER_IDS, true );
+		if ( ! is_array( $raw_ids ) ) {
+			return array();
+		}
+
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		$manager_ids = array();
+		foreach ( $raw_ids as $raw_id ) {
+			$user_id = absint( $raw_id );
+			$user = $user_id ? get_userdata( $user_id ) : false;
+			if ( $user && in_array( $manager_role, (array) $user->roles, true ) ) {
+				$manager_ids[] = $user_id;
+			}
+		}
+
+		return array_values( array_unique( $manager_ids ) );
+	}
+
+	/**
+	 * Return all suites assigned to one accommodation manager.
+	 *
+	 * @param int $user_id User ID. Defaults to the current user.
+	 * @return int[]
+	 */
+	public static function get_assigned_suite_ids( $user_id = 0 ) {
+		$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+		if ( ! $user_id ) {
+			return array();
+		}
+
+		$query = new WP_Query(
+			array(
+				'post_type'              => self::POST_TYPE,
+				'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'meta_query'             => array(
+					array(
+						'key'     => self::META_MANAGER_IDS,
+						'value'   => 'i:' . $user_id . ';',
+					'compare' => 'LIKE',
+					),
+				),
+			)
+		);
+
+		$assigned_ids = array();
+		foreach ( $query->posts as $suite_id ) {
+			if ( in_array( $user_id, self::get_manager_ids( $suite_id ), true ) ) {
+				$assigned_ids[] = absint( $suite_id );
+			}
+		}
+		return $assigned_ids;
+	}
+
+	/**
+	 * Save a suite's manager assignments after validating every selected user.
+	 *
+	 * @param int   $suite_id Suite ID.
+	 * @param array $user_ids Submitted user IDs.
+	 * @return bool
+	 */
+	public static function set_manager_ids( $suite_id, $user_ids ) {
+		$suite_id = absint( $suite_id );
+		if ( ! is_admin() || ! current_user_can( 'manage_options' ) || ! self::is_suite( $suite_id ) || ! is_array( $user_ids ) ) {
+			return false;
+		}
+
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		$manager_ids = array();
+		foreach ( $user_ids as $raw_id ) {
+			if ( ! is_scalar( $raw_id ) ) {
+				continue;
+			}
+			$user_id = absint( $raw_id );
+			$user = $user_id ? get_userdata( $user_id ) : false;
+			if ( $user && in_array( $manager_role, (array) $user->roles, true ) ) {
+				$manager_ids[] = $user_id;
+			}
+		}
+
+		$manager_ids = array_values( array_unique( $manager_ids ) );
+		if ( empty( $manager_ids ) ) {
+			delete_post_meta( $suite_id, self::META_MANAGER_IDS );
+		} else {
+			update_post_meta( $suite_id, self::META_MANAGER_IDS, $manager_ids );
+		}
+		return true;
+	}
+
+	/**
+	 * Check whether the current user is an administrator or an assigned
+	 * accommodation manager for this suite.
+	 */
+	public static function current_user_can_manage_suite( $suite_id ) {
+		$suite_id = absint( $suite_id );
+		if ( ! self::is_suite( $suite_id ) ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+
+		$user_id = get_current_user_id();
+		$user = $user_id ? get_userdata( $user_id ) : false;
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		return $user
+			&& in_array( $manager_role, (array) $user->roles, true )
+			&& in_array( $user_id, self::get_manager_ids( $suite_id ), true );
+	}
 
 	/**
 	 * Calendar settings stored on legacy display posts before the independent
@@ -256,10 +540,10 @@ final class MTAL_Suite_Registry {
 			return;
 		}
 
-		$source_post_types = get_post_types( array(), 'names' );
-		unset( $source_post_types[ self::POST_TYPE ], $source_post_types['revision'], $source_post_types['nav_menu_item'], $source_post_types['attachment'] );
+		$source_post_types = class_exists( 'MTAL_Suite_Source_Settings' )
+			? MTAL_Suite_Source_Settings::get_migration_source_post_types()
+			: array();
 		if ( empty( $source_post_types ) ) {
-			update_option( $option_key, array( 'complete' => true, 'processed' => 0, 'scanned' => 0 ), false );
 			return;
 		}
 

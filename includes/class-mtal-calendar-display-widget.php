@@ -25,7 +25,7 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 	}
 
 	public function get_categories() {
-		return array( 'general' );
+		return array( 'mtal-booking' );
 	}
 
 	public function get_style_depends() {
@@ -44,6 +44,22 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			)
 		);
 
+		$suite_options = array( '0' => esc_html__( 'بدون سوئیت پیش‌فرض', 'mtal-persian-calendar' ) );
+		foreach ( $this->get_bookable_suites() as $suite ) {
+			$suite_options[ (string) absint( $suite['referenceId'] ) ] = $suite['title'];
+		}
+
+		$this->add_control(
+			'default_suite_reference',
+			array(
+				'label'       => esc_html__( 'سوئیت پیش‌فرض', 'mtal-persian-calendar' ),
+				'type'        => Controls_Manager::SELECT,
+				'options'     => $suite_options,
+				'default'     => '0',
+				'description' => esc_html__( 'در صفحات عمومی، فقط تقویم سوئیت انتخاب‌شده نمایش داده می‌شود. در صفحات اختصاصی سوئیت، تنظیمات همان صفحه اولویت دارد.', 'mtal-persian-calendar' ),
+			)
+		);
+
 		$this->add_control(
 			'target_widget_selector',
 			array(
@@ -51,6 +67,328 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 				'type'        => Controls_Manager::TEXT,
 				'default'     => '.mtal-cal-inline-host, .mtal-cal-modal-host',
 				'description' => esc_html__( 'در صورت وجود چند ویجت انتخاب مشتری، کلاس یا شناسه ویجت مقصد را وارد کنید. ویجت مقصد باید در همین صفحه باشد.', 'mtal-persian-calendar' ),
+			)
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
+			'section_calendar_style',
+			array(
+				'label' => esc_html__( 'استایل تقویم', 'mtal-persian-calendar' ),
+				'tab'   => Controls_Manager::TAB_STYLE,
+			)
+		);
+
+		$this->add_control(
+			'style_panel_heading',
+			array(
+				'label' => esc_html__( 'قاب اصلی تقویم', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+			)
+		);
+		$this->add_control(
+			'style_panel_background',
+			array(
+				'label' => esc_html__( 'رنگ پس‌زمینه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-panel-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_panel_border_color',
+			array(
+				'label' => esc_html__( 'رنگ حاشیه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-panel-border-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_panel_border_width',
+			array(
+				'label' => esc_html__( 'ضخامت حاشیه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 8 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-panel-border-width: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+		$this->add_control(
+			'style_panel_radius',
+			array(
+				'label' => esc_html__( 'گردی گوشه‌ها', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 40 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-panel-radius: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+		$this->add_control(
+			'style_panel_padding',
+			array(
+				'label' => esc_html__( 'فاصله داخلی', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em', '%' ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-panel-padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};' ),
+			)
+		);
+
+		$this->add_control(
+			'style_month_heading',
+			array(
+				'label' => esc_html__( 'عنوان ماه و رنگ اصلی', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_accent_color',
+			array(
+				'label' => esc_html__( 'رنگ اصلی تقویم', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-accent: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_month_title_color',
+			array(
+				'label' => esc_html__( 'رنگ عنوان ماه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-month-title-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_month_title_size',
+			array(
+				'label' => esc_html__( 'اندازه عنوان ماه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::SLIDER,
+				'size_units' => array( 'px', 'em', 'rem' ),
+				'range' => array( 'px' => array( 'min' => 10, 'max' => 36 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-month-title-size: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+
+		$this->add_control(
+			'style_days_heading',
+			array(
+				'label' => esc_html__( 'روزها و وضعیت‌ها', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_day_border_heading',
+			array(
+				'label' => esc_html__( 'حاشیه خانه‌های روزها', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_day_border_style',
+			array(
+				'label' => esc_html__( 'نوع حاشیه روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SELECT,
+				'options' => array(
+					'solid' => esc_html__( 'پیوسته', 'mtal-persian-calendar' ),
+					'dashed' => esc_html__( 'خط‌چین', 'mtal-persian-calendar' ),
+					'dotted' => esc_html__( 'نقطه‌چین', 'mtal-persian-calendar' ),
+					'double' => esc_html__( 'دولایه', 'mtal-persian-calendar' ),
+				),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-border-style: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_day_border_color',
+			array(
+				'label' => esc_html__( 'رنگ حاشیه روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-border-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_day_border_width',
+			array(
+				'label' => esc_html__( 'ضخامت حاشیه روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 6 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-border-width: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+		$this->add_control(
+			'style_day_radius',
+			array(
+				'label' => esc_html__( 'گردی گوشه خانه‌های روزها', 'mtal-persian-calendar' ),
+				'type' => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 24 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-day-radius: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+
+		$day_style_controls = array(
+			'style_weekday_color'       => array( 'رنگ نام روزهای هفته', '--mtal-calendar-weekday-color' ),
+			'style_day_text_color'      => array( 'رنگ عدد روزها', '--mtal-calendar-day-color' ),
+			'style_selected_bg'         => array( 'پس‌زمینه روز انتخاب‌شده', '--mtal-calendar-selected-bg' ),
+			'style_selected_color'      => array( 'متن روز انتخاب‌شده', '--mtal-calendar-selected-color' ),
+			'style_holiday_bg'          => array( 'پس‌زمینه روز تعطیل', '--mtal-calendar-holiday-bg' ),
+			'style_holiday_color'       => array( 'متن روز تعطیل', '--mtal-calendar-holiday-color' ),
+			'style_blocked_bg'          => array( 'پس‌زمینه روز مسدود', '--mtal-calendar-blocked-bg' ),
+			'style_blocked_color'       => array( 'متن روز مسدود', '--mtal-calendar-blocked-color' ),
+			'style_day_price_color'     => array( 'رنگ قیمت عادی', '--mtal-calendar-price-color' ),
+			'style_discount_price_color'=> array( 'رنگ قیمت تخفیف‌خورده', '--mtal-calendar-discount-price-color' ),
+		);
+		foreach ( $day_style_controls as $control_id => $control_data ) {
+			$this->add_control(
+				$control_id,
+				array(
+					'label' => esc_html__( $control_data[0], 'mtal-persian-calendar' ),
+					'type'  => Controls_Manager::COLOR,
+					'selectors' => array( '{{WRAPPER}}' => $control_data[1] . ': {{VALUE}};' ),
+				)
+			);
+		}
+
+		$this->add_control(
+			'style_buttons_heading',
+			array(
+				'label' => esc_html__( 'دکمه‌ها', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_clear_button_heading',
+			array(
+				'label' => esc_html__( 'دکمه پاک کردن', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+			)
+		);
+		$this->add_control(
+			'style_clear_button_background',
+			array(
+				'label' => esc_html__( 'رنگ پس‌زمینه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_clear_button_color',
+			array(
+				'label' => esc_html__( 'رنگ متن', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_clear_button_hover_background',
+			array(
+				'label' => esc_html__( 'پس‌زمینه هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-hover-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_clear_button_hover_color',
+			array(
+				'label' => esc_html__( 'رنگ متن هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-clear-hover-color: {{VALUE}};' ),
+			)
+		);
+
+		$this->add_control(
+			'style_book_button_heading',
+			array(
+				'label' => esc_html__( 'دکمه رزرو', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_book_button_background',
+			array(
+				'label' => esc_html__( 'رنگ پس‌زمینه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_book_button_color',
+			array(
+				'label' => esc_html__( 'رنگ متن', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_book_button_hover_background',
+			array(
+				'label' => esc_html__( 'پس‌زمینه هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-hover-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_book_button_hover_color',
+			array(
+				'label' => esc_html__( 'رنگ متن هنگام هاور', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-book-hover-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_button_radius',
+			array(
+				'label' => esc_html__( 'گردی گوشه دکمه', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 30 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-button-radius: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+
+		$this->add_control(
+			'style_summary_heading',
+			array(
+				'label' => esc_html__( 'خلاصه اقامت و قیمت', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::HEADING,
+				'separator' => 'before',
+			)
+		);
+		$this->add_control(
+			'style_summary_background',
+			array(
+				'label' => esc_html__( 'پس‌زمینه باکس قیمت', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-summary-bg: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_summary_text_color',
+			array(
+				'label' => esc_html__( 'رنگ متن جزئیات', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-summary-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_summary_total_color',
+			array(
+				'label' => esc_html__( 'رنگ مبلغ نهایی', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-summary-total-color: {{VALUE}};' ),
+			)
+		);
+		$this->add_control(
+			'style_summary_radius',
+			array(
+				'label' => esc_html__( 'گردی گوشه باکس قیمت', 'mtal-persian-calendar' ),
+				'type'  => Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range' => array( 'px' => array( 'min' => 0, 'max' => 30 ) ),
+				'selectors' => array( '{{WRAPPER}}' => '--mtal-calendar-summary-radius: {{SIZE}}{{UNIT}};' ),
 			)
 		);
 
@@ -87,21 +425,14 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 				continue;
 			}
 
-			$source = MTAL_Suite_Registry::get_source_post( $suite_id );
-			if ( ! $source || 'publish' !== $source->post_status ) {
-				continue;
-			}
-
-			$display = MTAL_Suite_Registry::get_display_data( $suite_id );
-			if ( ! $display ) {
-				continue;
-			}
-
+			if ( ! class_exists( 'MTAL_Suite_Display_Resolver' ) || ! MTAL_Suite_Display_Resolver::is_published( $suite_id ) ) { continue; }
+			$display = MTAL_Suite_Display_Resolver::get_data( $suite_id );
+			if ( ! $display || empty( $display['is_published'] ) ) { continue; }
 			$suites[] = array(
-				'referenceId' => absint( $source->ID ),
-				'suiteId'     => $suite_id,
-				'title'       => $display['title'],
-				'url'         => get_permalink( $source->ID ),
+				'referenceId' => $suite_id,
+				'suiteId' => $suite_id,
+				'title' => $display['title'],
+				'url' => $display['permalink'],
 			);
 		}
 
@@ -124,11 +455,14 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			? MTAL_Suite_Registry::get_suite_by_source( $current_post_id, $current_post_type )
 			: 0;
 		$suites            = $this->get_bookable_suites();
-		$selected_suite    = 0;
+		$selected_suite = 0;
+		$default_reference = absint( $settings['default_suite_reference'] ?? 0 );
 
-		if ( $locked_suite_id ) {
+		// A suite-specific page always takes precedence over the Elementor default.
+		$preferred_reference = $locked_suite_id ? absint( $locked_suite_id ) : $default_reference;
+		if ( $preferred_reference ) {
 			foreach ( $suites as $suite ) {
-				if ( absint( $suite['suiteId'] ) === absint( $locked_suite_id ) ) {
+				if ( absint( $suite['referenceId'] ) === $preferred_reference || absint( $suite['suiteId'] ) === $preferred_reference ) {
 					$selected_suite = $suite;
 					break;
 				}
@@ -137,7 +471,8 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 
 		$widget_id = 'mtal-calendar-display-' . esc_attr( $this->get_id() );
 		$locked    = (bool) $locked_suite_id;
-		$display_suites = $locked ? ( $selected_suite ? array( $selected_suite ) : array() ) : $suites;
+		$fixed_default = ! $locked && (bool) $selected_suite;
+		$display_suites = ( $locked || $fixed_default ) ? ( $selected_suite ? array( $selected_suite ) : array() ) : $suites;
 		?>
 		<div
 			id="<?php echo esc_attr( $widget_id ); ?>"
@@ -147,7 +482,7 @@ class MTAL_Calendar_Display_Widget extends Widget_Base {
 			data-mtal-target-widget="<?php echo esc_attr( $target_selector ); ?>"
 			data-mtal-suites="<?php echo esc_attr( wp_json_encode( $suites ) ); ?>"
 		>
-			<div class="mtal-cal-display-toolbar" dir="rtl">
+			<div class="mtal-cal-display-toolbar" dir="rtl" <?php echo $fixed_default ? 'hidden' : ''; ?>>
 				<label class="mtal-cal-display-room-label" id="<?php echo esc_attr( $widget_id . '-room-label' ); ?>">انتخاب سوئیت</label>
 				<select class="mtal-cal-display-room" id="<?php echo esc_attr( $widget_id . '-room' ); ?>" aria-hidden="true" tabindex="-1" <?php disabled( $locked || empty( $suites ) ); ?>>
 					<?php if ( ! $locked ) : ?>

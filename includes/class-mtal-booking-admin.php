@@ -11,13 +11,113 @@ final class MTAL_Booking_Admin {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_booking_assets' ) );
+		add_filter( 'map_meta_cap', array( __CLASS__, 'restrict_order_meta_capabilities' ), 10, 4 );
+		add_action( 'pre_get_posts', array( __CLASS__, 'scope_legacy_order_list' ) );
+		add_filter( 'woocommerce_order_list_table_prepare_items_query_args', array( __CLASS__, 'scope_hpos_order_list' ) );
 	}
 
 	/**
-	 * Administrators and WooCommerce managers may manage bookings.
+	 * Administrators and assigned accommodation managers may manage bookings.
 	 */
-	public static function current_user_can_manage_bookings() {
-		return current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' );
+	public static function current_user_can_manage_bookings( $suite_id = 0 ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			return false;
+		}
+		$user = wp_get_current_user();
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		if ( ! $user->exists() || ! in_array( $manager_role, (array) $user->roles, true ) ) {
+			return false;
+		}
+		if ( absint( $suite_id ) ) {
+			return MTAL_Suite_Registry::current_user_can_manage_suite( absint( $suite_id ) );
+		}
+		return ! empty( MTAL_Suite_Registry::get_assigned_suite_ids( $user->ID ) );
+	}
+
+	/**
+	 * Restrict native WooCommerce order access for accommodation managers.
+	 * Managers may only read or edit MTAL orders belonging to their assigned suites.
+	 */
+	public static function restrict_order_meta_capabilities( $caps, $cap, $user_id, $args ) {
+		$protected_caps = array( 'edit_post', 'read_post', 'delete_post', 'edit_shop_order', 'read_shop_order', 'delete_shop_order' );
+		if ( ! in_array( $cap, $protected_caps, true ) || empty( $args[0] ) ) {
+			return $caps;
+		}
+		$user = get_userdata( absint( $user_id ) );
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		if ( ! $user || ! in_array( $manager_role, (array) $user->roles, true ) ) {
+			return $caps;
+		}
+		$order_id = absint( $args[0] );
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		if ( ! $order ) {
+			return 'shop_order' === get_post_type( $order_id ) ? array( 'do_not_allow' ) : $caps;
+		}
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		if ( ! $suite_id || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::current_user_can_manage_suite( $suite_id ) ) {
+			return array( 'do_not_allow' );
+		}
+		return $caps;
+	}
+
+	/**
+	 * Limit the legacy WooCommerce orders screen to the manager's assigned suites.
+	 */
+	public static function scope_legacy_order_list( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() || 'shop_order' !== $query->get( 'post_type' ) ) {
+			return;
+		}
+		$user = wp_get_current_user();
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		if ( ! in_array( $manager_role, (array) $user->roles, true ) ) {
+			return;
+		}
+		$suite_ids = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids( $user->ID ) : array();
+		$meta_query = $query->get( 'meta_query' );
+		if ( ! is_array( $meta_query ) ) {
+			$meta_query = array();
+		}
+		$meta_query[] = array(
+			'key'     => '_mtal_booking_suite_id',
+			'value'   => empty( $suite_ids ) ? array( 0 ) : array_map( 'absint', $suite_ids ),
+			'compare' => 'IN',
+			'type'    => 'NUMERIC',
+		);
+		$query->set( 'meta_query', $meta_query );
+	}
+
+	/**
+	 * Limit the HPOS WooCommerce orders screen to the manager's assigned suites.
+	 */
+	public static function scope_hpos_order_list( $query_args ) {
+		$user = wp_get_current_user();
+		$manager_role = class_exists( 'MTAL_Accommodation_Manager_Role' )
+			? MTAL_Accommodation_Manager_Role::ROLE
+			: 'mtal_accommodation_manager';
+		if ( ! in_array( $manager_role, (array) $user->roles, true ) ) {
+			return $query_args;
+		}
+		if ( ! isset( $query_args['meta_query'] ) || ! is_array( $query_args['meta_query'] ) ) {
+			$query_args['meta_query'] = array();
+		}
+		$suite_ids = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids( $user->ID ) : array();
+		$query_args['meta_query'][] = array(
+			'key'     => '_mtal_booking_suite_id',
+			'value'   => empty( $suite_ids ) ? array( 0 ) : array_map( 'absint', $suite_ids ),
+			'compare' => 'IN',
+			'type'    => 'NUMERIC',
+		);
+		return $query_args;
 	}
 
 	public static function register_menu() {
@@ -25,15 +125,37 @@ final class MTAL_Booking_Admin {
 			return;
 		}
 
-		add_menu_page(
+		add_submenu_page(
+			'mtal-booking',
 			'مدیریت رزروها',
 			'مدیریت رزروها',
 			'read',
 			'mtal-booking-management',
-			array( __CLASS__, 'render_page' ),
-			'dashicons-calendar-alt',
-			56
+			array( __CLASS__, 'render_page' )
 		);
+	}
+
+	/** Load shared booking-management assets only on the MTAL bookings admin screen. */
+	public static function enqueue_booking_assets( $hook_suffix ) {
+		if ( 'mtal-booking_page_mtal-booking-management' !== $hook_suffix || ! self::current_user_can_manage_bookings() ) {
+			return;
+		}
+
+		$calendar_css = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
+		wp_enqueue_style( 'mtal-booking-edit-calendar', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $calendar_css ) ? (string) filemtime( $calendar_css ) : MTAL_PC_VERSION );
+
+		$calendar_engine = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+		wp_enqueue_script( 'mtal-booking-edit-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), file_exists( $calendar_engine ) ? (string) filemtime( $calendar_engine ) : MTAL_PC_VERSION, true );
+
+		$bookings_css = MTAL_PC_PATH . 'assets/css/mtal-admin-bookings.css';
+		wp_enqueue_style( 'mtal-admin-bookings', MTAL_PC_URL . 'assets/css/mtal-admin-bookings.css', array( 'mtal-booking-edit-calendar' ), file_exists( $bookings_css ) ? (string) filemtime( $bookings_css ) : MTAL_PC_VERSION );
+
+		$bookings_js = MTAL_PC_PATH . 'assets/js/mtal-my-account-bookings.js';
+		wp_enqueue_script( 'mtal-my-account-bookings', MTAL_PC_URL . 'assets/js/mtal-my-account-bookings.js', array( 'mtal-booking-edit-calendar-engine' ), file_exists( $bookings_js ) ? (string) filemtime( $bookings_js ) : MTAL_PC_VERSION, true );
+
+		$edit_js = MTAL_PC_PATH . 'assets/js/booking-edit.js';
+		wp_enqueue_script( 'mtal-booking-edit', MTAL_PC_URL . 'assets/js/booking-edit.js', array( 'mtal-booking-edit-calendar-engine' ), file_exists( $edit_js ) ? (string) filemtime( $edit_js ) : MTAL_PC_VERSION, true );
+		wp_localize_script( 'mtal-booking-edit', 'mtalBookingEditConfig', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 	}
 
 	public static function render_page() {
@@ -47,6 +169,12 @@ final class MTAL_Booking_Admin {
 
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			echo '<div class="notice notice-warning"><p>برای مشاهده و مدیریت رزروها، ووکامرس باید فعال باشد.</p></div>';
+			echo '</div>';
+			return;
+		}
+
+		if ( class_exists( 'MTAL_My_Account_Bookings' ) && method_exists( 'MTAL_My_Account_Bookings', 'render_admin_page' ) ) {
+			MTAL_My_Account_Bookings::render_admin_page();
 			echo '</div>';
 			return;
 		}
@@ -88,6 +216,16 @@ final class MTAL_Booking_Admin {
 			),
 		);
 
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$assigned_suite_ids = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids() : array();
+			$args['meta_query'][] = array(
+				'key'     => '_mtal_booking_suite_id',
+				'value'   => array_map( 'absint', $assigned_suite_ids ),
+				'compare' => 'IN',
+				'type'    => 'NUMERIC',
+			);
+		}
+
 		$results = wc_get_orders( $args );
 		$orders  = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
 		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? (int) $results->max_num_pages : 1;
@@ -117,6 +255,9 @@ final class MTAL_Booking_Admin {
 				}
 				$order_id = $order->get_id();
 				$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+				if ( ! self::current_user_can_manage_bookings( $suite_id ) ) {
+					continue;
+				}
 				$suite_name = get_the_title( $suite_id );
 				$suite_name = $suite_name ? $suite_name : 'سوئیت #' . $suite_id;
 				$customer = trim( $order->get_formatted_billing_full_name() );
@@ -142,7 +283,14 @@ final class MTAL_Booking_Admin {
 				echo '<td>' . esc_html( $suite_name ) . '</td>';
 				echo '<td>' . esc_html( $check_in . ' تا ' . $check_out ) . '</td>';
 				echo '<td>' . esc_html( $guests ) . '</td>';
-				echo '<td>' . wp_kses_post( wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) ) ) . '</td>';
+				$financial_html = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
+				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
+					$financial = MTAL_Booking_Refunds::get_summary( $order );
+					$financial_html .= '<br><small>مانده پس از بازپرداخت واقعی: ' . wc_price( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>استرداد داخلی: ' . wc_price( $financial['internal'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>مانده قابل ثبت: ' . wc_price( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+				}
+				echo '<td>' . wp_kses_post( $financial_html ) . '</td>';
 				echo '<td>' . esc_html( wc_get_order_status_name( $status ) );
 				if ( $expires && in_array( $status, array( 'mtal-pending', 'pending' ), true ) ) {
 					echo '<br><small>';

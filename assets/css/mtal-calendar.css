@@ -4,6 +4,14 @@
 .mtal-cal-panel *,
 .mtal-cal-modal-backdrop,
 .mtal-cal-modal-backdrop *,
+.mtal-cal-inline-host,
+.mtal-cal-modal-host,
+.mtal-cal-modal-trigger,
+.mtal-cal-modal-trigger *,
+.mtal-date-fields,
+.mtal-date-fields *,
+.mtal-date-field,
+.mtal-date-field *,
 .mtal-admin-panel,
 .mtal-admin-panel *,
 .mtal-guests-box,
@@ -213,6 +221,19 @@ html.mtal-modal-open {
 	color: #64748b;
 }
 
+.mtal-day-price-original {
+	font-size: 8px;
+	line-height: 1;
+	font-weight: 500;
+	opacity: 0.7;
+	text-decoration: line-through;
+}
+
+.mtal-day-price-discounted {
+	font-size: 10px;
+	font-weight: 700;
+}
+
 .mtal-cal-day:hover:not(:disabled):not(.is-empty):not(.is-selected):not(.is-start):not(.is-end) {
 	background: var(--mtal-range-bg);
 	color: var(--mtal-primary-dark);
@@ -320,6 +341,34 @@ html.mtal-modal-open {
 .mtal-cal-day.is-start:hover .mtal-day-price,
 .mtal-cal-day.is-end:hover .mtal-day-price {
 	color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* Periodic-discount prices: emphasize the reduced amount without changing calendar geometry. */
+.mtal-day-price-original {
+	color: #dc2626;
+	opacity: 0.9;
+	text-decoration-color: #dc2626;
+}
+
+.mtal-day-price-discounted {
+	color: #166534;
+}
+
+/* Preserve contrast when a discounted date is part of the selected range. */
+.mtal-cal-day.is-selected .mtal-day-price-original,
+.mtal-cal-day.is-selected:hover .mtal-day-price-original,
+.mtal-cal-day.is-start .mtal-day-price-original,
+.mtal-cal-day.is-end .mtal-day-price-original {
+	color: #fecaca !important;
+	text-decoration-color: #fecaca;
+	opacity: 1;
+}
+
+.mtal-cal-day.is-selected .mtal-day-price-discounted,
+.mtal-cal-day.is-selected:hover .mtal-day-price-discounted,
+.mtal-cal-day.is-start .mtal-day-price-discounted,
+.mtal-cal-day.is-end .mtal-day-price-discounted {
+	color: #ffffff !important;
 }
 
 .mtal-cal-day.is-start.is-end,
@@ -655,10 +704,79 @@ html.mtal-modal-open {
 }
 
 .mtal-admin-status {
+	min-height: 22px;
 	margin-top: 8px;
+	display: flex;
+	align-items: center;
+	gap: 7px;
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--mtal-primary-dark);
+}
+
+.mtal-admin-status.is-success {
+	color: #637426;
+}
+
+.mtal-admin-status.is-success::before {
+	content: "✓";
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #E2E9D6;
+	font-size: 13px;
+	font-weight: 800;
+}
+
+.mtal-admin-status.is-error {
+	color: #B42318;
+}
+
+.mtal-admin-status.is-error::before {
+	content: "!";
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #FEE4E2;
+	font-size: 12px;
+	font-weight: 800;
+}
+
+.mtal-admin-status.is-saving {
+	color: #526120;
+}
+
+.mtal-admin-save-row .mtal-cal-confirm-btn.is-saving::before {
+	content: "";
+	width: 13px;
+	height: 13px;
+	flex: 0 0 13px;
+	border: 2px solid #D2DDBF;
+	border-top-color: #637426;
+	border-radius: 50%;
+	animation: mtal-admin-save-spin 0.75s linear infinite;
+}
+
+.mtal-admin-save-row .mtal-cal-confirm-btn.is-saving {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	cursor: wait;
+}
+
+.mtal-admin-status.is-info {
+	color: #526120;
+}
+
+@keyframes mtal-admin-save-spin {
+	to { transform: rotate(360deg); }
 }
 
 /* دکمه و مودال ۳ ماهه */
@@ -886,6 +1004,70 @@ html.mtal-modal-open {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* Elementor instance-level styling for the standalone booking calendar.
+ * All fallbacks intentionally match the existing design so untouched controls
+ * preserve the current appearance.
+ */
+.mtal-cal-panel {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	background: var(--mtal-calendar-panel-bg, #ffffff);
+	border: var(--mtal-calendar-panel-border-width, 1px) solid var(--mtal-calendar-panel-border-color, #e5e7eb);
+	border-radius: var(--mtal-calendar-panel-radius, 16px);
+	padding: var(--mtal-calendar-panel-padding, 16px);
+}
+
+.mtal-cal-month-title {
+	color: var(--mtal-calendar-month-title-color, #111827);
+	font-size: var(--mtal-calendar-month-title-size, 14px);
+}
+
+.mtal-cal-weekday { color: var(--mtal-calendar-weekday-color, #6b7280); }
+.mtal-cal-day {
+	color: var(--mtal-calendar-day-color, #111827);
+	border-width: var(--mtal-calendar-day-border-width, 0px);
+	border-style: var(--mtal-calendar-day-border-style, solid);
+	border-color: var(--mtal-calendar-day-border-color, transparent);
+	border-radius: var(--mtal-calendar-day-radius, 9px);
+}
+.mtal-cal-day.is-selected,
+.mtal-cal-day.is-selected:hover,
+.mtal-cal-day.is-selected:focus {
+	background: var(--mtal-calendar-selected-bg, var(--mtal-primary)) !important;
+	color: var(--mtal-calendar-selected-color, #ffffff) !important;
+}
+.mtal-cal-day.is-holiday:not(:disabled):not(.is-selected) {
+	background: var(--mtal-calendar-holiday-bg, var(--mtal-red-soft));
+	color: var(--mtal-calendar-holiday-color, var(--mtal-red));
+}
+.mtal-cal-day.is-blocked {
+	background: var(--mtal-calendar-blocked-bg, #f1f5f9);
+	color: var(--mtal-calendar-blocked-color, #94a3b8);
+}
+.mtal-day-price { color: var(--mtal-calendar-price-color, #64748b); }
+.mtal-day-price-discounted { color: var(--mtal-calendar-discount-price-color, inherit); }
+
+.mtal-cal-modal-trigger,
+.mtal-cal-clear-btn {
+	background: var(--mtal-calendar-button-bg, #ffffff);
+	color: var(--mtal-calendar-button-color, #4b5563);
+	border-radius: var(--mtal-calendar-button-radius, 9px);
+}
+
+.mtal-cal-modal-trigger {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+}
+.mtal-cal-modal-backdrop {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	--mtal-accent: var(--mtal-calendar-accent, #fe9d02);
+}
+.mtal-pricing-breakdown {
+	background: var(--mtal-calendar-summary-bg, #f8fafc);
+	border-radius: var(--mtal-calendar-summary-radius, 10px);
+}
+.mtal-breakdown-row { color: var(--mtal-calendar-summary-color, #334155); }
+.mtal-breakdown-row strong { color: var(--mtal-calendar-summary-total-color, #0f172a); }
+
 /* باکس ریزمحاسبه شب‌های عادی، آخر هفته و نفرات اضافه با راست‌به‌چپ دقیق */
 .mtal-pricing-breakdown {
 	direction: rtl;
@@ -2061,3 +2243,375 @@ html.mtal-modal-open {
 		animation: none !important;
 	}
 }
+
+
+/* MTAL Elementor style defaults: keep every unmodified instance visually unchanged. */
+.mtal-cal-panel {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	background: var(--mtal-calendar-panel-bg, #ffffff);
+	border: var(--mtal-calendar-panel-border-width, 1px) solid var(--mtal-calendar-panel-border-color, #e5e7eb);
+	border-radius: var(--mtal-calendar-panel-radius, 16px);
+	padding: var(--mtal-calendar-panel-padding, 16px);
+}
+.mtal-cal-panel-stacked {
+	background: var(--mtal-calendar-panel-bg, transparent);
+	border: var(--mtal-calendar-panel-border-width, 0px) solid var(--mtal-calendar-panel-border-color, transparent);
+	border-radius: var(--mtal-calendar-panel-radius, 16px);
+	padding: var(--mtal-calendar-panel-padding, 8px);
+}
+.mtal-cal-month-title {
+	color: var(--mtal-calendar-month-title-color, #111827);
+	font-size: var(--mtal-calendar-month-title-size, 14px);
+}
+.mtal-cal-weekday { color: var(--mtal-calendar-weekday-color, #6b7280); }
+.mtal-cal-day { color: var(--mtal-calendar-day-color, #111827); }
+.mtal-cal-day.is-selected,
+.mtal-cal-day.is-selected:hover,
+.mtal-cal-day.is-selected:focus {
+	background: var(--mtal-calendar-selected-bg, var(--mtal-primary)) !important;
+	color: var(--mtal-calendar-selected-color, #ffffff) !important;
+}
+.mtal-cal-day.is-holiday:not(:disabled):not(.is-selected) {
+	background: var(--mtal-calendar-holiday-bg, var(--mtal-red-soft));
+	color: var(--mtal-calendar-holiday-color, var(--mtal-red));
+}
+.mtal-cal-day.is-blocked {
+	background: var(--mtal-calendar-blocked-bg, #f1f5f9);
+	color: var(--mtal-calendar-blocked-color, #94a3b8);
+}
+.mtal-day-price { color: var(--mtal-calendar-price-color, #64748b); }
+.mtal-day-price-discounted { color: var(--mtal-calendar-discount-price-color, inherit); }
+.mtal-cal-modal-trigger,
+.mtal-cal-clear-btn {
+	background: var(--mtal-calendar-button-bg, #ffffff);
+}
+.mtal-cal-modal-trigger {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	color: var(--mtal-calendar-button-color, #111827);
+	border-radius: var(--mtal-calendar-button-radius, 10px);
+}
+.mtal-cal-clear-btn {
+	color: var(--mtal-calendar-button-color, #4b5563);
+	border-radius: var(--mtal-calendar-button-radius, 9px);
+}
+.mtal-cal-modal-backdrop {
+	--mtal-primary: var(--mtal-calendar-accent, #637426);
+	--mtal-accent: var(--mtal-calendar-accent, #fe9d02);
+}
+.mtal-pricing-breakdown {
+	background: var(--mtal-calendar-summary-bg, #f8fafc);
+	border-radius: var(--mtal-calendar-summary-radius, 10px);
+}
+.mtal-breakdown-row { color: var(--mtal-calendar-summary-color, #334155); }
+.mtal-breakdown-row strong { color: var(--mtal-calendar-summary-total-color, #0f172a); }
+
+@media (max-width: 480px) {
+	.mtal-cal-panel { padding: var(--mtal-calendar-panel-padding, 12px); }
+	.mtal-cal-panel-stacked { padding: var(--mtal-calendar-panel-padding, 4px); }
+}
+@media (max-width: 767px) {
+	.mtal-cal-panel-unified {
+		border-radius: var(--mtal-calendar-panel-radius, 0);
+	}
+}
+
+/* Elementor Style controls for the customer-facing display calendar. */
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear {
+	background: var(--mtal-calendar-clear-bg, #ffffff) !important;
+	color: var(--mtal-calendar-clear-color, #334155) !important;
+	border-radius: var(--mtal-calendar-button-radius, 10px) !important;
+}
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear:hover:not(:disabled),
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-clear:focus-visible {
+	background: var(--mtal-calendar-clear-hover-bg, #f1f5f9) !important;
+	color: var(--mtal-calendar-clear-hover-color, #334155) !important;
+}
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book {
+	background: var(--mtal-calendar-book-bg, #b7e4c7) !important;
+	color: var(--mtal-calendar-book-color, #174b2b) !important;
+	border-radius: var(--mtal-calendar-button-radius, 10px) !important;
+}
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:hover:not(:disabled),
+.mtal-cal-display-host .mtal-cal-display-actions .mtal-cal-display-book:focus-visible:not(:disabled) {
+	background: var(--mtal-calendar-book-hover-bg, #a3d9b5) !important;
+	color: var(--mtal-calendar-book-hover-color, #174b2b) !important;
+	filter: none;
+}
+
+
+/* Elementor Style controls for the availability-search widget. All values are
+   scoped to the widget wrapper; unset controls retain the original appearance. */
+.mtal-availability-search .mtal-availability-date-field {
+	background: var(--mtal-search-date-bg, #fff) !important;
+	color: var(--mtal-search-date-text, #244b32) !important;
+	border-color: var(--mtal-search-date-border, #dce7df) !important;
+	border-radius: var(--mtal-search-date-radius, 12px) !important;
+}
+.mtal-availability-search .mtal-availability-date-label {
+	color: var(--mtal-search-date-label, #718078);
+}
+.mtal-availability-search .mtal-availability-date-value {
+	color: var(--mtal-search-date-text, #203d2a);
+}
+.mtal-availability-search .mtal-availability-search-button {
+	background: var(--mtal-search-button-bg, #637426) !important;
+	color: var(--mtal-search-button-text, #fff) !important;
+	border-radius: var(--mtal-search-button-radius, 12px) !important;
+}
+.mtal-availability-search .mtal-availability-search-button:hover:not(:disabled) {
+	background: var(--mtal-search-button-hover, #53621f) !important;
+}
+.mtal-availability-search .mtal-availability-search-results:not(.is-empty) {
+	background: var(--mtal-search-results-bg, rgba(255, 255, 255, .78));
+	border-color: var(--mtal-search-results-border, rgba(255, 255, 255, .78));
+	border-radius: var(--mtal-search-results-radius, 16px);
+}
+.mtal-availability-search .mtal-availability-suite-image {
+	border-radius: var(--mtal-search-image-radius, 12px);
+}
+.mtal-availability-search .mtal-availability-suite-image img {
+	border-radius: calc(var(--mtal-search-image-radius, 12px) - 2px);
+}
+.mtal-availability-search .mtal-availability-suite-title {
+	color: var(--mtal-search-suite-title, #637426);
+	font-size: var(--mtal-search-suite-title-size, 13px);
+}
+.mtal-availability-search .mtal-availability-suite-capacity {
+	color: var(--mtal-search-suite-capacity, #718078);
+	font-size: var(--mtal-search-suite-capacity-size, 11px);
+}
+.mtal-availability-search .mtal-availability-search-summary {
+	color: var(--mtal-search-summary-color, #637426);
+	font-size: var(--mtal-search-summary-size, 14px);
+}
+
+/* Skeleton placeholders mirror the real horizontal suite cards. */
+.mtal-availability-search .mtal-availability-suite-list-skeleton {
+	align-items: flex-start;
+}
+.mtal-availability-search .mtal-availability-suite-skeleton {
+	pointer-events: none;
+	gap: 7px;
+}
+.mtal-availability-search .mtal-skeleton-block {
+	display: block;
+	position: relative;
+	overflow: hidden;
+	background: var(--mtal-search-skeleton-base, #e7ecdf);
+	border-radius: 7px;
+}
+.mtal-availability-search .mtal-skeleton-block::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	transform: translateX(-100%);
+	background: linear-gradient(90deg, transparent, var(--mtal-search-skeleton-shine, rgba(255,255,255,.8)), transparent);
+	animation: mtal-availability-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+.mtal-availability-search .mtal-skeleton-image {
+	width: 88px;
+	height: 66px;
+	border-radius: var(--mtal-search-image-radius, 12px);
+}
+.mtal-availability-search .mtal-skeleton-title {
+	width: 76px;
+	height: 11px;
+}
+.mtal-availability-search .mtal-skeleton-capacity {
+	width: 58px;
+	height: 8px;
+}
+@keyframes mtal-availability-skeleton-shimmer {
+	100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.mtal-availability-search .mtal-skeleton-block::after {
+		animation: none;
+		transform: none;
+		background: transparent;
+	}
+}
+
+/* Shared visual language for the suite-management calendar. */
+.mtal-admin-calendar-heading {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin: 0 0 14px;
+	padding: 14px;
+	border: 1px solid #d2ddbf;
+	border-radius: 12px;
+	background: #f8f9f4;
+}
+
+.mtal-admin-calendar-suite-image-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 180px;
+	min-width: 0;
+	min-height: 90px;
+}
+
+.mtal-admin-calendar-suite-image {
+	display: block;
+	width: auto;
+	max-width: 180px;
+	max-height: 120px;
+	height: auto;
+	object-fit: contain;
+	border-radius: 8px;
+}
+
+.mtal-admin-calendar-suite-image-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: 90px;
+	border-radius: 8px;
+	background: #e2e9d6;
+	color: #637426;
+	font-size: 30px;
+}
+
+.mtal-admin-calendar-heading-text {
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+.mtal-admin-calendar-heading-text h3 {
+	margin: 0 0 6px;
+	color: #424e19;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.mtal-admin-calendar-heading-text p {
+	margin: 0;
+	color: #526120;
+	font-size: 12px;
+	line-height: 1.8;
+}
+
+.mtal-admin-panel .mtal-cal-day {
+	min-height: 58px;
+	padding: 5px 2px;
+	color: #424e19;
+}
+
+.mtal-admin-panel .mtal-day-num {
+	font-weight: 700;
+}
+
+.mtal-admin-panel .mtal-cal-day.is-reserved,
+.mtal-admin-panel .mtal-cal-day.is-reserved:disabled {
+	border: 1px solid #b8c8d8;
+	background: #e8eef5;
+	color: #36536d;
+	opacity: 1;
+	text-decoration: none;
+	cursor: not-allowed;
+}
+
+.mtal-admin-panel .mtal-cal-day.is-reserved .mtal-day-status {
+	color: #36536d;
+	font-size: 9px;
+	font-weight: 800;
+	line-height: 1.1;
+}
+
+.mtal-admin-panel .mtal-cal-day.is-past,
+.mtal-admin-panel .mtal-cal-day.is-past:disabled {
+	background: #f5f6f2;
+	color: #a0a69a;
+	opacity: 0.7;
+	text-decoration: none;
+}
+
+.mtal-admin-legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin-top: 12px;
+	padding: 9px 11px;
+	border: 1px solid #e2e9d6;
+	border-radius: 9px;
+	background: #f8f9f4;
+	color: #424e19;
+	font-size: 11px;
+}
+
+.mtal-admin-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.mtal-admin-legend i {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	border: 1px solid #cbd5e1;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.mtal-admin-legend i.is-reserved {
+	border-color: #b8c8d8;
+	background: #e8eef5;
+}
+
+.mtal-admin-legend i.is-blocked {
+	border-color: #cbd5e1;
+	background: #f1f5f9;
+}
+
+.mtal-admin-legend i.is-holiday {
+	border-color: #fecaca;
+	background: #fee2e2;
+}
+
+.mtal-admin-legend i.has-manual-price {
+	width: 7px;
+	height: 7px;
+	border: 0;
+	border-radius: 50%;
+	background: #fe9d02;
+}
+
+@media (max-width: 600px) {
+	.mtal-admin-calendar-heading {
+		gap: 10px;
+		padding: 10px;
+	}
+
+	.mtal-admin-calendar-suite-image-wrap {
+		flex-basis: 112px;
+		min-height: 72px;
+	}
+
+	.mtal-admin-calendar-suite-image {
+		max-width: 112px;
+		max-height: 88px;
+	}
+
+	.mtal-admin-calendar-suite-image-placeholder {
+		min-height: 72px;
+	}
+
+	.mtal-admin-calendar-heading-text h3 {
+		font-size: 14px;
+	}
+
+	.mtal-admin-panel .mtal-cal-day {
+		min-height: 52px;
+	}
+
+	.mtal-admin-legend {
+		gap: 7px 10px;
+		font-size: 10px;
+	}
+}
+
