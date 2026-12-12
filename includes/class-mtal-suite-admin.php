@@ -874,6 +874,7 @@ JS
 		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) {
 			wp_die( esc_html__( 'مدل سوئیت‌های MTAL در دسترس نیست.', 'mtal-persian-calendar' ) );
 		}
+		$source_mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
 
 		$discount_action = isset( $_GET['mtal_suite_action'] ) ? sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) ) : '';
 		if ( in_array( $discount_action, array( 'discounts', 'periodic-discounts' ), true ) ) {
