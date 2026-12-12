@@ -66,23 +66,29 @@ final class MTAL_Suite_Admin {
 			class_exists( 'MTAL_Suite_Source_Settings' ) &&
 			'native' === MTAL_Suite_Source_Settings::get_mode()
 		) {
-			add_submenu_page(
+			$page_hook = add_submenu_page(
 				'mtal-booking',
 				'محتوای سوئیت‌ها',
 				'محتوای سوئیت‌ها',
 				MTAL_Suite_Registry::CONTENT_CAPABILITY,
 				self::CONTENT_PAGE_SLUG,
-				array( __CLASS__, 'redirect_to_native_content' )
+				array( __CLASS__, 'render_native_content_redirect_fallback' )
 			);
+
+			// Redirect on the screen's load hook, before WordPress sends admin HTML.
+			if ( $page_hook ) {
+				add_action( 'load-' . $page_hook, array( __CLASS__, 'handle_native_content_redirect' ) );
+			}
 		}
 	}
 
 	/**
-	 * Open the standard WordPress editor for native MTAL suite content.
-	 * The CPT itself remains out of the global admin menu to keep navigation
-	 * grouped under MTAL Booking.
+	 * Redirect before the admin screen starts rendering its HTML.
+	 *
+	 * The page callback runs too late for a reliable header redirect; the
+	 * dynamic load-{hook_suffix} action is fired before the admin header.
 	 */
-	public static function redirect_to_native_content() {
+	public static function handle_native_content_redirect() {
 		if (
 			! current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY ) ||
 			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
@@ -93,6 +99,25 @@ final class MTAL_Suite_Admin {
 
 		wp_safe_redirect( admin_url( 'edit.php?post_type=' . MTAL_Suite_Registry::POST_TYPE ) );
 		exit;
+	}
+
+	/**
+	 * Keep a useful fallback if WordPress ever invokes the page callback
+	 * without the expected load hook.
+	 */
+	public static function render_native_content_redirect_fallback() {
+		if (
+			! current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY ) ||
+			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
+			'native' !== MTAL_Suite_Source_Settings::get_mode()
+		) {
+			wp_die( esc_html__( 'شما اجازه مدیریت محتوای سوئیت‌ها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		$editor_url = admin_url( 'edit.php?post_type=' . MTAL_Suite_Registry::POST_TYPE );
+		echo '<div class="wrap"><h1>' . esc_html__( 'محتوای سوئیت‌ها', 'mtal-persian-calendar' ) . '</h1>';
+		echo '<p>' . esc_html__( 'برای مدیریت محتوای سوئیت‌ها از ویرایشگر استاندارد وردپرس استفاده کنید.', 'mtal-persian-calendar' ) . '</p>';
+		echo '<p><a class="button button-primary" href="' . esc_url( $editor_url ) . '">' . esc_html__( 'باز کردن فهرست محتوای سوئیت‌ها', 'mtal-persian-calendar' ) . '</a></p></div>';
 	}
 
 	/**
