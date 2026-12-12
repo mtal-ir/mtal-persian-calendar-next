@@ -7050,3 +7050,16 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - GitHub Actions workflow با نام `Plugin syntax checks` برای commit `bf11d23b9b0275780f081489aa6b7cb6df58e72b` با نتیجه `success` تکمیل شد.
 - این نتیجه فقط تست syntax موجود (PHP 7.4 lint و JavaScript syntax) است؛ تست runtime وردپرس یا تست روی سایت‌ها انجام نشده است.
 - هنوز نصب روی `f.mtal.ir` یا `a.alachiqh.ir` انجام نشده است.
+
+
+### تکمیل زیرساخت و وضعیت تست commit دوم
+- commit اصلاحی و تکمیلی: `b5fd008c6a07f15b3ef8521f15e86db24ae154d6`.
+- در Resolver هویت، تبدیل شناسه نوشته خارجی در حالت native صریحاً رد می‌شود.
+- Resolver نمایش در حالت native دیگر عنوان/تصویر/توضیحات را از source قدیمی fallback نمی‌گیرد؛ داده نمایشی از خود رکورد MTAL خوانده می‌شود.
+- مهاجرت legacy در صورت غیرفعال‌بودن CPT منتخب، اجرا نمی‌شود و وضعیت مهاجرت به‌اشتباه complete نمی‌شود.
+- GitHub Actions برای commit `b5fd008c6a07f15b3ef8521f15e86db24ae154d6`، run شماره `1050` با نتیجه `success` تکمیل شد.
+- این تست فقط syntax check است و runtime وردپرس همچنان انجام نشده است.
+
+### مرحله بعد
+- پیاده‌سازی مودال راه‌اندازی اولیه، اعلان پایدار پیشخوان و صفحه تنظیمات منبع.
+- سپس اصلاح Registry و مدیریت سوئیت برای چندسوئیتی native و تفکیک مخفی‌سازی از اتصال منبع.

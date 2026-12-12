@@ -27,6 +27,8 @@ final class MTAL_Suite_Display_Resolver {
 			$image_id = $image_override_id && wp_attachment_is_image( $image_override_id ) ? $image_override_id : absint( get_post_thumbnail_id( $suite_id ) );
 			$display['imageId'] = $image_id;
 			$display['imageUrl'] = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'full' ) : '';
+			$display['titleSource'] = '' !== $title_override ? 'override' : 'suite';
+			$display['imageSource'] = $image_id ? ( $image_override_id ? 'override' : 'suite' ) : 'none';
 		}
 		$is_published = self::is_published( $suite_id );
 
