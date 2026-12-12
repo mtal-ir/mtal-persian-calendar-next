@@ -16,6 +16,8 @@ if ( 'yes' !== get_option( 'mtal_delete_tables_on_uninstall', 'no' ) ) {
 global $wpdb;
 
 $mtal_owned_tables = array(
+	$wpdb->prefix . 'mtal_booking_holds',
+	$wpdb->prefix . 'mtal_booking_events',
 	$wpdb->prefix . 'mtal_notifications',
 	$wpdb->prefix . 'mtal_sms_logs',
 );
