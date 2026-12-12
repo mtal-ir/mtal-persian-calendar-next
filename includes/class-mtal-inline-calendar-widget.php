@@ -468,5 +468,11 @@ class MTAL_Inline_Calendar_Widget extends Widget_Base {
 			<div class="mtal-cal-inline-mount"></div>
 		</div>
 		<?php
+		// The native MTAL form is emitted automatically with this calendar host.
+		// Keep the shortcode available for backward compatibility, but no page-level
+		// shortcode placement is required for the standard booking flow.
+		if ( class_exists( 'MTAL_Booking_Form' ) ) {
+			echo MTAL_Booking_Form::render_shortcode( array( 'suite_id' => $post_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 	}
 }
