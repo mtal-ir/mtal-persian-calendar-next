@@ -7564,3 +7564,5 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - ممیزی تکمیلی چرخه رویدادها: گزینه نسخه‌بندی جدول Outbox با نام `mtal_booking_events_db_version` و hook تلاش مجدد `mtal_booking_event_dispatch_retry` نیز به فهرست پاک‌سازی Uninstall اضافه شدند. قفل‌های موقت بازیابی چرخه اقامت (`mtal_booking_lifecycle_recovery_lock` و پیشوند `mtal_lifecycle_event_lock_`) نیز پاک می‌شوند؛ قفل‌های موقت سایر افزونه‌ها دست‌نخورده می‌مانند.
 
 - در پاک‌سازی قفل بازیابی، نام دقیق option نیز با `esc_like()` محافظت شد تا زیرخط‌های نام گزینه به‌عنوان wildcard در SQL تفسیر نشوند و هیچ گزینه مشابهِ متعلق به سامانه دیگری هدف قرار نگیرد.
+
+- اصلاح مهم پاک‌سازی Cron: برای حذف همه رخدادهای زمان‌بندی‌شده از `wp_unschedule_hook()` استفاده شد؛ برخلاف `wp_clear_scheduled_hook()` بدون آرگومان، این تابع رخدادهایی را هم که آرگومان‌هایی مانند شناسه سفارش و کلید رویداد دارند حذف می‌کند.

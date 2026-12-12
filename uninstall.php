@@ -32,9 +32,10 @@ $mtal_cron_hooks = array(
 	'mtal_booking_expire_order',
 	'mtal_booking_retry_payment_confirmation',
 );
-if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
+if ( function_exists( 'wp_unschedule_hook' ) ) {
 	foreach ( $mtal_cron_hooks as $cron_hook ) {
-		wp_clear_scheduled_hook( $cron_hook );
+		// Remove all scheduled instances, including events carrying order/event arguments.
+		wp_unschedule_hook( $cron_hook );
 	}
 }
 
