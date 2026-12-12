@@ -126,6 +126,7 @@ $mtal_options = array(
 	'mtal_delete_tables_on_uninstall',
 	'mtal_suite_source_settings',
 	'_mtal_suite_rewrite_flush_pending',
+	'_mtal_suite_rewrite_version',
 	'_mtal_suite_calendar_migration_v1',
 	'_mtal_suite_calendar_migration_v2',
 	'_mtal_suite_calendar_migration_v3',

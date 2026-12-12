@@ -14,6 +14,7 @@ final class MTAL_Suite_Registry {
 
 	const POST_TYPE = 'mtal_suite';
 	const CONTENT_CAPABILITY = 'manage_mtal_suite_content';
+	const REWRITE_VERSION = '1';
 
 	const META_SOURCE_POST_TYPE = '_mtal_suite_source_post_type';
 	const META_SOURCE_POST_ID   = '_mtal_suite_source_post_id';
@@ -30,6 +31,7 @@ final class MTAL_Suite_Registry {
 		add_option( 'mtal_delete_tables_on_uninstall', 'no', '', false );
 		self::register_post_type();
 		flush_rewrite_rules( false );
+		update_option( '_mtal_suite_rewrite_version', self::REWRITE_VERSION, false );
 	}
 
 	/**
@@ -200,8 +202,11 @@ final class MTAL_Suite_Registry {
 
 	/** Flush rewrites after all registered post types have completed init. */
 	public static function maybe_flush_rewrite_rules() {
-		if ( get_option( '_mtal_suite_rewrite_flush_pending' ) ) {
+		$stored_version = (string) get_option( '_mtal_suite_rewrite_version', '' );
+		$flush_pending = get_option( '_mtal_suite_rewrite_flush_pending' );
+		if ( $flush_pending || self::REWRITE_VERSION !== $stored_version ) {
 			flush_rewrite_rules( false );
+			update_option( '_mtal_suite_rewrite_version', self::REWRITE_VERSION, false );
 			delete_option( '_mtal_suite_rewrite_flush_pending' );
 		}
 	}
