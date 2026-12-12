@@ -323,7 +323,6 @@ JS
 		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
 		$source = $suite_id && 'external' === $source_mode ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
 		$source_type_mismatch = $source && $source_post_type && $source->post_type !== $source_post_type;
-		$stored_source_type = $suite_id ? (string) get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_TYPE, true ) : '';
 		$stored_source_id = $suite_id ? absint( get_post_meta( $suite_id, MTAL_Suite_Registry::META_SOURCE_POST_ID, true ) ) : 0;
 		$source_missing = $stored_source_id && ! $source;
 		$source_id = $source && ! $source_type_mismatch ? absint( $source->ID ) : 0;
@@ -644,6 +643,7 @@ JS
 		}
 		$reserved_dates = $data['heldDates'];
 		$source_post = 'native' === ( class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '' ) ? null : MTAL_Suite_Registry::get_source_post( $suite_id );
+		if ( 'valid' !== $display['source_status'] ) { $source_post = null; }
 		$image_markup = ! empty( $display['image_id'] )
 			? wp_get_attachment_image( absint( $display['image_id'] ), 'medium', false, array( 'class' => 'mtal-admin-calendar-suite-image', 'alt' => $display['title'] ) )
 			: '<span class="mtal-admin-calendar-suite-image-placeholder" aria-hidden="true">▧</span>';
@@ -655,6 +655,8 @@ JS
 		echo '<p>شناسه مستقل MTAL: <strong>' . absint( $suite_id ) . '</strong>';
 		if ( $source_post ) {
 			echo ' | نوشته منبع: ' . esc_html( get_the_title( $source_post ) ) . ' (#' . absint( $source_post->ID ) . ')';
+		} elseif ( in_array( $display['source_status'], array( 'missing', 'source_type_mismatch' ), true ) ) {
+			echo ' | <span class="description">اتصال منبع نیازمند بازبینی است</span>';
 		}
 		echo '</p></div>';
 		if ( $dashboard_modal ) {
