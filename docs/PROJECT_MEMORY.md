@@ -7437,3 +7437,25 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - GitHub Actions run `48988334404` (run 1093، Plugin syntax checks) برای commit نسخه `c7783fc460ef48c1edf7924e16894e6774c0d4e8` با وضعیت `completed/success` پایان یافت.
 - مراحل PHP syntax و JavaScript syntax هر دو موفق بودند.
 - این نتیجه آزمون‌های ایستای CI است و به‌معنی آزمون runtime ویرایشگر نیست.
+
+
+## 2026-12-12 — اصلاح انتقال صفحه محتوای سوئیت‌ها در حالت Native
+
+### تشخیص
+- در وردپرس خام روی `f.mtal.ir`، پنج رکورد `mtal_suite` با وضعیت منتشرشده وجود داشتند و از طریق WP-CLI و REST قابل دریافت بودند؛ بنابراین خالی‌بودن صفحه ناشی از نبود داده یا capabilityهای CPT نبود.
+- کد قبلی، انتقال به `edit.php?post_type=mtal_suite` را در callback خود صفحه اختصاصی `admin.php?page=mtal-suite-content` انجام می‌داد. این callback پس از آغاز چرخه رندر صفحه مدیریت فراخوانی می‌شود و برای ارسال header redirect دیر است؛ سپس `exit` باعث صفحه سفید می‌شد.
+- HTML ارسالی کاربر نیز وجود body class صفحه اختصاصی و نبود محتوای اصلی را نشان می‌داد و با این تشخیص سازگار بود.
+
+### اصلاح کد
+- فایل `includes/class-mtal-suite-admin.php` در شاخه `feature/user-account-endpoint` اصلاح شد.
+- هنگام ثبت زیرمنوی «محتوای سوئیت‌ها»، مقدار hook suffix برگشتی از `add_submenu_page()` ذخیره می‌شود.
+- انتقال به ویرایشگر استاندارد به hook اختصاصی `load-{hook_suffix}` منتقل شد تا قبل از تولید HTML پیشخوان اجرا شود.
+- کنترل capability اختصاصی و Native mode در handler حفظ شده است.
+- callback صفحه اکنون یک پیام و لینک جایگزین معنادار نمایش می‌دهد تا در صورت اجرا نشدن hook انتقال، صفحه سفید ایجاد نشود.
+- commit: `d70a31f06de128c0a4bb81d70950d5e4c8152d0c` — `Redirect native suite content before admin output`.
+
+### وضعیت آزمون و محدودیت
+- تغییر در GitHub روی شاخه feature ثبت شد؛ `main` تغییر نکرد.
+- هنوز CI این commit بررسی نشده است.
+- هنوز نسخه جدید روی `f.mtal.ir` نصب یا deploy نشده؛ آزمون runtime باید پس از اجازه جداگانه کاربر انجام شود.
+- هیچ تغییری روی داده‌ها یا تنظیمات سایت، پیامک، پرداخت، PR، merge، release یا deploy انجام نشد.
