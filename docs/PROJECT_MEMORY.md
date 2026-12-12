@@ -7001,3 +7001,12 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - این مرحله فقط بازخوانی کد و تکمیل ممیزی بود؛ هیچ کد اجرایی یا تنظیمی تغییر نکرد.
 - سایت‌های `f.mtal.ir` و `a.alachiqh.ir` دست‌نخورده باقی ماندند.
 - شاخه `main`، PR، merge، release و deploy تغییری نکردند.
+
+
+### تکمیل بررسی JavaScript تقویم و فرم
+- `assets/js/datepicker-init.js` شناسه میزبان را از `data-mtal-post-id` می‌خواند و همان شناسه را برای AJAX قیمت، دریافت قوانین، تشخیص رزرو فعال و ذخیره درخواست در localStorage استفاده می‌کند.
+- این اسکریپت از نظر الگوریتمی به post type خاصی وابسته نیست؛ می‌تواند شناسه canonical `mtal_suite` را حمل کند، مشروط بر اینکه PHP همان قرارداد شناسه را در همه endpointها حفظ کند.
+- برای جلوگیری از شکستن سازگاری، در مرحله پیاده‌سازی فعلاً نام فیلدهای قدیمی مثل `post_id` و `data-mtal-post-id` می‌تواند به‌عنوان نام compatibility باقی بماند، اما مقدار آن باید suite ID canonical باشد. در صورت افزودن نام‌های جدید مانند `suite_id`، انتقال باید با fallback و تست سازگاری انجام شود.
+- `assets/js/calendar-display-widget.js` از `selectedReference` استفاده می‌کند و آن را به endpointهای قوانین/قیمت می‌فرستد؛ بنابراین اصلاح payload سرور و مقدار اولیه reference در ویجت PHP مهم‌تر از بازنویسی JS است.
+- `assets/js/availability-search-widget.js` فقط endpoint جست‌وجو را فراخوانی می‌کند و نیاز به تغییر ساختاری عمده ندارد؛ کارت نتایج از payload همان endpoint تغذیه می‌شود.
+- کلیدهای localStorage رزرو فعال نیز فعلاً با فیلد `postId` شناسه میزبان را ثبت می‌کنند؛ در تغییرات آینده باید معنای آن به «شناسه canonical سوئیت» تثبیت شود تا رزروهای فعال و سوییچ تقویم بین دو مدل CPT/مستقل دچار تداخل نشوند.
