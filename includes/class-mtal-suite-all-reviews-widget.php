@@ -199,25 +199,24 @@ final class MTAL_Suite_All_Reviews_Widget extends Widget_Base {
 	 */
 	private function get_current_suite_id() {
 		$post_id = absint( get_queried_object_id() );
-		if ( ! $post_id || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+		if ( ! $post_id || ! class_exists( 'MTAL_Suite_Identity_Resolver' ) ) {
 			return 0;
 		}
 		$post = get_post( $post_id );
 		if ( ! $post || 'publish' !== $post->post_status ) {
 			return 0;
 		}
-		if ( MTAL_Suite_Registry::POST_TYPE === $post->post_type ) {
-			return $post_id;
-		}
-		return absint( MTAL_Suite_Registry::get_suite_by_source( $post_id, $post->post_type ) );
+		$suite_id = MTAL_Suite_Identity_Resolver::resolve( $post_id );
+		return $suite_id && class_exists( 'MTAL_Suite_Display_Resolver' ) && MTAL_Suite_Display_Resolver::is_published( $suite_id ) ? $suite_id : 0;
 	}
 
 	/**
 	 * Replace only the documented MTAL tokens; do not execute arbitrary shortcodes.
 	 */
 	private function render_button_text( $template, $suite_id, $summary ) {
-		$source = MTAL_Suite_Registry::get_source_post( $suite_id );
-		$title  = $source ? get_the_title( $source ) : get_the_title( $suite_id );
+		$title = class_exists( 'MTAL_Suite_Display_Resolver' )
+			? MTAL_Suite_Display_Resolver::get_title( $suite_id )
+			: get_the_title( $suite_id );
 		$tokens = array(
 			'[mtal_suite_title]'     => $title,
 			'[mtal_reviews_count]'   => number_format_i18n( absint( $summary['count'] ) ),
