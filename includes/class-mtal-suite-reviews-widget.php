@@ -606,21 +606,15 @@ final class MTAL_Suite_Reviews_Widget extends Widget_Base {
 	 */
 	private function get_current_suite_id() {
 		$post_id = absint( get_queried_object_id() );
-		if ( ! $post_id || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+		if ( ! $post_id || ! class_exists( 'MTAL_Suite_Identity_Resolver' ) ) {
 			return 0;
 		}
-
 		$post = get_post( $post_id );
 		if ( ! $post || 'publish' !== $post->post_status ) {
 			return 0;
 		}
-
-		$post_type = $post->post_type;
-		if ( MTAL_Suite_Registry::POST_TYPE === $post_type ) {
-			return $post_id;
-		}
-
-		return absint( MTAL_Suite_Registry::get_suite_by_source( $post_id, $post_type ) );
+		$suite_id = MTAL_Suite_Identity_Resolver::resolve( $post_id );
+		return $suite_id && class_exists( 'MTAL_Suite_Display_Resolver' ) && MTAL_Suite_Display_Resolver::is_published( $suite_id ) ? $suite_id : 0;
 	}
 
 	protected function render() {
