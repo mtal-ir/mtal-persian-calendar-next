@@ -7163,3 +7163,7 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - CPT داخلی `mtal_suite` اکنون فقط در حالت native از REST API قابل مشاهده است و فقط در همین حالت، پشتیبانی editor/thumbnail فعال می‌شود.
 - در حالت external، CPT canonical همچنان خصوصی و صرفاً دارای title support است؛ اطلاعات عمومی از CPT منتخب دریافت می‌شود.
 - GitHub Actions run `1063` برای commit `b01754fa219ee2b4285f876881b608742adcfd47` با نتیجه `success` تکمیل شد.
+
+
+### سخت‌گیری در دسترسی عمومی منبع
+- Display Resolver اکنون علاوه بر تکمیل setup، وضعیت سلامت منبع را نیز بررسی می‌کند؛ اگر CPT خارجی حذف شده یا دیگر عمومی/قابل مدیریت نباشد، سوئیت از مسیر عمومی و رزرو کنار گذاشته می‌شود و اعلان نیازمند رسیدگی باقی می‌ماند.

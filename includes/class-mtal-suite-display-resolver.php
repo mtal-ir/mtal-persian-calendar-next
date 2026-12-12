@@ -67,7 +67,7 @@ final class MTAL_Suite_Display_Resolver {
 		if ( ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) { return false; }
 		$suite = get_post( absint( $suite_id ) );
 		if ( ! $suite || 'publish' !== $suite->post_status || MTAL_Suite_Registry::is_hidden( $suite_id ) ) { return false; }
-		if ( class_exists( 'MTAL_Suite_Source_Settings' ) && ! MTAL_Suite_Source_Settings::is_configured() ) { return false; }
+		if ( class_exists( 'MTAL_Suite_Source_Settings' ) && 'configured' !== MTAL_Suite_Source_Settings::get_setup_status()['status'] ) { return false; }
 		$mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
 		if ( 'native' === $mode ) { return true; }
 		$source = MTAL_Suite_Registry::get_source_post( $suite_id );
