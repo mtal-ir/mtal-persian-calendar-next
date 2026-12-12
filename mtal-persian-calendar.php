@@ -114,14 +114,12 @@ final class MTAL_Persian_Calendar {
 	 */
 	public static function resolve_suite_id( $reference_id ) {
 		$reference_id = absint( $reference_id );
-		if ( ! $reference_id || ! class_exists( 'MTAL_Suite_Registry' ) ) {
-			return 0;
+		if ( ! $reference_id ) { return 0; }
+		if ( class_exists( 'MTAL_Suite_Identity_Resolver' ) ) {
+			return MTAL_Suite_Identity_Resolver::resolve( $reference_id );
 		}
-
-		if ( MTAL_Suite_Registry::is_suite( $reference_id ) ) {
-			return $reference_id;
-		}
-
+		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) { return 0; }
+		if ( MTAL_Suite_Registry::is_suite( $reference_id ) ) { return $reference_id; }
 		return MTAL_Suite_Registry::get_suite_by_source( $reference_id );
 	}
 
@@ -397,10 +395,11 @@ final class MTAL_Persian_Calendar {
 		check_ajax_referer( 'mtal_calendar_rules_nonce', 'nonce' );
 		$reference_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
 		$suite_id = self::resolve_suite_id( $reference_id );
-		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
-			? MTAL_Suite_Registry::get_source_post( $suite_id )
-			: null;
-		if ( ! $suite_id || ! $source_post || ( 'publish' !== $source_post->post_status && ! current_user_can( 'edit_post', $source_post->ID ) ) ) {
+		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
+		$suite_is_public = $suite_id && class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::is_published( $suite_id ) : false;
+		$can_preview = $suite_id && current_user_can( 'edit_post', $suite_id );
+		if ( ! $can_preview && $source_post ) { $can_preview = current_user_can( 'edit_post', $source_post->ID ); }
+		if ( ! $suite_id || ( ! $suite_is_public && ! $can_preview ) ) {
 			wp_send_json_error( array( 'message' => 'سوئیت معتبر یا در دسترس نیست.' ), 404 );
 		}
 
@@ -522,13 +521,9 @@ final class MTAL_Persian_Calendar {
 				continue;
 			}
 
-			$source = MTAL_Suite_Registry::get_source_post( $suite_id );
-			if ( ! $source || 'publish' !== $source->post_status ) {
-				continue;
-			}
-
+			if ( ! class_exists( 'MTAL_Suite_Display_Resolver' ) || ! MTAL_Suite_Display_Resolver::is_published( $suite_id ) ) { continue; }
 			// Reuse the same server-side validation as an actual booking attempt.
-			$availability = self::calculate_stay_price( $source->ID, $check_in['slash'], $check_out['slash'], 1 );
+			$availability = self::calculate_stay_price( $suite_id, $check_in['slash'], $check_out['slash'], 1 );
 			if ( is_wp_error( $availability ) ) {
 				if ( in_array( $availability->get_error_code(), array( 'mtal_invalid_dates', 'mtal_dates_outside_horizon' ), true ) && ! $date_error ) {
 					$date_error = $availability;
@@ -536,17 +531,15 @@ final class MTAL_Persian_Calendar {
 				continue;
 			}
 
-			$display = MTAL_Suite_Registry::get_display_data( $suite_id );
-			if ( ! $display ) {
-				continue;
-			}
-			$suite_data = self::get_suite_calendar_data( $source->ID );
+			$display = MTAL_Suite_Display_Resolver::get_data( $suite_id );
+			if ( ! $display || empty( $display['is_published'] ) ) { continue; }
+			$suite_data = self::get_suite_calendar_data( $suite_id );
 			$available[] = array(
-				'title'       => $display['title'],
-				'imageUrl'    => $display['imageUrl'],
-				'url'         => get_permalink( $source->ID ),
+				'title' => $display['title'],
+				'imageUrl' => $display['image_url'],
+				'url' => $display['permalink'],
 				'maxCapacity' => (int) $suite_data['maxCapacity'],
-				'suiteId'     => $suite_id,
+				'suiteId' => $suite_id,
 			);
 		}
 

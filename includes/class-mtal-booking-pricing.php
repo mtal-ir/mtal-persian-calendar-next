@@ -18,11 +18,16 @@ final class MTAL_Booking_Pricing {
 	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false, $manual_discount_per_night = 0, $allow_unbounded_horizon = false ) {
 		$reference_id = absint( $reference_id );
 		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
-		$source_post = $suite_id && class_exists( 'MTAL_Suite_Registry' )
-			? MTAL_Suite_Registry::get_source_post( $suite_id )
-			: null;
-
-		if ( ! $suite_id || ! $source_post || ( 'publish' !== $source_post->post_status && ! $allow_unpublished ) || absint( $guests ) < 1 ) {
+		$suite_available = $suite_id && class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::is_published( $suite_id ) : false;
+		if ( ! $suite_available && $suite_id && $allow_unpublished && class_exists( 'MTAL_Suite_Registry' ) ) {
+			$suite_post = get_post( $suite_id );
+			$mode = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_mode() : '';
+			$source_post = MTAL_Suite_Registry::get_source_post( $suite_id );
+			$source_available = 'native' === $mode || ( $source_post && ! in_array( $source_post->post_status, array( 'trash', 'auto-draft' ), true ) );
+			$suite_available = $suite_post && ! in_array( $suite_post->post_status, array( 'trash', 'auto-draft' ), true )
+				&& ! MTAL_Suite_Registry::is_hidden( $suite_id ) && $source_available;
+		}
+		if ( ! $suite_id || ! $suite_available || absint( $guests ) < 1 ) {
 			return new WP_Error( 'mtal_invalid_booking', 'سوئیت یا تعداد مسافران معتبر نیست.' );
 		}
 

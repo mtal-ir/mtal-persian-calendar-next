@@ -308,8 +308,8 @@ final class MTAL_Booking_Workflow {
 			}
 			return;
 		}
-		$source_post = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
-		if ( ! $source_post || 'publish' !== $source_post->post_status ) {
+		$suite_is_public = class_exists( 'MTAL_Suite_Display_Resolver' ) && MTAL_Suite_Display_Resolver::is_published( $suite_id );
+		if ( ! $suite_is_public ) {
 			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
 				$handler->add_error_message( 'سوئیت انتخاب‌شده معتبر یا منتشرشده نیست؛ لطفاً صفحه سوئیت را دوباره بارگذاری کنید.' );
 			}
