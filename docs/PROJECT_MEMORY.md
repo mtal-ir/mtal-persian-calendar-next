@@ -7566,3 +7566,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - در پاک‌سازی قفل بازیابی، نام دقیق option نیز با `esc_like()` محافظت شد تا زیرخط‌های نام گزینه به‌عنوان wildcard در SQL تفسیر نشوند و هیچ گزینه مشابهِ متعلق به سامانه دیگری هدف قرار نگیرد.
 
 - اصلاح مهم پاک‌سازی Cron: برای حذف همه رخدادهای زمان‌بندی‌شده از `wp_unschedule_hook()` استفاده شد؛ برخلاف `wp_clear_scheduled_hook()` بدون آرگومان، این تابع رخدادهایی را هم که آرگومان‌هایی مانند شناسه سفارش و کلید رویداد دارند حذف می‌کند.
+
+### نتیجه نهایی پیاده‌سازی و CI
+- آخرین commit کد این مرحله: `fe11a4cce3683242585ef8eeb2c09740efafbb2d` روی شاخه `feature/user-account-endpoint`.
+- CI run `49004537890` با نتیجه `completed/success`؛ مراحل PHP Syntax و JavaScript Syntax هر دو موفق شدند.
+- تغییرات نسبت به نقطه شروع `717f03442107166da8c34e3be36cb91632e95934` فقط در پنج فایل است: `mtal-persian-calendar.php`, `includes/class-mtal-suite-registry.php`, `includes/class-mtal-admin-menu.php`, `uninstall.php`, `docs/PROJECT_MEMORY.md`.
+- نتیجه runtime پس از نصب نسخه 0.6.14 هنوز باید روی Staging تأیید شود: بازشدن مستقیم URL سوئیت بدون ذخیره دستی پیوندهای یکتا؛ سپس آزمون Uninstall با گزینه روشن و نصب مجدد برای اطمینان از خاموش بودن گزینه و پاک‌شدن داده‌های اختصاصی. هیچ نصب، حذف یا پاک‌سازی واقعی در سایت انجام نشده است.
