@@ -13,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class MTAL_Suite_Registry {
 
 	const POST_TYPE = 'mtal_suite';
+	const CONTENT_CAPABILITY = 'manage_mtal_suite_content';
 
 	const META_SOURCE_POST_TYPE = '_mtal_suite_source_post_type';
 	const META_SOURCE_POST_ID   = '_mtal_suite_source_post_id';
@@ -29,10 +30,30 @@ final class MTAL_Suite_Registry {
 	 * records as ordinary website content.
 	 */
 	public static function init() {
+		add_action( 'init', array( __CLASS__, 'grant_native_content_capability' ), 0 );
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 5 );
 		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 99 );
 		add_action( 'admin_init', array( __CLASS__, 'migrate_legacy_calendar_data' ), 20 );
 		add_action( 'save_post_' . self::POST_TYPE, array( __CLASS__, 'migrate_native_content_meta' ), 20, 3 );
+	}
+
+	/**
+	 * Grant native suite content editing to site administrators through a
+	 * dedicated capability, independent of manage_options filters used by
+	 * hosting/security integrations.
+	 */
+	public static function grant_native_content_capability() {
+		if (
+			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
+			'native' !== MTAL_Suite_Source_Settings::get_mode()
+		) {
+			return;
+		}
+
+		$administrator = get_role( 'administrator' );
+		if ( $administrator && ! $administrator->has_cap( self::CONTENT_CAPABILITY ) ) {
+			$administrator->add_cap( self::CONTENT_CAPABILITY );
+		}
 	}
 
 	public static function register_post_type() {
@@ -94,20 +115,20 @@ final class MTAL_Suite_Registry {
 				'supports'            => $native_mode ? array( 'title', 'editor', 'thumbnail', 'custom-fields' ) : array( 'title' ),
 				'capability_type'     => 'post',
 				'capabilities'        => array(
-					'edit_post'              => 'manage_options',
-					'read_post'              => 'manage_options',
-					'delete_post'            => 'manage_options',
-					'edit_posts'             => 'manage_options',
-					'edit_others_posts'      => 'manage_options',
-					'publish_posts'          => 'manage_options',
-					'read_private_posts'     => 'manage_options',
-					'delete_posts'           => 'manage_options',
-					'delete_private_posts'   => 'manage_options',
-					'delete_published_posts' => 'manage_options',
-					'delete_others_posts'    => 'manage_options',
-					'edit_private_posts'     => 'manage_options',
-					'edit_published_posts'   => 'manage_options',
-					'create_posts'           => 'manage_options',
+					'edit_post'              => self::CONTENT_CAPABILITY,
+					'read_post'              => self::CONTENT_CAPABILITY,
+					'delete_post'            => self::CONTENT_CAPABILITY,
+					'edit_posts'             => self::CONTENT_CAPABILITY,
+					'edit_others_posts'      => self::CONTENT_CAPABILITY,
+					'publish_posts'          => self::CONTENT_CAPABILITY,
+					'read_private_posts'     => self::CONTENT_CAPABILITY,
+					'delete_posts'           => self::CONTENT_CAPABILITY,
+					'delete_private_posts'   => self::CONTENT_CAPABILITY,
+					'delete_published_posts' => self::CONTENT_CAPABILITY,
+					'delete_others_posts'    => self::CONTENT_CAPABILITY,
+					'edit_private_posts'     => self::CONTENT_CAPABILITY,
+					'edit_published_posts'   => self::CONTENT_CAPABILITY,
+					'create_posts'           => self::CONTENT_CAPABILITY,
 				),
 				'map_meta_cap'        => true,
 			)
@@ -129,7 +150,7 @@ final class MTAL_Suite_Registry {
 			self::POST_TYPE !== $post->post_type ||
 			wp_is_post_revision( $post_id ) ||
 			wp_is_post_autosave( $post_id ) ||
-			! current_user_can( 'manage_options' ) ||
+			! current_user_can( self::CONTENT_CAPABILITY ) ||
 			! class_exists( 'MTAL_Suite_Source_Settings' ) ||
 			'native' !== MTAL_Suite_Source_Settings::get_mode()
 		) {
