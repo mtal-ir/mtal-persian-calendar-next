@@ -30,6 +30,7 @@ final class MTAL_Suite_Registry {
 	 */
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ), 5 );
+		add_action( 'init', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 99 );
 		add_action( 'admin_init', array( __CLASS__, 'migrate_legacy_calendar_data' ), 20 );
 	}
 
@@ -65,6 +66,10 @@ final class MTAL_Suite_Registry {
 			)
 		);
 
+	}
+
+	/** Flush rewrites after all registered post types have completed init. */
+	public static function maybe_flush_rewrite_rules() {
 		if ( get_option( '_mtal_suite_rewrite_flush_pending' ) ) {
 			flush_rewrite_rules( false );
 			delete_option( '_mtal_suite_rewrite_flush_pending' );
