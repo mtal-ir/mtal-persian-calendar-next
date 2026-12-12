@@ -23,6 +23,16 @@ final class MTAL_Suite_Registry {
 	const META_MANAGER_IDS     = '_mtal_suite_manager_ids';
 
 	/**
+	 * Register suite rewrite rules once on activation.
+	 * The uninstall preference is created disabled and never overwrites an existing choice.
+	 */
+	public static function activate() {
+		add_option( 'mtal_delete_tables_on_uninstall', 'no', '', false );
+		self::register_post_type();
+		flush_rewrite_rules( false );
+	}
+
+	/**
 	 * Register the internal suite entity.
 	 *
 	 * The post type intentionally has no public URL or built-in admin screen.

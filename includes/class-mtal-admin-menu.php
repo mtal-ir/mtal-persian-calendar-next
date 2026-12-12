@@ -189,13 +189,13 @@ final class MTAL_Admin_Menu {
 			echo '<div class="notice notice-success is-dismissible"><p>تنظیمات عمومی ذخیره شد.</p></div>';
 		}
 		echo '<h2>تنظیمات عمومی</h2>';
-		echo '<p>این گزینه فقط جدول‌های اختصاصی ساخته‌شده توسط MTAL Booking را هنگام حذف کامل افزونه از وردپرس حذف می‌کند. غیرفعال‌کردن افزونه یا به‌روزرسانی آن هیچ جدولی را پاک نمی‌کند.</p>';
+		echo '<p>این گزینه فقط هنگام حذف کامل افزونه، داده‌ها و تنظیمات اختصاصی MTAL Booking را پاک می‌کند. غیرفعال‌کردن افزونه یا به‌روزرسانی آن هیچ داده‌ای را حذف نمی‌کند.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_booking_save_general_settings">';
 		wp_nonce_field( 'mtal_booking_save_general_settings', 'mtal_booking_general_nonce' );
-		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">حذف جدول‌ها هنگام حذف افزونه</th><td>';
-		echo '<label><input type="checkbox" name="delete_tables_on_uninstall" value="yes" ' . checked( $enabled, true, false ) . '> حذف جدول‌های اختصاصی MTAL Booking از دیتابیس هنگام Uninstall</label>';
-		echo '<p class="description">پیش‌فرض خاموش است. فقط جدول‌های اختصاصی رزروهای موقت، رویدادهای رزرو، اعلان‌ها و گزارش پیامک MTAL حذف می‌شوند؛ هیچ جدول وردپرس، ووکامرس یا افزونه دیگری تغییر نمی‌کند.</p>';
+		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">حذف اطلاعات افزونه هنگام حذف کامل</th><td>';
+		echo '<label><input type="checkbox" name="delete_tables_on_uninstall" value="yes" ' . checked( $enabled, true, false ) . '> حذف اطلاعات اختصاصی MTAL Booking از دیتابیس هنگام Uninstall</label>';
+		echo '<p class="description">پیش‌فرض خاموش است. با فعال‌بودن آن، سوئیت‌های مستقل MTAL، تنظیمات و متاهای اختصاصی، نقش مدیر اقامتگاه، زمان‌بندی‌ها و چهار جدول اختصاصی افزونه حذف می‌شوند. سفارش‌ها، پرداخت‌ها، حساب کاربران، محتوای اصلی سایت و داده‌های وردپرس، ووکامرس و سایر افزونه‌ها حفظ می‌شوند.</p>';
 		echo '</td></tr></tbody></table>';
 		submit_button( 'ذخیره تنظیمات عمومی' );
 		echo '</form>';
