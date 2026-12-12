@@ -189,9 +189,9 @@ final class MTAL_Suite_Reviews {
 			if ( ! $review && absint( $order->get_meta( self::ORDER_REVIEW_META ) ) ) {
 				continue;
 			}
-			$suite = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_display_data( $suite_id ) : false;
+			$suite = class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::get_data( $suite_id ) : false;
 			$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
-			$image_url = is_array( $suite ) && ! empty( $suite['imageUrl'] ) ? $suite['imageUrl'] : '';
+			$image_url = is_array( $suite ) && ! empty( $suite['image_url'] ) ? $suite['image_url'] : '';
 			if ( '' === $image_url && function_exists( 'wc_placeholder_img_src' ) ) {
 				$image_url = wc_placeholder_img_src( 'woocommerce_thumbnail' );
 			}
@@ -438,16 +438,13 @@ final class MTAL_Suite_Reviews {
 			return;
 		}
 		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
-		$suite = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_display_data( $suite_id ) : false;
+		$suite = class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::get_data( $suite_id ) : false;
 		$suite_title = is_array( $suite ) && ! empty( $suite['title'] ) ? $suite['title'] : 'سوئیت #' . $suite_id;
-		$suite_image = is_array( $suite ) && ! empty( $suite['imageUrl'] ) ? $suite['imageUrl'] : '';
+		$suite_image = is_array( $suite ) && ! empty( $suite['image_url'] ) ? $suite['image_url'] : '';
 		if ( '' === $suite_image && function_exists( 'wc_placeholder_img_src' ) ) {
 			$suite_image = wc_placeholder_img_src( 'woocommerce_thumbnail' );
 		}
-		$source_post = class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
-		$suite_url = ( $source_post && function_exists( 'is_post_publicly_viewable' ) && is_post_publicly_viewable( $source_post ) )
-			? get_permalink( $source_post )
-			: '';
+		$suite_url = is_array( $suite ) && ! empty( $suite['permalink'] ) ? $suite['permalink'] : '';
 		$review_id = self::get_review_id_for_order( $order_id );
 		$review = $review_id ? get_comment( $review_id ) : null;
 		if ( $review && (
@@ -649,11 +646,11 @@ final class MTAL_Suite_Reviews {
 		$add_check( 'اعتبار سوئیت', $suite_valid, 'شناسه سوئیت: ' . $suite_id );
 
 		$suite_post = $suite_valid ? get_post( $suite_id ) : null;
-		$source_post = $suite_valid ? MTAL_Suite_Registry::get_source_post( $suite_id ) : null;
+		$display_data = $suite_valid && class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::get_data( $suite_id ) : false;
 		$suite_published = $suite_post && 'publish' === $suite_post->post_status;
-		$source_published = $source_post && 'publish' === $source_post->post_status;
+		$public_available = is_array( $display_data ) && ! empty( $display_data['is_published'] );
 		$add_check( 'انتشار سوئیت', $suite_published, 'وضعیت سوئیت: ' . ( $suite_post ? $suite_post->post_status : 'یافت نشد' ) );
-		$add_check( 'انتشار صفحه عمومی', $source_published, 'وضعیت صفحه منبع: ' . ( $source_post ? $source_post->post_status : 'یافت نشد' ) );
+		$add_check( 'دسترسی صفحه عمومی', $public_available, 'وضعیت منبع: ' . ( is_array( $display_data ) ? $display_data['source_status'] : 'اطلاعات نمایش موجود نیست' ) );
 
 		$raw_checkout = (string) $order->get_meta( '_mtal_booking_check_out' );
 		$checkout = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::normalize_booking_date( $raw_checkout ) : false;
@@ -757,8 +754,8 @@ final class MTAL_Suite_Reviews {
 		}
 
 		$suite_post = get_post( $suite_id );
-		$source_post = MTAL_Suite_Registry::get_source_post( $suite_id );
-		if ( ! $suite_post || 'publish' !== $suite_post->post_status || ! $source_post || 'publish' !== $source_post->post_status ) {
+		$suite_public = class_exists( 'MTAL_Suite_Display_Resolver' ) && MTAL_Suite_Display_Resolver::is_published( $suite_id );
+		if ( ! $suite_post || 'publish' !== $suite_post->post_status || ! $suite_public ) {
 			return false;
 		}
 
@@ -1057,8 +1054,9 @@ final class MTAL_Suite_Reviews {
 		}
 
 		$suite_post = get_post( $suite_id );
-		$source_post = MTAL_Suite_Registry::get_source_post( $suite_id );
-		return $suite_post && 'publish' === $suite_post->post_status && $source_post && 'publish' === $source_post->post_status;
+		return $suite_post && 'publish' === $suite_post->post_status
+			&& class_exists( 'MTAL_Suite_Display_Resolver' )
+			&& MTAL_Suite_Display_Resolver::is_published( $suite_id );
 	}
 
 	/**
