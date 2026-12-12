@@ -7111,3 +7111,28 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 ### تست
 - CI برای commitهای اخیر در حال بررسی است؛ نتیجه نهایی پس از دریافت از GitHub ثبت خواهد شد.
 - هنوز هیچ سایت Staging/Production تغییر نکرده و تست runtime وردپرس انجام نشده است.
+
+
+## 2026-12-12 — تکمیل مسیر عمومی سوئیت‌های مستقل
+
+### تغییرات اجرایی
+- commit `a44e2ffec596c02ba33f1ffe69759f1f307f632a`:
+  - CPT داخلی `mtal_suite` در حالت native عمومی و publicly queryable می‌شود؛ در حالت external همچنان خصوصی می‌ماند.
+  - پشتیبانی CPT شامل title، editor و thumbnail شد.
+  - توضیحات native در فرم مدیریت سوئیت قابل ویرایش و در `post_content` ذخیره می‌شود.
+  - تغییر mode یک flush rewrite را برای init بعدی علامت‌گذاری می‌کند.
+- commit `024f55c77c735f50c1ca588115a2f77a9a2657f4`:
+  - template اختصاصی `templates/single-mtal-suite.php` اضافه شد.
+  - مسیر public page فقط در حالت native به template افزونه هدایت می‌شود و header/footer استاندارد قالب سایت را حفظ می‌کند.
+  - shortcode مستقل `[mtal_suite_calendar suite_id="..."]` با همان موتور تقویم و فرم رزرو native ایجاد شد؛ این مسیر برای صفحه native به Elementor وابسته نیست.
+  - stylesheet اختصاصی صفحه سوئیت اضافه شد.
+  - flush rewrite به init با اولویت 99 منتقل شد تا پس از ثبت سایر post typeها انجام شود و rewriteهای افزونه‌های دیگر را زودتر از موعد بازنویسی نکند.
+- در حال حاضر عنوان، تصویر و توضیحات native از رکورد MTAL دریافت می‌شوند؛ در حالت external از منبع منتخب.
+
+### موارد باز
+- ممیزی نهایی تمام مصرف‌کنندگان باقی‌مانده از `get_display_data()` و `get_source_post()` در کلاس‌های دیگر.
+- آزمون runtime و permalink واقعی در `f.mtal.ir` پس از تکمیل اتصال سرویس‌ها.
+- بررسی کامل UI مدیریت سوئیت در native mode و اصلاح برچسب‌های منبع در کارت‌ها/جدول.
+
+### تست
+- GitHub Actions برای commit `024f55c77c735f50c1ca588115a2f77a9a2657f4` در حال اجرا است؛ نتیجه نهایی بعداً ثبت می‌شود.

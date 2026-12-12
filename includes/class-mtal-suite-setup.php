@@ -107,7 +107,8 @@ final class MTAL_Suite_Setup {
 	public static function render_modal_script() {
 		if ( ! current_user_can( 'manage_options' ) || ! class_exists( 'MTAL_Suite_Source_Settings' ) ) { return; }
 		$status = MTAL_Suite_Source_Settings::get_setup_status();
-		if ( 'incomplete' !== $status['status'] && ! isset( $_GET['page'] ) || ( isset( $_GET['page'] ) && self::PAGE_SLUG !== sanitize_key( wp_unslash( $_GET['page'] ) ) && 'incomplete' !== $status['status'] ) ) { return; }
+		$is_source_settings_page = isset( $_GET['page'] ) && self::PAGE_SLUG === sanitize_key( wp_unslash( $_GET['page'] ) );
+		if ( 'incomplete' !== $status['status'] && ! $is_source_settings_page ) { return; }
 		echo '<style>.mtal-suite-setup-overlay.is-open{display:flex!important}.mtal-suite-setup-overlay .button-primary{background:#637426;border-color:#637426}</style>';
 		echo '<script>(function(){document.querySelectorAll(".mtal-suite-source-form").forEach(function(form){var radios=form.querySelectorAll("input[name=mode]");var select=form.querySelector("select[name=source_post_type]");function sync(){var selected=form.querySelector("input[name=mode]:checked");if(select){select.disabled=!selected||selected.value!=="external";}}radios.forEach(function(r){r.addEventListener("change",sync);});sync();});var modal=document.getElementById("mtal-suite-setup-modal");if(!modal)return;var open=function(){modal.classList.add("is-open");};var close=function(){modal.classList.remove("is-open");};var trigger=document.getElementById("mtal-open-suite-setup");var closer=document.getElementById("mtal-close-suite-setup");if(trigger)trigger.addEventListener("click",open);if(closer)closer.addEventListener("click",close);modal.addEventListener("click",function(e){if(e.target===modal)close();});document.addEventListener("keydown",function(e){if(e.key==="Escape")close();});open();})();</script>';
 	}
