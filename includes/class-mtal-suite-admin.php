@@ -353,6 +353,18 @@ JS
 				)
 			)
 			: array();
+		if ( $source && ! $source_type_mismatch ) {
+			$source_is_listed = false;
+			foreach ( $source_posts as $listed_source ) {
+				if ( absint( $listed_source->ID ) === absint( $source->ID ) ) {
+					$source_is_listed = true;
+					break;
+				}
+			}
+			if ( ! $source_is_listed ) {
+				array_unshift( $source_posts, $source );
+			}
+		}
 		$linked_source_ids = array();
 		$linked_suites = get_posts(
 			array(
