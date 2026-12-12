@@ -7459,3 +7459,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - هنوز CI این commit بررسی نشده است.
 - هنوز نسخه جدید روی `f.mtal.ir` نصب یا deploy نشده؛ آزمون runtime باید پس از اجازه جداگانه کاربر انجام شود.
 - هیچ تغییری روی داده‌ها یا تنظیمات سایت، پیامک، پرداخت، PR، merge، release یا deploy انجام نشد.
+
+
+### نسخه قابل نصب برای آزمون اصلاح انتقال
+- برای تشخیص نسخه اصلاح‌شده از نسخه نصب‌شده قبلی، نسخه افزونه از `0.6.10` به `0.6.11` افزایش یافت؛ Plugin Header و ثابت `MTAL_PC_VERSION` هماهنگ هستند.
+- commit: `0538ea6b80ff3068ed87010080babe850afecfff` — `Bump MTAL Booking version to 0.6.11`.
+- نسخه 0.6.11 فقط روی شاخه feature ثبت شده و هنوز روی هیچ سایتی نصب یا deploy نشده است.
