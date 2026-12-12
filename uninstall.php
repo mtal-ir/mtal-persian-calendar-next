@@ -116,7 +116,7 @@ if ( is_array( $elementor_cpt_support ) && in_array( 'mtal_suite', $elementor_cp
 /* Remove MTAL-owned transient/cache entries without clearing other plugins' caches. */
 $mtal_option_patterns = array(
 	$wpdb->esc_like( 'mtal_lifecycle_event_lock_' ) . '%',
-	'mtal_booking_lifecycle_recovery_lock',
+	$wpdb->esc_like( 'mtal_booking_lifecycle_recovery_lock' ),
 );
 foreach ( $mtal_option_patterns as $pattern ) {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
