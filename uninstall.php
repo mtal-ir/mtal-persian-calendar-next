@@ -27,6 +27,7 @@ foreach ( $mtal_owned_tables as $table_name ) {
 $mtal_cron_hooks = array(
 	'mtal_booking_lifecycle_event',
 	'mtal_booking_lifecycle_recovery',
+	'mtal_booking_event_dispatch_retry',
 	'mtal_booking_notification_worker',
 	'mtal_booking_expire_order',
 	'mtal_booking_retry_payment_confirmation',
@@ -113,6 +114,14 @@ if ( is_array( $elementor_cpt_support ) && in_array( 'mtal_suite', $elementor_cp
 }
 
 /* Remove MTAL-owned transient/cache entries without clearing other plugins' caches. */
+$mtal_option_patterns = array(
+	$wpdb->esc_like( 'mtal_lifecycle_event_lock_' ) . '%',
+	'mtal_booking_lifecycle_recovery_lock',
+);
+foreach ( $mtal_option_patterns as $pattern ) {
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $pattern ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+}
+
 $mtal_transient_patterns = array(
 	$wpdb->esc_like( '_transient_mtal_' ) . '%',
 	$wpdb->esc_like( '_transient_timeout_mtal_' ) . '%',
@@ -138,6 +147,7 @@ $mtal_options = array(
 	'mtal_booking_lifecycle_settings',
 	'mtal_booking_lifecycle_recovery_page',
 	'mtal_notifications_db_version',
+	'mtal_booking_events_db_version',
 	'mtal_sms_logs_db_version',
 	'mtal_customer_reviews_rewrite_version',
 	'mtal_suite_review_management_rewrite_version',
