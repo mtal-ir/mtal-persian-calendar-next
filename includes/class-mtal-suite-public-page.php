@@ -48,8 +48,18 @@ final class MTAL_Suite_Public_Page {
 		}
 
 		$data = MTAL_Calendar_Data::get_snapshot( $suite_id );
-		if ( is_wp_error( $data ) || ! is_array( $data ) ) {
+		if ( is_wp_error( $data ) || ! is_array( $data ) || empty( $data['suiteId'] ) ) {
 			return '<div class="mtal-calendar-unavailable" role="status">اطلاعات تقویم در حال حاضر در دسترس نیست.</div>';
+		}
+		foreach ( array( 'blockedDates', 'heldDates', 'holidayDates', 'manualPrices', 'periodicDiscountCampaigns' ) as $field ) {
+			if ( ! isset( $data[ $field ] ) || ! is_array( $data[ $field ] ) ) {
+				return '<div class="mtal-calendar-unavailable" role="status">ساختار اطلاعات تقویم معتبر نیست.</div>';
+			}
+		}
+		foreach ( array( 'regularPrice', 'weekendPrice', 'baseCapacity', 'extraGuestPrice', 'maxCapacity' ) as $field ) {
+			if ( ! isset( $data[ $field ] ) || ! is_numeric( $data[ $field ] ) ) {
+				return '<div class="mtal-calendar-unavailable" role="status">ساختار اطلاعات تقویم معتبر نیست.</div>';
+			}
 		}
 
 		wp_enqueue_style( 'mtal-persian-calendar-css' );

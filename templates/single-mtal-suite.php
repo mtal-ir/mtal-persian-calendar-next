@@ -3,10 +3,14 @@
  * Theme-compatible, plugin-owned single template for native MTAL suites.
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-get_header();
 $suite_id = get_queried_object_id();
 $suite = get_post( $suite_id );
+if ( $suite ) {
+	$GLOBALS['post'] = $suite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	setup_postdata( $suite );
+}
 $display = class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::get_data( $suite_id ) : false;
+get_header();
 ?>
 <main id="primary" class="site-main mtal-suite-single" dir="rtl">
 	<?php if ( $suite && $display && ! empty( $display['is_published'] ) ) : ?>
@@ -34,4 +38,5 @@ $display = class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Re
 	<?php endif; ?>
 </main>
 <?php
+wp_reset_postdata();
 get_footer();
