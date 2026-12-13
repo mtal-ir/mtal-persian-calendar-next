@@ -1402,7 +1402,9 @@ final class MTAL_My_Account_Bookings {
 			echo '<p class="mtal-account-bookings-notice" role="status">تنظیمات چرخه رزرو ذخیره شد.</p>';
 		}
 
-		$notice = isset( $_GET['mtal_booking_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_notice'] ) ) : '';
+		$notice = isset( $_GET['mtal_booking_notice'] )
+			? sanitize_key( wp_unslash( $_GET['mtal_booking_notice'] ) )
+			: ( isset( $_GET['manual_notice'] ) ? sanitize_key( wp_unslash( $_GET['manual_notice'] ) ) : '' );
 		$notice_messages = array(
 			'decision_saved'        => 'تصمیم مدیر ثبت شد.',
 			'cancelled' => 'رزرو دستی لغو شد و تاریخ‌های آن آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
