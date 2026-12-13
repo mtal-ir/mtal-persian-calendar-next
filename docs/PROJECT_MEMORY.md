@@ -7717,3 +7717,12 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - هیچ تغییری روی `main`، `final-test`، Staging یا Production انجام نشده است.
 - هیچ سفارش، پرداخت، حساب کاربری یا پیامکی تغییر نکرده است.
 - برای این مرحله هیچ merge، release یا deployment انجام نشده است.
+
+
+### تکمیل اتصال هویت به رزرو آنلاین
+- متد `MTAL_Customer_Registry::link_current_verified_user()` اکنون می‌تواند شماره تأییدشده‌ای را که caller قبلاً از identity provider گرفته، دریافت کند تا درخواست تکراری به provider انجام نشود.
+- در `MTAL_Booking_Workflow::handle_elementor_submission()` پس از دریافت موفق شماره تأییدشده، تلاش می‌شود پروفایل مرکزی مشتری ایجاد/بازیابی و به حساب متصل شود.
+- در صورت موفقیت، شناسه پروفایل در متای `_mtal_customer_id` همان سفارش WooCommerce ثبت می‌شود.
+- خطا یا تعارض در اتصال پروفایل، عمداً فرایند فعلی ایجاد سفارش آنلاین را متوقف نمی‌کند؛ شماره تأییدشده و منطق فعلی رزرو/پرداخت بدون تغییر باقی می‌ماند.
+- commitهای این تکمیل: `bc4c480b7485679159731d700f891fef7434801c` و `112cd1dd0d99196d3eb98ebc0e5ba43fcde517f6`.
+- آخرین commit ثبت‌شده شاخه پیش از به‌روزرسانی همین دفترچه: `112cd1dd0d99196d3eb98ebc0e5ba43fcde517f6`.
