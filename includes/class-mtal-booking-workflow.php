@@ -293,6 +293,12 @@ final class MTAL_Booking_Workflow {
 			}
 			return;
 		}
+		// Register the verified account in MTAL's shared customer identity layer.
+		// Identity-link conflicts must never interrupt the established WooCommerce booking flow.
+		$customer_identity = class_exists( 'MTAL_Customer_Registry' )
+			? MTAL_Customer_Registry::link_current_verified_user( get_current_user_id(), $verified_phone )
+			: false;
+
 		$fields = self::extract_fields( $record );
 		$suite_reference_id = isset( $fields['mtal_post_id'] ) ? absint( $fields['mtal_post_id'] ) : 0;
 		$suite_id = $suite_reference_id ? MTAL_Persian_Calendar::resolve_suite_id( $suite_reference_id ) : 0;
@@ -413,6 +419,9 @@ final class MTAL_Booking_Workflow {
 		}
 		$order->set_currency( get_woocommerce_currency() );
 		$order->calculate_totals( false );
+		if ( is_object( $customer_identity ) && ! is_wp_error( $customer_identity ) && ! empty( $customer_identity->id ) ) {
+			$order->update_meta_data( '_mtal_customer_id', absint( $customer_identity->id ) );
+		}
 		$order->update_meta_data( '_mtal_booking_suite_id', $suite_id );
 		$order->update_meta_data( '_mtal_booking_check_in', $range[0] );
 		$order->update_meta_data( '_mtal_booking_check_out', $range[1] );
