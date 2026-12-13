@@ -248,7 +248,37 @@ final class MTAL_Customer_Registry {
 			}
 			$customer = self::get_by_phone( $phone );
 		}
+		self::sync_missing_user_profile_fields( $user_id, $customer );
 		return $customer;
+	}
+
+	/**
+	 * After verified identity linking, fill only empty account fields from the
+	 * canonical customer profile. Existing user-entered values are preserved.
+	 */
+	private static function sync_missing_user_profile_fields( $user_id, $customer ) {
+		$user_id = absint( $user_id );
+		if ( ! $user_id || ! is_object( $customer ) ) {
+			return;
+		}
+		$first_name = sanitize_text_field( (string) $customer->first_name );
+		$last_name = sanitize_text_field( (string) $customer->last_name );
+		$email = sanitize_email( (string) $customer->email );
+		$verified_phone = sanitize_text_field( (string) $customer->phone );
+
+		$meta_map = array(
+			'first_name' => $first_name,
+			'last_name' => $last_name,
+			'billing_first_name' => $first_name,
+			'billing_last_name' => $last_name,
+			'billing_email' => $email,
+			'billing_phone' => $verified_phone,
+		);
+		foreach ( $meta_map as $key => $value ) {
+			if ( '' !== $value && '' === (string) get_user_meta( $user_id, $key, true ) ) {
+				update_user_meta( $user_id, $key, $value );
+			}
+		}
 	}
 
 	public static function handle_user_login( $user_login, $user ) {
