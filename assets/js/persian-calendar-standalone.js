@@ -232,7 +232,7 @@
 				: 'customer_booking';
 			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
 			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
-			this.selectionPolicy = options.selectionPolicy === 'unbounded' ? 'unbounded' : 'limited';
+			this.selectionPolicy = ['limited', 'unbounded', 'past_only'].includes(options.selectionPolicy) ? options.selectionPolicy : 'limited';
 			this.browseMaxMonths = Math.max(1, Math.min(3, parseInt(options.browseMaxMonths || legacyMaxMonths, 10)));
 			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
 			this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
@@ -250,8 +250,15 @@
 			this.extraGuestPrice = Math.max(0, parseInt(options.extraGuestPrice || 0, 10));
 			this.guestsCount = Math.max(1, parseInt(options.guestsCount || this.baseCapacity, 10));
 
-			this.today = getTodayJalali();
-			this.minDate = { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
+			this.today = options.today && typeof options.today === 'object'
+				? { jy: parseInt(options.today.jy, 10), jm: parseInt(options.today.jm, 10), jd: parseInt(options.today.jd, 10) }
+				: getTodayJalali();
+			if ( ! this.today.jy || this.today.jm < 1 || this.today.jm > 12 || this.today.jd < 1 || this.today.jd > getJalaliMonthDays(this.today.jy, this.today.jm) ) {
+				this.today = getTodayJalali();
+			}
+			this.minDate = this.selectionPolicy === 'past_only'
+				? { jy: 1300, jm: 1, jd: 1 }
+				: { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
 
 			const selectionHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.selectionMaxMonths - 1);
 			const selectionHorizonDate = {
@@ -266,8 +273,13 @@
 				jd: getJalaliMonthDays(browseHorizonMonth.jy, browseHorizonMonth.jm),
 			};
 			const supportedMaxDate = { jy: 1500, jm: 12, jd: getJalaliMonthDays(1500, 12) };
-			this.maxDate = this.selectionPolicy === 'limited' ? selectionHorizonDate : supportedMaxDate;
-			this.browseMaxDate = this.browseHorizon === 'limited' ? browseHorizonDate : supportedMaxDate;
+			const yesterday = jdnToJalali(jalaliToJdn(this.today.jy, this.today.jm, this.today.jd) - 1);
+			this.maxDate = this.selectionPolicy === 'limited'
+				? selectionHorizonDate
+				: (this.selectionPolicy === 'past_only' ? yesterday : supportedMaxDate);
+			this.browseMaxDate = this.selectionPolicy === 'past_only'
+				? this.maxDate
+				: (this.browseHorizon === 'limited' ? browseHorizonDate : supportedMaxDate);
 
 			this.startDate = null;
 			this.endDate = null;
