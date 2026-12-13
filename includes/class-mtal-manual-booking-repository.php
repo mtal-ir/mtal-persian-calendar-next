@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Manual_Booking_Repository {
 
-	const DB_VERSION = '2';
+	const DB_VERSION = '3';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	public static function init() {
@@ -18,6 +18,8 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'wp_ajax_mtal_manual_booking_calendar_snapshot', array( __CLASS__, 'ajax_calendar_snapshot' ) );
 		add_action( 'admin_post_mtal_create_manual_booking', array( __CLASS__, 'handle_manual_booking_submission' ) );
+		add_action( 'admin_post_mtal_update_manual_booking', array( __CLASS__, 'handle_manual_booking_update' ) );
+		add_action( 'admin_post_mtal_cancel_manual_booking', array( __CLASS__, 'handle_manual_booking_cancellation' ) );
 		add_action( 'admin_post_mtal_create_stay_history', array( __CLASS__, 'handle_history_submission' ) );
 	}
 
@@ -104,6 +106,17 @@ final class MTAL_Manual_Booking_Repository {
 		if ( isset( $_GET['saved'] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( 'اطلاعات با موفقیت ثبت شد. شناسه: ' . absint( $_GET['saved'] ) ) . '</p></div>';
 		}
+		if ( isset( $_GET['manual_notice'] ) ) {
+			$manual_notice = sanitize_key( wp_unslash( $_GET['manual_notice'] ) );
+			$messages = array(
+				'updated' => 'رزرو دستی با موفقیت ویرایش شد.',
+				'cancelled' => 'رزرو دستی لغو شد و تاریخ‌های آن آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
+				'failed' => 'عملیات روی رزرو دستی انجام نشد؛ اطلاعات قبلی حفظ شده است.',
+			);
+			if ( isset( $messages[ $manual_notice ] ) ) {
+				echo '<div class="notice notice-' . ( 'failed' === $manual_notice ? 'error' : 'success' ) . '"><p>' . esc_html( $messages[ $manual_notice ] ) . '</p></div>';
+			}
+		}
 		if ( isset( $_GET['error'] ) ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['error'] ) ) ) . '</p></div>';
 		}
@@ -117,6 +130,9 @@ final class MTAL_Manual_Booking_Repository {
 				continue;
 			}
 			$suite_options .= '<option value="' . esc_attr( $suite_id ) . '">' . esc_html( get_the_title( $suite_id ) . ' (#' . $suite_id . ')' ) . '</option>';
+		}
+		if ( isset( $_GET['edit_manual'] ) ) {
+			self::render_manual_booking_edit_form( absint( $_GET['edit_manual'] ), $suite_options );
 		}
 		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
 		echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;max-width:1100px;">';
@@ -176,6 +192,37 @@ final class MTAL_Manual_Booking_Repository {
 		self::redirect_after_save( $result );
 	}
 
+	public static function handle_manual_booking_update() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه ویرایش رزرو دستی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$booking_id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
+		check_admin_referer( 'mtal_update_manual_booking_' . $booking_id );
+		$args = array();
+		foreach ( array( 'suite_id', 'check_in', 'check_out', 'guests', 'agreed_total', 'notes' ) as $key ) {
+			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		}
+		$result = self::update_booking( $booking_id, $args );
+		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = add_query_arg( is_wp_error( $result ) ? array( 'error' => rawurlencode( $result->get_error_message() ) ) : array( 'manual_notice' => 'updated' ), $url );
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	public static function handle_manual_booking_cancellation() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه لغو رزرو دستی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$booking_id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
+		check_admin_referer( 'mtal_cancel_manual_booking_' . $booking_id );
+		$reason = isset( $_POST['cancel_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cancel_reason'] ) ) : '';
+		$result = self::cancel_booking( $booking_id, $reason );
+		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'cancelled', $url );
+		wp_safe_redirect( $url );
+		exit;
+	}
+
 	public static function handle_history_submission() {
 		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
 			wp_die( esc_html__( 'شما اجازه ثبت سابقه تاریخی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -203,6 +250,124 @@ final class MTAL_Manual_Booking_Repository {
 	public static function table_name() {
 		global $wpdb;
 		return $wpdb->prefix . 'mtal_manual_bookings';
+	}
+
+	public static function get_booking_for_manager( $booking_id ) {
+		global $wpdb;
+		$booking_id = absint( $booking_id );
+		if ( ! $booking_id || ! class_exists( 'MTAL_Customer_Registry' ) ) {
+			return null;
+		}
+		$row = $wpdb->get_row( $wpdb->prepare(
+			'SELECT b.*, c.phone, c.first_name, c.last_name FROM ' . self::table_name() . ' b LEFT JOIN ' . MTAL_Customer_Registry::table_name() . ' c ON c.id = b.customer_id WHERE b.id = %d LIMIT 1',
+			$booking_id
+		) );
+		return $row && self::manager_can_access_suite( $row->suite_id ) ? $row : null;
+	}
+
+	public static function render_manual_booking_edit_form( $booking_id, $suite_options = '' ) {
+		$booking = self::get_booking_for_manager( $booking_id );
+		if ( ! $booking || 'confirmed' !== $booking->status ) {
+			echo '<div class="notice notice-warning"><p>این رزرو دستی پیدا نشد یا دیگر قابل ویرایش نیست.</p></div>';
+			return;
+		}
+		echo '<section style="background:#fff;border:1px solid #8c8f94;border-radius:8px;padding:20px;margin:18px 0;max-width:760px;">';
+		echo '<h2>ویرایش رزرو دستی #' . esc_html( $booking->id ) . '</h2>';
+		echo '<p>مشتری: ' . esc_html( trim( $booking->first_name . ' ' . $booking->last_name ) ) . ' — ' . esc_html( $booking->phone ) . '</p>';
+		echo '<p>مشتری این رزرو ثابت می‌ماند؛ برای جلوگیری از انتقال ناخواسته سابقه بین پروفایل‌ها، فقط مشخصات اقامت و مبلغ قابل ویرایش است.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_update_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $booking->id ) . '">';
+		wp_nonce_field( 'mtal_update_manual_booking_' . absint( $booking->id ) );
+		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
+		echo '<p><label>تاریخ ورود (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_in" value="' . esc_attr( $booking->check_in ) . '" required></label></p>';
+		echo '<p><label>تاریخ خروج (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_out" value="' . esc_attr( $booking->check_out ) . '" required></label></p>';
+		echo '<p><label>تعداد نفرات<br><input class="small-text" type="number" min="1" max="50" name="guests" value="' . esc_attr( $booking->guests ) . '" required></label></p>';
+		echo '<p><label>مبلغ توافقی (تومان)<br><input class="regular-text" name="agreed_total" inputmode="numeric" value="' . esc_attr( $booking->agreed_total ) . '" required></label></p>';
+		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="3">' . esc_textarea( $booking->notes ) . '</textarea></label></p>';
+		submit_button( 'ذخیره تغییرات رزرو', 'primary' );
+		echo ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=mtal-manual-bookings' ) ) . '">انصراف</a>';
+		echo '</form></section>';
+	}
+
+	public static function update_booking( $booking_id, $args ) {
+		global $wpdb;
+		$booking_id = absint( $booking_id );
+		$booking = self::get_booking_for_manager( $booking_id );
+		if ( ! $booking || 'confirmed' !== $booking->status || ! is_array( $args ) ) {
+			return new WP_Error( 'mtal_manual_booking_not_editable', 'این رزرو دستی قابل ویرایش نیست.' );
+		}
+		$new_suite_id = absint( $args['suite_id'] ?? 0 );
+		if ( ! $new_suite_id || ! self::manager_can_access_suite( $new_suite_id ) || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $new_suite_id ) ) {
+			return new WP_Error( 'mtal_manual_booking_suite_forbidden', 'به سوئیت انتخابی دسترسی ندارید.' );
+		}
+		$guests = absint( $args['guests'] ?? 0 );
+		if ( $guests < 1 || $guests > 50 ) {
+			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران معتبر نیست.' );
+		}
+		$suite_ids = array_values( array_unique( array( absint( $booking->suite_id ), $new_suite_id ) ) );
+		sort( $suite_ids, SORT_NUMERIC );
+		$locks = array();
+		foreach ( $suite_ids as $suite_id ) {
+			$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+			if ( is_wp_error( $lock ) ) {
+				foreach ( array_reverse( $locks ) as $held_lock ) { MTAL_Calendar_Lock::release_suite( $held_lock ); }
+				return $lock;
+			}
+			$locks[] = $lock;
+		}
+		try {
+			$quote = MTAL_Booking_Pricing::calculate_stay_price( $new_suite_id, $args['check_in'] ?? '', $args['check_out'] ?? '', $guests, 0, 3, true, 0, true, $booking_id );
+			if ( is_wp_error( $quote ) ) {
+				return $quote;
+			}
+			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
+			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
+			$agreed_total = self::normalize_amount( $args['agreed_total'] ?? '' );
+			if ( ! $check_in || ! $check_out || $agreed_total < 1 ) {
+				return new WP_Error( 'mtal_manual_booking_data_invalid', 'تاریخ‌ها یا مبلغ توافقی معتبر نیستند.' );
+			}
+			$updated = $wpdb->update( self::table_name(), array(
+				'suite_id' => $new_suite_id,
+				'check_in' => self::canonical_jalali_date( $check_in ),
+				'check_out' => self::canonical_jalali_date( $check_out ),
+				'guests' => $guests,
+				'quoted_total' => absint( $quote['totalPrice'] ),
+				'agreed_total' => $agreed_total,
+				'notes' => sanitize_textarea_field( $args['notes'] ?? '' ),
+				'updated_at' => current_time( 'mysql', true ),
+			), array( 'id' => $booking_id, 'status' => 'confirmed' ), array( '%d','%s','%s','%d','%d','%d','%s','%s' ), array( '%d','%s' ) );
+			if ( false === $updated ) {
+				return new WP_Error( 'mtal_manual_booking_update_failed', 'ذخیره تغییرات رزرو انجام نشد.' );
+			}
+			return true;
+		} finally {
+			foreach ( array_reverse( $locks ) as $held_lock ) { MTAL_Calendar_Lock::release_suite( $held_lock ); }
+		}
+	}
+
+	public static function cancel_booking( $booking_id, $reason = '' ) {
+		global $wpdb;
+		$booking = self::get_booking_for_manager( $booking_id );
+		if ( ! $booking || 'confirmed' !== $booking->status ) {
+			return new WP_Error( 'mtal_manual_booking_not_cancellable', 'این رزرو دستی قبلاً لغو شده یا قابل لغو نیست.' );
+		}
+		$lock = MTAL_Calendar_Lock::acquire_suite( absint( $booking->suite_id ), 5 );
+		if ( is_wp_error( $lock ) ) { return $lock; }
+		try {
+			$updated = $wpdb->update( self::table_name(), array(
+				'status' => 'cancelled',
+				'cancelled_at' => current_time( 'mysql', true ),
+				'cancelled_by' => get_current_user_id(),
+				'cancel_reason' => sanitize_textarea_field( $reason ),
+				'updated_at' => current_time( 'mysql', true ),
+			), array( 'id' => absint( $booking_id ), 'status' => 'confirmed' ), array( '%s','%s','%d','%s','%s' ), array( '%d','%s' ) );
+			if ( false === $updated || 0 === $updated ) {
+				return new WP_Error( 'mtal_manual_booking_cancel_failed', 'لغو رزرو انجام نشد.' );
+			}
+			return true;
+		} finally {
+			MTAL_Calendar_Lock::release_suite( $lock );
+		}
 	}
 
 	public static function payments_table_name() {
@@ -234,6 +399,9 @@ final class MTAL_Manual_Booking_Repository {
 			agreed_total bigint(20) unsigned NOT NULL DEFAULT 0,
 			financial_status varchar(20) NOT NULL DEFAULT 'unpaid',
 			status varchar(20) NOT NULL DEFAULT 'confirmed',
+			cancelled_at datetime NULL,
+			cancelled_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			cancel_reason text NULL,
 			notes text NULL,
 			created_by bigint(20) unsigned NOT NULL,
 			created_at datetime NOT NULL,
@@ -300,7 +468,7 @@ final class MTAL_Manual_Booking_Repository {
 	 * @param int $suite_id Canonical suite ID.
 	 * @return array
 	 */
-	public static function active_suite_dates( $suite_id ) {
+	public static function active_suite_dates( $suite_id, $exclude_booking_id = 0 ) {
 		global $wpdb;
 		$suite_id = absint( $suite_id );
 		if ( ! $suite_id ) {
@@ -316,10 +484,11 @@ final class MTAL_Manual_Booking_Repository {
 		$today_key = sprintf( '%04d/%02d/%02d', $today_jalali[0], $today_jalali[1], $today_jalali[2] );
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT check_in, check_out FROM ' . self::table_name() . ' WHERE suite_id = %d AND status = %s AND check_out > %s',
+				'SELECT check_in, check_out FROM ' . self::table_name() . ' WHERE suite_id = %d AND status = %s AND check_out > %s AND id <> %d',
 				$suite_id,
 				'confirmed',
-				$today_key
+				$today_key,
+				absint( $exclude_booking_id )
 			)
 		);
 		$dates = array();
