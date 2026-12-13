@@ -217,7 +217,7 @@ final class MTAL_Manual_Booking_Repository {
 			if ( is_wp_error( $quote ) ) {
 				return $quote;
 			}
-			$agreed_total = array_key_exists( 'agreed_total', $args )
+			$agreed_total = isset( $args['agreed_total'] ) && '' !== trim( (string) $args['agreed_total'] )
 				? self::normalize_amount( $args['agreed_total'] )
 				: absint( $quote['totalPrice'] );
 			$now = current_time( 'mysql', true );
@@ -461,7 +461,18 @@ final class MTAL_Manual_Booking_Repository {
 		} elseif ( ! current_user_can( 'manage_options' ) ) {
 			return array();
 		}
-		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table_name() . ' WHERE ' . $where . ' ORDER BY check_in DESC', $args ) );
+		$manual_bookings = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table_name() . ' WHERE ' . $where . ' ORDER BY check_in DESC', $args ) );
+		$history_where = 'customer_id = %d';
+		$history_args = array( $customer_id );
+		if ( $suite_id ) {
+			$history_where .= ' AND suite_id = %d';
+			$history_args[] = $suite_id;
+		}
+		$historical_records = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::history_table_name() . ' WHERE ' . $history_where . ' ORDER BY check_in DESC', $history_args ) );
+		return array(
+			'manual_bookings' => is_array( $manual_bookings ) ? $manual_bookings : array(),
+			'historical_records' => is_array( $historical_records ) ? $historical_records : array(),
+		);
 	}
 }
 
