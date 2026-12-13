@@ -42,7 +42,7 @@
         function formatAmount(value) {
             var number = Number(value || 0);
             try { return new Intl.NumberFormat('fa-IR').format(number); }
-            catch (error) { return String(number).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ','); }
+            catch (error) { return String(number).replace(/\B(?=(\\d{3})+(?!\\d))/g, ','); }
         }
         function requestPricePreview() {
             if (type !== 'manual' && type !== 'manual-edit') return;
@@ -93,6 +93,7 @@
         }
         function queuePricePreview() {
             if (type !== 'manual' && type !== 'manual-edit') return;
+            previewRequestId++;
             window.clearTimeout(previewTimer);
             previewTimer = window.setTimeout(requestPricePreview, 250);
         }
@@ -138,6 +139,7 @@
         function loadCalendar() {
             if (!suite || !suite.value) return;
             var current = ++requestId;
+            previewRequestId++;
             ready = false;
             form.setAttribute('data-mtal-calendar-ready', '0');
             checkIn.value = '';
