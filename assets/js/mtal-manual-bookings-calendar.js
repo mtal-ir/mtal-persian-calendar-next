@@ -32,6 +32,7 @@
                 mountEl: mount, mode: 'inline', context: 'manager_calendar_rules',
                 visibleMonthCount: 1, browseHorizon: 'unbounded',
                 selectionPolicy: type === 'history' ? 'past_only' : 'unbounded',
+                enableMonthYearPicker: type === 'history',
                 today: config.today,
                 blockedDates: type === 'manual' ? (rules.blockedDates || []) : [],
                 holidayDates: rules.holidayDates || [], manualPrices: rules.manualPrices || {},
