@@ -287,6 +287,30 @@ final class MTAL_Customer_Registry {
 				)
 			);
 		}
+		$history = class_exists( 'MTAL_Manual_Booking_Repository' )
+			? MTAL_Manual_Booking_Repository::get_customer_history( absint( $customer->id ), $suite_id )
+			: array( 'manual_bookings' => array(), 'historical_records' => array() );
+		$history_summary = array( 'manual_bookings' => array(), 'historical_records' => array() );
+		foreach ( (array) ( $history['manual_bookings'] ?? array() ) as $booking ) {
+			$history_summary['manual_bookings'][] = array(
+				'id' => absint( $booking->id ),
+				'check_in' => (string) $booking->check_in,
+				'check_out' => (string) $booking->check_out,
+				'guests' => absint( $booking->guests ),
+				'agreed_total' => absint( $booking->agreed_total ),
+				'financial_status' => sanitize_key( $booking->financial_status ),
+			);
+		}
+		foreach ( (array) ( $history['historical_records'] ?? array() ) as $stay ) {
+			$history_summary['historical_records'][] = array(
+				'id' => absint( $stay->id ),
+				'check_in' => (string) $stay->check_in,
+				'check_out' => (string) $stay->check_out,
+				'guests' => absint( $stay->guests ),
+				'historical_total' => absint( $stay->historical_total ),
+				'source' => sanitize_key( $stay->source ),
+			);
+		}
 		wp_send_json_success(
 			array(
 				'found' => true,
@@ -299,6 +323,7 @@ final class MTAL_Customer_Registry {
 					'account_linked' => ! empty( $customer->wp_user_id ),
 					'phone_verified' => ! empty( $customer->phone_verified_at ),
 					'created_via' => (string) $customer->created_via,
+					'history' => $history_summary,
 				),
 			)
 		);
