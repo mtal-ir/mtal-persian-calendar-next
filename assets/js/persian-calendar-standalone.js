@@ -233,6 +233,7 @@
 			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
 			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
 			this.selectionPolicy = ['limited', 'unbounded', 'past_only'].includes(options.selectionPolicy) ? options.selectionPolicy : 'limited';
+			this.enableMonthYearPicker = options.enableMonthYearPicker === true;
 			this.browseMaxMonths = Math.max(1, Math.min(3, parseInt(options.browseMaxMonths || legacyMaxMonths, 10)));
 			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
 			this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
@@ -1015,10 +1016,55 @@
 			const titleWrap = document.createElement('div');
 			titleWrap.className = 'mtal-cal-title-wrap';
 
-			const titleEl = document.createElement('div');
-			titleEl.className = 'mtal-cal-month-title';
-			titleEl.textContent = `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
-			titleWrap.appendChild(titleEl);
+			if (this.enableMonthYearPicker) {
+				const pickerWrap = document.createElement('div');
+				pickerWrap.className = 'mtal-cal-month-year-picker';
+				pickerWrap.style.display = 'flex';
+				pickerWrap.style.alignItems = 'center';
+				pickerWrap.style.justifyContent = 'center';
+				pickerWrap.style.gap = '6px';
+
+				const monthSelect = document.createElement('select');
+				monthSelect.className = 'mtal-cal-month-select';
+				monthSelect.setAttribute('aria-label', 'انتخاب ماه');
+				PERSIAN_MONTHS.forEach((monthName, index) => {
+					const option = document.createElement('option');
+					option.value = String(index + 1);
+					option.textContent = monthName;
+					option.selected = index + 1 === jm;
+					monthSelect.appendChild(option);
+				});
+
+				const yearSelect = document.createElement('select');
+				yearSelect.className = 'mtal-cal-year-select';
+				yearSelect.setAttribute('aria-label', 'انتخاب سال');
+				for (let year = 1300; year <= this.today.jy; year += 1) {
+					const option = document.createElement('option');
+					option.value = String(year);
+					option.textContent = toPersianDigits(year);
+					option.selected = year === jy;
+					yearSelect.appendChild(option);
+				}
+
+				const handleMonthYearChange = () => {
+					const nextYear = parseInt(yearSelect.value, 10);
+					const nextMonth = parseInt(monthSelect.value, 10);
+					if (!nextYear || nextMonth < 1 || nextMonth > 12) return;
+					this.viewYear = nextYear;
+					this.viewMonth = nextMonth;
+					this.render();
+				};
+				monthSelect.addEventListener('change', handleMonthYearChange);
+				yearSelect.addEventListener('change', handleMonthYearChange);
+				pickerWrap.appendChild(monthSelect);
+				pickerWrap.appendChild(yearSelect);
+				titleWrap.appendChild(pickerWrap);
+			} else {
+				const titleEl = document.createElement('div');
+				titleEl.className = 'mtal-cal-month-title';
+				titleEl.textContent = `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
+				titleWrap.appendChild(titleEl);
+			}
 
 			if (showBadge && this.selectionPolicy === 'limited') {
 				const badgeEl = document.createElement('span');
