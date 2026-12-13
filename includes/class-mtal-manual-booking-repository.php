@@ -67,6 +67,41 @@ final class MTAL_Manual_Booking_Repository {
 			'nonce' => wp_create_nonce( 'mtal_manual_booking_calendar' ),
 			'today' => array( 'jy' => (int) $jalali[0], 'jm' => (int) $jalali[1], 'jd' => (int) $jalali[2] ),
 		) );
+
+		wp_add_inline_script( 'mtal-manual-bookings-calendar', <<<'JS'
+(function($){
+	'use strict';
+	function asciiDigits(value){
+		return String(value).replace(/[۰-۹٠-٩]/g,function(char){
+			var fa='۰۱۲۳۴۵۶۷۸۹', ar='٠١٢٣٤٥٦٧٨٩';
+			var index=fa.indexOf(char);
+			return String(index>-1?index:ar.indexOf(char));
+		});
+	}
+	function formatPrice(value){
+		var digits=asciiDigits(value).replace(/[^0-9]/g,'');
+		return digits.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+	}
+	function formatInput(input){
+		var before=input.value;
+		var start=input.selectionStart;
+		var digitsBefore=asciiDigits(before.slice(0,start)).replace(/[^0-9]/g,'').length;
+		input.value=formatPrice(before);
+		var pos=0,count=0;
+		while(pos<input.value.length&&count<digitsBefore){
+			if(/[0-9]/.test(input.value.charAt(pos)))count++;
+			pos++;
+		}
+		if(document.activeElement===input){input.setSelectionRange(pos,pos);}
+	}
+	$('.mtal-price-input').each(function(){this.value=formatPrice(this.value);});
+	$(document).on('input','.mtal-price-input',function(){formatInput(this);});
+	$('form').on('submit',function(){
+		$(this).find('.mtal-price-input').each(function(){this.value=asciiDigits(this.value).replace(/[^0-9]/g,'');});
+	});
+})(jQuery);
+JS
+		);
 	}
 
 	public static function ajax_calendar_snapshot() {
@@ -160,7 +195,7 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">برای انتخاب ورود و خروج از تقویم استفاده کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" max="65535" value="1" required></label><br><small>در رزرو دستی محدودیت ظرفیت سوئیت اعمال نمی‌شود؛ تعداد واقعی مسافران را وارد کنید.</small></p>';
-		echo '<p><label>مبلغ توافق‌شده (تومان، اختیاری؛ خالی باشد قیمت موتور محاسبه می‌شود)<br><input class="regular-text" name="agreed_total" inputmode="numeric"></label></p>';
+		echo '<p><label>مبلغ توافق‌شده (تومان، اختیاری؛ خالی باشد قیمت موتور محاسبه می‌شود)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off"></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		submit_button( 'ثبت و تأیید رزرو دستی', 'primary' );
 		echo '</form></section>';
@@ -180,7 +215,7 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">فقط تاریخ‌های گذشته قابل انتخاب هستند.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
-		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text" name="historical_total" inputmode="numeric" required></label></p>';
+		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text mtal-price-input" name="historical_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option></select></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		submit_button( 'ثبت سابقه تاریخی', 'secondary' );
@@ -309,7 +344,7 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">تاریخ‌های فعلی: ' . esc_html( $booking->check_in . ' تا ' . $booking->check_out ) . ' — برای ثبت ویرایش، تاریخ ورود و خروج را دوباره از تقویم انتخاب کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد نفرات<br><input class="small-text" type="number" min="1" max="65535" name="guests" value="' . esc_attr( $booking->guests ) . '" required></label><br><small>در رزرو دستی محدودیت ظرفیت سوئیت اعمال نمی‌شود.</small></p>';
-		echo '<p><label>مبلغ توافقی (تومان)<br><input class="regular-text" name="agreed_total" inputmode="numeric" value="' . esc_attr( $booking->agreed_total ) . '" required></label></p>';
+		echo '<p><label>مبلغ توافقی (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" value="' . esc_attr( number_format( absint( $booking->agreed_total ), 0, '', ',' ) ) . '" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="3">' . esc_textarea( $booking->notes ) . '</textarea></label></p>';
 		submit_button( 'ذخیره تغییرات رزرو', 'primary' );
 		echo ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=mtal-manual-bookings' ) ) . '">انصراف</a>';
