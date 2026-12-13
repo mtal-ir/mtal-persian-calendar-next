@@ -1043,7 +1043,7 @@ final class MTAL_My_Account_Bookings {
 			? add_query_arg( 'page', 'mtal-booking-management', admin_url( 'admin.php' ) )
 			: ( function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) : home_url( '/' ) );
 		$args = array();
-		foreach ( array( 'mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_page' ) as $key ) {
+		foreach ( array( 'mtal_booking_type', 'mtal_booking_status', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_page' ) as $key ) {
 			if ( ! isset( $_GET[ $key ] ) || ! is_scalar( $_GET[ $key ] ) ) {
 				continue;
 			}
@@ -1323,13 +1323,17 @@ final class MTAL_My_Account_Bookings {
 				if ( 'manual' === $source && 'confirmed' === $record->status ) {
 					$edit_url = add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_manual' => absint( $record->id ) ), admin_url( 'admin.php' ) );
 					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
+					$return_url = self::get_booking_list_url();
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
 					echo '<input type="hidden" name="action" value="mtal_cancel_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( absint( $record->id ) ) . '">';
+					echo '<input type="hidden" name="return_url" value="' . esc_url( $return_url ) . '">';
 					wp_nonce_field( 'mtal_cancel_manual_booking_' . absint( $record->id ) );
 					echo '<button type="submit" class="button button-small" onclick="return confirm(\'این رزرو دستی لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">لغو رزرو</button></form>';
 				} elseif ( 'manual' === $source && 'cancelled' === $record->status ) {
+					$return_url = self::get_booking_list_url();
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
 					echo '<input type="hidden" name="action" value="mtal_reactivate_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( absint( $record->id ) ) . '">';
+					echo '<input type="hidden" name="return_url" value="' . esc_url( $return_url ) . '">';
 					wp_nonce_field( 'mtal_reactivate_manual_booking_' . absint( $record->id ) );
 					echo '<button type="submit" class="button button-small" onclick="return confirm(\'رزرو دوباره تأیید شود؟ فقط در صورت آزاد بودن تمام تاریخ‌ها، رزرو به تقویم بازمی‌گردد.\')">تأیید مجدد</button></form>';
 				} else {
@@ -1399,6 +1403,9 @@ final class MTAL_My_Account_Bookings {
 		$notice = isset( $_GET['mtal_booking_notice'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_notice'] ) ) : '';
 		$notice_messages = array(
 			'decision_saved'        => 'تصمیم مدیر ثبت شد.',
+			'cancelled' => 'رزرو دستی لغو شد و تاریخ‌های آن آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
+			'reactivated' => 'رزرو دستی دوباره تأیید شد و تاریخ‌های آن به تقویم بازگشتند.',
+			'failed' => 'عملیات روی رزرو دستی انجام نشد؛ اطلاعات قبلی حفظ شده است.',
 			'mtal_booking_expired'  => 'مهلت درخواست به پایان رسیده و تاریخ‌ها آزاد شدند.',
 			'mtal_booking_not_pending' => 'این درخواست دیگر در انتظار تصمیم مدیر نیست.',
 			'booking_cancelled' => 'رزرو لغو شد و تاریخ‌ها آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
