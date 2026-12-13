@@ -34,6 +34,7 @@
 
 		let timer = null;
 		let lastRequest = '';
+		let autoFilled = { firstName: '', lastName: '' };
 		const show = (message, isError) => {
 			result.textContent = message;
 			result.style.color = isError ? '#b32d2e' : '#50575e';
@@ -76,8 +77,14 @@
 					return;
 				}
 				const customer = payload.data.customer || {};
-				if (firstName && customer.first_name) firstName.value = customer.first_name;
-				if (lastName && customer.last_name) lastName.value = customer.last_name;
+				if (firstName && customer.first_name && (!firstName.value || firstName.value === autoFilled.firstName)) {
+					firstName.value = customer.first_name;
+					autoFilled.firstName = customer.first_name;
+				}
+				if (lastName && customer.last_name && (!lastName.value || lastName.value === autoFilled.lastName)) {
+					lastName.value = customer.last_name;
+					autoFilled.lastName = customer.last_name;
+				}
 
 				const accountStatus = customer.account_linked ? config.labels.linked : config.labels.unlinked;
 				const history = formatHistory(customer.history || {});
@@ -89,6 +96,9 @@
 		};
 
 		phone.addEventListener('input', () => {
+			if (firstName && autoFilled.firstName && firstName.value === autoFilled.firstName) firstName.value = '';
+			if (lastName && autoFilled.lastName && lastName.value === autoFilled.lastName) lastName.value = '';
+			autoFilled = { firstName: '', lastName: '' };
 			window.clearTimeout(timer);
 			lastRequest = '';
 			timer = window.setTimeout(lookup, 450);
