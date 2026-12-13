@@ -108,6 +108,50 @@ final class MTAL_Manual_Booking_Repository {
 		}
 	}
 
+	/**
+	 * Return Jalali nights occupied by confirmed independent manual bookings.
+	 * Checkout is exclusive, matching the existing WooCommerce date model.
+	 *
+	 * @param int $suite_id Canonical suite ID.
+	 * @return array
+	 */
+	public static function active_suite_dates( $suite_id ) {
+		global $wpdb;
+		$suite_id = absint( $suite_id );
+		if ( ! $suite_id ) {
+			return array();
+		}
+		$today = current_datetime();
+		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn(
+			(int) $today->format( 'Y' ),
+			(int) $today->format( 'n' ),
+			(int) $today->format( 'j' )
+		);
+		$today_jalali = MTAL_Persian_Calendar::booking_jdn_to_jalali( $today_jdn );
+		$today_key = sprintf( '%04d/%02d/%02d', $today_jalali[0], $today_jalali[1], $today_jalali[2] );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT check_in, check_out FROM ' . self::table_name() . ' WHERE suite_id = %d AND status = %s AND check_out > %s',
+				$suite_id,
+				'confirmed',
+				$today_key
+			)
+		);
+		$dates = array();
+		foreach ( (array) $rows as $row ) {
+			$start = MTAL_Persian_Calendar::normalize_booking_date( $row->check_in );
+			$end = MTAL_Persian_Calendar::normalize_booking_date( $row->check_out );
+			if ( ! $start || ! $end || $end['jdn'] <= $start['jdn'] ) {
+				continue;
+			}
+			for ( $jdn = max( $start['jdn'], $today_jdn ); $jdn < $end['jdn']; $jdn++ ) {
+				$day = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
+				$dates[] = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
+			}
+		}
+		return array_values( array_unique( $dates ) );
+	}
+
 	private static function manager_can_access_suite( $suite_id ) {
 		return class_exists( 'MTAL_Booking_Admin' )
 			&& MTAL_Booking_Admin::current_user_can_manage_bookings( absint( $suite_id ) );
