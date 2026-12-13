@@ -641,13 +641,6 @@ final class MTAL_Manual_Booking_Repository {
 	}
 
 	/**
-	 * Return manual and historical stays only for the currently authenticated,
-	 * Nias-verified customer profile linked to this exact WordPress user.
-	 *
-	 * @param int $user_id WordPress user ID.
-	 * @return array
-	 */
-	/**
 	 * Query staff-visible manual bookings or historical stays using the same
 	 * suite permissions and shared search filters as the WooCommerce list.
 	 *
@@ -700,6 +693,13 @@ final class MTAL_Manual_Booking_Repository {
 		return (object) array( 'records' => is_array( $records ) ? $records : array(), 'total' => $total, 'max_num_pages' => max( 1, (int) ceil( $total / $limit ) ) );
 	}
 
+	/**
+	 * Return manual and historical stays only for the currently authenticated,
+	 * Nias-verified customer profile linked to this exact WordPress user.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return array
+	 */
 	public static function get_linked_user_stays( $user_id ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
