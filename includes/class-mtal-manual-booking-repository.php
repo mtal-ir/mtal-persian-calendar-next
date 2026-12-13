@@ -309,6 +309,14 @@ final class MTAL_Manual_Booking_Repository {
 			&& MTAL_Booking_Admin::current_user_can_manage_bookings( absint( $suite_id ) );
 	}
 
+	private static function canonical_jalali_date( $normalized_date ) {
+		if ( ! is_array( $normalized_date ) || empty( $normalized_date['jdn'] ) ) {
+			return '';
+		}
+		$parts = MTAL_Persian_Calendar::booking_jdn_to_jalali( absint( $normalized_date['jdn'] ) );
+		return sprintf( '%04d/%02d/%02d', $parts[0], $parts[1], $parts[2] );
+	}
+
 	private static function normalize_amount( $amount ) {
 		$digits = preg_replace( '/[^0-9]/', '', strtr( (string) $amount, array(
 			'۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
@@ -368,17 +376,22 @@ final class MTAL_Manual_Booking_Repository {
 			if ( is_wp_error( $quote ) ) {
 				return $quote;
 			}
+			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
+			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
 			$agreed_total = isset( $args['agreed_total'] ) && '' !== trim( (string) $args['agreed_total'] )
 				? self::normalize_amount( $args['agreed_total'] )
 				: absint( $quote['totalPrice'] );
+			if ( $agreed_total < 1 ) {
+				return new WP_Error( 'mtal_manual_booking_total_invalid', 'مبلغ توافق‌شده باید بیشتر از صفر باشد.' );
+			}
 			$now = current_time( 'mysql', true );
 			$inserted = $wpdb->insert(
 				self::table_name(),
 				array(
 					'customer_id' => absint( $customer->id ),
 					'suite_id' => $suite_id,
-					'check_in' => str_replace( '-', '/', (string) $args['check_in'] ),
-					'check_out' => str_replace( '-', '/', (string) $args['check_out'] ),
+					'check_in' => self::canonical_jalali_date( $check_in ),
+					'check_out' => self::canonical_jalali_date( $check_out ),
 					'guests' => $guests,
 					'quoted_total' => absint( $quote['totalPrice'] ),
 					'agreed_total' => $agreed_total,
@@ -543,7 +556,7 @@ final class MTAL_Manual_Booking_Repository {
 		}
 		$today = current_datetime();
 		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
-		if ( $check_out['jdn'] > $today_jdn ) {
+		if ( $check_out['jdn'] >= $today_jdn ) {
 			return new WP_Error( 'mtal_history_must_be_past', 'سوابق تاریخی فقط برای اقامت‌هایی با تاریخ خروج گذشته قابل ثبت هستند.' );
 		}
 		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
@@ -565,7 +578,7 @@ final class MTAL_Manual_Booking_Repository {
 		if ( ! in_array( $source, $sources, true ) ) {
 			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
 		}
-		$duplicate_id = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::history_table_name() . ' WHERE phone = %s AND suite_id = %d AND check_in = %s AND check_out = %s LIMIT 1', $phone, $suite_id, str_replace( '-', '/', (string) $args['check_in'] ), str_replace( '-', '/', (string) $args['check_out'] ) ) );
+		$duplicate_id = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::history_table_name() . ' WHERE phone = %s AND suite_id = %d AND check_in = %s AND check_out = %s LIMIT 1', $phone, $suite_id, self::canonical_jalali_date( $check_in ), self::canonical_jalali_date( $check_out ) ) );
 		if ( $duplicate_id ) {
 			return new WP_Error( 'mtal_history_duplicate', 'این اقامت با همین شماره، سوئیت و تاریخ قبلاً در آرشیو ثبت شده است (شناسه سابقه: ' . absint( $duplicate_id ) . ').' );
 		}
@@ -578,8 +591,8 @@ final class MTAL_Manual_Booking_Repository {
 				'customer_last_name' => sanitize_text_field( ! empty( $args['last_name'] ) ? $args['last_name'] : $customer->last_name ),
 				'phone' => $phone,
 				'suite_id' => $suite_id,
-				'check_in' => str_replace( '-', '/', (string) ( $args['check_in'] ?? '' ) ),
-				'check_out' => str_replace( '-', '/', (string) ( $args['check_out'] ?? '' ) ),
+				'check_in' => self::canonical_jalali_date( $check_in ),
+				'check_out' => self::canonical_jalali_date( $check_out ),
 				'guests' => $guests,
 				'historical_total' => $total,
 				'source' => $source,
