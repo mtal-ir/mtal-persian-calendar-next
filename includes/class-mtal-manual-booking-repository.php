@@ -17,6 +17,7 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'wp_ajax_mtal_manual_booking_calendar_snapshot', array( __CLASS__, 'ajax_calendar_snapshot' ) );
+		add_action( 'wp_ajax_mtal_manual_booking_price_preview', array( __CLASS__, 'ajax_manual_booking_price_preview' ) );
 		add_action( 'admin_post_mtal_create_manual_booking', array( __CLASS__, 'handle_manual_booking_submission' ) );
 		add_action( 'admin_post_mtal_update_manual_booking', array( __CLASS__, 'handle_manual_booking_update' ) );
 		add_action( 'admin_post_mtal_cancel_manual_booking', array( __CLASS__, 'handle_manual_booking_cancellation' ) );
@@ -65,6 +66,7 @@ final class MTAL_Manual_Booking_Repository {
 		wp_localize_script( 'mtal-manual-bookings-calendar', 'mtalManualBookingsCalendarConfig', array(
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( 'mtal_manual_booking_calendar' ),
+			'pricePreviewNonce' => wp_create_nonce( 'mtal_manual_booking_price_preview' ),
 			'today' => array( 'jy' => (int) $jalali[0], 'jm' => (int) $jalali[1], 'jd' => (int) $jalali[2] ),
 		) );
 
@@ -102,6 +104,63 @@ final class MTAL_Manual_Booking_Repository {
 })(jQuery);
 JS
 		);
+	}
+
+	/**
+	 * Return an advisory quote for manager-created bookings.
+	 *
+	 * This endpoint is read-only. The final create/update handlers recalculate
+	 * the quote under the suite calendar lock before saving.
+	 */
+	public static function ajax_manual_booking_price_preview() {
+		check_ajax_referer( 'mtal_manual_booking_price_preview', 'nonce' );
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_send_json_error( array( 'message' => 'اجازه محاسبه قیمت رزرو دستی را ندارید.' ), 403 );
+		}
+
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		$guests = isset( $_POST['guests'] ) ? absint( $_POST['guests'] ) : 0;
+		$check_in = isset( $_POST['check_in'] ) ? sanitize_text_field( wp_unslash( $_POST['check_in'] ) ) : '';
+		$check_out = isset( $_POST['check_out'] ) ? sanitize_text_field( wp_unslash( $_POST['check_out'] ) ) : '';
+		$booking_id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
+
+		if ( ! $suite_id || ! $guests || $guests > 65535 || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! self::manager_can_access_suite( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'سوئیت یا تعداد مسافران معتبر نیست.' ), 400 );
+		}
+
+		if ( $booking_id ) {
+			$booking = self::get_booking_for_manager( $booking_id );
+			if ( ! $booking || 'confirmed' !== $booking->status ) {
+				wp_send_json_error( array( 'message' => 'رزرو برای محاسبه مجدد در دسترس نیست.' ), 403 );
+			}
+		}
+
+		$quote = MTAL_Booking_Pricing::calculate_stay_price(
+			$suite_id,
+			$check_in,
+			$check_out,
+			$guests,
+			0,
+			3,
+			true,
+			0,
+			true,
+			$booking_id,
+			true
+		);
+		if ( is_wp_error( $quote ) ) {
+			wp_send_json_error( array( 'message' => $quote->get_error_message() ), 400 );
+		}
+
+		wp_send_json_success( array(
+			'totalPrice' => absint( $quote['totalPrice'] ),
+			'nights' => absint( $quote['nights'] ),
+			'guests' => absint( $quote['guests'] ),
+			'baseCapacity' => absint( $quote['baseCapacity'] ),
+			'extraGuests' => absint( $quote['extraGuests'] ),
+			'extraGuestsTotal' => absint( $quote['extraGuestsTotal'] ),
+			'pricingEngineVersion' => absint( $quote['pricingEngineVersion'] ),
+		) );
 	}
 
 	public static function ajax_calendar_snapshot() {
@@ -195,7 +254,8 @@ JS
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">برای انتخاب ورود و خروج از تقویم استفاده کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" max="65535" value="1" required></label><br><small>در رزرو دستی محدودیت ظرفیت سوئیت اعمال نمی‌شود؛ تعداد واقعی مسافران را وارد کنید.</small></p>';
-		echo '<p><label>مبلغ توافق‌شده (تومان، اختیاری؛ خالی باشد قیمت موتور محاسبه می‌شود)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off"></label></p>';
+		echo '<div class="notice notice-info inline" data-mtal-price-preview aria-live="polite"><p><strong>برآورد موتور قیمت‌گذاری:</strong> <span data-mtal-price-value>پس از انتخاب سوئیت، تاریخ ورود و خروج نمایش داده می‌شود.</span></p><p>این مبلغ فقط برای اطلاع مدیر است؛ مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.</p></div>';
+		echo '<p><label>مبلغ توافق‌شده (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		submit_button( 'ثبت و تأیید رزرو دستی', 'primary' );
 		echo '</form></section>';
@@ -344,6 +404,7 @@ JS
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">تاریخ‌های فعلی: ' . esc_html( $booking->check_in . ' تا ' . $booking->check_out ) . ' — برای ثبت ویرایش، تاریخ ورود و خروج را دوباره از تقویم انتخاب کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد نفرات<br><input class="small-text" type="number" min="1" max="65535" name="guests" value="' . esc_attr( $booking->guests ) . '" required></label><br><small>در رزرو دستی محدودیت ظرفیت سوئیت اعمال نمی‌شود.</small></p>';
+		echo '<div class="notice notice-info inline" data-mtal-price-preview aria-live="polite"><p><strong>برآورد موتور قیمت‌گذاری:</strong> <span data-mtal-price-value>در حال محاسبه برآورد فعلی…</span></p><p>این مبلغ فقط برای اطلاع مدیر است؛ مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.</p></div>';
 		echo '<p><label>مبلغ توافقی (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" value="' . esc_attr( number_format( absint( $booking->agreed_total ), 0, '', ',' ) ) . '" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="3">' . esc_textarea( $booking->notes ) . '</textarea></label></p>';
 		submit_button( 'ذخیره تغییرات رزرو', 'primary' );
@@ -698,11 +759,9 @@ JS
 			}
 			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
 			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
-			$agreed_total = isset( $args['agreed_total'] ) && '' !== trim( (string) $args['agreed_total'] )
-				? self::normalize_amount( $args['agreed_total'] )
-				: absint( $quote['totalPrice'] );
+			$agreed_total = isset( $args['agreed_total'] ) ? self::normalize_amount( $args['agreed_total'] ) : 0;
 			if ( $agreed_total < 1 ) {
-				return new WP_Error( 'mtal_manual_booking_total_invalid', 'مبلغ توافق‌شده باید بیشتر از صفر باشد.' );
+				return new WP_Error( 'mtal_manual_booking_total_invalid', 'مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.' );
 			}
 			$now = current_time( 'mysql', true );
 			$inserted = $wpdb->insert(
