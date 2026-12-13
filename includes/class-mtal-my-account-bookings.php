@@ -1048,7 +1048,9 @@ final class MTAL_My_Account_Bookings {
 				continue;
 			}
 			$value = wp_unslash( $_GET[ $key ] );
-			if ( 'mtal_booking_status' === $key ) {
+			if ( 'mtal_booking_type' === $key ) {
+				$args[ $key ] = sanitize_key( $value );
+			} elseif ( 'mtal_booking_status' === $key ) {
 				$args[ $key ] = sanitize_text_field( $value );
 			} elseif ( 'mtal_booking_search' === $key ) {
 				$args[ $key ] = self::normalize_search_term( $value );
@@ -1416,6 +1418,9 @@ final class MTAL_My_Account_Bookings {
 		);
 		if ( isset( $notice_messages[ $notice ] ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $notice_messages[ $notice ] ) . '</p>';
+		}
+		if ( isset( $_GET['manual_notice'] ) && 'failed' === sanitize_key( wp_unslash( $_GET['manual_notice'] ) ) && isset( $_GET['error'] ) ) {
+			echo '<p class="mtal-account-bookings-notice" role="alert">' . esc_html( sanitize_text_field( wp_unslash( $_GET['error'] ) ) ) . '</p>';
 		}
 
 		$lifecycle_setting_notice = isset( $_GET['mtal_lifecycle_setting'] ) ? sanitize_key( wp_unslash( $_GET['mtal_lifecycle_setting'] ) ) : '';
