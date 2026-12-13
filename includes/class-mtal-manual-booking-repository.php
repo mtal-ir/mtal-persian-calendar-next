@@ -296,6 +296,56 @@ final class MTAL_Manual_Booking_Repository {
 		return absint( $wpdb->insert_id );
 	}
 
+	/**
+	 * Record a refund only after an explicit manager confirmation.
+	 *
+	 * @return int|WP_Error Refund ledger ID.
+	 */
+	public static function record_refund( $booking_id, $amount, $method, $confirmed, $details = array() ) {
+		global $wpdb;
+		$booking_id = absint( $booking_id );
+		$booking = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table_name() . ' WHERE id = %d LIMIT 1', $booking_id ) );
+		if ( ! $booking || ! self::manager_can_access_suite( $booking->suite_id ) ) {
+			return new WP_Error( 'mtal_manual_refund_forbidden', 'به این رزرو دسترسی ندارید.' );
+		}
+		if ( true !== $confirmed ) {
+			return new WP_Error( 'mtal_manual_refund_confirmation_required', 'برای ثبت استرداد وجه باید تأیید صریح مدیر انجام شود.' );
+		}
+		$amount = self::normalize_amount( $amount );
+		if ( $amount < 1 || ! is_array( $details ) ) {
+			return new WP_Error( 'mtal_manual_refund_amount_invalid', 'مبلغ استرداد معتبر نیست.' );
+		}
+		$net_paid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(CASE WHEN entry_type = %s THEN amount ELSE -amount END),0) FROM ' . self::payments_table_name() . ' WHERE booking_id = %d', 'payment', $booking_id ) );
+		if ( $amount > $net_paid ) {
+			return new WP_Error( 'mtal_manual_refund_exceeds_paid', 'مبلغ استرداد نمی‌تواند از وجه خالص دریافت‌شده بیشتر باشد.' );
+		}
+		$method = sanitize_key( $method );
+		$allowed = apply_filters( 'mtal_manual_booking_payment_methods', array( 'cash', 'card_to_card', 'bank_transfer', 'online_gateway' ) );
+		if ( ! in_array( $method, $allowed, true ) ) {
+			return new WP_Error( 'mtal_manual_refund_method_invalid', 'روش استرداد معتبر نیست.' );
+		}
+		$now = current_time( 'mysql', true );
+		$wpdb->insert(
+			self::payments_table_name(),
+			array(
+				'booking_id' => $booking_id,
+				'amount' => $amount,
+				'method' => $method,
+				'entry_type' => 'refund',
+				'paid_at' => sanitize_text_field( $details['paid_at'] ?? $now ),
+				'confirmed_by' => get_current_user_id(),
+				'reference' => sanitize_text_field( $details['reference'] ?? '' ),
+				'notes' => sanitize_textarea_field( $details['notes'] ?? '' ),
+				'created_at' => $now,
+			)
+		);
+		if ( ! $wpdb->insert_id ) {
+			return new WP_Error( 'mtal_manual_refund_save_failed', 'ثبت استرداد وجه انجام نشد.' );
+		}
+		self::refresh_financial_status( $booking_id );
+		return absint( $wpdb->insert_id );
+	}
+
 	public static function refresh_financial_status( $booking_id ) {
 		global $wpdb;
 		$booking_id = absint( $booking_id );
@@ -303,10 +353,10 @@ final class MTAL_Manual_Booking_Repository {
 		if ( ! $booking ) {
 			return false;
 		}
-		$paid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(CASE WHEN entry_type = 'payment' THEN amount ELSE -amount END),0) FROM ' . self::payments_table_name() . ' WHERE booking_id = %d', $booking_id ) );
+		$paid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(CASE WHEN entry_type = 'payment' THEN amount ELSE -amount END),0) FROM " . self::payments_table_name() . ' WHERE booking_id = %d', $booking_id ) );
 		$refunded = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(amount),0) FROM " . self::payments_table_name() . " WHERE booking_id = %d AND entry_type = 'refund'", $booking_id ) );
 		$gross_paid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(amount),0) FROM " . self::payments_table_name() . " WHERE booking_id = %d AND entry_type = 'payment'", $booking_id ) );
-		$status = ( $refunded > 0 && $paid <= 0 ) ? 'refunded' : ( $paid <= 0 ? 'unpaid' : ( $paid >= (int) $booking->agreed_total ? 'settled' : 'has_balance' ) );
+		$status = ( $gross_paid > 0 && $refunded >= $gross_paid && $paid <= 0 ) ? 'refunded' : ( $paid <= 0 ? 'unpaid' : ( $paid >= (int) $booking->agreed_total ? 'settled' : 'has_balance' ) );
 		return false !== $wpdb->update(
 			self::table_name(),
 			array( 'financial_status' => $status, 'updated_at' => current_time( 'mysql', true ) ),
