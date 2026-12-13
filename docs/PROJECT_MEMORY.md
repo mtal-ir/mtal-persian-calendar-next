@@ -7887,3 +7887,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - کاربر نباید پیش از دریافت نسخه‌ای شامل این commit، دوباره رزرو آزمایشی ارسال کند.
 - پس از CI، نسخه شاخه feature باید روی محیط آزمایشی نصب/به‌روزرسانی و با مشتری الف تست شود؛ انتظار: تاریخ، سوئیت و تعداد نفرات به endpoint برسند و ثبت رزرو از مسیر احراز هویت Nias و workflow اصلی WooCommerce عبور کند.
 - هیچ deploy روی `f.mtal.ir` یا Production، هیچ تغییری روی `main` یا `final-test` و هیچ merge/release انجام نشده است.
+
+
+### تکمیل بررسی پس از اصلاح فرم مستقل — 2026-12-13
+
+- آخرین HEAD شاخه: `a4384417e1beb286c129d6b697ae9b63a98a3118`؛ commit مستندات پس از commit اصلاح کد.
+- CI روی همین HEAD در هر دو رویداد Push و Pull Request موفق شد: runهای `49097012976` (شماره 1209) و `49097017927` (شماره 1210).
+- فایل workflow `.github/workflows/lint.yml` نشان می‌دهد این کنترل‌ها PHP syntax با PHP 7.4 و JavaScript syntax با Node 20 برای فایل‌های اصلی هستند؛ این نتیجه تست runtime مرورگر/WordPress یا اثبات عملکرد AJAX نیست.
+- بازبینی کد تأیید کرد فرم مستقل `mtal-booking-native-form` فیلدهای استاندارد `suite_id`, `checkin_checkout`, `mtal_qty` را به endpoint `mtal_submit_booking` می‌فرستد؛ endpoint نیز همان نام‌ها را دریافت می‌کند و خطای گزارش‌شده در صورت خالی بودن یکی از سه مقدار صادر می‌شود.
+- بازبینی `MTAL_PersianCalendar::buildPayload()` تأیید کرد مقدار `payload.value` برای بازه معتبر شامل هر دو تاریخ شمسی است؛ اصلاح فعلی آن را مستقیماً در فیلد مخفی استاندارد فرم مستقل همگام می‌کند.
+- وضعیت runtime همچنان باز است: نسخه اصلاح‌شده هنوز روی `f.mtal.ir` نصب نشده و ارسال آزمایشی پس از اصلاح انجام نشده است. گام بعدی فقط نصب نسخه شاخه feature در محیط تست و تکرار سناریوی مشتری الف است.
+- PR #13 همچنان Draft، open و merge نشده و مقصد آن `final-test` است. هیچ تغییر روی `main`، `final-test`، Staging یا Production و هیچ deployment انجام نشده است.
