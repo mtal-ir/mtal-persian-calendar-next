@@ -1285,7 +1285,7 @@ final class MTAL_My_Account_Bookings {
 			echo '<section class="mtal-admin-bookings-source-section mtal-admin-bookings-source-section--' . esc_attr( $source ) . '">';
 			echo '<h4>' . esc_html( $section['title'] ) . '</h4>';
 			echo '<div class="mtal-admin-bookings-table-wrap"><table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
-			echo '<th>شناسه</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت</th><th>نوع ثبت</th>';
+			echo '<th>شناسه</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت</th><th>نوع ثبت</th><th>عملیات</th>';
 			echo '</tr></thead><tbody>';
 			foreach ( $section['records'] as $record ) {
 				$suite_id = absint( $record->suite_id );
@@ -1319,7 +1319,18 @@ final class MTAL_My_Account_Bookings {
 				echo '<td>' . esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) . '</td>';
 				echo '<td>' . esc_html( absint( $record->guests ) ) . '</td>';
 				echo '<td>' . wp_kses_post( wc_price( $amount ) ) . '</td>';
-				echo '<td>' . esc_html( $status_label ) . '</td><td>' . esc_html( $type_label ) . '</td></tr>';
+				echo '<td>' . esc_html( $status_label ) . '</td><td>' . esc_html( $type_label ) . '</td><td>';
+				if ( 'manual' === $source && 'confirmed' === $record->status ) {
+					$edit_url = add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_manual' => absint( $record->id ) ), admin_url( 'admin.php' ) );
+					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
+					echo '<input type="hidden" name="action" value="mtal_cancel_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( absint( $record->id ) ) . '">';
+					wp_nonce_field( 'mtal_cancel_manual_booking_' . absint( $record->id ) );
+					echo '<button type="submit" class="button button-small" onclick="return confirm(\'این رزرو دستی لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">لغو رزرو</button></form>';
+				} else {
+					echo '—';
+				}
+				echo '</td></tr>';
 			}
 			echo '</tbody></table></div></section>';
 		}
