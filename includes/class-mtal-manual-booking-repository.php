@@ -347,7 +347,7 @@ JS
 		$url = self::get_manual_booking_return_url();
 		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'cancelled', $url );
 		if ( is_wp_error( $result ) ) {
-			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
+			$url = add_query_arg( 'error', $result->get_error_message(), $url );
 		}
 		wp_safe_redirect( $url );
 		exit;
@@ -363,7 +363,7 @@ JS
 		$url = self::get_manual_booking_return_url();
 		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'reactivated', $url );
 		if ( is_wp_error( $result ) ) {
-			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
+			$url = add_query_arg( 'error', $result->get_error_message(), $url );
 		}
 		wp_safe_redirect( $url );
 		exit;
