@@ -72,10 +72,17 @@ final class MTAL_Manual_Booking_Repository {
 	public static function ajax_calendar_snapshot() {
 		check_ajax_referer( 'mtal_manual_booking_calendar', 'nonce' );
 		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		$exclude_booking_id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
+		if ( $exclude_booking_id ) {
+			$editing_booking = self::get_booking_for_manager( $exclude_booking_id );
+			if ( ! $editing_booking || 'confirmed' !== $editing_booking->status ) {
+				wp_send_json_error( array( 'message' => 'رزرو برای ویرایش در دسترس نیست.' ), 403 );
+			}
+		}
 		if ( ! $suite_id || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! self::manager_can_access_suite( $suite_id ) ) {
 			wp_send_json_error( array( 'message' => 'اجازه مشاهده تقویم این سوئیت را ندارید.' ), 403 );
 		}
-		$data = MTAL_Calendar_Data::get_snapshot( $suite_id );
+		$data = MTAL_Calendar_Data::get_snapshot( $suite_id, 0, $exclude_booking_id );
 		if ( is_wp_error( $data ) ) {
 			wp_send_json_error( array( 'message' => $data->get_error_message() ), 500 );
 		}
@@ -276,12 +283,14 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<h2>ویرایش رزرو دستی #' . esc_html( $booking->id ) . '</h2>';
 		echo '<p>مشتری: ' . esc_html( trim( $booking->first_name . ' ' . $booking->last_name ) ) . ' — ' . esc_html( $booking->phone ) . '</p>';
 		echo '<p>مشتری این رزرو ثابت می‌ماند؛ برای جلوگیری از انتقال ناخواسته سابقه بین پروفایل‌ها، فقط مشخصات اقامت و مبلغ قابل ویرایش است.</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="manual-edit">';
 		echo '<input type="hidden" name="action" value="mtal_update_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $booking->id ) . '">';
 		wp_nonce_field( 'mtal_update_manual_booking_' . absint( $booking->id ) );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
-		echo '<p><label>تاریخ ورود (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_in" value="' . esc_attr( $booking->check_in ) . '" required></label></p>';
-		echo '<p><label>تاریخ خروج (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_out" value="' . esc_attr( $booking->check_out ) . '" required></label></p>';
+		echo '<div class="mtal-manual-date-picker" data-mtal-date-picker="manual-edit">';
+		echo '<input type="hidden" name="check_in" data-mtal-check-in><input type="hidden" name="check_out" data-mtal-check-out>';
+		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">تاریخ‌های فعلی: ' . esc_html( $booking->check_in . ' تا ' . $booking->check_out ) . ' — برای ثبت ویرایش، تاریخ ورود و خروج را دوباره از تقویم انتخاب کنید.</p>';
+		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد نفرات<br><input class="small-text" type="number" min="1" max="50" name="guests" value="' . esc_attr( $booking->guests ) . '" required></label></p>';
 		echo '<p><label>مبلغ توافقی (تومان)<br><input class="regular-text" name="agreed_total" inputmode="numeric" value="' . esc_attr( $booking->agreed_total ) . '" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="3">' . esc_textarea( $booking->notes ) . '</textarea></label></p>';
