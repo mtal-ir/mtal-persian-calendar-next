@@ -258,10 +258,17 @@ final class MTAL_Customer_Registry {
 	}
 
 	public static function ajax_lookup() {
-		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) ) {
 			wp_send_json_error( array( 'message' => 'اجازه جست‌وجوی اطلاعات مشتری را ندارید.' ), 403 );
 		}
 		check_ajax_referer( 'mtal_customer_lookup', 'nonce' );
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( wp_unslash( $_POST['suite_id'] ) ) : 0;
+		if ( ! $suite_id || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'ابتدا یک سوئیت معتبر انتخاب کنید.' ), 400 );
+		}
+		if ( ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'شما اجازه مدیریت مشتریان این سوئیت را ندارید.' ), 403 );
+		}
 		$raw_phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
 		$phone = self::normalize_phone( $raw_phone );
 		if ( is_wp_error( $phone ) ) {
