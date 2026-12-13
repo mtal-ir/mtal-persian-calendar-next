@@ -11,7 +11,7 @@
             var index = persian.indexOf(digit);
             return index !== -1 ? String(index) : String(arabic.indexOf(digit));
         });
-        var match = normalized.match(/^(\\d{4})[/-](\\d{1,2})[/-](\\d{1,2})$/);
+        var match = normalized.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
         if (!match) return null;
         return { jy: Number(match[1]), jm: Number(match[2]), jd: Number(match[3]) };
     }
