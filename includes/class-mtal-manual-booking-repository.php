@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Manual_Booking_Repository {
 
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	public static function init() {
@@ -66,6 +66,7 @@ final class MTAL_Manual_Booking_Repository {
 			booking_id bigint(20) unsigned NOT NULL,
 			amount bigint(20) unsigned NOT NULL,
 			method varchar(40) NOT NULL,
+			entry_type varchar(12) NOT NULL DEFAULT 'payment',
 			paid_at datetime NOT NULL,
 			confirmed_by bigint(20) unsigned NOT NULL,
 			reference varchar(191) NOT NULL DEFAULT '',
@@ -279,13 +280,14 @@ final class MTAL_Manual_Booking_Repository {
 				'booking_id' => $booking_id,
 				'amount' => $amount,
 				'method' => $method,
+				'entry_type' => 'payment',
 				'paid_at' => sanitize_text_field( $details['paid_at'] ?? $now ),
 				'confirmed_by' => get_current_user_id(),
 				'reference' => sanitize_text_field( $details['reference'] ?? '' ),
 				'notes' => sanitize_textarea_field( $details['notes'] ?? '' ),
 				'created_at' => $now,
 			),
-			array( '%d','%d','%s','%s','%d','%s','%s','%s' )
+			array( '%d','%d','%s','%s','%s','%d','%s','%s','%s' )
 		);
 		if ( ! $wpdb->insert_id ) {
 			return new WP_Error( 'mtal_manual_payment_save_failed', 'ثبت پرداخت انجام نشد.' );
@@ -301,8 +303,10 @@ final class MTAL_Manual_Booking_Repository {
 		if ( ! $booking ) {
 			return false;
 		}
-		$paid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(amount),0) FROM ' . self::payments_table_name() . ' WHERE booking_id = %d', $booking_id ) );
-		$status = $paid <= 0 ? 'unpaid' : ( $paid >= (int) $booking->agreed_total ? 'settled' : 'has_balance' );
+		$paid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(CASE WHEN entry_type = 'payment' THEN amount ELSE -amount END),0) FROM ' . self::payments_table_name() . ' WHERE booking_id = %d', $booking_id ) );
+		$refunded = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(amount),0) FROM " . self::payments_table_name() . " WHERE booking_id = %d AND entry_type = 'refund'", $booking_id ) );
+		$gross_paid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(amount),0) FROM " . self::payments_table_name() . " WHERE booking_id = %d AND entry_type = 'payment'", $booking_id ) );
+		$status = ( $refunded > 0 && $paid <= 0 ) ? 'refunded' : ( $paid <= 0 ? 'unpaid' : ( $paid >= (int) $booking->agreed_total ? 'settled' : 'has_balance' ) );
 		return false !== $wpdb->update(
 			self::table_name(),
 			array( 'financial_status' => $status, 'updated_at' => current_time( 'mysql', true ) ),
@@ -360,13 +364,17 @@ final class MTAL_Manual_Booking_Repository {
 		if ( ! in_array( $source, $sources, true ) ) {
 			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
 		}
+		$duplicate_id = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::history_table_name() . ' WHERE phone = %s AND suite_id = %d AND check_in = %s AND check_out = %s LIMIT 1', $phone, $suite_id, str_replace( '-', '/', (string) $args['check_in'] ), str_replace( '-', '/', (string) $args['check_out'] ) ) );
+		if ( $duplicate_id ) {
+			return new WP_Error( 'mtal_history_duplicate', 'این اقامت با همین شماره، سوئیت و تاریخ قبلاً در آرشیو ثبت شده است (شناسه سابقه: ' . absint( $duplicate_id ) . ').' );
+		}
 		$now = current_time( 'mysql', true );
 		$wpdb->insert(
 			self::history_table_name(),
 			array(
 				'customer_id' => absint( $customer->id ),
-				'customer_first_name' => sanitize_text_field( $args['first_name'] ?? $customer->first_name ),
-				'customer_last_name' => sanitize_text_field( $args['last_name'] ?? $customer->last_name ),
+				'customer_first_name' => sanitize_text_field( ! empty( $args['first_name'] ) ? $args['first_name'] : $customer->first_name ),
+				'customer_last_name' => sanitize_text_field( ! empty( $args['last_name'] ) ? $args['last_name'] : $customer->last_name ),
 				'phone' => $phone,
 				'suite_id' => $suite_id,
 				'check_in' => str_replace( '-', '/', (string) ( $args['check_in'] ?? '' ) ),
