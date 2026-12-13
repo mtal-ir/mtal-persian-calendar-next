@@ -718,6 +718,10 @@ JS
 		if ( ! $suite_id || ! self::manager_can_access_suite( $suite_id ) || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
 			return new WP_Error( 'mtal_manual_booking_suite_forbidden', 'اجازه ثبت رزرو برای این سوئیت را ندارید.' );
 		}
+		$agreed_total = isset( $args['agreed_total'] ) ? self::normalize_amount( $args['agreed_total'] ) : 0;
+		if ( $agreed_total < 1 ) {
+			return new WP_Error( 'mtal_manual_booking_total_invalid', 'مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.' );
+		}
 		$phone = MTAL_Customer_Registry::normalize_phone( $args['phone'] ?? '' );
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
@@ -759,10 +763,6 @@ JS
 			}
 			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
 			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
-			$agreed_total = isset( $args['agreed_total'] ) ? self::normalize_amount( $args['agreed_total'] ) : 0;
-			if ( $agreed_total < 1 ) {
-				return new WP_Error( 'mtal_manual_booking_total_invalid', 'مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.' );
-			}
 			$now = current_time( 'mysql', true );
 			$inserted = $wpdb->insert(
 				self::table_name(),
