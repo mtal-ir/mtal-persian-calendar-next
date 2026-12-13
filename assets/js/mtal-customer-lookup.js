@@ -21,6 +21,9 @@
 		(history.historical_records || []).forEach((item) => {
 			items.push('سابقه تاریخی #' + item.id + ' — ' + item.check_in + ' تا ' + item.check_out + ' — ' + item.guests + ' نفر');
 		});
+		(history.online_orders || []).forEach((item) => {
+			items.push('رزرو آنلاین #' + item.number + ' — ' + item.check_in + ' تا ' + item.check_out + ' — ' + item.guests + ' نفر — ' + item.status);
+		});
 		return items;
 	};
 
