@@ -159,7 +159,7 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<input type="hidden" name="check_in" data-mtal-check-in><input type="hidden" name="check_out" data-mtal-check-out>';
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">برای انتخاب ورود و خروج از تقویم استفاده کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
-		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
+		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" max="65535" value="1" required></label><br><small>در رزرو دستی محدودیت ظرفیت سوئیت اعمال نمی‌شود؛ تعداد واقعی مسافران را وارد کنید.</small></p>';
 		echo '<p><label>مبلغ توافق‌شده (تومان، اختیاری؛ خالی باشد قیمت موتور محاسبه می‌شود)<br><input class="regular-text" name="agreed_total" inputmode="numeric"></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		submit_button( 'ثبت و تأیید رزرو دستی', 'primary' );
@@ -308,7 +308,7 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<input type="hidden" name="check_in" data-mtal-check-in value="' . esc_attr( $booking->check_in ) . '"><input type="hidden" name="check_out" data-mtal-check-out value="' . esc_attr( $booking->check_out ) . '">';
 		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">تاریخ‌های فعلی: ' . esc_html( $booking->check_in . ' تا ' . $booking->check_out ) . ' — برای ثبت ویرایش، تاریخ ورود و خروج را دوباره از تقویم انتخاب کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
-		echo '<p><label>تعداد نفرات<br><input class="small-text" type="number" min="1" max="50" name="guests" value="' . esc_attr( $booking->guests ) . '" required></label></p>';
+		echo '<p><label>تعداد نفرات<br><input class="small-text" type="number" min="1" max="65535" name="guests" value="' . esc_attr( $booking->guests ) . '" required></label><br><small>در رزرو دستی محدودیت ظرفیت سوئیت اعمال نمی‌شود.</small></p>';
 		echo '<p><label>مبلغ توافقی (تومان)<br><input class="regular-text" name="agreed_total" inputmode="numeric" value="' . esc_attr( $booking->agreed_total ) . '" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="3">' . esc_textarea( $booking->notes ) . '</textarea></label></p>';
 		submit_button( 'ذخیره تغییرات رزرو', 'primary' );
@@ -328,8 +328,8 @@ final class MTAL_Manual_Booking_Repository {
 			return new WP_Error( 'mtal_manual_booking_suite_forbidden', 'به سوئیت انتخابی دسترسی ندارید.' );
 		}
 		$guests = absint( $args['guests'] ?? 0 );
-		if ( $guests < 1 || $guests > 50 ) {
-			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران معتبر نیست.' );
+		if ( $guests < 1 || $guests > 65535 ) {
+			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
 		}
 		$suite_ids = array_values( array_unique( array( absint( $booking->suite_id ), $new_suite_id ) ) );
 		sort( $suite_ids, SORT_NUMERIC );
@@ -343,7 +343,7 @@ final class MTAL_Manual_Booking_Repository {
 			$locks[] = $lock;
 		}
 		try {
-			$quote = MTAL_Booking_Pricing::calculate_stay_price( $new_suite_id, $args['check_in'] ?? '', $args['check_out'] ?? '', $guests, 0, 3, true, 0, true, $booking_id );
+			$quote = MTAL_Booking_Pricing::calculate_stay_price( $new_suite_id, $args['check_in'] ?? '', $args['check_out'] ?? '', $guests, 0, 3, true, 0, true, $booking_id, true );
 			if ( is_wp_error( $quote ) ) {
 				return $quote;
 			}
@@ -634,8 +634,8 @@ final class MTAL_Manual_Booking_Repository {
 			return $customer;
 		}
 		$guests = isset( $args['guests'] ) ? absint( $args['guests'] ) : 0;
-		if ( $guests < 1 ) {
-			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران معتبر نیست.' );
+		if ( $guests < 1 || $guests > 65535 ) {
+			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
 		}
 
 		$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
@@ -650,6 +650,8 @@ final class MTAL_Manual_Booking_Repository {
 				$guests,
 				0,
 				3,
+				true,
+				0,
 				true,
 				0,
 				true
