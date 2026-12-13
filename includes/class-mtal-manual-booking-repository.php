@@ -640,6 +640,51 @@ final class MTAL_Manual_Booking_Repository {
 		return absint( $wpdb->insert_id );
 	}
 
+	/**
+	 * Return manual and historical stays only for the currently authenticated,
+	 * Nias-verified customer profile linked to this exact WordPress user.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return array
+	 */
+	public static function get_linked_user_stays( $user_id ) {
+		global $wpdb;
+		$user_id = absint( $user_id );
+		$empty = array(
+			'profile_id' => 0,
+			'manual_bookings' => array(),
+			'historical_records' => array(),
+		);
+		if ( ! is_user_logged_in() || ! $user_id || get_current_user_id() !== $user_id || ! class_exists( 'MTAL_Customer_Registry' ) ) {
+			return $empty;
+		}
+		$customer = MTAL_Customer_Registry::get_by_user_id( $user_id );
+		if ( ! is_object( $customer ) || absint( $customer->wp_user_id ) !== $user_id || empty( $customer->phone_verified_at ) ) {
+			return $empty;
+		}
+		$customer_id = absint( $customer->id );
+		if ( ! $customer_id ) {
+			return $empty;
+		}
+		$manual = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, customer_id, suite_id, check_in, check_out, guests, agreed_total, financial_status, status, created_at FROM ' . self::table_name() . ' WHERE customer_id = %d ORDER BY check_in DESC, id DESC',
+				$customer_id
+			)
+		);
+		$history = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, customer_id, suite_id, check_in, check_out, guests, historical_total, source, created_at FROM ' . self::history_table_name() . ' WHERE customer_id = %d ORDER BY check_in DESC, id DESC',
+				$customer_id
+			)
+		);
+		return array(
+			'profile_id' => $customer_id,
+			'manual_bookings' => is_array( $manual ) ? $manual : array(),
+			'historical_records' => is_array( $history ) ? $history : array(),
+		);
+	}
+
 	public static function get_customer_history( $customer_id, $suite_id = 0 ) {
 		global $wpdb;
 		$customer_id = absint( $customer_id );
