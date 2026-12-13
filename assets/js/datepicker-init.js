@@ -243,7 +243,17 @@
 		// ۱. فیلد تاریخ ورود و خروج
 		const targetSelector = host.getAttribute('data-mtal-target') || '';
 		const dateVal = payload && payload.value ? payload.value : '';
-		writeValueToSelector(targetSelector, dateVal, container);
+		// Always synchronize the native MTAL form date field. The standalone
+		// booking form does not require an Elementor selector to be configured.
+		if (targetSelector) {
+			writeValueToSelector(targetSelector, dateVal, container);
+		}
+		const nativeDateField = ensureHiddenField('form-field-checkin_checkout', 'form_fields[checkin_checkout]');
+		if (nativeDateField) {
+			setElementValue(nativeDateField, dateVal);
+		} else {
+			writeValueToSelector('#form-field-checkin_checkout, input[name="form_fields[checkin_checkout]"]', dateVal, container);
+		}
 
 		// ۲. فیلد مبلغ کل
 		const totalPriceSelector = host.getAttribute('data-mtal-target-total-price') || '';
