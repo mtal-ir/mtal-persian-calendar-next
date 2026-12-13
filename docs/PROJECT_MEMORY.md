@@ -7733,3 +7733,12 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - حذف جدول مشتری فقط در صورت فعال بودن گزینه صریح «حذف اطلاعات افزونه هنگام حذف کامل» انجام می‌شود؛ پیش‌فرض خاموش و داده‌های مشتری حفظ می‌شوند.
 - توضیح تنظیمات عمومی از چهار به پنج جدول اختصاصی به‌روزرسانی شد.
 - commitهای این هماهنگی: `60d909519913e696195f1910cacc0e05c10eec59` و `c3d1bc68c8e456001245ab79bf5f26dcba16a9ab`.
+
+
+### کنترل نحوی و PR بازبینی
+- Workflow کنترل نحوی روی commit کد `828bea45a27a277b1e1729068246827db3029bbc` اجرا شد؛ دو check با runهای `49081247983` و `49081276747` هر دو `completed/success` هستند.
+- در run دوم، مرحله PHP Syntax و سپس JavaScript Syntax هر دو موفق شدند.
+- PR شماره 13 با عنوان `Draft: MTAL customer identity registry foundation` ساخته شد: https://github.com/mtal-ir/mtal-persian-calendar-next/pull/13
+- PR ابتدا برای اجرای CI موقتاً به `main` هدف‌گذاری شد، سپس بلافاصله پس از دریافت نتیجه موفق به `final-test` تغییر مقصد داده شد.
+- PR همچنان Draft و باز است؛ merge نشده و نباید بدون اجازه صریح کاربر merge شود.
+- commit تنظیم Workflow برای فعال‌کردن push check روی شاخه feature و pull_request به final-test: `828bea45a27a277b1e1729068246827db3029bbc`.
