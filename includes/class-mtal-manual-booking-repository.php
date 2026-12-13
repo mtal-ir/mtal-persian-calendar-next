@@ -481,6 +481,8 @@ final class MTAL_Manual_Booking_Repository {
 			cancelled_at datetime NULL,
 			cancelled_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			cancel_reason text NULL,
+			reactivated_at datetime NULL,
+			reactivated_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			notes text NULL,
 			created_by bigint(20) unsigned NOT NULL,
 			created_at datetime NOT NULL,
