@@ -16,6 +16,7 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 2 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
+		add_action( 'wp_ajax_mtal_manual_booking_calendar_snapshot', array( __CLASS__, 'ajax_calendar_snapshot' ) );
 		add_action( 'admin_post_mtal_create_manual_booking', array( __CLASS__, 'handle_manual_booking_submission' ) );
 		add_action( 'admin_post_mtal_create_stay_history', array( __CLASS__, 'handle_history_submission' ) );
 	}
@@ -38,8 +39,8 @@ final class MTAL_Manual_Booking_Repository {
 		if ( 'mtal-booking_page_mtal-manual-bookings' !== $hook_suffix || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
 			return;
 		}
-		$path = MTAL_PC_PATH . 'assets/js/mtal-customer-lookup.js';
-		wp_enqueue_script( 'mtal-customer-lookup', MTAL_PC_URL . 'assets/js/mtal-customer-lookup.js', array(), file_exists( $path ) ? (string) filemtime( $path ) : MTAL_PC_VERSION, true );
+		$lookup_path = MTAL_PC_PATH . 'assets/js/mtal-customer-lookup.js';
+		wp_enqueue_script( 'mtal-customer-lookup', MTAL_PC_URL . 'assets/js/mtal-customer-lookup.js', array(), file_exists( $lookup_path ) ? (string) filemtime( $lookup_path ) : MTAL_PC_VERSION, true );
 		wp_localize_script( 'mtal-customer-lookup', 'mtalCustomerLookupConfig', array(
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'nonce' => wp_create_nonce( 'mtal_customer_lookup' ),
@@ -51,6 +52,34 @@ final class MTAL_Manual_Booking_Repository {
 				'unlinked' => 'پروفایل ثبت شده؛ هنوز به حساب تأییدشده متصل نیست.',
 			),
 		) );
+		$css = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
+		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $css ) ? (string) filemtime( $css ) : MTAL_PC_VERSION );
+		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), MTAL_PC_VERSION, true );
+		$js = MTAL_PC_PATH . 'assets/js/mtal-manual-bookings-calendar.js';
+		wp_enqueue_script( 'mtal-manual-bookings-calendar', MTAL_PC_URL . 'assets/js/mtal-manual-bookings-calendar.js', array( 'mtal-persian-calendar-engine' ), file_exists( $js ) ? (string) filemtime( $js ) : MTAL_PC_VERSION, true );
+		$today = current_datetime();
+		$jdn = MTAL_Persian_Calendar::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
+		$jalali = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
+		wp_localize_script( 'mtal-manual-bookings-calendar', 'mtalManualBookingsCalendarConfig', array(
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( 'mtal_manual_booking_calendar' ),
+			'today' => array( 'jy' => (int) $jalali[0], 'jm' => (int) $jalali[1], 'jd' => (int) $jalali[2] ),
+		) );
+	}
+
+	public static function ajax_calendar_snapshot() {
+		check_ajax_referer( 'mtal_manual_booking_calendar', 'nonce' );
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		if ( ! $suite_id || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! self::manager_can_access_suite( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'اجازه مشاهده تقویم این سوئیت را ندارید.' ), 403 );
+		}
+		$data = MTAL_Calendar_Data::get_snapshot( $suite_id );
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( array( 'message' => $data->get_error_message() ), 500 );
+		}
+		$data['blockedDates'] = array_values( array_unique( array_merge( (array) $data['blockedDates'], (array) $data['heldDates'] ) ) );
+		unset( $data['heldDates'] );
+		wp_send_json_success( $data );
 	}
 
 	private static function get_manageable_suite_ids() {
@@ -94,7 +123,7 @@ final class MTAL_Manual_Booking_Repository {
 
 		echo '<section style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;">';
 		echo '<h2>ایجاد رزرو دستی جدید</h2><p>برای رزرو تلفنی یا حضوری که از همین لحظه وارد تقویم عملیاتی می‌شود.</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="manual">';
 		echo '<input type="hidden" name="action" value="mtal_create_manual_booking">';
 		wp_nonce_field( 'mtal_create_manual_booking' );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
@@ -102,8 +131,10 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<p class="mtal-customer-lookup-result" aria-live="polite"></p>';
 		echo '<p><label>نام<br><input class="regular-text mtal-customer-first-name" name="first_name" type="text"></label></p>';
 		echo '<p><label>نام خانوادگی<br><input class="regular-text mtal-customer-last-name" name="last_name" type="text"></label></p>';
-		echo '<p><label>تاریخ ورود (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_in" placeholder="۱۴۰۵/۰۹/۲۱" required></label></p>';
-		echo '<p><label>تاریخ خروج (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_out" placeholder="۱۴۰۵/۰۹/۲۴" required></label></p>';
+		echo '<div class="mtal-manual-date-picker" data-mtal-date-picker="manual">';
+		echo '<input type="hidden" name="check_in" data-mtal-check-in><input type="hidden" name="check_out" data-mtal-check-out>';
+		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">برای انتخاب ورود و خروج از تقویم استفاده کنید.</p>';
+		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
 		echo '<p><label>مبلغ توافق‌شده (تومان، اختیاری؛ خالی باشد قیمت موتور محاسبه می‌شود)<br><input class="regular-text" name="agreed_total" inputmode="numeric"></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
@@ -112,7 +143,7 @@ final class MTAL_Manual_Booking_Repository {
 
 		echo '<section style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;">';
 		echo '<h2>ثبت سابقه تاریخی اقامت</h2><p>فقط برای اقامت‌هایی که تاریخ خروج آن‌ها گذشته است. مبلغ تاریخی عیناً ذخیره می‌شود و هرگز دوباره محاسبه نمی‌شود.</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history">';
 		echo '<input type="hidden" name="action" value="mtal_create_stay_history">';
 		wp_nonce_field( 'mtal_create_stay_history' );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
@@ -120,8 +151,10 @@ final class MTAL_Manual_Booking_Repository {
 		echo '<p class="mtal-customer-lookup-result" aria-live="polite"></p>';
 		echo '<p><label>نام<br><input class="regular-text mtal-customer-first-name" name="first_name" type="text"></label></p>';
 		echo '<p><label>نام خانوادگی<br><input class="regular-text mtal-customer-last-name" name="last_name" type="text"></label></p>';
-		echo '<p><label>تاریخ ورود (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_in" placeholder="۱۴۰۴/۰۸/۲۱" required></label></p>';
-		echo '<p><label>تاریخ خروج (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_out" placeholder="۱۴۰۴/۰۸/۲۴" required></label></p>';
+		echo '<div class="mtal-manual-date-picker" data-mtal-date-picker="history">';
+		echo '<input type="hidden" name="check_in" data-mtal-check-in><input type="hidden" name="check_out" data-mtal-check-out>';
+		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary aria-live="polite">فقط تاریخ‌های گذشته قابل انتخاب هستند.</p>';
+		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
 		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text" name="historical_total" inputmode="numeric" required></label></p>';
 		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option></select></label></p>';
