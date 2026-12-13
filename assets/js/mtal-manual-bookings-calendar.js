@@ -34,7 +34,7 @@
                 selectionPolicy: type === 'history' ? 'past_only' : 'unbounded',
                 enableMonthYearPicker: type === 'history',
                 today: config.today,
-                blockedDates: type === 'manual' ? (rules.blockedDates || []) : [],
+                blockedDates: (type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : [],
                 holidayDates: rules.holidayDates || [], manualPrices: rules.manualPrices || {},
                 periodicDiscountCampaigns: rules.periodicDiscountCampaigns || [],
                 regularPrice: rules.regularPrice || 0, weekendPrice: rules.weekendPrice || 0,
@@ -58,6 +58,10 @@
             body.set('action', 'mtal_manual_booking_calendar_snapshot');
             body.set('nonce', config.nonce || '');
             body.set('suite_id', suite.value);
+            if (type === 'manual-edit') {
+                var bookingId = form.querySelector('[name="booking_id"]');
+                if (bookingId) body.set('booking_id', bookingId.value);
+            }
             window.fetch(config.ajaxUrl, {
                 method: 'POST', credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
