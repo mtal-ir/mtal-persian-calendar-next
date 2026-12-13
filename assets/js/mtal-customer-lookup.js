@@ -65,6 +65,8 @@
 					body: body.toString()
 				});
 				const payload = await response.json();
+				const currentDigits = normalizeDigits(phone.value).replace(/[^0-9]/g, '');
+				if (currentDigits !== digits || suite.value !== key.split(':').pop()) return;
 				if (!response.ok || !payload.success) {
 					show(payload && payload.data && payload.data.message ? payload.data.message : config.labels.error, true);
 					return;
