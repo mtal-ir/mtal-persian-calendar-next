@@ -290,7 +290,7 @@ final class MTAL_Customer_Registry {
 		$history = class_exists( 'MTAL_Manual_Booking_Repository' )
 			? MTAL_Manual_Booking_Repository::get_customer_history( absint( $customer->id ), $suite_id )
 			: array( 'manual_bookings' => array(), 'historical_records' => array() );
-		$history_summary = array( 'manual_bookings' => array(), 'historical_records' => array() );
+		$history_summary = array( 'manual_bookings' => array(), 'historical_records' => array(), 'online_orders' => array() );
 		foreach ( (array) ( $history['manual_bookings'] ?? array() ) as $booking ) {
 			$history_summary['manual_bookings'][] = array(
 				'id' => absint( $booking->id ),
@@ -300,6 +300,33 @@ final class MTAL_Customer_Registry {
 				'agreed_total' => absint( $booking->agreed_total ),
 				'financial_status' => sanitize_key( $booking->financial_status ),
 			);
+		}
+		if ( function_exists( 'wc_get_orders' ) ) {
+			$online_orders = wc_get_orders( array(
+				'limit' => 20,
+				'status' => 'any',
+				'orderby' => 'date',
+				'order' => 'DESC',
+				'meta_query' => array(
+					'relation' => 'AND',
+					array( 'key' => '_mtal_customer_id', 'value' => absint( $customer->id ), 'compare' => '=' ),
+					array( 'key' => '_mtal_booking_suite_id', 'value' => $suite_id, 'compare' => '=' ),
+				),
+			) );
+			foreach ( (array) $online_orders as $order ) {
+				if ( ! $order instanceof WC_Order ) {
+					continue;
+				}
+				$history_summary['online_orders'][] = array(
+					'id' => absint( $order->get_id() ),
+					'number' => (string) $order->get_order_number(),
+					'check_in' => (string) $order->get_meta( '_mtal_booking_check_in' ),
+					'check_out' => (string) $order->get_meta( '_mtal_booking_check_out' ),
+					'guests' => absint( $order->get_meta( '_mtal_booking_guests' ) ),
+					'status' => sanitize_key( $order->get_status() ),
+					'total' => (float) $order->get_total(),
+				);
+			}
 		}
 		foreach ( (array) ( $history['historical_records'] ?? array() ) as $stay ) {
 			$history_summary['historical_records'][] = array(
