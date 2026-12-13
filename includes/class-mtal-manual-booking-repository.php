@@ -21,6 +21,7 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'admin_post_mtal_create_manual_booking', array( __CLASS__, 'handle_manual_booking_submission' ) );
 		add_action( 'admin_post_mtal_update_manual_booking', array( __CLASS__, 'handle_manual_booking_update' ) );
 		add_action( 'admin_post_mtal_cancel_manual_booking', array( __CLASS__, 'handle_manual_booking_cancellation' ) );
+		add_action( 'admin_post_mtal_reactivate_manual_booking', array( __CLASS__, 'handle_manual_booking_reactivation' ) );
 		add_action( 'admin_post_mtal_create_stay_history', array( __CLASS__, 'handle_history_submission' ) );
 	}
 
