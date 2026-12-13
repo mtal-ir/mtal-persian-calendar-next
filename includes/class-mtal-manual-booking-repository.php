@@ -14,6 +14,157 @@ final class MTAL_Manual_Booking_Repository {
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 2 );
+		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
+		add_action( 'admin_post_mtal_create_manual_booking', array( __CLASS__, 'handle_manual_booking_submission' ) );
+		add_action( 'admin_post_mtal_create_stay_history', array( __CLASS__, 'handle_history_submission' ) );
+	}
+
+	public static function register_admin_page() {
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			return;
+		}
+		add_submenu_page(
+			'mtal-booking',
+			'رزرو دستی و سوابق اقامت',
+			'رزرو دستی و سوابق',
+			'read',
+			'mtal-manual-bookings',
+			array( __CLASS__, 'render_admin_page' )
+		);
+	}
+
+	public static function enqueue_admin_assets( $hook_suffix ) {
+		if ( 'mtal-booking_page_mtal-manual-bookings' !== $hook_suffix || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			return;
+		}
+		$path = MTAL_PC_PATH . 'assets/js/mtal-customer-lookup.js';
+		wp_enqueue_script( 'mtal-customer-lookup', MTAL_PC_URL . 'assets/js/mtal-customer-lookup.js', array(), file_exists( $path ) ? (string) filemtime( $path ) : MTAL_PC_VERSION, true );
+		wp_localize_script( 'mtal-customer-lookup', 'mtalCustomerLookupConfig', array(
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( 'mtal_customer_lookup' ),
+			'labels' => array(
+				'checking' => 'در حال جست‌وجوی مشتری…',
+				'notFound' => 'مشتری قبلاً ثبت نشده است؛ پس از ثبت فرم، پروفایل او ایجاد می‌شود.',
+				'error' => 'جست‌وجوی مشتری انجام نشد؛ شماره و دسترسی سوئیت را بررسی کنید.',
+				'linked' => 'حساب کاربری متصل و شماره تأییدشده است.',
+				'unlinked' => 'پروفایل ثبت شده؛ هنوز به حساب تأییدشده متصل نیست.',
+			),
+		) );
+	}
+
+	private static function get_manageable_suite_ids() {
+		if ( current_user_can( 'manage_options' ) ) {
+			return array_map( 'absint', get_posts( array(
+				'post_type' => 'mtal_suite',
+				'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+				'posts_per_page' => -1,
+				'fields' => 'ids',
+				'no_found_rows' => true,
+			) ) );
+		}
+		return class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids() : array();
+	}
+
+	public static function render_admin_page() {
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$suite_ids = self::get_manageable_suite_ids();
+		echo '<div class="wrap"><h1>رزرو دستی و سوابق اقامت</h1>';
+		if ( isset( $_GET['saved'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( 'اطلاعات با موفقیت ثبت شد. شناسه: ' . absint( $_GET['saved'] ) ) . '</p></div>';
+		}
+		if ( isset( $_GET['error'] ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['error'] ) ) ) . '</p></div>';
+		}
+		if ( empty( $suite_ids ) ) {
+			echo '<div class="notice notice-warning"><p>هنوز سوئیتی برای مدیریت به حساب شما اختصاص داده نشده است.</p></div></div>';
+			return;
+		}
+		$suite_options = '';
+		foreach ( $suite_ids as $suite_id ) {
+			if ( ! self::manager_can_access_suite( $suite_id ) ) {
+				continue;
+			}
+			$suite_options .= '<option value="' . esc_attr( $suite_id ) . '">' . esc_html( get_the_title( $suite_id ) . ' (#' . $suite_id . ')' ) . '</option>';
+		}
+		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
+		echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;max-width:1100px;">';
+
+		echo '<section style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;">';
+		echo '<h2>ایجاد رزرو دستی جدید</h2><p>برای رزرو تلفنی یا حضوری که از همین لحظه وارد تقویم عملیاتی می‌شود.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_create_manual_booking">';
+		wp_nonce_field( 'mtal_create_manual_booking' );
+		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
+		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text mtal-customer-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required></label></p>';
+		echo '<p class="mtal-customer-lookup-result" aria-live="polite"></p>';
+		echo '<p><label>نام<br><input class="regular-text mtal-customer-first-name" name="first_name" type="text"></label></p>';
+		echo '<p><label>نام خانوادگی<br><input class="regular-text mtal-customer-last-name" name="last_name" type="text"></label></p>';
+		echo '<p><label>تاریخ ورود (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_in" placeholder="۱۴۰۵/۰۹/۲۱" required></label></p>';
+		echo '<p><label>تاریخ خروج (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_out" placeholder="۱۴۰۵/۰۹/۲۴" required></label></p>';
+		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
+		echo '<p><label>مبلغ توافق‌شده (تومان، اختیاری؛ خالی باشد قیمت موتور محاسبه می‌شود)<br><input class="regular-text" name="agreed_total" inputmode="numeric"></label></p>';
+		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
+		submit_button( 'ثبت و تأیید رزرو دستی', 'primary' );
+		echo '</form></section>';
+
+		echo '<section style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;">';
+		echo '<h2>ثبت سابقه تاریخی اقامت</h2><p>فقط برای اقامت‌هایی که تاریخ خروج آن‌ها گذشته است. مبلغ تاریخی عیناً ذخیره می‌شود و هرگز دوباره محاسبه نمی‌شود.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_create_stay_history">';
+		wp_nonce_field( 'mtal_create_stay_history' );
+		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
+		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text mtal-customer-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required></label></p>';
+		echo '<p class="mtal-customer-lookup-result" aria-live="polite"></p>';
+		echo '<p><label>نام<br><input class="regular-text mtal-customer-first-name" name="first_name" type="text"></label></p>';
+		echo '<p><label>نام خانوادگی<br><input class="regular-text mtal-customer-last-name" name="last_name" type="text"></label></p>';
+		echo '<p><label>تاریخ ورود (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_in" placeholder="۱۴۰۴/۰۸/۲۱" required></label></p>';
+		echo '<p><label>تاریخ خروج (شمسی، YYYY/MM/DD)<br><input class="regular-text" name="check_out" placeholder="۱۴۰۴/۰۸/۲۴" required></label></p>';
+		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
+		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text" name="historical_total" inputmode="numeric" required></label></p>';
+		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option></select></label></p>';
+		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
+		submit_button( 'ثبت سابقه تاریخی', 'secondary' );
+		echo '</form></section></div></div>';
+	}
+
+	public static function handle_manual_booking_submission() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه ثبت رزرو دستی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_create_manual_booking' );
+		$args = array();
+		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','agreed_total','notes' ) as $key ) {
+			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		}
+		$result = self::create_booking( $args );
+		self::redirect_after_save( $result );
+	}
+
+	public static function handle_history_submission() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه ثبت سابقه تاریخی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_create_stay_history' );
+		$args = array();
+		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes' ) as $key ) {
+			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		}
+		$result = self::create_history_record( $args );
+		self::redirect_after_save( $result );
+	}
+
+	private static function redirect_after_save( $result ) {
+		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		if ( is_wp_error( $result ) ) {
+			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
+		} else {
+			$url = add_query_arg( 'saved', absint( $result ), $url );
+		}
+		wp_safe_redirect( $url );
+		exit;
 	}
 
 	public static function table_name() {
