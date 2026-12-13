@@ -640,6 +640,58 @@ final class MTAL_Customer_Account_Bookings {
 		echo '</div>';
 	}
 
+	private static function render_linked_stay_card( $stay, $type ) {
+		if ( ! is_object( $stay ) ) {
+			return;
+		}
+		$suite_id = absint( $stay->suite_id );
+		$suite = self::get_suite_display( $suite_id );
+		$title = ! empty( $suite['title'] ) ? $suite['title'] : get_the_title( $suite_id );
+		$title = $title ? $title : 'سوئیت';
+		$image_url = ! empty( $suite['imageUrl'] ) ? $suite['imageUrl'] : '';
+		$check_in = (string) $stay->check_in;
+		$check_out = (string) $stay->check_out;
+		$guests = absint( $stay->guests );
+		$is_history = 'history' === $type;
+		$source_labels = array(
+			'jabameh' => 'جاباما',
+			'jajiga' => 'جاجیگا',
+			'otaghak' => 'اتاقک',
+			'shab' => 'شب',
+			'in_person' => 'حضوری',
+			'telephone' => 'تلفنی',
+			'website' => 'وب‌سایت',
+		);
+		$source_label = $is_history && isset( $source_labels[ $stay->source ] ) ? $source_labels[ $stay->source ] : '';
+		$status_labels = array( 'confirmed' => 'تأییدشده', 'cancelled' => 'لغوشده' );
+		$status_label = ! $is_history && isset( $status_labels[ $stay->status ] ) ? $status_labels[ $stay->status ] : ( $is_history ? 'سابقه تاریخی' : 'رزرو دستی' );
+		$amount = $is_history ? absint( $stay->historical_total ) : absint( $stay->agreed_total );
+		$amount_label = $is_history ? 'مبلغ ثبت‌شده تاریخی' : 'مبلغ توافق‌شده';
+		$financial_labels = array( 'unpaid' => 'پرداخت‌نشده', 'partial' => 'پرداخت بخشی', 'paid' => 'تسویه‌شده', 'refunded' => 'مستردشده' );
+
+		echo '<article class="mtal-customer-booking-card mtal-customer-booking-card--' . esc_attr( $type ) . '">';
+		echo '<div class="mtal-customer-booking-card__top">';
+		if ( $image_url ) {
+			echo '<img class="mtal-customer-booking-card__image" src="' . esc_url( $image_url ) . '" alt="' . esc_attr( $title ) . '" loading="lazy" />';
+		}
+		echo '<div><h4 class="mtal-customer-booking-card__title">' . esc_html( $title ) . '</h4>';
+		echo '<span class="mtal-customer-booking-card__number">' . ( $is_history ? 'شناسه سابقه: #' : 'شماره رزرو دستی: #' ) . esc_html( absint( $stay->id ) ) . '</span>';
+		echo '<span class="mtal-customer-booking-card__status">' . esc_html( $status_label ) . '</span></div></div>';
+		echo '<div class="mtal-customer-booking-card__body">';
+		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ ورود</span><span class="mtal-customer-booking-card__value">' . esc_html( self::format_booking_date_with_weekday( $check_in ) ) . '</span></div>';
+		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ خروج</span><span class="mtal-customer-booking-card__value">' . esc_html( self::format_booking_date_with_weekday( $check_out ) ) . '</span></div>';
+		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span></div>';
+		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">' . esc_html( $amount_label ) . '</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( wc_price( $amount ) ) . '</span></div>';
+		if ( ! $is_history ) {
+			$financial_status = sanitize_key( $stay->financial_status );
+			$financial_label = isset( $financial_labels[ $financial_status ] ) ? $financial_labels[ $financial_status ] : 'وضعیت مالی ثبت‌شده';
+			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">وضعیت پرداخت</span><span class="mtal-customer-booking-card__value">' . esc_html( $financial_label ) . '</span></div>';
+		} elseif ( $source_label ) {
+			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">منبع اقامت</span><span class="mtal-customer-booking-card__value">' . esc_html( $source_label ) . '</span></div>';
+		}
+		echo '</div><div class="mtal-customer-booking-card__footer"><span class="mtal-customer-booking-card__number">' . ( $is_history ? 'سابقه ثبت‌شده در آرشیو اقامت' : 'ثبت‌شده توسط مدیریت اقامتگاه' ) . '</span></div></article>';
+	}
+
 	private static function render_booking_list() {
 		$page = isset( $_GET['booking_page'] ) ? max( 1, absint( wp_unslash( $_GET['booking_page'] ) ) ) : 1;
 		$results = self::get_customer_orders( $page );
@@ -651,11 +703,16 @@ final class MTAL_Customer_Account_Bookings {
 		}
 
 		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
+		$linked_stays = class_exists( 'MTAL_Manual_Booking_Repository' )
+			? MTAL_Manual_Booking_Repository::get_linked_user_stays( get_current_user_id() )
+			: array( 'manual_bookings' => array(), 'historical_records' => array() );
+		$manual_bookings = (array) ( $linked_stays['manual_bookings'] ?? array() );
+		$historical_records = (array) ( $linked_stays['historical_records'] ?? array() );
 
 		echo '<div class="mtal-customer-bookings">';
 		echo '<h3>رزروهای من</h3>';
-		if ( empty( $orders ) ) {
-			echo '<p>هنوز رزروی برای حساب کاربری شما ثبت نشده است.</p></div>';
+		if ( empty( $orders ) && empty( $manual_bookings ) && empty( $historical_records ) ) {
+			echo '<p>هنوز رزرو یا سابقه اقامتی به حساب تأییدشده شما متصل نشده است.</p></div>';
 			return;
 		}
 
@@ -715,6 +772,23 @@ final class MTAL_Customer_Account_Bookings {
 		}
 
 		echo '</div>';
+
+		if ( ! empty( $manual_bookings ) ) {
+			echo '<h4 class="mtal-customer-bookings__section-title">رزروهای ثبت‌شده توسط مدیریت</h4>';
+			echo '<div class="mtal-customer-bookings__grid">';
+			foreach ( $manual_bookings as $manual_booking ) {
+				self::render_linked_stay_card( $manual_booking, 'manual' );
+			}
+			echo '</div>';
+		}
+		if ( ! empty( $historical_records ) ) {
+			echo '<h4 class="mtal-customer-bookings__section-title">سوابق تاریخی اقامت</h4>';
+			echo '<div class="mtal-customer-bookings__grid">';
+			foreach ( $historical_records as $historical_record ) {
+				self::render_linked_stay_card( $historical_record, 'history' );
+			}
+			echo '</div>';
+		}
 
 		if ( $total_pages > 1 ) {
 			$base_url = wc_get_endpoint_url( self::ENDPOINT, '', wc_get_page_permalink( 'myaccount' ) );
