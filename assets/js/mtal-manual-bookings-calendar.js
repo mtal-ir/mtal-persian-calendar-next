@@ -4,6 +4,17 @@
     function digits(value) {
         return String(value || '').replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[Number(d)]; });
     }
+    function parseJalaliDate(value) {
+        var normalized = String(value || '').replace(/[۰-۹٠-٩]/g, function (digit) {
+            var persian = '۰۱۲۳۴۵۶۷۸۹';
+            var arabic = '٠١٢٣٤٥٦٧٨٩';
+            var index = persian.indexOf(digit);
+            return index !== -1 ? String(index) : String(arabic.indexOf(digit));
+        });
+        var match = normalized.match(/^(\\d{4})[/-](\\d{1,2})[/-](\\d{1,2})$/);
+        if (!match) return null;
+        return { jy: Number(match[1]), jm: Number(match[2]), jd: Number(match[3]) };
+    }
     function initForm(form) {
         var type = form.getAttribute('data-mtal-date-form');
         var picker = form.querySelector('[data-mtal-date-picker]');
@@ -28,7 +39,7 @@
         }
         function mountCalendar(rules) {
             mount.innerHTML = '';
-            new window.MTALPersianCalendar({
+            var calendar = new window.MTALPersianCalendar({
                 mountEl: mount, mode: 'inline', context: 'manager_calendar_rules',
                 visibleMonthCount: 1, browseHorizon: 'unbounded',
                 selectionPolicy: type === 'history' ? 'past_only' : 'unbounded',
@@ -41,9 +52,17 @@
                 baseCapacity: rules.baseCapacity || 2, extraGuestPrice: rules.extraGuestPrice || 0,
                 onChange: onChange
             });
+            if (type === 'manual-edit' && !form.hasAttribute('data-mtal-initial-range-applied')) {
+                var initialStart = parseJalaliDate(picker.getAttribute('data-initial-check-in'));
+                var initialEnd = parseJalaliDate(picker.getAttribute('data-initial-check-out'));
+                if (initialStart && initialEnd) {
+                    calendar.setRange(initialStart, initialEnd, { force: true, notify: true });
+                }
+                form.setAttribute('data-mtal-initial-range-applied', '1');
+            }
             ready = true;
             form.setAttribute('data-mtal-calendar-ready', '1');
-            onChange({});
+            if (type !== 'manual-edit') onChange({});
         }
         function loadCalendar() {
             if (!suite || !suite.value) return;
