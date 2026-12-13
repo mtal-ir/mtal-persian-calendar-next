@@ -1206,7 +1206,7 @@ final class MTAL_My_Account_Bookings {
 		self::$admin_context = false;
 	}
 
-	public static function render_admin_table( $orders ) {
+	public static function render_admin_table( $orders, $show_empty = true ) {
 		if ( ! self::$admin_context ) {
 			return;
 		}
@@ -1267,10 +1267,62 @@ final class MTAL_My_Account_Bookings {
 			}
 			echo '</td></tr>';
 		}
-		if ( ! $has_rows ) {
+		if ( ! $has_rows && $show_empty ) {
 			echo '<tr><td colspan="8">رزروی با این فیلتر پیدا نشد.</td></tr>';
 		}
 		echo '</tbody></table></div>';
+	}
+
+	private static function render_manager_external_records( $manual_records, $history_records ) {
+		$sections = array(
+			'manual' => array( 'title' => 'رزروهای دستی', 'records' => (array) $manual_records ),
+			'history' => array( 'title' => 'سوابق تاریخی اقامت', 'records' => (array) $history_records ),
+		);
+		foreach ( $sections as $source => $section ) {
+			if ( empty( $section['records'] ) ) {
+				continue;
+			}
+			echo '<section class="mtal-admin-bookings-source-section mtal-admin-bookings-source-section--' . esc_attr( $source ) . '">';
+			echo '<h4>' . esc_html( $section['title'] ) . '</h4>';
+			echo '<div class="mtal-admin-bookings-table-wrap"><table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
+			echo '<th>شناسه</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت</th><th>نوع ثبت</th>';
+			echo '</tr></thead><tbody>';
+			foreach ( $section['records'] as $record ) {
+				$suite_id = absint( $record->suite_id );
+				if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+					continue;
+				}
+				$customer_name = trim( (string) $record->first_name . ' ' . (string) $record->last_name );
+				$customer_name = $customer_name ? $customer_name : 'مشتری';
+				$suite_name = self::get_suite_name( $suite_id );
+				$amount = absint( $record->total_amount );
+				$created_label = '';
+				if ( ! empty( $record->created_at ) ) {
+					try {
+						$created = ( new DateTimeImmutable( $record->created_at, new DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() );
+						$created_label = class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( $created ) : $created->format( 'Y-m-d H:i' );
+					} catch ( Exception $exception ) {
+						$created_label = '';
+					}
+				}
+				if ( 'manual' === $source ) {
+					$status_labels = array( 'confirmed' => 'تأییدشده', 'cancelled' => 'لغوشده' );
+					$status_label = isset( $status_labels[ $record->status ] ) ? $status_labels[ $record->status ] : 'رزرو دستی';
+					$type_label = 'دستی';
+				} else {
+					$status_label = 'سابقه تاریخی';
+					$type_label = 'آرشیو';
+				}
+				echo '<tr><td>#' . esc_html( absint( $record->id ) ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) . '</td>';
+				echo '<td>' . esc_html( $customer_name ) . '<br><small>' . esc_html( $record->phone ? $record->phone : '—' ) . '</small></td>';
+				echo '<td>' . esc_html( $suite_name ) . '</td>';
+				echo '<td>' . esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) . '</td>';
+				echo '<td>' . esc_html( absint( $record->guests ) ) . '</td>';
+				echo '<td>' . wp_kses_post( wc_price( $amount ) ) . '</td>';
+				echo '<td>' . esc_html( $status_label ) . '</td><td>' . esc_html( $type_label ) . '</td></tr>';
+			}
+			echo '</tbody></table></div></section>';
+		}
 	}
 
 	public static function render_endpoint() {
@@ -1282,9 +1334,13 @@ final class MTAL_My_Account_Bookings {
 			return;
 		}
 
+		$type_filter = isset( $_GET['mtal_booking_type'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_type'] ) ) : 'all';
+		if ( ! in_array( $type_filter, array( 'all', 'online', 'manual', 'history' ), true ) ) {
+			$type_filter = 'all';
+		}
 		$options = self::get_status_options();
 		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'all';
-		if ( ! isset( $options[ $status ] ) ) {
+		if ( ! isset( $options[ $status ] ) || 'online' !== $type_filter ) {
 			$status = 'all';
 		}
 		$manageable_suite_ids = self::get_manageable_suite_ids();
@@ -1316,7 +1372,7 @@ final class MTAL_My_Account_Bookings {
 		$page_class = self::$admin_context ? 'mtal-account-bookings-page mtal-wp-admin-bookings' : 'mtal-account-bookings-page';
 		echo '<div class="' . esc_attr( $page_class ) . '" data-mtal-bookings-view="' . ( self::$admin_context ? 'table' : 'cards' ) . '">';
 		echo '<h3>مدیریت رزروها</h3>';
-		echo '<p>درخواست‌های ثبت‌شده از طریق تقویم MTAL</p>';
+		echo '<p>رزروهای اینترنتی، رزروهای دستی و سوابق تاریخی اقامت در یک فهرست مدیریتی.</p>';
 		echo '<p><strong>در انتظار تأیید مدیر: ' . esc_html( number_format_i18n( $pending_count ) ) . '</strong></p>';
 		if ( isset( $_GET['mtal_lifecycle_settings'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['mtal_lifecycle_settings'] ) ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">تنظیمات چرخه رزرو ذخیره شد.</p>';
@@ -1406,7 +1462,7 @@ final class MTAL_My_Account_Bookings {
 
 		echo '<form method="get" class="mtal-account-bookings-filter">';
 		foreach ( $_GET as $key => $value ) {
-			if ( in_array( $key, array( 'mtal_booking_status', 'mtal_booking_page', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_notice', 'mtal_booking_edit_notice', 'mtal_booking_discount_notice', 'mtal_refund_notice', 'mtal_lifecycle_setting' ), true ) || ! is_scalar( $value ) ) {
+			if ( in_array( $key, array( 'mtal_booking_status', 'mtal_booking_page', 'mtal_booking_suite', 'mtal_booking_search', 'mtal_booking_type', 'mtal_booking_notice', 'mtal_booking_edit_notice', 'mtal_booking_discount_notice', 'mtal_refund_notice', 'mtal_lifecycle_setting' ), true ) || ! is_scalar( $value ) ) {
 				continue;
 			}
 			echo '<input type="hidden" name="' . esc_attr( sanitize_key( $key ) ) . '" value="' . esc_attr( wp_unslash( $value ) ) . '">';
@@ -1416,6 +1472,11 @@ final class MTAL_My_Account_Bookings {
 		echo '<summary class="mtal-account-bookings-filter__summary">فیلترها و جست‌وجو</summary>';
 		echo '<div class="mtal-account-bookings-filter__content">';
 		echo '<div class="mtal-account-bookings-filter__controls">';
+		echo '<label class="mtal-account-bookings-filter__field"><span>نوع رزرو</span><select name="mtal_booking_type" data-mtal-booking-type>';
+		foreach ( array( 'all' => 'همه اقامت‌ها', 'online' => 'رزرو اینترنتی', 'manual' => 'رزرو دستی', 'history' => 'سوابق تاریخی' ) as $type_value => $type_label ) {
+			echo '<option value="' . esc_attr( $type_value ) . '"' . selected( $type_filter, $type_value, false ) . '>' . esc_html( $type_label ) . '</option>';
+		}
+		echo '</select></label>';
 		echo '<label class="mtal-account-bookings-filter__field"><span>فیلتر سوئیت</span><select name="mtal_booking_suite"' . ( $search_active ? ' disabled' : '' ) . '>';
 		echo '<option value="0"' . selected( 0, $suite_filter_id, false ) . '>همه سوئیت‌های مجاز</option>';
 		foreach ( $manageable_suite_ids as $available_suite_id ) {
@@ -1426,7 +1487,7 @@ final class MTAL_My_Account_Bookings {
 		echo '</select></label>';
 		$selected_booking_status = 0 === strpos( $status, 'lifecycle:' ) ? 'all' : $status;
 		$selected_lifecycle_status = 0 === strpos( $status, 'lifecycle:' ) ? $status : 'all';
-		echo '<label class="mtal-account-bookings-filter__field"><span>وضعیت رزرو و پرداخت</span><select name="mtal_booking_status_select"' . ( $search_active ? ' disabled' : '' ) . '>';
+		echo '<label class="mtal-account-bookings-filter__field"><span>وضعیت رزرو اینترنتی</span><select name="mtal_booking_status_select"' . ( $search_active ? ' disabled' : '' ) . '>';
 		foreach ( $options as $value => $label ) {
 			if ( 0 === strpos( $value, 'lifecycle:' ) ) {
 				continue;
@@ -1445,7 +1506,7 @@ final class MTAL_My_Account_Bookings {
 		echo '</select></label>';
 		echo '</div>';
 		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
-		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">جست‌وجو در همه رزروهای مجاز انجام می‌شود و هنگام جست‌وجو، فیلترهای سوئیت و وضعیت غیرفعال می‌شوند.</p>';
+		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">نوع رزرو، سوئیت و جست‌وجو روی منابع مربوط اعمال می‌شوند؛ فیلتر وضعیت فقط برای رزروهای اینترنتی فعال است.</p>';
 		echo '</div></details>';
 		echo '</form>'; // Keep booking action forms outside the GET filter form.
 
@@ -1457,15 +1518,29 @@ final class MTAL_My_Account_Bookings {
 		}
 
 		echo '<div class="mtal-account-bookings-results" aria-live="polite" aria-busy="false">';
-		$results = self::get_orders( $status, $page, $suite_filter_id, $search, self::$admin_context ? 20 : 12 );
+		$per_page = self::$admin_context ? 20 : 12;
+		$results = in_array( $type_filter, array( 'all', 'online' ), true )
+			? self::get_orders( $status, $page, $suite_filter_id, $search, $per_page )
+			: (object) array( 'orders' => array(), 'max_num_pages' => 1 );
 		$orders = is_object( $results ) && isset( $results->orders ) ? $results->orders : array();
-		$total_pages = is_object( $results ) && isset( $results->max_num_pages ) ? max( 1, absint( $results->max_num_pages ) ) : 1;
+		$manual_results = in_array( $type_filter, array( 'all', 'manual' ), true ) && class_exists( 'MTAL_Manual_Booking_Repository' )
+			? MTAL_Manual_Booking_Repository::get_manager_records( 'manual', $suite_filter_id, $search, 'all', $page, $per_page )
+			: (object) array( 'records' => array(), 'max_num_pages' => 1 );
+		$history_results = in_array( $type_filter, array( 'all', 'history' ), true ) && class_exists( 'MTAL_Manual_Booking_Repository' )
+			? MTAL_Manual_Booking_Repository::get_manager_records( 'history', $suite_filter_id, $search, 'all', $page, $per_page )
+			: (object) array( 'records' => array(), 'max_num_pages' => 1 );
+		$manual_records = (array) ( $manual_results->records ?? array() );
+		$history_records = (array) ( $history_results->records ?? array() );
+		$has_external_records = ! empty( $manual_records ) || ! empty( $history_records );
+		$total_pages = max( 1, absint( $results->max_num_pages ?? 1 ), absint( $manual_results->max_num_pages ?? 1 ), absint( $history_results->max_num_pages ?? 1 ) );
 
 		if ( empty( $orders ) ) {
-			if ( self::$admin_context ) {
-				echo '<div class="mtal-admin-bookings-cards" hidden><p>رزروی با این فیلتر پیدا نشد.</p></div>';
-			} else {
-				echo '<p>رزروی با این فیلتر پیدا نشد.</p>';
+			if ( ! $has_external_records ) {
+				if ( self::$admin_context ) {
+					echo '<div class="mtal-admin-bookings-cards" hidden><p>رزروی با این فیلتر پیدا نشد.</p></div>';
+				} else {
+					echo '<p>رزروی با این فیلتر پیدا نشد.</p>';
+				}
 			}
 		} else {
 			echo '<div class="mtal-admin-bookings-cards"' . ( self::$admin_context ? ' hidden' : '' ) . '><div class="mtal-account-bookings-grid">';
@@ -1557,9 +1632,10 @@ final class MTAL_My_Account_Bookings {
 			echo '</div></div>';
 		}
 
-		if ( self::$admin_context ) {
-			self::render_admin_table( $orders );
+		if ( self::$admin_context && ( ! empty( $orders ) || ! $has_external_records ) ) {
+			self::render_admin_table( $orders, ! $has_external_records );
 		}
+		self::render_manager_external_records( $manual_records, $history_records );
 
 		if ( $total_pages > 1 ) {
 			echo '<nav class="woocommerce-pagination mtal-account-bookings-pagination" aria-label="صفحه‌بندی رزروها">';
@@ -1569,6 +1645,7 @@ final class MTAL_My_Account_Bookings {
 						'mtal_booking_status' => $status,
 						'mtal_booking_suite'  => $suite_filter_id,
 						'mtal_booking_search' => $search,
+						'mtal_booking_type'   => $type_filter,
 						'mtal_booking_page'   => $i,
 					)
 				);
