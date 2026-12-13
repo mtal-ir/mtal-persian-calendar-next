@@ -340,6 +340,7 @@ final class MTAL_Manual_Booking_Repository {
 			if ( false === $updated ) {
 				return new WP_Error( 'mtal_manual_booking_update_failed', 'ذخیره تغییرات رزرو انجام نشد.' );
 			}
+			self::refresh_financial_status( $booking_id );
 			return true;
 		} finally {
 			foreach ( array_reverse( $locks ) as $held_lock ) { MTAL_Calendar_Lock::release_suite( $held_lock ); }
