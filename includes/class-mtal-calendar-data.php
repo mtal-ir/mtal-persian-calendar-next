@@ -33,6 +33,12 @@ final class MTAL_Calendar_Data {
 			? MTAL_Booking_Workflow::active_held_dates( $suite_id, absint( $exclude_order_id ) )
 			: array();
 
+		// Confirmed manager-created bookings are independent of WooCommerce,
+		// but their occupied nights participate in the same shared calendar.
+		if ( class_exists( 'MTAL_Manual_Booking_Repository' ) ) {
+			$held_dates = array_merge( $held_dates, MTAL_Manual_Booking_Repository::active_suite_dates( $suite_id ) );
+		}
+
 		$data['suiteId'] = $suite_id;
 		$data['heldDates'] = array_values( array_unique( array_filter( $held_dates, 'is_string' ) ) );
 
