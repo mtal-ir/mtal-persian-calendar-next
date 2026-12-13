@@ -1327,6 +1327,11 @@ final class MTAL_My_Account_Bookings {
 					echo '<input type="hidden" name="action" value="mtal_cancel_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( absint( $record->id ) ) . '">';
 					wp_nonce_field( 'mtal_cancel_manual_booking_' . absint( $record->id ) );
 					echo '<button type="submit" class="button button-small" onclick="return confirm(\'این رزرو دستی لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">لغو رزرو</button></form>';
+				} elseif ( 'manual' === $source && 'cancelled' === $record->status ) {
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
+					echo '<input type="hidden" name="action" value="mtal_reactivate_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( absint( $record->id ) ) . '">';
+					wp_nonce_field( 'mtal_reactivate_manual_booking_' . absint( $record->id ) );
+					echo '<button type="submit" class="button button-small" onclick="return confirm(\'رزرو دوباره تأیید شود؟ فقط در صورت آزاد بودن تمام تاریخ‌ها، رزرو به تقویم بازمی‌گردد.\')">تأیید مجدد</button></form>';
 				} else {
 					echo '—';
 				}
