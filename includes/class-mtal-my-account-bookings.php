@@ -1373,7 +1373,9 @@ final class MTAL_My_Account_Bookings {
 		echo '<div class="' . esc_attr( $page_class ) . '" data-mtal-bookings-view="' . ( self::$admin_context ? 'table' : 'cards' ) . '">';
 		echo '<h3>مدیریت رزروها</h3>';
 		echo '<p>رزروهای اینترنتی، رزروهای دستی و سوابق تاریخی اقامت در یک فهرست مدیریتی.</p>';
-		echo '<p><strong>در انتظار تأیید مدیر: ' . esc_html( number_format_i18n( $pending_count ) ) . '</strong></p>';
+		if ( in_array( $type_filter, array( 'all', 'online' ), true ) ) {
+			echo '<p><strong>در انتظار تأیید مدیر: ' . esc_html( number_format_i18n( $pending_count ) ) . '</strong></p>';
+		}
 		if ( isset( $_GET['mtal_lifecycle_settings'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['mtal_lifecycle_settings'] ) ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">تنظیمات چرخه رزرو ذخیره شد.</p>';
 		}
