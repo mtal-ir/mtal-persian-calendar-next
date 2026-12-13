@@ -195,7 +195,7 @@ final class MTAL_Admin_Menu {
 		wp_nonce_field( 'mtal_booking_save_general_settings', 'mtal_booking_general_nonce' );
 		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row">حذف اطلاعات افزونه هنگام حذف کامل</th><td>';
 		echo '<label><input id="mtal-delete-on-uninstall" type="checkbox" name="delete_tables_on_uninstall" value="yes" ' . checked( $enabled, true, false ) . '> حذف اطلاعات اختصاصی MTAL Booking از دیتابیس هنگام Uninstall</label>';
-		echo '<p class="description">پیش‌فرض خاموش است. با فعال‌بودن آن، سوئیت‌های مستقل MTAL، تنظیمات و متاهای اختصاصی، نقش مدیر اقامتگاه، زمان‌بندی‌ها و چهار جدول اختصاصی افزونه حذف می‌شوند. سفارش‌ها، پرداخت‌ها، حساب کاربران، محتوای اصلی سایت و داده‌های وردپرس، ووکامرس و سایر افزونه‌ها حفظ می‌شوند.</p>';
+		echo '<p class="description">پیش‌فرض خاموش است. با فعال‌بودن آن، سوئیت‌های مستقل MTAL، تنظیمات و متاهای اختصاصی، نقش مدیر اقامتگاه، زمان‌بندی‌ها و پنج جدول اختصاصی افزونه حذف می‌شوند. سفارش‌ها، پرداخت‌ها، حساب کاربران، محتوای اصلی سایت و داده‌های وردپرس، ووکامرس و سایر افزونه‌ها حفظ می‌شوند.</p>';
 		echo '</td></tr></tbody></table>';
 		echo '<dialog id="mtal-uninstall-warning" aria-labelledby="mtal-uninstall-warning-title" style="max-width:620px;width:calc(100% - 32px);border:2px solid #b32d2e;border-radius:10px;padding:24px;box-shadow:0 12px 40px rgba(0,0,0,.28);">';
 		echo '<h2 id="mtal-uninstall-warning-title" style="color:#b32d2e;margin-top:0;">هشدار جدی: حذف دائمی اطلاعات MTAL Booking</h2>';
