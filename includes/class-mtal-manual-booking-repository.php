@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Manual_Booking_Repository {
 
-	const DB_VERSION = '3';
+	const DB_VERSION = '4';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	public static function init() {
