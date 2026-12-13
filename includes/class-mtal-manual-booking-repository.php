@@ -118,6 +118,7 @@ final class MTAL_Manual_Booking_Repository {
 			$messages = array(
 				'updated' => 'رزرو دستی با موفقیت ویرایش شد.',
 				'cancelled' => 'رزرو دستی لغو شد و تاریخ‌های آن آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
+				'reactivated' => 'رزرو دستی دوباره تأیید شد و تاریخ‌های آن به تقویم بازگشتند.',
 				'failed' => 'عملیات روی رزرو دستی انجام نشد؛ اطلاعات قبلی حفظ شده است.',
 			);
 			if ( isset( $messages[ $manual_notice ] ) ) {
@@ -226,6 +227,22 @@ final class MTAL_Manual_Booking_Repository {
 		$result = self::cancel_booking( $booking_id, $reason );
 		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
 		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'cancelled', $url );
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	public static function handle_manual_booking_reactivation() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه تأیید مجدد رزرو دستی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$booking_id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
+		check_admin_referer( 'mtal_reactivate_manual_booking_' . $booking_id );
+		$result = self::reactivate_booking( $booking_id );
+		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'reactivated', $url );
+		if ( is_wp_error( $result ) ) {
+			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
+		}
 		wp_safe_redirect( $url );
 		exit;
 	}
@@ -374,6 +391,57 @@ final class MTAL_Manual_Booking_Repository {
 			), array( 'id' => absint( $booking_id ), 'status' => 'confirmed' ), array( '%s','%s','%d','%s','%s' ), array( '%d','%s' ) );
 			if ( false === $updated || 0 === $updated ) {
 				return new WP_Error( 'mtal_manual_booking_cancel_failed', 'لغو رزرو انجام نشد.' );
+			}
+			return true;
+		} finally {
+			MTAL_Calendar_Lock::release_suite( $lock );
+		}
+	}
+
+	public static function reactivate_booking( $booking_id ) {
+		global $wpdb;
+		$booking_id = absint( $booking_id );
+		$booking = self::get_booking_for_manager( $booking_id );
+		if ( ! $booking || 'cancelled' !== $booking->status ) {
+			return new WP_Error( 'mtal_manual_booking_not_reactivatable', 'این رزرو دستی لغوشده نیست یا به آن دسترسی ندارید.' );
+		}
+		$lock = MTAL_Calendar_Lock::acquire_suite( absint( $booking->suite_id ), 5 );
+		if ( is_wp_error( $lock ) ) {
+			return $lock;
+		}
+		try {
+			// Reuse the canonical pricing/availability engine to reject past,
+			// blocked, held, or newly occupied dates before restoring the booking.
+			$quote = MTAL_Booking_Pricing::calculate_stay_price(
+				absint( $booking->suite_id ),
+				$booking->check_in,
+				$booking->check_out,
+				absint( $booking->guests ),
+				0,
+				3,
+				true,
+				0,
+				true,
+				0,
+				true
+			);
+			if ( is_wp_error( $quote ) ) {
+				return $quote;
+			}
+			$updated = $wpdb->update(
+				self::table_name(),
+				array(
+					'status' => 'confirmed',
+					'reactivated_at' => current_time( 'mysql', true ),
+					'reactivated_by' => get_current_user_id(),
+					'updated_at' => current_time( 'mysql', true ),
+				),
+				array( 'id' => $booking_id, 'status' => 'cancelled' ),
+				array( '%s', '%s', '%d', '%s' ),
+				array( '%d', '%s' )
+			);
+			if ( false === $updated || 0 === $updated ) {
+				return new WP_Error( 'mtal_manual_booking_reactivation_failed', 'تأیید مجدد رزرو انجام نشد؛ ممکن است وضعیت آن هم‌زمان تغییر کرده باشد.' );
 			}
 			return true;
 		} finally {
