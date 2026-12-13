@@ -271,6 +271,7 @@ final class MTAL_Manual_Booking_Repository {
 			echo '<div class="notice notice-warning"><p>این رزرو دستی پیدا نشد یا دیگر قابل ویرایش نیست.</p></div>';
 			return;
 		}
+		$suite_options = str_replace( 'value="' . absint( $booking->suite_id ) . '"', 'value="' . absint( $booking->suite_id ) . '" selected="selected"', $suite_options );
 		echo '<section style="background:#fff;border:1px solid #8c8f94;border-radius:8px;padding:20px;margin:18px 0;max-width:760px;">';
 		echo '<h2>ویرایش رزرو دستی #' . esc_html( $booking->id ) . '</h2>';
 		echo '<p>مشتری: ' . esc_html( trim( $booking->first_name . ' ' . $booking->last_name ) ) . ' — ' . esc_html( $booking->phone ) . '</p>';
