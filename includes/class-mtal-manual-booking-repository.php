@@ -313,6 +313,29 @@ JS
 		exit;
 	}
 
+	/**
+	 * Return to the local management screen that initiated a manual-booking action.
+	 * The submitted URL is constrained to this site's host to prevent open redirects.
+	 */
+	private static function get_manual_booking_return_url() {
+		$fallback = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		if ( ! isset( $_POST['return_url'] ) || ! is_scalar( $_POST['return_url'] ) ) {
+			return $fallback;
+		}
+
+		$candidate = esc_url_raw( wp_unslash( $_POST['return_url'] ) );
+		if ( '' === $candidate ) {
+			return $fallback;
+		}
+		$validated = wp_validate_redirect( $candidate, $fallback );
+		$candidate_host = wp_parse_url( $validated, PHP_URL_HOST );
+		$site_host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+		if ( ! $candidate_host || ! $site_host || strtolower( $candidate_host ) !== strtolower( $site_host ) ) {
+			return $fallback;
+		}
+		return $validated;
+	}
+
 	public static function handle_manual_booking_cancellation() {
 		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
 			wp_die( esc_html__( 'شما اجازه لغو رزرو دستی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
@@ -321,8 +344,11 @@ JS
 		check_admin_referer( 'mtal_cancel_manual_booking_' . $booking_id );
 		$reason = isset( $_POST['cancel_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cancel_reason'] ) ) : '';
 		$result = self::cancel_booking( $booking_id, $reason );
-		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = self::get_manual_booking_return_url();
 		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'cancelled', $url );
+		if ( is_wp_error( $result ) ) {
+			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
+		}
 		wp_safe_redirect( $url );
 		exit;
 	}
@@ -334,7 +360,7 @@ JS
 		$booking_id = isset( $_POST['booking_id'] ) ? absint( $_POST['booking_id'] ) : 0;
 		check_admin_referer( 'mtal_reactivate_manual_booking_' . $booking_id );
 		$result = self::reactivate_booking( $booking_id );
-		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = self::get_manual_booking_return_url();
 		$url = add_query_arg( 'manual_notice', is_wp_error( $result ) ? 'failed' : 'reactivated', $url );
 		if ( is_wp_error( $result ) ) {
 			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
