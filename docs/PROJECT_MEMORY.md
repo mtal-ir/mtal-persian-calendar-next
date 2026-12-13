@@ -7742,3 +7742,10 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - PR ابتدا برای اجرای CI موقتاً به `main` هدف‌گذاری شد، سپس بلافاصله پس از دریافت نتیجه موفق به `final-test` تغییر مقصد داده شد.
 - PR همچنان Draft و باز است؛ merge نشده و نباید بدون اجازه صریح کاربر merge شود.
 - commit تنظیم Workflow برای فعال‌کردن push check روی شاخه feature و pull_request به final-test: `828bea45a27a277b1e1729068246827db3029bbc`.
+
+
+### محدودسازی جست‌وجوی مشتری بر اساس سوئیت مجاز مدیر
+- endpoint جست‌وجوی مشتری اکنون علاوه بر nonce و ورود مدیر، شناسه سوئیت معتبر را نیز الزامی می‌کند.
+- مجوز با `MTAL_Booking_Admin::current_user_can_manage_bookings($suite_id)` بررسی می‌شود؛ بنابراین مدیر اقامتگاه فقط هنگام کار روی سوئیتی که مجاز به مدیریت آن است می‌تواند lookup انجام دهد.
+- پس از این اصلاح، CI روی commit `7f28d21d1a942fca63fc8b0eadacdb2072512fe1` دوباره اجرا شد؛ runهای `49081384225` و `49081388635` هر دو موفق‌اند و هر دو مرحله PHP/JavaScript Syntax با موفقیت پایان یافتند.
+- PR #13 دوباره به مقصد `final-test` بازگردانده شد و همچنان Draft است؛ هیچ merge یا deployment انجام نشده است.
