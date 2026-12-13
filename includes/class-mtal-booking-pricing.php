@@ -15,7 +15,7 @@ final class MTAL_Booking_Pricing {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false, $manual_discount_per_night = 0, $allow_unbounded_horizon = false, $exclude_manual_booking_id = 0 ) {
+	public static function calculate_stay_price( $reference_id, $check_in, $check_out, $guests, $booking_order_id = 0, $max_months = 3, $allow_unpublished = false, $manual_discount_per_night = 0, $allow_unbounded_horizon = false, $exclude_manual_booking_id = 0, $allow_over_capacity = false ) {
 		$reference_id = absint( $reference_id );
 		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
 		$suite_available = $suite_id && class_exists( 'MTAL_Suite_Display_Resolver' ) ? MTAL_Suite_Display_Resolver::is_published( $suite_id ) : false;
@@ -78,7 +78,7 @@ final class MTAL_Booking_Pricing {
 		if ( is_wp_error( $data ) ) {
 			return $data;
 		}
-		if ( absint( $guests ) > (int) $data['maxCapacity'] ) {
+		if ( ! $allow_over_capacity && absint( $guests ) > (int) $data['maxCapacity'] ) {
 			return new WP_Error( 'mtal_guest_capacity_exceeded', 'تعداد نفرات از حداکثر ظرفیت این سوئیت بیشتر است.' );
 		}
 
