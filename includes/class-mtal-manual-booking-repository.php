@@ -647,6 +647,59 @@ final class MTAL_Manual_Booking_Repository {
 	 * @param int $user_id WordPress user ID.
 	 * @return array
 	 */
+	/**
+	 * Query staff-visible manual bookings or historical stays using the same
+	 * suite permissions and shared search filters as the WooCommerce list.
+	 *
+	 * @return object { records, total, max_num_pages }
+	 */
+	public static function get_manager_records( $source, $suite_filter_id = 0, $search = '', $status = 'all', $page = 1, $limit = 20 ) {
+		global $wpdb;
+		$source = sanitize_key( $source );
+		if ( ! in_array( $source, array( 'manual', 'history' ), true ) || ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() || ! class_exists( 'MTAL_Customer_Registry' ) ) {
+			return (object) array( 'records' => array(), 'total' => 0, 'max_num_pages' => 1 );
+		}
+		$suite_ids = self::get_manageable_suite_ids();
+		$suite_filter_id = absint( $suite_filter_id );
+		if ( $suite_filter_id ) {
+			if ( ! in_array( $suite_filter_id, $suite_ids, true ) || ! self::manager_can_access_suite( $suite_filter_id ) ) {
+				return (object) array( 'records' => array(), 'total' => 0, 'max_num_pages' => 1 );
+			}
+			$suite_ids = array( $suite_filter_id );
+		}
+		if ( empty( $suite_ids ) ) {
+			return (object) array( 'records' => array(), 'total' => 0, 'max_num_pages' => 1 );
+		}
+		$table = 'manual' === $source ? self::table_name() : self::history_table_name();
+		$customer_table = MTAL_Customer_Registry::table_name();
+		$fields = 'manual' === $source
+			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.created_at, c.phone, c.first_name, c.last_name'
+			: 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.historical_total AS total_amount, b.source, b.created_at, c.phone, c.first_name, c.last_name';
+		$placeholders = implode( ',', array_fill( 0, count( $suite_ids ), '%d' ) );
+		$where = array( 'b.suite_id IN (' . $placeholders . ')' );
+		$args = array_map( 'absint', $suite_ids );
+		if ( 'manual' === $source && in_array( $status, array( 'confirmed', 'cancelled' ), true ) ) {
+			$where[] = 'b.status = %s';
+			$args[] = $status;
+		}
+		$search = sanitize_text_field( (string) $search );
+		$search = strtr( $search, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
+		if ( '' !== trim( $search ) ) {
+			$like = '%' . $wpdb->esc_like( trim( $search ) ) . '%';
+			$where[] = '(c.phone LIKE %s OR c.first_name LIKE %s OR c.last_name LIKE %s OR b.check_in LIKE %s OR b.check_out LIKE %s OR CAST(b.id AS CHAR) LIKE %s)';
+			array_push( $args, $like, $like, $like, $like, $like, $like );
+		}
+		$where_sql = implode( ' AND ', $where );
+		$count_sql = $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $table . ' b LEFT JOIN ' . $customer_table . ' c ON c.id = b.customer_id WHERE ' . $where_sql, $args );
+		$total = absint( $wpdb->get_var( $count_sql ) );
+		$page = max( 1, absint( $page ) );
+		$limit = max( 1, min( 100, absint( $limit ) ) );
+		$query_args = array_merge( $args, array( $limit, ( $page - 1 ) * $limit ) );
+		$sql = $wpdb->prepare( 'SELECT ' . $fields . ' FROM ' . $table . ' b LEFT JOIN ' . $customer_table . ' c ON c.id = b.customer_id WHERE ' . $where_sql . ' ORDER BY b.created_at DESC, b.id DESC LIMIT %d OFFSET %d', $query_args );
+		$records = $wpdb->get_results( $sql );
+		return (object) array( 'records' => is_array( $records ) ? $records : array(), 'total' => $total, 'max_num_pages' => max( 1, (int) ceil( $total / $limit ) ) );
+	}
+
 	public static function get_linked_user_stays( $user_id ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
