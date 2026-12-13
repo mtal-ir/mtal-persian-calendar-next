@@ -162,15 +162,17 @@ final class MTAL_Customer_Registry {
 	 *
 	 * @return object|WP_Error|false
 	 */
-	public static function link_current_verified_user( $user_id ) {
+	public static function link_current_verified_user( $user_id, $verified_phone = null ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
 		if ( ! $user_id || ! class_exists( 'MTAL_Integration' ) ) {
 			return false;
 		}
-		$verified_phone = MTAL_Integration::get_verified_mobile( $user_id );
-		if ( is_wp_error( $verified_phone ) ) {
-			return $verified_phone;
+		if ( null === $verified_phone ) {
+			$verified_phone = MTAL_Integration::get_verified_mobile( $user_id );
+			if ( is_wp_error( $verified_phone ) ) {
+				return $verified_phone;
+			}
 		}
 		$phone = self::normalize_phone( $verified_phone );
 		if ( is_wp_error( $phone ) ) {
