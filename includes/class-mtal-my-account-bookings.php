@@ -1223,7 +1223,7 @@ final class MTAL_My_Account_Bookings {
 			echo '<section class="mtal-admin-bookings-source-section mtal-admin-bookings-source-section--' . esc_attr( $source ) . '">';
 			echo '<h4>' . esc_html( $section['title'] ) . '</h4>';
 			echo '<div class="mtal-admin-bookings-table-wrap"><table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
-			echo '<th>شناسه</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت</th><th>نوع ثبت</th><th>عملیات</th>';
+			echo '<th>شناسه</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت</th><th>منبع رزرو</th><th>نوع ثبت</th><th>عملیات</th>';
 			echo '</tr></thead><tbody>';
 			foreach ( $section['records'] as $record ) {
 				$suite_id = absint( $record->suite_id );
@@ -1247,9 +1247,21 @@ final class MTAL_My_Account_Bookings {
 					$status_labels = array( 'confirmed' => 'تأییدشده', 'cancelled' => 'لغوشده' );
 					$status_label = isset( $status_labels[ $record->status ] ) ? $status_labels[ $record->status ] : 'رزرو دستی';
 					$type_label = 'دستی';
+					$source_label = '';
 				} else {
 					$status_label = 'سابقه تاریخی';
 					$type_label = 'آرشیو';
+					$source_labels = array(
+						'jabameh' => 'جاباما',
+						'jajiga' => 'جاجیگا',
+						'otaghak' => 'اتاقک',
+						'shab' => 'شب',
+						'in_person' => 'حضوری',
+						'telephone' => 'تلفنی',
+						'website' => 'وب‌سایت',
+						'other_company' => 'شرکت دیگر',
+					);
+					$source_label = isset( $source_labels[ $record->source ] ) ? $source_labels[ $record->source ] : 'سایر';
 				}
 				echo '<tr><td>#' . esc_html( absint( $record->id ) ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) . '</td>';
 				echo '<td>' . esc_html( $customer_name ) . '<br><small>' . esc_html( $record->phone ? $record->phone : '—' ) . '</small></td>';
@@ -1257,7 +1269,7 @@ final class MTAL_My_Account_Bookings {
 				echo '<td>' . esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) . '</td>';
 				echo '<td>' . esc_html( absint( $record->guests ) ) . '</td>';
 				echo '<td>' . wp_kses_post( wc_price( $amount ) ) . '</td>';
-				echo '<td>' . esc_html( $status_label ) . '</td><td>' . esc_html( $type_label ) . '</td><td>';
+				echo '<td>' . esc_html( $status_label ) . '</td><td>' . esc_html( $source_label ) . '</td><td>' . esc_html( $type_label ) . '</td><td>';
 				if ( 'manual' === $source && 'confirmed' === $record->status ) {
 					$edit_url = add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_manual' => absint( $record->id ) ), admin_url( 'admin.php' ) );
 					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
@@ -1274,6 +1286,13 @@ final class MTAL_My_Account_Bookings {
 					echo '<input type="hidden" name="return_url" value="' . esc_url( $return_url ) . '">';
 					wp_nonce_field( 'mtal_reactivate_manual_booking_' . absint( $record->id ) );
 					echo '<button type="submit" class="button button-small" onclick="return confirm(\'رزرو دوباره تأیید شود؟ فقط در صورت آزاد بودن تمام تاریخ‌ها، رزرو به تقویم بازمی‌گردد.\')">تأیید مجدد</button></form>';
+				} elseif ( 'history' === $source ) {
+					$edit_url = add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_history' => absint( $record->id ) ), admin_url( 'admin.php' ) );
+					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
+					echo '<input type="hidden" name="action" value="mtal_delete_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( absint( $record->id ) ) . '">';
+					wp_nonce_field( 'mtal_delete_stay_history_' . absint( $record->id ) );
+					echo '<button type="submit" class="button button-small" onclick="return confirm(\'این سابقه تاریخی برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.\')">حذف</button></form>';
 				} else {
 					echo '—';
 				}
