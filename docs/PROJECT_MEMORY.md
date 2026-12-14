@@ -8380,3 +8380,11 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - پیام آزمایشی با متن `تست استیج افزونه` به `8artir@gmail.com` فرستاده شد. Gmail connector پیام را با فرستنده `info@mtal.ir` و زمان `2026-12-14T13:42:40Z` در نتایج جست‌وجو یافت و برچسب‌های `SENT` و `INBOX` را گزارش کرد.
 - نتیجه آزمون ارسال ایمیل وردپرس در ENV-005: PASS. ENV-005 کلی همچنان IN_PROGRESS است تا Checkout/validation و Cron/موارد مستقل سلامت تکمیل شوند. ENV-006 نیز برای بررسی فنی باقی‌مانده سرویس‌ها باز است؛ نبود درگاه مستقل استیج همچنان مانع تست تراکنش در f.mtal.ir است.
 - هیچ رمز یا داده احراز هویت در دفترچه ذخیره نشد. هیچ پرداخت، سفارش، پیامک یا تغییر Production انجام نشد.
+
+
+## 2026-12-14 — بازبینی مجدد Cron و Checkout در استیج
+
+- بازخوانی WP-CLI در `https://f.mtal.ir` ثبت بودن رویدادهای `mtal_booking_lifecycle_recovery` (هر 5 دقیقه)، `mtal_booking_notification_worker` (هر دقیقه) و `action_scheduler_run_queue` (هر دقیقه) را تأیید کرد.
+- `DISABLE_WP_CRON=true` است و `wp cron test` می‌گوید اجرای داخلی WP-Cron غیرفعال است؛ رویدادها فقط در صورت فراخوانی مستقیم `wp-cron.php` توسط system cron اجرا می‌شوند. صحت Cron خارجی هنوز تأیید نشده است. هیچ hook دستی اجرا یا تنظیمی تغییر داده نشد.
+- صفحات Cart (ID 29) و Checkout (ID 30) به‌درستی به تنظیمات WooCommerce تخصیص دارند و منتشرند، اما تعداد محصولات منتشرشده صفر است؛ بنابراین Checkout/validation هنوز با داده فعلی قابل آزمون نیست. هیچ محصول یا سفارشی ساخته نشد.
+- ENV-005 همچنان IN_PROGRESS است؛ SMTP PASS شده و Cron خارجی و Checkout کنترل‌شده باقی مانده‌اند.
