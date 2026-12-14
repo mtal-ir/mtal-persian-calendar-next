@@ -1319,7 +1319,7 @@ final class MTAL_My_Account_Bookings {
 		}
 		$options = self::get_status_options();
 		$status = isset( $_GET['mtal_booking_status'] ) ? sanitize_text_field( wp_unslash( $_GET['mtal_booking_status'] ) ) : 'all';
-		if ( ! isset( $options[ $status ] ) || 'online' !== $type_filter ) {
+		if ( ! isset( $options[ $status ] ) || ! in_array( $type_filter, array( 'all', 'online' ), true ) ) {
 			$status = 'all';
 		}
 		$manageable_suite_ids = self::get_manageable_suite_ids();
