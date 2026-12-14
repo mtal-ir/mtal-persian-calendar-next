@@ -1290,7 +1290,9 @@ final class MTAL_My_Account_Bookings {
 					$edit_url = add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_history' => absint( $record->id ) ), admin_url( 'admin.php' ) );
 					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
+					$return_url = self::get_booking_list_url();
 					echo '<input type="hidden" name="action" value="mtal_delete_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( absint( $record->id ) ) . '">';
+					echo '<input type="hidden" name="return_url" value="' . esc_url( $return_url ) . '">';
 					wp_nonce_field( 'mtal_delete_stay_history_' . absint( $record->id ) );
 					echo '<button type="submit" class="button button-small" onclick="return confirm(\'این سابقه تاریخی برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.\')">حذف</button></form>';
 				} else {
