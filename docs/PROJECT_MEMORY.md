@@ -8489,10 +8489,10 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - mtal-persian-calendar.php — 2550bc95a5570615d30b2396a88e38f08ba382c9
 - includes/class-mtal-booking-form.php — c30aa9405d274e2f90a619f206f306b847897b1b
 - assets/js/datepicker-init.js — 6cda28560dc517047d0b1597a5a9a53539cc3d8 و اصلاح متغیر میزبان در c0ce7652f7427ea2c6e3ad54b7f62fe0a57410cf
-- HEAD تأییدشده شاخه feature/manual-bookings-history: c0ce7652f7427ea2c6e3ad54b7f62fe0a57410cf.
+- آخرین commit کد پس از کنترل مجدد customer_id در endpoint بازیابی: 6fbc83efdc26574e03ad65d5802207b8b6bcd4d5. پس از آن دفترچه‌ها نیز به‌روزرسانی شدند.
 
 ### اعتبارسنجی ایستا
-- اجرای GitHub Actions با شناسه 49345480052 برای HEAD بالا موفق شد.
+- اجرای GitHub Actions با شناسه 49345480052 برای نسخه اولیه اصلاحات و اجرای مجدد با شناسه 49346134631 برای آخرین commit کد 6fbc83efdc26574e03ad65d5802207b8b6bcd4d5 موفق شد.
 - job با نام lint، دستور php -l را برای همه فایل‌های PHP و node --check را برای فایل‌های JavaScript تعیین‌شده اجرا کرد؛ هر دو مرحله PASS شدند.
 - این نتیجه فقط سلامت نحوی کد را تأیید می‌کند؛ آزمون Runtime، مالکیت واقعی endpointها، بازیابی چندمرورگری و رفتار تقویم هنوز باید روی استیج انجام شوند.
 
