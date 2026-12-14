@@ -416,73 +416,9 @@ final class MTAL_My_Account_Bookings {
 			return $results;
 		};
 
-		$manager_finalized_cancellation = array(
-			'relation' => 'AND',
-			array(
-				'key'     => '_mtal_booking_cancelled_by',
-				'value'   => 0,
-				'compare' => '>',
-				'type'    => 'NUMERIC',
-			),
-			array(
-				'key'     => '_mtal_booking_cancelled_from_status',
-				'value'   => 'completed',
-				'compare' => '=',
-			),
-		);
-
-		if ( 'cancelled' === $status ) {
-			$args['meta_query'][] = $manager_finalized_cancellation;
-			return $query_orders( $args );
-		}
-
-		if ( 'all' !== $status ) {
-			return $query_orders( $args );
-		}
-
-		// Fetch active/non-cancelled statuses and eligible manager cancellations separately,
-		// then merge by creation date so pagination remains correct across both result sets.
-		$fetch_limit = $page * $limit;
-		$regular_args = $args;
-		$regular_args['status'] = array_values( array_diff( $statuses, array( 'cancelled' ) ) );
-		$regular_args['limit'] = $fetch_limit;
-		$regular_args['page'] = 1;
-
-		$cancelled_args = $args;
-		$cancelled_args['status'] = array( 'cancelled' );
-		$cancelled_args['limit'] = $fetch_limit;
-		$cancelled_args['page'] = 1;
-		$cancelled_args['meta_query'][] = $manager_finalized_cancellation;
-
-		$regular_results = $query_orders( $regular_args );
-		$cancelled_results = $query_orders( $cancelled_args );
-		$regular_orders = is_object( $regular_results ) && isset( $regular_results->orders ) ? $regular_results->orders : array();
-		$cancelled_orders = is_object( $cancelled_results ) && isset( $cancelled_results->orders ) ? $cancelled_results->orders : array();
-		$orders = array_merge( $regular_orders, $cancelled_orders );
-
-		usort(
-			$orders,
-			static function ( $left, $right ) {
-				$left_date = $left instanceof WC_Order ? $left->get_date_created() : null;
-				$right_date = $right instanceof WC_Order ? $right->get_date_created() : null;
-				$left_timestamp = $left_date ? $left_date->getTimestamp() : 0;
-				$right_timestamp = $right_date ? $right_date->getTimestamp() : 0;
-				if ( $left_timestamp === $right_timestamp ) {
-					return $right->get_id() <=> $left->get_id();
-				}
-				return $right_timestamp <=> $left_timestamp;
-			}
-		);
-
-		$regular_total = is_object( $regular_results ) && isset( $regular_results->total ) ? absint( $regular_results->total ) : count( $regular_orders );
-		$cancelled_total = is_object( $cancelled_results ) && isset( $cancelled_results->total ) ? absint( $cancelled_results->total ) : count( $cancelled_orders );
-		$total = $regular_total + $cancelled_total;
-
-		return (object) array(
-			'orders'        => array_slice( $orders, ( $page - 1 ) * $limit, $limit ),
-			'total'         => $total,
-			'max_num_pages' => max( 1, (int) ceil( $total / $limit ) ),
-		);
+		// The management list is a complete booking history: include every MTAL order
+		// status, including automatic cancellations from manager-approval/payment timeouts.
+		return $query_orders( $args );
 	}
 
 	private static function render_field( $label, $value ) {
