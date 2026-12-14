@@ -60,11 +60,21 @@ final class MTAL_Manual_Booking_Repository {
 	}
 
 	public static function enqueue_account_assets() {
+		global $wp;
+
+		$is_account_page = function_exists( 'is_account_page' ) && is_account_page();
+		$is_manual_bookings_endpoint = $is_account_page
+			&& isset( $wp->query_vars )
+			&& is_array( $wp->query_vars )
+			&& array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
+
+		/*
+		 * This is a custom WordPress/WooCommerce account endpoint, not a native
+		 * WooCommerce endpoint registered in WC_Query. Detect it through the
+		 * resolved WordPress query vars, just like the main MTAL account endpoint.
+		 */
 		if (
-			! function_exists( 'is_account_page' )
-			|| ! is_account_page()
-			|| ! function_exists( 'is_wc_endpoint_url' )
-			|| ! is_wc_endpoint_url( self::ACCOUNT_ENDPOINT )
+			! $is_manual_bookings_endpoint
 			|| ! class_exists( 'MTAL_My_Account_Bookings' )
 			|| ! MTAL_My_Account_Bookings::can_manage_bookings()
 		) {
