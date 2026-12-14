@@ -1954,6 +1954,7 @@
     direction: rtl;
     color: #313a13;
 }
+.mtal-manual-bookings-account > h1,
 .mtal-manual-bookings-account > h3 {
     margin: 0 0 10px;
     color: #313a13;
