@@ -315,6 +315,12 @@ final class MTAL_My_Account_Panel {
 			unset( $items['mtal-bookings'] );
 		}
 
+		if ( class_exists( 'MTAL_Manual_Booking_Repository' ) && class_exists( 'MTAL_My_Account_Bookings' ) && MTAL_My_Account_Bookings::can_manage_bookings() ) {
+			$items['mtal-manual-bookings'] = isset( $items['mtal-manual-bookings'] ) ? $items['mtal-manual-bookings'] : 'رزرو دستی و سوابق';
+		} else {
+			unset( $items['mtal-manual-bookings'] );
+		}
+
 		if (
 			class_exists( 'MTAL_My_Account_Suites' )
 			&& class_exists( 'MTAL_My_Account_Bookings' )
@@ -338,6 +344,7 @@ final class MTAL_My_Account_Panel {
 			'mtal-customer-bookings',
 			'mtal-customer-reviews',
 			'mtal-bookings',
+			'mtal-manual-bookings',
 			'mtal-suites',
 			'mtal-suite-review-management',
 			'edit-address',
@@ -379,6 +386,7 @@ final class MTAL_My_Account_Panel {
 			'mtal-customer-bookings'       => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h3m-3 3h7"/>',
 			'mtal-customer-reviews'        => '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
 			'mtal-bookings'                => '<path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16"/><path d="m8 15 2 2 5-5"/>',
+			'mtal-manual-bookings'          => '<path d="M4 4h16v16H4zM8 8h8M8 12h5M8 16h3"/><path d="m16 14 2 2 3-4"/>',
 			'mtal-suites'                  => '<path d="M3 21V5l9-3 9 3v16M3 9h18M8 21v-6h8v6M8 7h.01M16 7h.01"/>',
 			'mtal-suite-review-management' => '<path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/><path d="m16 16 1.5 1.5L21 14"/>',
 			'edit-address'                => '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -437,7 +445,7 @@ final class MTAL_My_Account_Panel {
 		}
 
 		$is_grouped_navigation = current_user_can( 'manage_options' ) || self::is_accommodation_manager();
-		$management_endpoints  = array( 'mtal-bookings', 'mtal-suites', 'mtal-suite-review-management' );
+		$management_endpoints  = array( 'mtal-bookings', 'mtal-manual-bookings', 'mtal-suites', 'mtal-suite-review-management' );
 		$personal_items        = array();
 		$management_items      = array();
 		$logout_item           = null;
