@@ -104,11 +104,11 @@
 
         function updateFilterAvailability() {
             const searchActive = search.value.trim() !== '';
-            const onlineOnly = typeFilter.value === 'online';
+            const includesOnlineBookings = typeFilter.value === 'all' || typeFilter.value === 'online';
             suite.disabled = searchActive;
-            bookingStatus.disabled = searchActive || !onlineOnly;
-            lifecycleStatus.disabled = searchActive || !onlineOnly;
-            if (!onlineOnly) {
+            bookingStatus.disabled = searchActive || !includesOnlineBookings;
+            lifecycleStatus.disabled = searchActive || !includesOnlineBookings;
+            if (!includesOnlineBookings) {
                 bookingStatus.value = 'all';
                 lifecycleStatus.value = 'all';
                 statusInput.value = 'all';
