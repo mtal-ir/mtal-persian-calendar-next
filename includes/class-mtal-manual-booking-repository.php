@@ -126,7 +126,7 @@ final class MTAL_Manual_Booking_Repository {
 		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $css ) ? (string) filemtime( $css ) : MTAL_PC_VERSION );
 		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), MTAL_PC_VERSION, true );
 		$js = MTAL_PC_PATH . 'assets/js/mtal-manual-bookings-calendar.js';
-		wp_enqueue_script( 'mtal-manual-bookings-calendar', MTAL_PC_URL . 'assets/js/mtal-manual-bookings-calendar.js', array( 'mtal-persian-calendar-engine' ), file_exists( $js ) ? (string) filemtime( $js ) : MTAL_PC_VERSION, true );
+		wp_enqueue_script( 'mtal-manual-bookings-calendar', MTAL_PC_URL . 'assets/js/mtal-manual-bookings-calendar.js', array( 'mtal-persian-calendar-engine', 'jquery' ), file_exists( $js ) ? (string) filemtime( $js ) : MTAL_PC_VERSION, true );
 		$today = current_datetime();
 		$jdn = MTAL_Persian_Calendar::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
 		$jalali = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
