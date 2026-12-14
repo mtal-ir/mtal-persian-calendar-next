@@ -8224,7 +8224,7 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 ## وضعیت GitHub پس از تطبیق این دفترچه
 
 - شاخه فعال: `feature/manual-bookings-history`.
-- HEAD کد/دفترچه که مبنای این به‌روزرسانی قرار گرفت: `a1fe5917a8803ac535ec20517c6e1261cfee6232`.
+- آخرین HEAD کد پیش از ثبت این تأییدها: `a1fe5917a8803ac535ec20517c6e1261cfee6232`؛ آخرین HEAD شاخه پس از commit به‌روزرسانی همین دفترچه: `191ddadebc1ff736420cbaf4ab9e8eb37857934b` (این commit فقط مستندات را تغییر می‌دهد).
 - فایل فعلی دفترچه پیش از این به‌روزرسانی با blob SHA `07af10e8328223fd254be0a54dca25797b759ff0` از همان شاخه خوانده شد.
 - PR #13 همچنان Draft و باز است و مقصد آن `final-test` است؛ merge نشده است.
 - هیچ تغییری روی `main`، `final-test`، staging یا production انجام نشده است.
