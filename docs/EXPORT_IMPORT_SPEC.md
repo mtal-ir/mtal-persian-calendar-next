@@ -26,7 +26,7 @@
 
 ### 3.1 داده‌های اختصاصی MTAL که بسته MTAL مالک آن‌هاست
 
-- سوئیت‌های مستقل `mtal_suite` و متاهای اختصاصی آن‌ها: تنظیمات قیمت، ظرفیت، تقویم، تخفیف‌ها، شناسه منبع محتوا، overrideها، وضعیت نمایش و مدیران مجاز. متاهای تأییدشده در کد شامل `_mtal_suite_max_capacity`، `_mtal_long_stay_discount_rules` و `_mtal_periodic_discount_campaigns` نیز هستند؛ علاوه بر کلیدهای منبع/override/تقویم המوثقة در دفترچه.
+- سوئیت‌های مستقل `mtal_suite` و متاهای اختصاصی آن‌ها: تنظیمات قیمت، ظرفیت، تقویم، تخفیف‌ها، شناسه منبع محتوا، overrideها، وضعیت نمایش و مدیران مجاز. متاهای تأییدشده در کد شامل `_mtal_suite_max_capacity`، `_mtal_long_stay_discount_rules` و `_mtal_periodic_discount_campaigns` نیز هستند؛ علاوه بر کلیدهای منبع، override و تقویم که در دفترچه ثبت شده‌اند.
 - تنظیمات اختصاصی افزونه که برای عملکرد رزرو لازم‌اند: `mtal_suite_source_settings` و `mtal_booking_lifecycle_settings` به‌همراه نسخه‌های schema. گزینه‌های موقت، قفل‌ها، recovery cursorها، rewrite/migration markerها و transientها در بسته عملیاتی منتقل نمی‌شوند. گزینه `mtal_delete_tables_on_uninstall` نیز به‌دلیل اثر مخرب بالقوه در مقصد به‌صورت پیش‌فرض صادر/اعمال نمی‌شود و مقصد باید روی حالت امن خاموش بماند.
 - جدول‌های اختصاصی MTAL (در نسخه فعلی، موجودی دقیق هنگام پیاده‌سازی دوباره از schema کلاس‌ها استخراج و تأیید شود):
   - `mtal_booking_holds`
