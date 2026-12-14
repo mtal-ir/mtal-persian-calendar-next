@@ -267,6 +267,7 @@ final class MTAL_Persian_Calendar {
 			array(
 				'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
 				'isUserLoggedIn'  => is_user_logged_in(),
+				'userId'          => get_current_user_id(),
 				'loginUrl'        => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
 				'nonce'           => wp_create_nonce( 'mtal_calendar_rules_nonce' ),
 				'maxMonths'       => 3,
@@ -421,7 +422,6 @@ final class MTAL_Persian_Calendar {
 		if ( class_exists( 'MTAL_Booking_Workflow' ) ) {
 			$booking_order_id = MTAL_Booking_Workflow::get_valid_active_booking_order_id(
 				isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0,
-				isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '',
 				$suite_id
 			);
 		}
@@ -480,7 +480,6 @@ final class MTAL_Persian_Calendar {
 		$booking_order_id = class_exists( 'MTAL_Booking_Workflow' )
 			? MTAL_Booking_Workflow::get_valid_active_booking_order_id(
 				isset( $_REQUEST['order_id'] ) ? absint( $_REQUEST['order_id'] ) : 0,
-				isset( $_REQUEST['token'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['token'] ) ) : '',
 				$suite_id
 			)
 			: 0;
