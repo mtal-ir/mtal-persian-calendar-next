@@ -421,7 +421,7 @@ JS
 		$history_id = isset( $_POST['history_id'] ) ? absint( $_POST['history_id'] ) : 0;
 		check_admin_referer( 'mtal_delete_stay_history_' . $history_id );
 		$result = self::delete_history_record( $history_id );
-		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = self::get_manual_booking_return_url();
 		$url = is_wp_error( $result ) ? add_query_arg( 'error', $result->get_error_message(), $url ) : add_query_arg( 'history_notice', 'deleted', $url );
 		wp_safe_redirect( $url );
 		exit;
