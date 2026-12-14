@@ -1426,11 +1426,13 @@ final class MTAL_My_Account_Bookings {
 
 		$notice = isset( $_GET['mtal_booking_notice'] )
 			? sanitize_key( wp_unslash( $_GET['mtal_booking_notice'] ) )
-			: ( isset( $_GET['manual_notice'] ) ? sanitize_key( wp_unslash( $_GET['manual_notice'] ) ) : '' );
+			: ( isset( $_GET['manual_notice'] ) ? sanitize_key( wp_unslash( $_GET['manual_notice'] ) ) : ( isset( $_GET['history_notice'] ) ? sanitize_key( wp_unslash( $_GET['history_notice'] ) ) : '' ) );
 		$notice_messages = array(
 			'decision_saved'        => 'تصمیم مدیر ثبت شد.',
 			'cancelled' => 'رزرو دستی لغو شد و تاریخ‌های آن آزاد شدند؛ وجهی به‌صورت خودکار مسترد نشده است.',
 			'reactivated' => 'رزرو دستی دوباره تأیید شد و تاریخ‌های آن به تقویم بازگشتند.',
+			'updated' => 'سابقه تاریخی با موفقیت ویرایش شد.',
+			'deleted' => 'سابقه تاریخی حذف شد.',
 			'failed' => 'عملیات روی رزرو دستی انجام نشد؛ اطلاعات قبلی حفظ شده است.',
 			'mtal_booking_expired'  => 'مهلت درخواست به پایان رسیده و تاریخ‌ها آزاد شدند.',
 			'mtal_booking_not_pending' => 'این درخواست دیگر در انتظار تصمیم مدیر نیست.',
