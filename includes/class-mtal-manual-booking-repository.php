@@ -319,11 +319,11 @@ JS
 			self::render_history_edit_form( absint( $_GET['edit_history'] ), $suite_options );
 		}
 		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
-		echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;max-width:1100px;">';
+		echo '<div class="mtal-manual-bookings-grid">';
 
-		echo '<section style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;">';
-		echo '<h2>ایجاد رزرو دستی جدید</h2><p>برای رزرو تلفنی یا حضوری که از همین لحظه وارد تقویم عملیاتی می‌شود.</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="manual">';
+		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--manual">';
+		echo '<div class="mtal-manual-bookings-card__heading"><span class="mtal-manual-bookings-card__eyebrow">ثبت اقامت جدید</span><h2>ایجاد رزرو دستی</h2><p>برای رزروهای تلفنی یا حضوری؛ پس از ثبت، تاریخ‌ها در تقویم عملیاتی مسدود می‌شوند.</p></div>';
+		echo '<form class="mtal-manual-bookings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="manual">';
 		echo '<input type="hidden" name="action" value="mtal_create_manual_booking">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
 		wp_nonce_field( 'mtal_create_manual_booking' );
@@ -340,12 +340,12 @@ JS
 		echo '<div class="notice notice-info inline" data-mtal-price-preview aria-live="polite"><p><strong>برآورد موتور قیمت‌گذاری:</strong> <span data-mtal-price-value>پس از انتخاب سوئیت، تاریخ ورود و خروج نمایش داده می‌شود.</span></p><p>این مبلغ فقط برای اطلاع مدیر است؛ مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.</p></div>';
 		echo '<p><label>مبلغ توافق‌شده (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
-		submit_button( 'ثبت و تأیید رزرو دستی', 'primary' );
+		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت و تأیید رزرو دستی</button>';
 		echo '</form></section>';
 
-		echo '<section style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:20px;">';
-		echo '<h2>ثبت سابقه تاریخی اقامت</h2><p>فقط برای اقامت‌هایی که تاریخ خروج آن‌ها گذشته است. مبلغ تاریخی عیناً ذخیره می‌شود و هرگز دوباره محاسبه نمی‌شود.</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history">';
+		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--history">';
+		echo '<div class="mtal-manual-bookings-card__heading"><span class="mtal-manual-bookings-card__eyebrow">ثبت اقامت گذشته</span><h2>ثبت سابقه تاریخی</h2><p>فقط برای اقامت‌هایی که تاریخ خروجشان گذشته است؛ این سابقه هیچ روزی را در تقویم عملیاتی مسدود نمی‌کند.</p></div>';
+		echo '<form class="mtal-manual-bookings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history">';
 		echo '<input type="hidden" name="action" value="mtal_create_stay_history">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
 		wp_nonce_field( 'mtal_create_stay_history' );
@@ -362,7 +362,7 @@ JS
 		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text mtal-price-input" name="historical_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option><option value="other_company">شرکت دیگر</option></select></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
-		submit_button( 'ثبت سابقه تاریخی', 'secondary' );
+		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت سابقه تاریخی</button>';
 		echo '</form></section></div></div>';
 	}
 
