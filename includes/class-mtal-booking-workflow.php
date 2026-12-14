@@ -487,7 +487,7 @@ final class MTAL_Booking_Workflow {
 			'return'      => 'objects',
 		) );
 		foreach ( $orders as $order ) {
-			if ( ! $order || $order->is_paid() || ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) ) {
+			if ( ! $order || absint( $order->get_customer_id() ) !== get_current_user_id() || $order->is_paid() || ! absint( $order->get_meta( '_mtal_booking_suite_id' ) ) ) {
 				continue;
 			}
 			$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
