@@ -292,7 +292,7 @@ JS
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" value="1" required></label></p>';
 		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text mtal-price-input" name="historical_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
-		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option></select></label></p>';
+		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option><option value="other_company">شرکت دیگر</option></select></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		submit_button( 'ثبت سابقه تاریخی', 'secondary' );
 		echo '</form></section></div></div>';
