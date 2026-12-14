@@ -26,7 +26,7 @@
 
 ### 3.1 داده‌های اختصاصی MTAL که بسته MTAL مالک آن‌هاست
 
-- سوئیت‌های مستقل `mtal_suite` و متاهای اختصاصی آن‌ها: تنظیمات قیمت، ظرفیت، تقویم، تخفیف‌ها، شناسه منبع محتوا، overrideها، وضعیت نمایش و مدیران مجاز.
+- سوئیت‌های مستقل `mtal_suite` و متاهای اختصاصی آن‌ها: تنظیمات قیمت، ظرفیت، تقویم، تخفیف‌ها، شناسه منبع محتوا، overrideها، وضعیت نمایش و مدیران مجاز. متاهای تأییدشده در کد شامل `_mtal_suite_max_capacity`، `_mtal_long_stay_discount_rules` و `_mtal_periodic_discount_campaigns` نیز هستند؛ علاوه بر کلیدهای منبع/override/تقویم המوثقة در دفترچه.
 - تنظیمات اختصاصی افزونه که برای عملکرد رزرو لازم‌اند: `mtal_suite_source_settings` و `mtal_booking_lifecycle_settings` به‌همراه نسخه‌های schema. گزینه‌های موقت، قفل‌ها، recovery cursorها، rewrite/migration markerها و transientها در بسته عملیاتی منتقل نمی‌شوند. گزینه `mtal_delete_tables_on_uninstall` نیز به‌دلیل اثر مخرب بالقوه در مقصد به‌صورت پیش‌فرض صادر/اعمال نمی‌شود و مقصد باید روی حالت امن خاموش بماند.
 - جدول‌های اختصاصی MTAL (در نسخه فعلی، موجودی دقیق هنگام پیاده‌سازی دوباره از schema کلاس‌ها استخراج و تأیید شود):
   - `mtal_booking_holds`
@@ -37,8 +37,22 @@
   - `mtal_manual_bookings`
   - `mtal_manual_booking_payments`
   - `mtal_stay_history`
-- داده‌های متا/یادداشت/چرخه مرتبط با سفارش‌های MTAL فقط در صورتی که سفارش متناظر در مقصد موجود باشد؛ خود سفارش و تراکنش پرداخت توسط ابزار مهاجرت کامل سایت منتقل می‌شود.
+- داده‌های متا/یادداشت/چرخه مرتبط با سفارش‌های MTAL فقط در صورتی که سفارش متناظر در مقصد موجود باشد؛ خود سفارش، آیتم‌ها، پرداخت و refundهای WooCommerce توسط ابزار مهاجرت کامل سایت منتقل می‌شوند. متاهای کد-تأییدشده شامل شناسه سوئیت/مشتری، تاریخ‌ها، تعداد مهمان، مبلغ، وضعیت لغو/پرداخت دیرهنگام، snapshot و revisions قیمت‌گذاری، delta/ویرایش رزرو، چرخه اقامت، ارتباط نظر و دفتر ثبت بازپرداخت داخلی هستند. وضعیت‌های موقت پرداخت/ویرایش و holdهای موقت باید در مقصد بازسازی یا پاک‌سازی کنترل‌شده شوند، نه اینکه کورکورانه فعال بمانند.
 - نقد و بررسی‌های MTAL که در WordPress Comments ذخیره می‌شوند، جزو داده‌های اختصاصی بسته‌اند؛ ذخیره‌سازی در جدول استاندارد وردپرس مانع انتقال آن‌ها نیست. جزئیات در بخش 3.1.1 آمده است.
+
+### 3.1.2 متادیتا و روابط سفارش‌های رزرو اینترنتی
+
+سفارش‌های WooCommerce خارج از مالکیت بسته MTAL هستند و باید از مهاجرت کامل سایت منتقل شوند. در ممیزی کد، کلیدهای زیر به‌عنوان داده‌های MTAL روی سفارش مشاهده شدند و در مقصد باید پس از انتقال سفارش‌ها اعتبارسنجی شوند:
+
+- داده اصلی رزرو: `_mtal_booking_suite_id`, `_mtal_customer_id`, `_mtal_booking_check_in`, `_mtal_booking_check_out`, `_mtal_booking_guests`, `_mtal_booking_total`, `_mtal_booking_cancelled_at`, `_mtal_booking_cancelled_by`, `_mtal_booking_cancel_reason`, `_mtal_booking_cancelled_from_status`, `_mtal_booking_late_payment`, `_mtal_booking_expires_at`.
+- snapshot و تاریخچه قیمت: `_mtal_booking_pricing_snapshot`, `_mtal_booking_pricing_revisions`, `_mtal_booking_manual_discount_per_night`.
+- چرخه اقامت: `_mtal_booking_lifecycle_status`, `_mtal_booking_lifecycle_updated_at`, `_mtal_booking_lifecycle_history`, `_mtal_booking_lifecycle_events`, `_mtal_booking_lifecycle_source`, `_mtal_booking_review_enabled`, `_mtal_booking_reminder_day_3_enabled`, `_mtal_booking_reminder_day_7_enabled`.
+- رابطه نظر: `_mtal_suite_review_comment_id`.
+- داده بازپرداخت داخلی: `_mtal_internal_refund_entries`; این مورد باید با refundها/یادداشت‌های WooCommerce تطبیق داده شود و جایگزین رکوردهای مالی رسمی WooCommerce نیست.
+- وضعیت‌های موقت/عملیاتی که باید جداگانه بررسی شوند: `_mtal_booking_payment_attempt_started_at`, `_mtal_booking_edit_pending`, `_mtal_booking_edit_pending_delta_order_id`, `_mtal_booking_edit_pending_since`, `_mtal_booking_edit_target`, `_mtal_booking_edit_temp_hold_owner` و کلیدهای `_mtal_booking_edit_delta_*`. وجود این وضعیت‌ها باید در Dry-run هشدار ایجاد کند؛ انتقال آن‌ها به‌عنوان عملیات فعال ممنوع است.
+- کلید `_mtal_booking_access_token` داده حساس دسترسی است؛ سیاست انتقال/ابطال/صدور مجدد آن هنوز باز است و تا تعیین تکلیف نباید مقدار آن در بسته صادر یا در گزارش نمایش داده شود.
+
+این inventory از رشته‌های استفاده‌شده در کلاس‌های فعلی استخراج شده است؛ هنوز معادل ممیزی کامل مقادیر واقعی روی دیتابیس زنده یا همه متاهای افزونه‌های دیگر نیست.
 
 ### 3.1.1 نقد و بررسی‌های MTAL (WordPress Comments)
 
