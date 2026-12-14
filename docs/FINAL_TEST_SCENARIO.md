@@ -451,3 +451,11 @@ Commit:
 - `woocommerce_enable_guest_checkout=yes` بدون تغییر باقی ماند؛ الزام ورود برای رزرو اینترنتی باید در آزمون امنیتی Runtime افزونه سنجیده شود.
 - محدودیت قطعی درگاه استیج پابرجاست: هیچ تراکنش یا تست پرداختی از f.mtal.ir به درگاه‌های alachiqh.ir ارسال نمی‌شود.
 - وضعیت ENV-005 و ENV-006 همچنان IN_PROGRESS است؛ هیچ کد افزونه، تنظیم سایت، سفارش، پرداخت، پیامک یا ایمیل تغییر/ارسال نشد.
+
+
+### تکمیل بررسی‌های Site Health در همان نوبت
+
+- آزمون‌های Site Health برای loopback، HTTPS، ارتباط با WordPress.org و background updates همگی `good` گزارش شدند.
+- آزمون Authorization Header وضعیت `recommended` داد؛ این هشدار به معنی اثبات شکست اتصال WPVibe یا Nias نیست و باید در صورت نیاز به APIهایی که به هدر Authorization متکی‌اند جداگانه بررسی شود.
+- آزمون Page Cache وضعیت `recommended` داد: افزونه/هدر کش صفحه شناسایی نشد، اما میانگین پاسخ سرور حدود 559ms گزارش شد. این مورد در حال حاضر مانع آزمون عملکردی MTAL نیست و هیچ افزونه کشی نصب/فعال نشد.
+- آزمون عمومی ارتباط با WordPress.org و background updates موفق است؛ بنابراین `remote_post_successful=false` در WooCommerce System Status فعلاً به‌عنوان نتیجه یک probe مشخص نگهداری می‌شود، نه مدرک قطعی قطع بودن همه درخواست‌های خروجی.
