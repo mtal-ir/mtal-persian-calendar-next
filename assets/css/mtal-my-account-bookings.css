@@ -1886,3 +1886,164 @@
         grid-column: auto;
     }
 }
+
+/* WooCommerce account: external/manual stay cards use the same booking-card layout with a subtle surface tint. */
+.mtal-account-booking-row--external {
+    background: #f8f9f4 !important;
+    border-color: #d2ddbf !important;
+}
+.mtal-account-booking-row--external .mtal-account-booking-row__suite-head {
+    border-bottom-color: #e2e9d6;
+}
+.mtal-account-booking-row--external .mtal-account-booking-row__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.mtal-account-booking-row--external .mtal-account-booking-row__actions.mtal-account-booking-row__external-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch;
+}
+.mtal-account-booking-row__external-form {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0;
+    margin: 0 !important;
+}
+.mtal-account-booking-row__external-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #637426 !important;
+    border-radius: 8px;
+    background: #637426 !important;
+    color: #fff !important;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none !important;
+    cursor: pointer;
+}
+.mtal-account-booking-row__external-button:hover,
+.mtal-account-booking-row__external-button:focus-visible {
+    border-color: #424e19 !important;
+    background: #424e19 !important;
+    color: #fff !important;
+}
+.mtal-account-booking-row__external-button--danger {
+    border-color: #e2caca !important;
+    background: #fff7f7 !important;
+    color: #a32929 !important;
+}
+.mtal-account-booking-row__external-button--danger:hover,
+.mtal-account-booking-row__external-button--danger:focus-visible {
+    border-color: #a32929 !important;
+    background: #a32929 !important;
+    color: #fff !important;
+}
+
+/* Manual booking and historical stay forms inside the WooCommerce account shell. */
+.mtal-manual-bookings-account {
+    width: 100%;
+    max-width: 100%;
+    direction: rtl;
+    color: #313a13;
+}
+.mtal-manual-bookings-account > h3 {
+    margin: 0 0 10px;
+    color: #313a13;
+    font-size: 20px;
+    font-weight: 800;
+}
+.mtal-manual-bookings-account > p {
+    color: #526120;
+    line-height: 1.9;
+}
+.mtal-manual-bookings-account > div[style*="display:grid"] {
+    width: 100%;
+    max-width: 100% !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.mtal-manual-bookings-account section {
+    box-sizing: border-box;
+    min-width: 0;
+    border-color: #d2ddbf !important;
+    border-radius: 12px !important;
+    background: #f8f9f4 !important;
+    color: #313a13;
+}
+.mtal-manual-bookings-account section h2 {
+    color: #313a13;
+    font-size: 17px;
+    font-weight: 800;
+}
+.mtal-manual-bookings-account label {
+    display: inline-block;
+    max-width: 100%;
+    color: #424e19;
+    font-weight: 700;
+    line-height: 1.9;
+}
+.mtal-manual-bookings-account input[type="text"],
+.mtal-manual-bookings-account input[type="tel"],
+.mtal-manual-bookings-account input[type="number"],
+.mtal-manual-bookings-account select,
+.mtal-manual-bookings-account textarea {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid #cbd5b8;
+    border-radius: 8px;
+    background: #fff;
+    color: #313a13;
+    font: inherit;
+}
+.mtal-manual-bookings-account textarea {
+    min-height: 82px;
+}
+.mtal-manual-bookings-account .button,
+.mtal-manual-bookings-account input[type="submit"] {
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 1px solid #637426;
+    border-radius: 8px;
+    background: #637426;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker {
+    min-width: 0;
+    margin: 14px 0;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker__calendar {
+    min-width: 0;
+    width: 100%;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker__summary {
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: #e2e9d6;
+    color: #313a13;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row--external .mtal-account-booking-row__actions.mtal-account-booking-row__external-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .mtal-manual-bookings-account > div[style*="display:grid"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row--external .mtal-account-booking-row__fields {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
