@@ -10,6 +10,10 @@
 	}
 
 	const cfg = window.mtalCalendarConfig || {};
+	let activeBookingRequest = null;
+	const userStorageScope = 'user-' + (parsePositiveInt(cfg.userId, 0) || 'guest');
+	// Discard the legacy cross-account bearer-token cache; ownership now comes from the authenticated server session.
+	try { window.localStorage.removeItem('mtal_booking_active_request'); } catch (e) {}
 
 	// Share identical in-flight suite-rules requests between the booking and display calendars.
 	// The complete request fields are part of the key so booking-token requests never
@@ -142,14 +146,10 @@
 	}
 
 	function getActiveBookingForSuite(postId) {
-		try {
-			const active = JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null');
-			if (!active || !active.orderId || !active.token || Number(active.deadline) <= Date.now()) return null;
-			if (active.postId && String(active.postId) !== String(postId)) return null;
-			return active;
-		} catch (e) {
-			return null;
-		}
+		const active = activeBookingRequest;
+		if (!active || !active.orderId || Number(active.deadline) <= Date.now()) return null;
+		if (active.postId && String(active.postId) !== String(postId)) return null;
+		return active;
 	}
 
 	// Release the customer-side selection lock before clearing a terminal request.
@@ -957,12 +957,7 @@
 			form._mtalBookingActionButton = button;
 			form._mtalBookingPaymentButton = paymentButton;
 		}
-		let bookingSubmitted = (() => {
-			try {
-				const active = JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null');
-				return Boolean(active && active.orderId && active.token && Number(active.deadline) > Date.now() && (!active.postId || String(active.postId) === String(host.getAttribute('data-mtal-post-id') || '')));
-			} catch (e) { return false; }
-		})();
+		let bookingSubmitted = Boolean(activeBookingRequest && activeBookingRequest.orderId && Number(activeBookingRequest.deadline) > Date.now() && (!activeBookingRequest.postId || String(activeBookingRequest.postId) === String(host.getAttribute('data-mtal-post-id') || '')));
 		if (form) {
 			form._mtalBookingSubmitted = bookingSubmitted;
 			form._mtalBookingFinalized = false;
@@ -1012,8 +1007,8 @@
 			// This ensures the very first click after a successful booking enters the cancel flow.
 			if (bookingSubmitted || (form && form._mtalBookingSubmitted)) {
 				bookingSubmitted = true;
-				const saved = (() => { try { return JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null'); } catch(e) { return null; } })();
-				if (!saved || !saved.orderId || !saved.token || !cfg.ajaxUrl) { message.textContent = 'اطلاعات امن درخواست برای لغو پیدا نشد؛ صفحه را تازه‌سازی کنید.'; return; }
+				const saved = activeBookingRequest;
+				if (!saved || !saved.orderId || !cfg.ajaxUrl) { message.textContent = 'درخواست فعال متعلق به حساب کاربری شما پیدا نشد؛ صفحه را تازه‌سازی کنید.'; return; }
 				button.disabled = true;
 				button.classList.add('is-cancelling');
 				button.setAttribute('aria-busy', 'true');
@@ -1028,7 +1023,7 @@
 					countdown.classList.add('is-cancelling');
 					countdown.textContent = 'در حال لغو درخواست...';
 				}
-				const fd = new FormData(); fd.append('action', 'mtal_booking_cancel'); fd.append('order_id', saved.orderId); fd.append('token', saved.token);
+				const fd = new FormData(); fd.append('action', 'mtal_booking_cancel'); fd.append('nonce', cfg.nonce || ''); fd.append('order_id', saved.orderId);
 				fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(r => r.json()).then(result => {
 					button.classList.remove('is-cancelling');
 					button.removeAttribute('aria-busy');
@@ -1036,7 +1031,7 @@
 						button.disabled = false; button.textContent = 'لغو درخواست رزرو';
 						if (countdown) {
 							countdown.classList.remove('is-cancelling');
-							startBookingCountdown(form, { data: { mtal_booking_order_id: saved.orderId, mtal_booking_access_token: saved.token, mtal_booking_expires_at: Math.floor(Number(saved.deadline) / 1000) } });
+							startBookingCountdown(form, { data: { mtal_booking_order_id: saved.orderId, mtal_booking_expires_at: Math.floor(Number(saved.deadline) / 1000), mtal_booking_check_in: saved.checkIn || '', mtal_booking_check_out: saved.checkOut || '', mtal_booking_guests: saved.guests || '', mtal_booking_post_id: saved.postId || '' } });
 						}
 						message.textContent = result && result.data && result.data.message ? result.data.message : 'لغو درخواست انجام نشد؛ دوباره تلاش کنید.';
 						return;
@@ -1059,9 +1054,8 @@
 						item.cal.clear({ notify: true });
 						item.cal.setGuestsCount(item.cal.baseCapacity, { notify: true });
 					});
+					activeBookingRequest = null;
 					try {
-						window.localStorage.removeItem('mtal_booking_active_request');
-						if (saved.orderId) window.localStorage.removeItem('mtal_booking_deadline_' + saved.orderId);
 						synchronizedCalendars.forEach((item) => {
 							window.localStorage.removeItem(item.storageKey);
 							window.localStorage.removeItem(item.guestsStorageKey);
@@ -1074,7 +1068,7 @@
 					button.disabled = false; button.textContent = 'لغو درخواست رزرو';
 					if (countdown) {
 						countdown.classList.remove('is-cancelling');
-						startBookingCountdown(form, { data: { mtal_booking_order_id: saved.orderId, mtal_booking_access_token: saved.token, mtal_booking_expires_at: Math.floor(Number(saved.deadline) / 1000) } });
+						startBookingCountdown(form, { data: { mtal_booking_order_id: saved.orderId, mtal_booking_expires_at: Math.floor(Number(saved.deadline) / 1000), mtal_booking_check_in: saved.checkIn || '', mtal_booking_check_out: saved.checkOut || '', mtal_booking_guests: saved.guests || '', mtal_booking_post_id: saved.postId || '' } });
 					}
 					message.textContent = 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.';
 				});
@@ -1163,8 +1157,8 @@
 						item.cal.clear({ notify: true });
 						item.cal.setGuestsCount(item.cal.baseCapacity, { notify: true });
 					});
+					activeBookingRequest = null;
 					try {
-						window.localStorage.removeItem('mtal_booking_active_request');
 						synchronizedCalendars.forEach((item) => {
 							window.localStorage.removeItem(item.storageKey);
 							window.localStorage.removeItem(item.guestsStorageKey);
@@ -1216,7 +1210,7 @@
 			const maxMonths = !Number.isNaN(attrMax) ? Math.max(1, Math.min(3, attrMax)) : globalMaxMonths;
 			let postId = parsePositiveInt(host.getAttribute('data-mtal-post-id') || cfg.postId, 0);
 			// Each suite needs isolated date/guest persistence and sibling synchronization.
-			let scope = `${baseScope}::suite-${postId || 'unknown'}`;
+			let scope = `${baseScope}::${userStorageScope}::suite-${postId || 'unknown'}`;
 
 			const blockedDates = parseJsonAttr(host.getAttribute('data-mtal-blocked-dates'), cfg.blockedDates || []);
 			const holidayDates = parseJsonAttr(host.getAttribute('data-mtal-holiday-dates'), cfg.holidayDates || []);
@@ -1311,10 +1305,7 @@
 						fd.append('guests', String(cal.guestsCount || 1));
 						fd.append('max_months', String(maxMonths));
 						const activeBooking = getActiveBookingForSuite(postId);
-						if (activeBooking) {
-							fd.append('order_id', String(activeBooking.orderId));
-							fd.append('token', String(activeBooking.token));
-						}
+						if (activeBooking) fd.append('order_id', String(activeBooking.orderId));
 						fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
 							.then((response) => response.json())
 							.then((result) => {
@@ -1403,7 +1394,7 @@
 					postId = nextId;
 					baseCapacity = Math.max(1, parsePositiveInt(rules.baseCapacity, 2));
 					maxGuests = Math.max(baseCapacity, parsePositiveInt(rules.maxCapacity, baseCapacity));
-					scope = `${baseScope}::suite-${postId}`;
+					scope = `${baseScope}::${userStorageScope}::suite-${postId}`;
 					groupKey = `${scope}::${targetSelector}`;
 					storageKey = getStorageKey(scope, targetSelector);
 					guestsStorageKey = getGuestsStorageKey(scope, targetSelector);
@@ -1453,9 +1444,8 @@
 
 			// Keep the active booking's dates and guest count visible until its deadline/status ends.
 			try {
-				const activeBooking = JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null');
-				if (activeBooking && Number(activeBooking.deadline) > Date.now() &&
-					(!activeBooking.postId || String(activeBooking.postId) === String(postId))) {
+				const activeBooking = getActiveBookingForSuite(postId);
+				if (activeBooking) {
 					if (activeBooking.checkIn && activeBooking.checkOut) {
 						const persistedRange = activeBooking.checkIn + ' - ' + activeBooking.checkOut;
 						savePersistedValue(storageKey, persistedRange);
@@ -2133,18 +2123,12 @@
 			fd.append('action', 'mtal_get_suite_calendar_rules');
 			fd.append('post_id', String(postId));
 			const activeBooking = getActiveBookingForSuite(postId);
-			if (activeBooking) {
-				fd.append('order_id', String(activeBooking.orderId));
-				fd.append('token', String(activeBooking.token));
-			}
+			if (activeBooking) fd.append('order_id', String(activeBooking.orderId));
 			const requestFields = {
 				action: 'mtal_get_suite_calendar_rules',
 				post_id: postId
 			};
-			if (activeBooking) {
-				requestFields.order_id = activeBooking.orderId;
-				requestFields.token = activeBooking.token;
-			}
+			if (activeBooking) requestFields.order_id = activeBooking.orderId;
 			return rulesRequestBroker.request(cfg.ajaxUrl, requestFields)
 				.then((result) => {
 					if (!result || !result.success || !result.data) return;
@@ -2185,45 +2169,29 @@
 		const responseData = response && response.data ? response.data : {};
 		const nestedData = responseData.data && typeof responseData.data === 'object' ? responseData.data : {};
 		const pick = (key) => responseData[key] !== undefined && responseData[key] !== '' ? responseData[key] : nestedData[key];
-		let previous = null;
-		try { previous = JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null'); } catch (e) {}
+		const previous = activeBookingRequest;
 		const receivedOrderId = pick('mtal_booking_order_id');
-		const receivedToken = pick('mtal_booking_access_token');
-		// A generic Elementor success event is not proof of a booking. Require
-		// the server workflow's order ID and one-time access token in this response.
-		if (!receivedOrderId || !receivedToken) return false;
+		if (!receivedOrderId) return false;
 		const orderId = String(receivedOrderId);
 		const sameRequest = Boolean(previous && String(previous.orderId) === orderId);
 		const serverExpiry = parseInt(pick('mtal_booking_expires_at') || '0', 10);
 		const deadline = serverExpiry > 0 ? serverExpiry * 1000 : (sameRequest && Number(previous.deadline) > 0 ? Number(previous.deadline) : Date.now() + 30 * 60 * 1000);
-		const key = 'mtal_booking_deadline_' + (orderId || form.id || 'latest');
-		try {
-			window.localStorage.setItem(key, String(deadline));
-			const calendarHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]') || null;
-			const getFieldValue = (selectors) => {
-				for (const selector of selectors) {
-					const field = form.querySelector(selector);
-					if (field && field.value) return field.value;
-				}
-				return '';
-			};
-			const token = String(receivedToken);
-			const dateRangeSelector = calendarHost && calendarHost.getAttribute('data-mtal-target') ? calendarHost.getAttribute('data-mtal-target') : '';
-			const combinedDateRange = getFieldValue([dateRangeSelector, '#form-field-checkin_checkout', 'input[name*="checkin_checkout"]', 'input[name*="date_range"]'].filter(Boolean));
-			const dateParts = String(combinedDateRange || '').match(/\d{4}\/\d{1,2}\/\d{1,2}/g) || [];
-			const checkIn = pick('mtal_booking_check_in') || getFieldValue(['[name*="check_in"]','[name*="checkin"]']) || dateParts[0] || (sameRequest ? previous.checkIn : '');
-			const checkOut = pick('mtal_booking_check_out') || getFieldValue(['[name*="check_out"]','[name*="checkout"]']) || dateParts[1] || (sameRequest ? previous.checkOut : '');
-			const guests = pick('mtal_booking_guests') || getFieldValue(['#form-field-mtal_qty','input[name*="mtal_qty"]']) || (sameRequest ? previous.guests : '');
-			const postId = (calendarHost && calendarHost.getAttribute('data-mtal-post-id')) || (sameRequest ? previous.postId : '') || '';
-			// پاسخ‌های تکراری یا ناقص نباید توکن/تاریخ‌های معتبر درخواست قبلی را پاک کنند.
-			if (orderId && token) {
-				window.localStorage.setItem('mtal_booking_active_request', JSON.stringify({
-					orderId: orderId, token: String(token), deadline: deadline,
-					checkIn: String(checkIn || ''), checkOut: String(checkOut || ''),
-					guests: String(guests || ''), postId: String(postId)
-				}));
+		const calendarHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]') || null;
+		const getFieldValue = (selectors) => {
+			for (const selector of selectors) {
+				const field = form.querySelector(selector);
+				if (field && field.value) return field.value;
 			}
-		} catch (e) {}
+			return '';
+		};
+		const dateRangeSelector = calendarHost && calendarHost.getAttribute('data-mtal-target') ? calendarHost.getAttribute('data-mtal-target') : '';
+		const combinedDateRange = getFieldValue([dateRangeSelector, '#form-field-checkin_checkout', 'input[name*="checkin_checkout"]', 'input[name*="date_range"]'].filter(Boolean));
+		const dateParts = String(combinedDateRange || '').match(/\d{4}\/\d{1,2}\/\d{1,2}/g) || [];
+		const checkIn = pick('mtal_booking_check_in') || getFieldValue(['[name*="check_in"]','[name*="checkin"]']) || dateParts[0] || (sameRequest ? previous.checkIn : '');
+		const checkOut = pick('mtal_booking_check_out') || getFieldValue(['[name*="check_out"]','[name*="checkout"]']) || dateParts[1] || (sameRequest ? previous.checkOut : '');
+		const guests = pick('mtal_booking_guests') || getFieldValue(['#form-field-mtal_qty','input[name*="mtal_qty"]']) || (sameRequest ? previous.guests : '');
+		const postId = pick('mtal_booking_post_id') || (calendarHost && calendarHost.getAttribute('data-mtal-post-id')) || (sameRequest ? previous.postId : '') || '';
+		activeBookingRequest = { orderId, deadline, checkIn: String(checkIn || ''), checkOut: String(checkOut || ''), guests: String(guests || ''), postId: String(postId) };
 		const calendarHost = form._mtalCalendarHost || null;
 		const timerContainer = calendarHost && calendarHost.querySelector('.mtal-booking-action');
 		let timer = timerContainer ? timerContainer.querySelector('.mtal-booking-countdown') : form.querySelector('.mtal-booking-countdown');
@@ -2247,8 +2215,7 @@
 		if (timer._mtalStatusInterval) window.clearInterval(timer._mtalStatusInterval);
 		let finalStatus = false;
 		let approvedForPayment = false;
-		const activeRequest = (() => { try { return JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null'); } catch (e) { return null; } })();
-		const requestToken = pick('mtal_booking_access_token') || (activeRequest && activeRequest.orderId === orderId ? activeRequest.token : '');
+		const activeRequest = activeBookingRequest;
 		const render = () => {
 			if (finalStatus) return;
 			const remaining = Math.max(0, deadline - Date.now());
@@ -2263,7 +2230,7 @@
 		};
 		render();
 		timer._mtalInterval = window.setInterval(render, 1000);
-		if (orderId && requestToken && cfg.ajaxUrl) {
+		if (orderId && cfg.ajaxUrl) {
 			const lockBookingSelection = (statusData) => {
 				const host = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]');
 				const cal = host && host._mtalCalendarInstance;
@@ -2317,8 +2284,8 @@
 			const checkStatus = () => {
 				const fd = new FormData();
 				fd.append('action', 'mtal_booking_status');
+				fd.append('nonce', cfg.nonce || '');
 				fd.append('order_id', orderId);
-				fd.append('token', requestToken);
 				fetch(cfg.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).then(r => r.json()).then(result => {
 					if (!result || !result.success || !result.data) return;
 					const paymentButton = form._mtalBookingPaymentButton;
@@ -2416,7 +2383,7 @@
 						});
 					}
 					try {
-						const current = JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null');
+						const current = activeBookingRequest;
 						if (current && current.orderId === orderId) {
 							const suiteId = String(result.data.suiteId || current.postId || '');
 							if (result.data.status !== 'cancelled') {
@@ -2428,7 +2395,7 @@
 									const range = checkIn && checkOut ? String(checkIn).replace(/-/g, '/') + ' - ' + String(checkOut).replace(/-/g, '/') : '';
 									for (let index = 0; index < window.localStorage.length; index++) {
 										const storageKey = window.localStorage.key(index);
-										if (!storageKey || !storageKey.includes('suite-' + suiteId + '__')) continue;
+										if (!storageKey || !storageKey.includes(userStorageScope + '::suite-' + suiteId + '__')) continue;
 										if (range && storageKey.startsWith('mtal_cal_range__')) window.localStorage.setItem(storageKey, range);
 										if (guests && storageKey.startsWith('mtal_cal_guests__')) window.localStorage.setItem(storageKey, String(guests));
 									}
@@ -2438,16 +2405,16 @@
 								const keysToRemove = [];
 								for (let index = 0; index < window.localStorage.length; index++) {
 									const storageKey = window.localStorage.key(index);
-									if (storageKey && storageKey.includes('suite-' + suiteId + '__') &&
+									if (storageKey && storageKey.includes(userStorageScope + '::suite-' + suiteId + '__') &&
 										(storageKey.startsWith('mtal_cal_range__') || storageKey.startsWith('mtal_cal_guests__'))) {
 										keysToRemove.push(storageKey);
 										}
 								}
 								keysToRemove.forEach((storageKey) => window.localStorage.removeItem(storageKey));
 							}
-							window.localStorage.removeItem('mtal_booking_active_request');
+							activeBookingRequest = null;
 						}
-						window.localStorage.removeItem(key);
+
 					} catch (e) {}
 				}).catch(() => {});
 			};
@@ -2483,21 +2450,45 @@
 		});
 	}
 
- // Restore the active request countdown after page refresh.
+ // Restore only the current authenticated customer's active request from the server.
  function restoreActiveBookingCountdown() {
-  let saved; try { saved=JSON.parse(window.localStorage.getItem('mtal_booking_active_request') || 'null'); } catch(e) { saved=null; }
-  if (!saved || !saved.orderId || !saved.token) return;
-  const forms=Array.from(document.querySelectorAll('form'));
-  const form=forms.find(item=>{
-   const host=item._mtalCalendarHost || item.closest('.mtal-calendar-host, [data-mtal-post-id]');
-   const hostId=host && host.getAttribute('data-mtal-post-id');
-   const idField=item.querySelector('#form-field-mtal_post_id, input[name="form_fields[mtal_post_id]"]');
-   const formId=idField && idField.value;
-   return (saved.postId && String(hostId || formId || '')===String(saved.postId)) || (!saved.postId && (item._mtalCalendarHost || item.matches('form.elementor-form')));
-  });
-  if (!form) return;
-  startBookingCountdown(form,{data:{mtal_booking_order_id:saved.orderId,mtal_booking_access_token:saved.token,mtal_booking_expires_at:Math.floor((Number(saved.deadline)||Date.now())/1000),mtal_booking_check_in:saved.checkIn||'',mtal_booking_check_out:saved.checkOut||'',mtal_booking_guests:saved.guests||''}});
+  if (!cfg.ajaxUrl || !cfg.isUserLoggedIn) return;
+  const request = new FormData();
+  request.append('action', 'mtal_booking_active_request');
+  request.append('nonce', cfg.nonce || '');
+  fetch(cfg.ajaxUrl, { method: 'POST', body: request, credentials: 'same-origin' })
+   .then(response => response.json())
+   .then(result => {
+    const saved = result && result.success && result.data ? result.data.booking : null;
+    if (!saved || !saved.orderId) { activeBookingRequest = null; return; }
+    activeBookingRequest = {
+     orderId: String(saved.orderId),
+     deadline: Number(saved.expiresAt || 0) * 1000,
+     checkIn: String(saved.checkIn || ''),
+     checkOut: String(saved.checkOut || ''),
+     guests: String(saved.guests || ''),
+     postId: String(saved.postId || '')
+    };
+    const forms = Array.from(document.querySelectorAll('form'));
+    const form = forms.find(item => {
+     const host = item._mtalCalendarHost || item.closest('.mtal-calendar-host, [data-mtal-post-id]');
+     const hostId = host && host.getAttribute('data-mtal-post-id');
+     const idField = item.querySelector('#form-field-mtal_post_id, input[name="form_fields[mtal_post_id]"]');
+     const formId = idField && idField.value;
+     return String(hostId || formId || '') === activeBookingRequest.postId;
+    });
+    if (form) startBookingCountdown(form, { data: {
+     mtal_booking_order_id: activeBookingRequest.orderId,
+     mtal_booking_expires_at: Math.floor(activeBookingRequest.deadline / 1000),
+     mtal_booking_check_in: activeBookingRequest.checkIn,
+     mtal_booking_check_out: activeBookingRequest.checkOut,
+     mtal_booking_guests: activeBookingRequest.guests,
+     mtal_booking_post_id: activeBookingRequest.postId
+    } });
+    if (typeof refreshServerAvailability === 'function') refreshServerAvailability();
+   })
+   .catch(() => {});
  }
- if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',restoreActiveBookingCountdown,{once:true});
- else window.setTimeout(restoreActiveBookingCountdown,0);
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreActiveBookingCountdown, { once: true });
+ else window.setTimeout(restoreActiveBookingCountdown, 0);
 })();
