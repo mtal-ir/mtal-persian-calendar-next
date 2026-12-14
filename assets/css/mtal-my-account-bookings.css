@@ -2047,3 +2047,30 @@
         grid-template-columns: minmax(0, 1fr) !important;
     }
 }
+
+/* Complete manual-booking and historical-record workspace in WooCommerce My Account. */
+.mtal-manual-bookings-account { --mtal-form-primary:#637426; --mtal-form-primary-dark:#424e19; --mtal-form-surface:#f8f9f4; --mtal-form-field:#e2e9d6; --mtal-form-border:#d2ddbf; width:100%!important; max-width:none!important; direction:rtl; }
+.mtal-manual-bookings-account > p { margin:0 0 18px; }
+.mtal-manual-bookings-account .mtal-manual-bookings-grid { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; align-items:start; gap:20px; width:100%!important; max-width:none!important; margin:18px 0 0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card { display:flex; flex-direction:column; min-width:0; width:100%; box-sizing:border-box; padding:22px; border:1px solid var(--mtal-form-border)!important; border-radius:16px!important; background:var(--mtal-form-surface)!important; color:#313a13; box-shadow:0 5px 18px rgba(49,58,19,.06); }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading { margin:0 0 16px; padding:0 0 14px; border-bottom:1px solid #e2e9d6; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__eyebrow { display:inline-flex; margin-bottom:5px; color:var(--mtal-form-primary); font-size:11px; font-weight:800; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading h2 { margin:0 0 6px; color:#313a13; font-size:18px; font-weight:850; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading p { margin:0; color:#526120; font-size:13px; line-height:1.9; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:2px; margin:0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form > p { margin:0 0 12px; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form label { display:block; width:100%; color:#424e19; font-size:13px; font-weight:750; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=text],.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=tel],.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=number],.mtal-manual-bookings-account .mtal-manual-bookings-form select,.mtal-manual-bookings-account .mtal-manual-bookings-form textarea { width:100%!important; max-width:100%!important; min-height:44px; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd8b5!important; border-radius:10px!important; background:var(--mtal-form-field)!important; color:#313a13!important; font:inherit; box-shadow:none; transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form textarea { min-height:88px; resize:vertical; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form input:focus,.mtal-manual-bookings-account .mtal-manual-bookings-form select:focus,.mtal-manual-bookings-account .mtal-manual-bookings-form textarea:focus { border-color:var(--mtal-form-primary)!important; background:#edf2e4!important; outline:0; box-shadow:0 0 0 3px rgba(99,116,38,.13)!important; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form small { display:inline-block; margin-top:5px; color:#68764a; font-size:11px; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-customer-lookup-result { min-height:0; margin:-5px 0 9px!important; color:#526120; font-size:12px; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-manual-date-picker { margin:8px 0 16px; padding:13px; border:1px solid var(--mtal-form-border); border-radius:12px; background:#f1f5e9; }
+.mtal-manual-bookings-account .mtal-manual-date-picker__summary { margin:0 0 12px; padding:10px 12px; border:1px solid #d2ddbf; border-radius:9px; background:#e2e9d6; color:#313a13; font-size:12px; font-weight:700; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-manual-date-picker__calendar,.mtal-manual-bookings-account .mtal-manual-date-picker__calendar .mtal-cal-panel { width:100%; max-width:100%; min-width:0; box-sizing:border-box; }
+.mtal-manual-bookings-account [data-mtal-price-preview] { margin:0 0 14px; padding:10px 13px; border:1px solid #d2ddbf; border-radius:10px; background:#eaf0df; color:#313a13; }
+.mtal-manual-bookings-account [data-mtal-price-preview] p { margin:3px 0; color:#424e19; font-size:12px; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-manual-bookings-submit { display:flex!important; align-items:center; justify-content:center; width:100%!important; min-height:48px; margin:auto 0 0!important; padding:12px 18px!important; border:1px solid var(--mtal-form-primary)!important; border-radius:11px!important; background:var(--mtal-form-primary)!important; color:#fff!important; font:inherit; font-size:14px; font-weight:800; line-height:1.5; text-align:center; cursor:pointer; box-shadow:0 3px 8px rgba(99,116,38,.16); transition:background-color .18s ease,transform .18s ease,box-shadow .18s ease; }
+.mtal-manual-bookings-account .mtal-manual-bookings-submit:hover,.mtal-manual-bookings-account .mtal-manual-bookings-submit:focus-visible { border-color:var(--mtal-form-primary-dark)!important; background:var(--mtal-form-primary-dark)!important; color:#fff!important; box-shadow:0 4px 12px rgba(66,78,25,.2); }
+.mtal-manual-bookings-account .mtal-manual-bookings-submit:active { transform:translateY(1px); }
+@media(max-width:800px) { .mtal-manual-bookings-account .mtal-manual-bookings-grid { grid-template-columns:minmax(0,1fr)!important; gap:15px; } .mtal-manual-bookings-account .mtal-manual-bookings-card { padding:17px; } }
