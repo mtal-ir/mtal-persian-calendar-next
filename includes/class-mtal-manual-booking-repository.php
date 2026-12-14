@@ -81,8 +81,6 @@ final class MTAL_Manual_Booking_Repository {
 			return;
 		}
 		self::enqueue_admin_assets( 'mtal-booking_page_mtal-manual-bookings' );
-		$css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-bookings.css';
-		wp_enqueue_style( 'mtal-my-account-bookings', MTAL_PC_URL . 'assets/css/mtal-my-account-bookings.css', array(), file_exists( $css_path ) ? (string) filemtime( $css_path ) : MTAL_PC_VERSION );
 	}
 
 	public static function render_account_endpoint() {
@@ -119,6 +117,8 @@ final class MTAL_Manual_Booking_Repository {
 		if ( 'mtal-booking_page_mtal-manual-bookings' !== $hook_suffix || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
 			return;
 		}
+		$account_css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-bookings.css';
+		wp_enqueue_style( 'mtal-my-account-bookings', MTAL_PC_URL . 'assets/css/mtal-my-account-bookings.css', array(), file_exists( $account_css_path ) ? (string) filemtime( $account_css_path ) : MTAL_PC_VERSION );
 		$lookup_path = MTAL_PC_PATH . 'assets/js/mtal-customer-lookup.js';
 		wp_enqueue_script( 'mtal-customer-lookup', MTAL_PC_URL . 'assets/js/mtal-customer-lookup.js', array(), file_exists( $lookup_path ) ? (string) filemtime( $lookup_path ) : MTAL_PC_VERSION, true );
 		wp_localize_script( 'mtal-customer-lookup', 'mtalCustomerLookupConfig', array(
@@ -282,7 +282,7 @@ JS
 		$suite_ids = self::get_manageable_suite_ids();
 		echo self::$account_context
 			? '<div class="mtal-manual-bookings-account"><h3>رزرو دستی و سوابق اقامت</h3>'
-			: '<div class="wrap"><h1>رزرو دستی و سوابق اقامت</h1>';
+			: '<div class="wrap mtal-manual-bookings-account"><h1>رزرو دستی و سوابق اقامت</h1>';
 		if ( isset( $_GET['saved'] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( 'اطلاعات با موفقیت ثبت شد. شناسه: ' . absint( $_GET['saved'] ) ) . '</p></div>';
 		}
