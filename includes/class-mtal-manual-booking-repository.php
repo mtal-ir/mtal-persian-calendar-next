@@ -23,6 +23,8 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'admin_post_mtal_cancel_manual_booking', array( __CLASS__, 'handle_manual_booking_cancellation' ) );
 		add_action( 'admin_post_mtal_reactivate_manual_booking', array( __CLASS__, 'handle_manual_booking_reactivation' ) );
 		add_action( 'admin_post_mtal_create_stay_history', array( __CLASS__, 'handle_history_submission' ) );
+		add_action( 'admin_post_mtal_update_stay_history', array( __CLASS__, 'handle_history_update_submission' ) );
+		add_action( 'admin_post_mtal_delete_stay_history', array( __CLASS__, 'handle_history_deletion' ) );
 	}
 
 	public static function register_admin_page() {
@@ -220,6 +222,16 @@ JS
 				echo '<div class="notice notice-' . ( 'failed' === $manual_notice ? 'error' : 'success' ) . '"><p>' . esc_html( $messages[ $manual_notice ] ) . '</p></div>';
 			}
 		}
+		if ( isset( $_GET['history_notice'] ) ) {
+			$history_notice = sanitize_key( wp_unslash( $_GET['history_notice'] ) );
+			$history_messages = array(
+				'updated' => 'سابقه تاریخی با موفقیت ویرایش شد.',
+				'deleted' => 'سابقه تاریخی حذف شد.',
+			);
+			if ( isset( $history_messages[ $history_notice ] ) ) {
+				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $history_messages[ $history_notice ] ) . '</p></div>';
+			}
+		}
 		if ( isset( $_GET['error'] ) ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['error'] ) ) ) . '</p></div>';
 		}
@@ -236,6 +248,9 @@ JS
 		}
 		if ( isset( $_GET['edit_manual'] ) ) {
 			self::render_manual_booking_edit_form( absint( $_GET['edit_manual'] ), $suite_options );
+		}
+		if ( isset( $_GET['edit_history'] ) ) {
+			self::render_history_edit_form( absint( $_GET['edit_history'] ), $suite_options );
 		}
 		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
 		echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;max-width:1100px;">';
@@ -380,6 +395,36 @@ JS
 		}
 		$result = self::create_history_record( $args );
 		self::redirect_after_save( $result );
+	}
+
+	public static function handle_history_update_submission() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه ویرایش سابقه تاریخی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$history_id = isset( $_POST['history_id'] ) ? absint( $_POST['history_id'] ) : 0;
+		check_admin_referer( 'mtal_update_stay_history_' . $history_id );
+		$args = array();
+		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes' ) as $key ) {
+			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		}
+		$result = self::update_history_record( $history_id, $args );
+		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = is_wp_error( $result ) ? add_query_arg( 'error', $result->get_error_message(), $url ) : add_query_arg( 'history_notice', 'updated', $url );
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	public static function handle_history_deletion() {
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه حذف سابقه تاریخی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$history_id = isset( $_POST['history_id'] ) ? absint( $_POST['history_id'] ) : 0;
+		check_admin_referer( 'mtal_delete_stay_history_' . $history_id );
+		$result = self::delete_history_record( $history_id );
+		$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		$url = is_wp_error( $result ) ? add_query_arg( 'error', $result->get_error_message(), $url ) : add_query_arg( 'history_notice', 'deleted', $url );
+		wp_safe_redirect( $url );
+		exit;
 	}
 
 	private static function redirect_after_save( $result ) {
@@ -936,6 +981,154 @@ JS
 		);
 	}
 
+
+	public static function get_history_for_manager( $history_id ) {
+		global $wpdb;
+		$history_id = absint( $history_id );
+		if ( ! $history_id ) {
+			return null;
+		}
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::history_table_name() . ' WHERE id = %d LIMIT 1', $history_id ) );
+		return $row && self::manager_can_access_suite( $row->suite_id ) ? $row : null;
+	}
+
+	public static function render_history_edit_form( $history_id, $suite_options = '' ) {
+		$record = self::get_history_for_manager( $history_id );
+		if ( ! $record ) {
+			echo '<div class="notice notice-warning"><p>این سابقه تاریخی پیدا نشد یا به آن دسترسی ندارید.</p></div>';
+			return;
+		}
+		$suite_options = str_replace( 'value="' . absint( $record->suite_id ) . '">', 'value="' . absint( $record->suite_id ) . '" selected="selected">', $suite_options );
+		$source_options = array(
+			'jabameh' => 'جاباما',
+			'jajiga' => 'جاجیگا',
+			'otaghak' => 'اتاقک',
+			'shab' => 'شب',
+			'in_person' => 'حضوری',
+			'telephone' => 'تلفنی',
+			'website' => 'وب‌سایت',
+			'other_company' => 'شرکت دیگر',
+		);
+		echo '<section style="background:#fff;border:1px solid #8c8f94;border-radius:8px;padding:20px;margin:18px 0;max-width:760px;">';
+		echo '<h2>ویرایش سابقه تاریخی #' . esc_html( $record->id ) . '</h2>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history-edit">';
+		echo '<input type="hidden" name="action" value="mtal_update_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( $record->id ) . '">';
+		wp_nonce_field( 'mtal_update_stay_history_' . absint( $record->id ) );
+		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
+		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text" name="phone" type="tel" inputmode="tel" value="' . esc_attr( $record->phone ) . '" required></label></p>';
+		echo '<p><label>نام<br><input class="regular-text" name="first_name" type="text" value="' . esc_attr( $record->customer_first_name ) . '"></label></p>';
+		echo '<p><label>نام خانوادگی<br><input class="regular-text" name="last_name" type="text" value="' . esc_attr( $record->customer_last_name ) . '"></label></p>';
+		echo '<div class="mtal-manual-date-picker" data-mtal-date-picker="history-edit" data-initial-check-in="' . esc_attr( $record->check_in ) . '" data-initial-check-out="' . esc_attr( $record->check_out ) . '">';
+		echo '<input type="hidden" name="check_in" data-mtal-check-in value="' . esc_attr( $record->check_in ) . '"><input type="hidden" name="check_out" data-mtal-check-out value="' . esc_attr( $record->check_out ) . '">';
+		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary>تاریخ‌های فعلی: ' . esc_html( $record->check_in . ' تا ' . $record->check_out ) . ' — برای اصلاح، بازه را دوباره از تقویم انتخاب کنید.</p>';
+		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
+		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" max="65535" value="' . esc_attr( absint( $record->guests ) ) . '" required></label></p>';
+		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text mtal-price-input" name="historical_total" type="text" inputmode="numeric" autocomplete="off" value="' . esc_attr( number_format( absint( $record->historical_total ), 0, '', ',' ) ) . '" required></label></p>';
+		echo '<p><label>منبع رزرو<br><select name="source" required>';
+		foreach ( $source_options as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '"' . selected( $record->source, $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></label></p>';
+		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="3">' . esc_textarea( $record->notes ) . '</textarea></label></p>';
+		submit_button( 'ذخیره تغییرات سابقه', 'primary' );
+		echo ' <a class="button" href="' . esc_url( admin_url( 'admin.php?page=mtal-manual-bookings' ) ) . '">انصراف</a>';
+		echo '</form></section>';
+	}
+
+	public static function update_history_record( $history_id, $args ) {
+		global $wpdb;
+		$record = self::get_history_for_manager( $history_id );
+		if ( ! $record || ! is_array( $args ) ) {
+			return new WP_Error( 'mtal_history_not_editable', 'این سابقه تاریخی برای ویرایش در دسترس نیست.' );
+		}
+		$suite_id = absint( $args['suite_id'] ?? 0 );
+		if ( ! $suite_id || ! self::manager_can_access_suite( $suite_id ) || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
+			return new WP_Error( 'mtal_history_suite_forbidden', 'به سوئیت انتخابی دسترسی ندارید.' );
+		}
+		$phone = MTAL_Customer_Registry::normalize_phone( $args['phone'] ?? '' );
+		if ( is_wp_error( $phone ) ) {
+			return $phone;
+		}
+		$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
+		$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
+		if ( ! $check_in || ! $check_out || $check_out['jdn'] <= $check_in['jdn'] ) {
+			return new WP_Error( 'mtal_history_dates_invalid', 'تاریخ‌های سابقه تاریخی معتبر نیستند.' );
+		}
+		$today = current_datetime();
+		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
+		if ( $check_out['jdn'] >= $today_jdn ) {
+			return new WP_Error( 'mtal_history_must_be_past', 'سوابق تاریخی فقط برای اقامت‌هایی با تاریخ خروج گذشته قابل ثبت هستند.' );
+		}
+		$guests = absint( $args['guests'] ?? 0 );
+		if ( $guests < 1 || $guests > 65535 ) {
+			return new WP_Error( 'mtal_history_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
+		}
+		$total_raw = trim( (string) ( $args['historical_total'] ?? '' ) );
+		if ( '' === $total_raw ) {
+			return new WP_Error( 'mtal_history_amount_invalid', 'مبلغ تاریخی را وارد کنید؛ مبلغ صفر نیز قابل ثبت است.' );
+		}
+		$total = self::normalize_amount( $total_raw );
+		$source = sanitize_key( $args['source'] ?? '' );
+		$sources = apply_filters( 'mtal_stay_history_sources', array( 'jabameh', 'jajiga', 'otaghak', 'shab', 'in_person', 'website', 'telephone', 'other_company' ) );
+		if ( ! in_array( $source, $sources, true ) ) {
+			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
+		}
+		$check_in_value = self::canonical_jalali_date( $check_in );
+		$check_out_value = self::canonical_jalali_date( $check_out );
+		$duplicate_id = $wpdb->get_var( $wpdb->prepare(
+			'SELECT id FROM ' . self::history_table_name() . ' WHERE phone = %s AND suite_id = %d AND check_in = %s AND check_out = %s AND id <> %d LIMIT 1',
+			$phone, $suite_id, $check_in_value, $check_out_value, absint( $history_id )
+		) );
+		if ( $duplicate_id ) {
+			return new WP_Error( 'mtal_history_duplicate', 'این اقامت با همین شماره، سوئیت و تاریخ در سابقه دیگری ثبت شده است (شناسه: ' . absint( $duplicate_id ) . ').' );
+		}
+		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
+			$phone,
+			$args['first_name'] ?? '',
+			$args['last_name'] ?? '',
+			get_current_user_id()
+		);
+		if ( is_wp_error( $customer ) ) {
+			return $customer;
+		}
+		$updated = $wpdb->update(
+			self::history_table_name(),
+			array(
+				'customer_id' => absint( $customer->id ),
+				'customer_first_name' => sanitize_text_field( $args['first_name'] ?? $customer->first_name ),
+				'customer_last_name' => sanitize_text_field( $args['last_name'] ?? $customer->last_name ),
+				'phone' => $phone,
+				'suite_id' => $suite_id,
+				'check_in' => $check_in_value,
+				'check_out' => $check_out_value,
+				'guests' => $guests,
+				'historical_total' => $total,
+				'source' => $source,
+				'notes' => sanitize_textarea_field( $args['notes'] ?? '' ),
+			),
+			array( 'id' => absint( $history_id ) ),
+			array( '%d','%s','%s','%s','%d','%s','%s','%d','%d','%s','%s' ),
+			array( '%d' )
+		);
+		if ( false === $updated ) {
+			return new WP_Error( 'mtal_history_update_failed', 'ذخیره تغییرات سابقه تاریخی انجام نشد.' );
+		}
+		return true;
+	}
+
+	public static function delete_history_record( $history_id ) {
+		global $wpdb;
+		$record = self::get_history_for_manager( $history_id );
+		if ( ! $record ) {
+			return new WP_Error( 'mtal_history_not_deletable', 'این سابقه تاریخی پیدا نشد یا به آن دسترسی ندارید.' );
+		}
+		$deleted = $wpdb->delete( self::history_table_name(), array( 'id' => absint( $history_id ) ), array( '%d' ) );
+		if ( false === $deleted || 0 === $deleted ) {
+			return new WP_Error( 'mtal_history_delete_failed', 'حذف سابقه تاریخی انجام نشد.' );
+		}
+		return true;
+	}
+
 	/**
 	 * Save a past stay as a frozen historical amount. No pricing engine,
 	 * calendar, lifecycle, SMS, WooCommerce or review hooks are involved.
@@ -975,12 +1168,13 @@ JS
 			return $customer;
 		}
 		$guests = max( 1, absint( $args['guests'] ?? 1 ) );
-		$total = self::normalize_amount( $args['historical_total'] ?? 0 );
-		if ( $total < 1 ) {
-			return new WP_Error( 'mtal_history_amount_invalid', 'مبلغ تاریخی باید بیشتر از صفر باشد.' );
+		$total_raw = trim( (string) ( $args['historical_total'] ?? '' ) );
+		if ( '' === $total_raw ) {
+			return new WP_Error( 'mtal_history_amount_invalid', 'مبلغ تاریخی را وارد کنید؛ مبلغ صفر نیز قابل ثبت است.' );
 		}
+		$total = self::normalize_amount( $total_raw );
 		$source = sanitize_key( $args['source'] ?? 'in_person' );
-		$sources = apply_filters( 'mtal_stay_history_sources', array( 'jabameh', 'jajiga', 'otaghak', 'shab', 'in_person', 'website', 'telephone' ) );
+		$sources = apply_filters( 'mtal_stay_history_sources', array( 'jabameh', 'jajiga', 'otaghak', 'shab', 'in_person', 'website', 'telephone', 'other_company' ) );
 		if ( ! in_array( $source, $sources, true ) ) {
 			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
 		}
