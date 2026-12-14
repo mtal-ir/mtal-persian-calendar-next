@@ -661,6 +661,7 @@ final class MTAL_Customer_Account_Bookings {
 			'in_person' => 'حضوری',
 			'telephone' => 'تلفنی',
 			'website' => 'وب‌سایت',
+			'other_company' => 'شرکت دیگر',
 		);
 		$source_label = $is_history && isset( $source_labels[ $stay->source ] ) ? $source_labels[ $stay->source ] : '';
 		$status_labels = array( 'confirmed' => 'تأییدشده', 'cancelled' => 'لغوشده' );
