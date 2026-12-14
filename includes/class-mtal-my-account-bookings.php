@@ -1493,8 +1493,8 @@ final class MTAL_My_Account_Bookings {
 			echo '<option value="' . esc_attr( $value ) . '"' . selected( $selected_lifecycle_status, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select></label>';
-		echo '</div>';
 		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
+		echo '</div>';
 		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">نوع رزرو، سوئیت و جست‌وجو روی منابع مربوط اعمال می‌شوند؛ فیلتر وضعیت فقط برای رزروهای اینترنتی فعال است.</p>';
 		echo '</div></details>';
 		echo '</form>'; // Keep booking action forms outside the GET filter form.
