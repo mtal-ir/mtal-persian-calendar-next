@@ -2176,7 +2176,7 @@
 		const sameRequest = Boolean(previous && String(previous.orderId) === orderId);
 		const serverExpiry = parseInt(pick('mtal_booking_expires_at') || '0', 10);
 		const deadline = serverExpiry > 0 ? serverExpiry * 1000 : (sameRequest && Number(previous.deadline) > 0 ? Number(previous.deadline) : Date.now() + 30 * 60 * 1000);
-		const calendarHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]') || null;
+		const bookingHost = form._mtalCalendarHost || form.closest('.mtal-calendar-host, [data-mtal-post-id]') || null;
 		const getFieldValue = (selectors) => {
 			for (const selector of selectors) {
 				const field = form.querySelector(selector);
@@ -2184,13 +2184,13 @@
 			}
 			return '';
 		};
-		const dateRangeSelector = calendarHost && calendarHost.getAttribute('data-mtal-target') ? calendarHost.getAttribute('data-mtal-target') : '';
+		const dateRangeSelector = bookingHost && bookingHost.getAttribute('data-mtal-target') ? bookingHost.getAttribute('data-mtal-target') : '';
 		const combinedDateRange = getFieldValue([dateRangeSelector, '#form-field-checkin_checkout', 'input[name*="checkin_checkout"]', 'input[name*="date_range"]'].filter(Boolean));
 		const dateParts = String(combinedDateRange || '').match(/\d{4}\/\d{1,2}\/\d{1,2}/g) || [];
 		const checkIn = pick('mtal_booking_check_in') || getFieldValue(['[name*="check_in"]','[name*="checkin"]']) || dateParts[0] || (sameRequest ? previous.checkIn : '');
 		const checkOut = pick('mtal_booking_check_out') || getFieldValue(['[name*="check_out"]','[name*="checkout"]']) || dateParts[1] || (sameRequest ? previous.checkOut : '');
 		const guests = pick('mtal_booking_guests') || getFieldValue(['#form-field-mtal_qty','input[name*="mtal_qty"]']) || (sameRequest ? previous.guests : '');
-		const postId = pick('mtal_booking_post_id') || (calendarHost && calendarHost.getAttribute('data-mtal-post-id')) || (sameRequest ? previous.postId : '') || '';
+		const postId = pick('mtal_booking_post_id') || (bookingHost && bookingHost.getAttribute('data-mtal-post-id')) || (sameRequest ? previous.postId : '') || '';
 		activeBookingRequest = { orderId, deadline, checkIn: String(checkIn || ''), checkOut: String(checkOut || ''), guests: String(guests || ''), postId: String(postId) };
 		const calendarHost = form._mtalCalendarHost || null;
 		const timerContainer = calendarHost && calendarHost.querySelector('.mtal-booking-action');
