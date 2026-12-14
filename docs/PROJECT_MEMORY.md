@@ -8181,3 +8181,12 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - کنترل دسترسی مدیر به سوئیت‌ها، nonceها، handlerها و URL بازگشت امن حفظ شده‌اند. هیچ داده رزروی ایجاد، ویرایش یا حذف نشده است.
 - تغییرات فقط روی شاخه `feature/manual-bookings-history` انجام شده‌اند؛ `main`، `final-test`، staging و production دست‌نخورده‌اند و PR #13 همچنان Draft/بدون merge است.
 - تست Runtime روی `f.mtal.ir` پس از نصب ZIP شاخه لازم است؛ CI نیز باید روی commit کد بررسی شود.
+
+## 2026-12-14 — رفع بارگذاری نشدن دارایی‌های endpoint رزرو دستی در حساب ووکامرس
+
+- گزارش Runtime کاربر نشان داد هر دو فرم و دکمه‌ها در صفحه دیده می‌شوند اما CSS و تقویم‌ها بارگذاری نمی‌شوند.
+- علت در شرط تشخیص endpoint برای enqueue مشخص شد: `is_wc_endpoint_url()` برای endpoint سفارشی `mtal-manual-bookings` قابل اتکا نبود؛ در نتیجه تابع enqueue پیش از بارگذاری CSS/JS خارج می‌شد، درحالی‌که callback صفحه به‌درستی اجرا می‌شد.
+- تشخیص endpoint به `is_account_page()` به‌همراه وجود `mtal-manual-bookings` در `$wp->query_vars` تغییر کرد؛ همان الگوی مطمئنی که endpoint اصلی مدیریت رزروها استفاده می‌کند.
+- با عبور از guard، فایل‌های تقویم standalone، اسکریپت فرم‌های دستی/تاریخی، تقویم CSS، CSS پنل و اسکریپت جست‌وجوی مشتری در endpoint حساب ووکامرس enqueue می‌شوند.
+- هیچ handler، منطق رزرو، سوابق، دسترسی‌ها یا داده‌ای تغییر نکرده است. فقط بارگذاری دارایی‌ها اصلاح شده است.
+- تغییر فقط روی `feature/manual-bookings-history` است؛ `main`، `final-test`، staging و production دست‌نخورده‌اند. تست Runtime پس از نصب ZIP جدید روی `f.mtal.ir` الزامی است.
