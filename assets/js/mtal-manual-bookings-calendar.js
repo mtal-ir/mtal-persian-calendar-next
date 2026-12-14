@@ -24,7 +24,8 @@
         var checkOut = picker.querySelector('[data-mtal-check-out]');
         var summary = picker.querySelector('[data-mtal-date-summary]');
         var mount = picker.querySelector('[data-mtal-calendar-mount]');
-        var ready = type === 'history';
+        var isHistory = type === 'history' || type === 'history-edit';
+        var ready = isHistory;
         var requestId = 0;
         var previewBox = form.querySelector('[data-mtal-price-preview]');
         var previewValue = previewBox ? previewBox.querySelector('[data-mtal-price-value]') : null;
@@ -105,7 +106,7 @@
             } else if (checkIn.value) {
                 summary.textContent = 'تاریخ ورود انتخاب شد؛ اکنون تاریخ خروج را انتخاب کنید.';
             } else {
-                summary.textContent = type === 'history' ? 'فقط تاریخ‌های گذشته قابل انتخاب هستند.' : 'برای انتخاب ورود و خروج از تقویم استفاده کنید.';
+                summary.textContent = isHistory ? 'فقط تاریخ‌های گذشته قابل انتخاب هستند.' : 'برای انتخاب ورود و خروج از تقویم استفاده کنید.';
             }
             queuePricePreview();
         }
@@ -114,8 +115,8 @@
             var calendar = new window.MTALPersianCalendar({
                 mountEl: mount, mode: 'inline', context: 'manager_calendar_rules',
                 visibleMonthCount: 1, browseHorizon: 'unbounded',
-                selectionPolicy: type === 'history' ? 'past_only' : 'unbounded',
-                enableMonthYearPicker: type === 'history',
+                selectionPolicy: isHistory ? 'past_only' : 'unbounded',
+                enableMonthYearPicker: isHistory,
                 today: config.today,
                 blockedDates: (type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : [],
                 holidayDates: rules.holidayDates || [], manualPrices: rules.manualPrices || {},
@@ -124,7 +125,7 @@
                 baseCapacity: rules.baseCapacity || 2, extraGuestPrice: rules.extraGuestPrice || 0,
                 onChange: onChange
             });
-            if (type === 'manual-edit' && !form.hasAttribute('data-mtal-initial-range-applied')) {
+            if ((type === 'manual-edit' || type === 'history-edit') && !form.hasAttribute('data-mtal-initial-range-applied')) {
                 var initialStart = parseJalaliDate(picker.getAttribute('data-initial-check-in'));
                 var initialEnd = parseJalaliDate(picker.getAttribute('data-initial-check-out'));
                 if (initialStart && initialEnd) {
@@ -134,7 +135,7 @@
             }
             ready = true;
             form.setAttribute('data-mtal-calendar-ready', '1');
-            if (type !== 'manual-edit') onChange({});
+            if (type !== 'manual-edit' && type !== 'history-edit') onChange({});
         }
         function loadCalendar() {
             if (!suite || !suite.value) return;
@@ -173,7 +174,7 @@
                 ready = false;
             });
         }
-        if (type === 'history') mountCalendar({});
+        if (isHistory) mountCalendar({});
         else {
             if (suite) suite.addEventListener('change', loadCalendar);
             if (guestsInput && (type === 'manual' || type === 'manual-edit')) {
