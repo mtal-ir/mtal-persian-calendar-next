@@ -1132,16 +1132,17 @@ JS
 			echo '</div>';
 		} else {
 			echo '<div style="overflow-x:auto;">';
-		echo '<table class="widefat striped" style="min-width:900px;">';
+		echo '<table class="widefat striped" style="min-width:1100px;">';
 		echo '<thead><tr>';
 		echo '<th style="width:280px;">سوئیت و مدیریت</th>';
+		echo '<th style="width:180px;">مدیر مسئول</th>';
 		echo '<th style="width:270px;">ظرفیت و قیمت‌گذاری</th>';
 		echo '<th>منبع محتوا</th>';
 		echo '<th style="width:120px;">وضعیت</th>';
 		echo '</tr></thead><tbody>';
 
 		if ( ! $suites_query->have_posts() ) {
-			echo '<tr><td colspan="4">هنوز سوئیتی در مدل مستقل MTAL ثبت نشده است. برای شروع از دکمه «افزودن سوئیت» استفاده کنید.</td></tr>';
+			echo '<tr><td colspan="5">هنوز سوئیتی در مدل مستقل MTAL ثبت نشده است. برای شروع از دکمه «افزودن سوئیت» استفاده کنید.</td></tr>';
 		} else {
 			foreach ( $suites_query->posts as $suite ) {
 				$display = MTAL_Suite_Display_Resolver::get_data( $suite->ID );
@@ -1176,6 +1177,13 @@ JS
 				$regular_price = absint( get_post_meta( $suite->ID, '_mtal_regular_price', true ) );
 				$weekend_price = absint( get_post_meta( $suite->ID, '_mtal_weekend_price', true ) );
 				$extra_guest_price = absint( get_post_meta( $suite->ID, '_mtal_extra_guest_price', true ) );
+				$manager_names = array();
+				foreach ( MTAL_Suite_Registry::get_manager_ids( $suite->ID ) as $manager_id ) {
+					$manager_user = get_userdata( $manager_id );
+					if ( $manager_user && '' !== trim( (string) $manager_user->display_name ) ) {
+						$manager_names[] = $manager_user->display_name;
+					}
+				}
 
 				echo '<tr>';
 				echo '<td style="vertical-align:middle;">';
@@ -1195,6 +1203,8 @@ JS
 					echo '<input type="hidden" name="action" value="mtal_toggle_suite_hidden"><input type="hidden" name="suite_id" value="' . absint( $suite->ID ) . '"><input type="hidden" name="hidden_mode" value="hide"><input type="hidden" name="redirect_to" value="' . esc_attr( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '"><button class="button button-small" type="submit">پنهان‌کردن</button></form>';
 				}
 				echo '<div style="clear:both;"></div></td>';
+				$manager_label = $manager_names ? implode( '، ', $manager_names ) : 'بدون مدیر';
+				echo '<td style="vertical-align:middle;line-height:1.9;">' . esc_html( $manager_label ) . '</td>';
 				echo '<td style="vertical-align:middle;line-height:1.9;">';
 				echo '<div>ظرفیت پایه: <strong>' . absint( $base_capacity ) . '</strong> نفر</div>';
 				echo '<div>حداکثر گنجایش: <strong>' . absint( $max_capacity ) . '</strong> نفر</div>';
