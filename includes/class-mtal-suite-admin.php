@@ -148,7 +148,7 @@ $('#mtal-suite-select-image').on('click',function(e){e.preventDefault();if(frame
 $('#mtal-suite-remove-image').on('click',function(e){e.preventDefault();$('#mtal-suite-image-id').val('0');$('#mtal-suite-image-preview').empty();$(this).prop('hidden',true);});
 function formatPrice(value){var digits=String(value).replace(/[^0-9]/g,'');return digits.replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 $('.mtal-price-input').each(function(){this.value=formatPrice(this.value);}).on('input',function(){var start=this.selectionStart;var before=this.value;var digitsBefore=before.slice(0,start).replace(/[^0-9]/g,'').length;this.value=formatPrice(before);var pos=0,count=0;while(pos<this.value.length&&count<digitsBefore){if(/[0-9]/.test(this.value.charAt(pos)))count++;pos++;}this.setSelectionRange(pos,pos);});
-$('form').on('submit',function(){$('.mtal-price-input').each(function(){this.value=this.value.replace(/,/g,'');});
+$('form').on('submit',function(){$('.mtal-price-input').each(function(){this.value=this.value.replace(/,/g,'');});});
 var $managerPicker=$('#mtal-suite-manager-picker');
 var $managerSelected=$('.mtal-suite-manager-selected');
 if($managerPicker.length&&$managerSelected.length){
@@ -175,7 +175,7 @@ $(this).closest('.mtal-suite-manager-chip').remove();
 refreshManagerOptions();
 });
 refreshManagerOptions();
-}});
+}
 });})(jQuery);
 JS
 		);
