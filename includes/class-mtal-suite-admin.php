@@ -148,7 +148,34 @@ $('#mtal-suite-select-image').on('click',function(e){e.preventDefault();if(frame
 $('#mtal-suite-remove-image').on('click',function(e){e.preventDefault();$('#mtal-suite-image-id').val('0');$('#mtal-suite-image-preview').empty();$(this).prop('hidden',true);});
 function formatPrice(value){var digits=String(value).replace(/[^0-9]/g,'');return digits.replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 $('.mtal-price-input').each(function(){this.value=formatPrice(this.value);}).on('input',function(){var start=this.selectionStart;var before=this.value;var digitsBefore=before.slice(0,start).replace(/[^0-9]/g,'').length;this.value=formatPrice(before);var pos=0,count=0;while(pos<this.value.length&&count<digitsBefore){if(/[0-9]/.test(this.value.charAt(pos)))count++;pos++;}this.setSelectionRange(pos,pos);});
-$('form').on('submit',function(){$('.mtal-price-input').each(function(){this.value=this.value.replace(/,/g,'');});});
+$('form').on('submit',function(){$('.mtal-price-input').each(function(){this.value=this.value.replace(/,/g,'');});
+var $managerPicker=$('#mtal-suite-manager-picker');
+var $managerSelected=$('.mtal-suite-manager-selected');
+if($managerPicker.length&&$managerSelected.length){
+function refreshManagerOptions(){
+var selectedIds=[];
+$managerSelected.find('.mtal-suite-manager-chip').each(function(){selectedIds.push(String($(this).data('manager-id')));});
+$managerPicker.find('option').each(function(){if(this.value){$(this).prop('disabled',selectedIds.indexOf(String(this.value))!==-1);}});
+}
+$managerPicker.on('change',function(){
+var id=String(this.value);
+if(!id){return;}
+var $option=$(this).find('option:selected');
+var label=$option.text();
+var $chip=$('<span>',{class:'mtal-suite-manager-chip','data-manager-id':id}).css({display:'inline-flex',alignItems:'center',gap:'8px',padding:'6px 10px',border:'1px solid #c3d0a8',borderRadius:'20px',background:'#f4f7ed'});
+$chip.append($('<span>').text(label));
+$chip.append($('<input>',{type:'hidden',name:'suite_manager_ids[]',value:id}));
+$chip.append($('<button>',{type:'button',class:'mtal-suite-manager-remove','aria-label':'حذف '+label,title:'حذف مدیر',text:'×'}).css({border:0,background:'transparent',color:'#a12622',cursor:'pointer',fontSize:'18px',lineHeight:1,padding:0}));
+$managerSelected.append($chip);
+this.value='';
+refreshManagerOptions();
+});
+$managerSelected.on('click','.mtal-suite-manager-remove',function(){
+$(this).closest('.mtal-suite-manager-chip').remove();
+refreshManagerOptions();
+});
+refreshManagerOptions();
+}});
 });})(jQuery);
 JS
 		);
@@ -511,11 +538,25 @@ JS
 			echo '<tr><th><label for="mtal-suite-manager-ids">مدیران اقامتگاه</label></th><td>';
 			echo '<input type="hidden" name="suite_manager_ids_present" value="1">';
 			if ( ! empty( $manager_users ) ) {
-				echo '<select id="mtal-suite-manager-ids" name="suite_manager_ids[]" multiple="multiple" size="6" style="min-width:320px;max-width:100%;">';
+				echo '<div class="mtal-suite-manager-picker" style="max-width:520px;">';
+				echo '<div class="mtal-suite-manager-selected" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;">';
 				foreach ( $manager_users as $manager_user ) {
-					echo '<option value="' . absint( $manager_user->ID ) . '"' . selected( in_array( absint( $manager_user->ID ), $manager_ids, true ), true, false ) . '>' . esc_html( $manager_user->display_name . ' — ' . $manager_user->user_email ) . '</option>';
+					$manager_user_id = absint( $manager_user->ID );
+					if ( ! in_array( $manager_user_id, $manager_ids, true ) ) {
+						continue;
+					}
+					$manager_label = $manager_user->display_name . ' — ' . $manager_user->user_email;
+					echo '<span class="mtal-suite-manager-chip" data-manager-id="' . $manager_user_id . '" style="display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #c3d0a8;border-radius:20px;background:#f4f7ed;">';
+					echo '<span>' . esc_html( $manager_label ) . '</span><input type="hidden" name="suite_manager_ids[]" value="' . $manager_user_id . '">';
+					echo '<button type="button" class="mtal-suite-manager-remove" aria-label="' . esc_attr( 'حذف ' . $manager_user->display_name ) . '" title="حذف مدیر" style="border:0;background:transparent;color:#a12622;cursor:pointer;font-size:18px;line-height:1;padding:0;">&times;</button></span>';
 				}
-				echo '</select><p class="description">برای انتخاب چند مدیر، هنگام کلیک کلید Ctrl یا Command را نگه دارید. فقط کاربران دارای نقش «مدیر اقامتگاه» قابل انتخاب هستند.</p>';
+				echo '</div>';
+				echo '<select id="mtal-suite-manager-picker" style="min-width:320px;max-width:100%;"><option value="">انتخاب مدیر برای افزودن…</option>';
+				foreach ( $manager_users as $manager_user ) {
+					echo '<option value="' . absint( $manager_user->ID ) . '">' . esc_html( $manager_user->display_name . ' — ' . $manager_user->user_email ) . '</option>';
+				}
+				echo '</select>';
+				echo '<p class="description">برای افزودن مدیر، نام او را از فهرست انتخاب کنید. مدیران انتخاب‌شده بالای فهرست نمایش داده می‌شوند و با × می‌توانید هرکدام را حذف کنید.</p></div>';
 			} else {
 				echo '<p class="description">هنوز کاربری با نقش «مدیر اقامتگاه» ایجاد نشده است.</p>';
 			}
