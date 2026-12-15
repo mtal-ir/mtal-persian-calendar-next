@@ -633,3 +633,14 @@ Commit:
 - گام بعد: بررسی CI/ساخت، سپس نصب نسخه آزمایشی فقط با دستور مشخص و مجاز و مشاهده ستون جدید در پیشخوان. پس از تأیید نمایش، سوئیت پنج به «زهرا مدیر» تخصیص داده شود و آزمون‌های ACC-004 با نظر pending معتبر ادامه یابد.
 
 - GitHub Actions workflow `Plugin syntax checks` برای commit کد `3fc9e56892d62fa9cc46f3cb37a3c9eca3d09f60` با run شماره `49491353746` و نتیجه `success` تکمیل شد. این نتیجه فقط بررسی‌های syntax workflow را پوشش می‌دهد؛ آزمون Runtime و نمایش واقعی ستون هنوز انجام نشده است.
+
+
+## 2026-12-15 — ارزیابی CI و روش دریافت بسته آزمایشی ستون مدیر مسئول
+
+- HEAD واقعی شاخه پیش از این ثبت: `f4e060ff722ebe6a39c40b5de2f811c9a2576b49`؛ پیام commit: `Record syntax check result for suite manager column`. این HEAD شامل commit کد ستون (`3fc9e56892d62fa9cc46f3cb37a3c9eca3d09f60`) و ثبت نتیجه CI است.
+- PR شماره 13 همچنان باز و Draft است، مقصد `final-test`، ادغام‌نشده؛ هیچ Merge یا تغییر در `main` انجام نشد.
+- Workflow `Plugin syntax checks`، run شماره `49491353746`، روی commit کد `3fc9e56892d62fa9cc46f3cb37a3c9eca3d09f60` با نتیجه `success` تمام شده است. این فقط Syntax CI است.
+- برای run مذکور هیچ GitHub Actions artifact موجود نیست. در مخزن workflow ساخت ZIP انتشار (`.github/workflows/release.yml`) فقط با push تگ `v*` اجرا می‌شود و قبل از بسته‌بندی الزام می‌کند تگ دقیقاً روی HEAD جاری `main` باشد و نسخه افزونه با تگ برابر باشد؛ بنابراین این workflow برای ساخت بسته آزمایشی شاخه feature قابل استفاده نیست و نباید برای این منظور تگ یا Release ساخت.
+- روش امن پیشنهادی برای دریافت نسخه آزمایشی، ZIP خودکار Source Archive از شاخه `feature/manual-bookings-history` است: `https://github.com/mtal-ir/mtal-persian-calendar-next/archive/refs/heads/feature/manual-bookings-history.zip`. این ZIP snapshot سورس شاخه است، نه artifact بسته‌بندی‌شده Release؛ باید قبل از نصب، ساختار آن بررسی شود و فایل اصلی افزونه در ریشه پوشه افزونه قرار داشته باشد. هیچ دانلود/نصب/Deploy در این مرحله انجام نشده است.
+- محیط `https://f.mtal.ir` هنوز تغییری نکرده است. ستون مدیر مسئول هنوز Runtime/ظاهری بررسی نشده؛ هیچ تخصیصی تغییر نکرده است.
+- گام بعد فقط پس از اجازه صریح کاربر: دریافت/بررسی ZIP شاخه و سپس نصب دستی روی `f.mtal.ir`. تا دریافت اجازه، هیچ تغییری روی سایت انجام نشود.
