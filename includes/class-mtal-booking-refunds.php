@@ -409,10 +409,10 @@ final class MTAL_Booking_Refunds {
 			echo '<p class="mtal-booking-refunds__notice" role="status">' . esc_html( $notices[ $notice ] ) . '</p>';
 		}
 		echo '<div class="mtal-booking-refunds__summary">';
-		echo '<p>مبلغ پرداخت‌شده پس از بازپرداخت واقعی ووکامرس: <strong>' . wp_kses_post( wc_price( $summary['paid'], $currency_args ) ) . '</strong></p>';
-		echo '<p>بازپرداخت واقعی ووکامرس: <strong>' . wp_kses_post( wc_price( $summary['woo'], $currency_args ) ) . '</strong></p>';
-		echo '<p>استرداد داخلی ثبت‌شده: <strong>' . wp_kses_post( wc_price( $summary['internal'], $currency_args ) ) . '</strong></p>';
-		echo '<p>مانده قابل ثبت: <strong>' . wp_kses_post( wc_price( $summary['remaining'], $currency_args ) ) . '</strong></p>';
+		echo '<p>مبلغ پرداخت‌شده پس از بازپرداخت واقعی ووکامرس: <strong>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $summary['paid'], $currency_args ) ) . '</strong></p>';
+		echo '<p>بازپرداخت واقعی ووکامرس: <strong>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $summary['woo'], $currency_args ) ) . '</strong></p>';
+		echo '<p>استرداد داخلی ثبت‌شده: <strong>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $summary['internal'], $currency_args ) ) . '</strong></p>';
+		echo '<p>مانده قابل ثبت: <strong>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $summary['remaining'], $currency_args ) ) . '</strong></p>';
 		echo '</div>';
 
 		if ( $eligible && $summary['remaining'] > 0 ) {
@@ -446,7 +446,7 @@ final class MTAL_Booking_Refunds {
 				$user = ! empty( $entry['created_by'] ) ? get_userdata( absint( $entry['created_by'] ) ) : false;
 				$created = ! empty( $entry['created_at'] ) ? (int) $entry['created_at'] : 0;
 				echo '<tr' . ( $deleted ? ' class="is-deleted"' : '' ) . '>';
-				echo '<td>' . wp_kses_post( wc_price( isset( $entry['amount'] ) ? (float) $entry['amount'] : 0, $currency_args ) ) . ( $deleted ? ' <span class="description">(حذف‌شده)</span>' : '' ) . '</td>';
+				echo '<td>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( isset( $entry['amount'] ) ? (float) $entry['amount'] : 0, $currency_args ) ) . ( $deleted ? ' <span class="description">(حذف‌شده)</span>' : '' ) . '</td>';
 				echo '<td>' . ( $created ? esc_html( wp_date( 'Y-m-d H:i', $created, wp_timezone() ) ) : '—' ) . '</td>';
 				echo '<td>' . esc_html( $user ? $user->display_name : 'کاربر حذف‌شده' ) . '</td>';
 				echo '<td>' . esc_html( isset( $entry['description'] ) ? $entry['description'] : '' ) . '</td>';
