@@ -389,6 +389,51 @@ final class MTAL_Persian_Calendar {
 	}
 
 	/**
+	 * Convert visible numeric text to Persian digits without changing stored values.
+	 *
+	 * @param mixed $value Display value.
+	 * @return string
+	 */
+	public static function to_persian_digits( $value ) {
+		return strtr( (string) $value, array(
+			'0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+			'5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
+			'٠' => '۰', '١' => '۱', '٢' => '۲', '٣' => '۳', '٤' => '۴',
+			'٥' => '۵', '٦' => '۶', '٧' => '۷', '٨' => '۸', '٩' => '۹',
+		) );
+	}
+
+	/**
+	 * Format a visible number with the site's separators and Persian digits.
+	 *
+	 * @param int|float $number Numeric value.
+	 * @param int       $decimals Number of decimal places.
+	 * @return string
+	 */
+	public static function format_number_persian( $number, $decimals = 0 ) {
+		$decimals  = max( 0, absint( $decimals ) );
+		$formatted = function_exists( 'number_format_i18n' )
+			? number_format_i18n( (float) $number, $decimals )
+			: number_format( (float) $number, $decimals );
+		return self::to_persian_digits( $formatted );
+	}
+
+	/**
+	 * Format a WooCommerce price for display using Persian digits.
+	 * The returned HTML structure from WooCommerce is preserved.
+	 *
+	 * @param int|float $price Price value.
+	 * @param array     $args WooCommerce price arguments.
+	 * @return string
+	 */
+	public static function format_price_persian( $price, $args = array() ) {
+		if ( function_exists( 'wc_price' ) ) {
+			return self::to_persian_digits( wc_price( $price, $args ) );
+		}
+		return self::format_number_persian( $price );
+	}
+
+	/**
 	 * Format a WooCommerce/WordPress date-time using the Jalali calendar.
 	 *
 	 * @param DateTimeInterface|null $datetime Date in the WordPress site timezone.
