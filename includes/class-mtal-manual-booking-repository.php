@@ -870,6 +870,26 @@ JS
 			&& MTAL_Booking_Admin::current_user_can_manage_bookings( absint( $suite_id ) );
 	}
 
+	/**
+	 * Return the first day of the current Jalali year minus nine years.
+	 * Historical stay entry is limited to ten Jalali calendar years including this year.
+	 *
+	 * @return int Minimum allowed JDN for historical stay dates.
+	 */
+	private static function get_history_minimum_jdn() {
+		$today = current_datetime();
+		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn(
+			(int) $today->format( 'Y' ),
+			(int) $today->format( 'n' ),
+			(int) $today->format( 'j' )
+		);
+		$today_jalali = MTAL_Persian_Calendar::booking_jdn_to_jalali( $today_jdn );
+		$minimum = MTAL_Persian_Calendar::normalize_booking_date(
+			sprintf( '%04d/01/01', max( 1300, (int) $today_jalali[0] - 9 ) )
+		);
+		return $minimum ? absint( $minimum['jdn'] ) : 0;
+	}
+
 	private static function canonical_jalali_date( $normalized_date ) {
 		if ( ! is_array( $normalized_date ) || empty( $normalized_date['jdn'] ) ) {
 			return '';
@@ -1229,6 +1249,10 @@ JS
 		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn( (int) $today->format( 'Y' ), (int) $today->format( 'n' ), (int) $today->format( 'j' ) );
 		if ( $check_out['jdn'] >= $today_jdn ) {
 			return new WP_Error( 'mtal_history_must_be_past', 'سوابق تاریخی فقط برای اقامت‌هایی با تاریخ خروج گذشته قابل ثبت هستند.' );
+		}
+		$minimum_history_jdn = self::get_history_minimum_jdn();
+		if ( $minimum_history_jdn && $check_in['jdn'] < $minimum_history_jdn ) {
+			return new WP_Error( 'mtal_history_date_too_old', 'ثبت یا ویرایش سابقه تاریخی فقط برای ده سال شمسی اخیر امکان‌پذیر است.' );
 		}
 		$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out, $history_id );
 		if ( $overlap_id ) {
