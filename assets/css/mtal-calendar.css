@@ -273,7 +273,7 @@ html.mtal-modal-open {
 }
 
 /* Historical occupancy is distinct from live booking blocks. */
-.mtal-cal-day.is-blocked.is-history-occupied {
+.mtal-cal-day.is-history-occupied {
 	background: #fef3c7;
 	color: #92400e;
 	font-weight: 700;
