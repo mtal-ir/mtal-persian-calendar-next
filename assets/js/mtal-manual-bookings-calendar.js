@@ -116,6 +116,7 @@
                 mountEl: mount, mode: 'inline', context: 'manager_calendar_rules',
                 visibleMonthCount: 1, browseHorizon: 'unbounded',
                 selectionPolicy: isHistory ? 'past_only' : 'unbounded',
+                pastOnlyYearCount: isHistory ? 10 : 0,
                 enableMonthYearPicker: isHistory,
                 today: config.today,
                 blockedDates: (type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : [],
