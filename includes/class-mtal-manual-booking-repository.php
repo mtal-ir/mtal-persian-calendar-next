@@ -26,6 +26,7 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'wp_ajax_mtal_manual_booking_calendar_snapshot', array( __CLASS__, 'ajax_calendar_snapshot' ) );
+		add_action( 'wp_ajax_mtal_manual_history_calendar_snapshot', array( __CLASS__, 'ajax_history_calendar_snapshot' ) );
 		add_action( 'wp_ajax_mtal_manual_booking_price_preview', array( __CLASS__, 'ajax_manual_booking_price_preview' ) );
 		add_action( 'admin_post_mtal_create_manual_booking', array( __CLASS__, 'handle_manual_booking_submission' ) );
 		add_action( 'admin_post_mtal_update_manual_booking', array( __CLASS__, 'handle_manual_booking_update' ) );
@@ -260,6 +261,29 @@ JS
 		$data['blockedDates'] = array_values( array_unique( array_merge( (array) $data['blockedDates'], (array) $data['heldDates'] ) ) );
 		unset( $data['heldDates'] );
 		wp_send_json_success( $data );
+	}
+
+	/**
+	 * Read-only calendar data for historical stays in the selected suite.
+	 * Only occupied date keys are returned; guest names and contact details are
+	 * intentionally never sent to the browser.
+	 */
+	public static function ajax_history_calendar_snapshot() {
+		check_ajax_referer( 'mtal_manual_booking_calendar', 'nonce' );
+		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_send_json_error( array( 'message' => 'اجازه مشاهده تقویم سوابق را ندارید.' ), 403 );
+		}
+		$suite_id = isset( $_POST['suite_id'] ) ? absint( $_POST['suite_id'] ) : 0;
+		$history_id = isset( $_POST['history_id'] ) ? absint( $_POST['history_id'] ) : 0;
+		if ( ! $suite_id || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) || ! self::manager_can_access_suite( $suite_id ) ) {
+			wp_send_json_error( array( 'message' => 'اجازه مشاهده سوابق این سوئیت را ندارید.' ), 403 );
+		}
+		if ( $history_id && ! self::get_history_for_manager( $history_id ) ) {
+			wp_send_json_error( array( 'message' => 'سابقه برای ویرایش در دسترس نیست.' ), 403 );
+		}
+		wp_send_json_success( array(
+			'historyDates' => self::get_history_occupied_dates( $suite_id, $history_id ),
+		) );
 	}
 
 	private static function get_manageable_suite_ids() {
@@ -847,6 +871,66 @@ JS
 		return sprintf( '%04d/%02d/%02d', $parts[0], $parts[1], $parts[2] );
 	}
 
+	/**
+	 * Find any historical stay that overlaps the requested inclusive date range.
+	 * Both check-in and check-out days count as occupied for historical records.
+	 *
+	 * @param int   $suite_id        Suite ID.
+	 * @param array $check_in        Normalized Jalali check-in date.
+	 * @param array $check_out       Normalized Jalali check-out date.
+	 * @param int   $exclude_history_id Current record to ignore during updates.
+	 * @return int Conflicting history ID, or 0 when the range is free.
+	 */
+	private static function find_history_overlap( $suite_id, $check_in, $check_out, $exclude_history_id = 0 ) {
+		global $wpdb;
+		$start = self::canonical_jalali_date( $check_in );
+		$end = self::canonical_jalali_date( $check_out );
+		if ( ! $start || ! $end ) {
+			return 0;
+		}
+		$sql = 'SELECT id FROM ' . self::history_table_name() . ' WHERE suite_id = %d AND check_in <= %s AND check_out >= %s AND id <> %d ORDER BY check_in ASC, id ASC LIMIT 1';
+		return absint( $wpdb->get_var( $wpdb->prepare( $sql, absint( $suite_id ), $end, $start, absint( $exclude_history_id ) ) ) );
+	}
+
+	/**
+	 * Return occupied historical calendar days for one authorized suite.
+	 * The checkout day is included, matching the historical overlap rule.
+	 *
+	 * @param int $suite_id Suite ID.
+	 * @param int $exclude_history_id Optional record excluded while editing.
+	 * @return array Canonical Jalali date keys; no guest data is exposed.
+	 */
+	private static function get_history_occupied_dates( $suite_id, $exclude_history_id = 0 ) {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT check_in, check_out FROM ' . self::history_table_name() . ' WHERE suite_id = %d AND id <> %d',
+				absint( $suite_id ),
+				absint( $exclude_history_id )
+			)
+		);
+		$today = current_datetime();
+		$today_jdn = MTAL_Persian_Calendar::gregorian_to_jdn(
+			(int) $today->format( 'Y' ),
+			(int) $today->format( 'n' ),
+			(int) $today->format( 'j' )
+		);
+		$dates = array();
+		foreach ( (array) $rows as $row ) {
+			$start = MTAL_Persian_Calendar::normalize_booking_date( $row->check_in );
+			$end = MTAL_Persian_Calendar::normalize_booking_date( $row->check_out );
+			if ( ! $start || ! $end || $end['jdn'] < $start['jdn'] ) {
+				continue;
+			}
+			$last_jdn = min( $end['jdn'], $today_jdn - 1 );
+			for ( $jdn = $start['jdn']; $jdn <= $last_jdn; $jdn++ ) {
+				$day = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
+				$dates[] = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
+			}
+		}
+		return array_values( array_unique( $dates ) );
+	}
+
 	private static function normalize_amount( $amount ) {
 		$digits = preg_replace( '/[^0-9]/', '', strtr( (string) $amount, array(
 			'۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
@@ -1139,6 +1223,10 @@ JS
 		if ( $check_out['jdn'] >= $today_jdn ) {
 			return new WP_Error( 'mtal_history_must_be_past', 'سوابق تاریخی فقط برای اقامت‌هایی با تاریخ خروج گذشته قابل ثبت هستند.' );
 		}
+		$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out, $history_id );
+		if ( $overlap_id ) {
+			return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
+		}
 		$guests = absint( $args['guests'] ?? 0 );
 		if ( $guests < 1 || $guests > 65535 ) {
 			return new WP_Error( 'mtal_history_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
@@ -1155,13 +1243,6 @@ JS
 		}
 		$check_in_value = self::canonical_jalali_date( $check_in );
 		$check_out_value = self::canonical_jalali_date( $check_out );
-		$duplicate_id = $wpdb->get_var( $wpdb->prepare(
-			'SELECT id FROM ' . self::history_table_name() . ' WHERE phone = %s AND suite_id = %d AND check_in = %s AND check_out = %s AND id <> %d LIMIT 1',
-			$phone, $suite_id, $check_in_value, $check_out_value, absint( $history_id )
-		) );
-		if ( $duplicate_id ) {
-			return new WP_Error( 'mtal_history_duplicate', 'این اقامت با همین شماره، سوئیت و تاریخ در سابقه دیگری ثبت شده است (شناسه: ' . absint( $duplicate_id ) . ').' );
-		}
 		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
 			$phone,
 			$args['first_name'] ?? '',
@@ -1238,6 +1319,10 @@ JS
 		if ( $check_out['jdn'] >= $today_jdn ) {
 			return new WP_Error( 'mtal_history_must_be_past', 'سوابق تاریخی فقط برای اقامت‌هایی با تاریخ خروج گذشته قابل ثبت هستند.' );
 		}
+		$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
+		if ( $overlap_id ) {
+			return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
+		}
 		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
 			$phone,
 			$args['first_name'] ?? '',
@@ -1257,10 +1342,6 @@ JS
 		$sources = apply_filters( 'mtal_stay_history_sources', array( 'jabameh', 'jajiga', 'otaghak', 'shab', 'in_person', 'website', 'telephone', 'other_company' ) );
 		if ( ! in_array( $source, $sources, true ) ) {
 			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
-		}
-		$duplicate_id = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::history_table_name() . ' WHERE phone = %s AND suite_id = %d AND check_in = %s AND check_out = %s LIMIT 1', $phone, $suite_id, self::canonical_jalali_date( $check_in ), self::canonical_jalali_date( $check_out ) ) );
-		if ( $duplicate_id ) {
-			return new WP_Error( 'mtal_history_duplicate', 'این اقامت با همین شماره، سوئیت و تاریخ قبلاً در آرشیو ثبت شده است (شناسه سابقه: ' . absint( $duplicate_id ) . ').' );
 		}
 		$now = current_time( 'mysql', true );
 		$wpdb->insert(
