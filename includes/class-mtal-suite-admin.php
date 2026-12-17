@@ -1124,7 +1124,7 @@ JS
 				$card_status = get_post_status_object( $suite_card->post_status );
 				echo '<article style="padding:16px;border:1px solid #dcdcde;border-radius:10px;background:#fff;min-width:0;">' . $card_image . '<h2 style="font-size:16px;margin:12px 0 4px;">' . esc_html( $display_card['title'] ) . '</h2><p style="margin:0 0 10px;color:#646970;">شناسه MTAL: #' . absint( $suite_card->ID ) . ' · ' . esc_html( $card_status && ! empty( $card_status->label ) ? $card_status->label : $suite_card->post_status ) . '</p>';
 				echo '<p>ظرفیت پایه: ' . absint( get_post_meta( $suite_card->ID, '_mtal_base_capacity', true ) ?: 2 ) . ' نفر · حداکثر: ' . absint( get_post_meta( $suite_card->ID, '_mtal_suite_max_capacity', true ) ?: 5 ) . ' نفر</p>';
-				echo '<p>قیمت عادی: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_regular_price', true ) ) ) ) . ' · آخر هفته: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_weekend_price', true ) ) ) ) . '</p>';
+				echo '<p>قیمت عادی: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( absint( get_post_meta( $suite_card->ID, '_mtal_regular_price', true ) ) ) ) . ' · آخر هفته: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( absint( get_post_meta( $suite_card->ID, '_mtal_weekend_price', true ) ) ) ) . '</p>';
 				$card_source_label = 'native' === $source_mode ? 'مدیریت مستقل MTAL' : ( 'source_type_mismatch' === $card_source_status ? 'اتصال قدیمی — نیازمند بازبینی' : ( 'missing' === $card_source_status ? 'منبع قبلی در دسترس نیست' : ( $source_card ? get_the_title( $source_card ) . ' (#' . $source_card->ID . ')' : 'بدون اتصال' ) ) );
 				echo '<p>منبع محتوا: ' . esc_html( $card_source_label ) . '</p>';
 				echo '<p style="display:flex;flex-wrap:wrap;gap:6px;"><a class="button button-small" href="' . esc_url( $card_edit ) . '">ویرایش</a><a class="button button-small" href="' . esc_url( $card_calendar ) . '">تقویم</a><a class="button button-small" href="' . esc_url( $card_discount ) . '">تخفیف اقامت طولانی</a><a class="button button-small" href="' . esc_url( $card_periodic ) . '">تخفیف دوره‌ای</a></p></article>';
@@ -1208,8 +1208,8 @@ JS
 				echo '<td style="vertical-align:middle;line-height:1.9;">';
 				echo '<div>ظرفیت پایه: <strong>' . absint( $base_capacity ) . '</strong> نفر</div>';
 				echo '<div>حداکثر گنجایش: <strong>' . absint( $max_capacity ) . '</strong> نفر</div>';
-				echo '<div>قیمت عادی: <strong>' . esc_html( number_format_i18n( $regular_price ) ) . '</strong></div>';
-				echo '<div style="color:#646970;font-size:12px;">آخر هفته: ' . esc_html( number_format_i18n( $weekend_price ) ) . ' · نفر اضافه: ' . esc_html( number_format_i18n( $extra_guest_price ) ) . '</div>';
+				echo '<div>قیمت عادی: <strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $regular_price ) ) . '</strong></div>';
+				echo '<div style="color:#646970;font-size:12px;">آخر هفته: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $weekend_price ) ) . ' · نفر اضافه: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $extra_guest_price ) ) . '</div>';
 				echo '</td>';
 				echo '<td style="vertical-align:middle;">' . $source_label . '</td>';
 				echo '<td style="vertical-align:middle;">' . esc_html( $status_label ) . '</td>';
