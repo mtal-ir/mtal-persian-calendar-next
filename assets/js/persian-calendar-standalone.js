@@ -233,6 +233,7 @@
 			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
 			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
 			this.selectionPolicy = ['limited', 'unbounded', 'past_only'].includes(options.selectionPolicy) ? options.selectionPolicy : 'limited';
+			this.pastOnlyYearCount = this.selectionPolicy === 'past_only' ? Math.max(0, parseInt(options.pastOnlyYearCount || 0, 10)) : 0;
 			this.enableMonthYearPicker = options.enableMonthYearPicker === true;
 			this.browseMaxMonths = Math.max(1, Math.min(3, parseInt(options.browseMaxMonths || legacyMaxMonths, 10)));
 			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
@@ -259,7 +260,7 @@
 				this.today = getTodayJalali();
 			}
 			this.minDate = this.selectionPolicy === 'past_only'
-				? { jy: 1300, jm: 1, jd: 1 }
+				? { jy: this.pastOnlyYearCount > 0 ? Math.max(1300, this.today.jy - this.pastOnlyYearCount + 1) : 1300, jm: 1, jd: 1 }
 				: { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
 
 			const selectionHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.selectionMaxMonths - 1);
@@ -1048,7 +1049,7 @@
 				const yearSelect = document.createElement('select');
 				yearSelect.className = 'mtal-cal-year-select';
 				yearSelect.setAttribute('aria-label', 'انتخاب سال');
-				for (let year = 1300; year <= this.today.jy; year += 1) {
+				for (let year = this.minDate.jy; year <= this.today.jy; year += 1) {
 					const option = document.createElement('option');
 					option.value = String(year);
 					option.textContent = toPersianDigits(year);
