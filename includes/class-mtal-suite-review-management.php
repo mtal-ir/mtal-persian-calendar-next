@@ -357,12 +357,12 @@ final class MTAL_Suite_Review_Management {
 				? add_query_arg( 'review_page', absint( $target ), $base_url )
 				: add_query_arg( 'review_page', absint( $target ), $base_url );
 		};
-		echo '<p class="mtal-review-pagination__summary">نمایش ' . esc_html( number_format_i18n( ( ( $page - 1 ) * 12 ) + 1 ) ) . ' تا ' . esc_html( number_format_i18n( min( $page * 12, $total ) ) ) . ' از ' . esc_html( number_format_i18n( $total ) ) . ' نظر</p><nav class="mtal-review-pagination" aria-label="صفحه‌بندی مدیریت نظرات">';
+		echo '<p class="mtal-review-pagination__summary">نمایش ' . esc_html( MTAL_Persian_Calendar::format_number_persian( ( ( $page - 1 ) * 12 ) + 1 ) ) . ' تا ' . esc_html( MTAL_Persian_Calendar::format_number_persian( min( $page * 12, $total ) ) ) . ' از ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $total ) ) . ' نظر</p><nav class="mtal-review-pagination" aria-label="صفحه‌بندی مدیریت نظرات">';
 		foreach ( array( array( 1, 'ابتدا' ), array( max( 1, $page - 1 ), 'قبلی' ) ) as $item ) echo 1 === $page ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
 		$previous = 0;
 		foreach ( $visible_pages as $visible ) {
 			if ( $previous && $visible - $previous > 1 ) echo '<span class="mtal-pagination__ellipsis" aria-hidden="true">…</span>';
-			echo $visible === $page ? '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible ) ) . '</span>' : '<a class="mtal-pagination__number" href="' . esc_url( $url( $visible ) ) . '">' . esc_html( number_format_i18n( $visible ) ) . '</a>';
+			echo $visible === $page ? '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible ) ) . '</span>' : '<a class="mtal-pagination__number" href="' . esc_url( $url( $visible ) ) . '">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible ) ) . '</a>';
 			$previous = $visible;
 		}
 		foreach ( array( array( min( $total_pages, $page + 1 ), 'بعدی' ), array( $total_pages, 'انتها' ) ) as $item ) echo $page >= $total_pages ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
