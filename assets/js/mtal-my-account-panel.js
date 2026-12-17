@@ -163,6 +163,14 @@
 			});
 		});
 
+		var dashboardLockedLinks = shell.querySelectorAll('.mtal-dashboard-quick-links [data-mtal-access-denied]');
+		dashboardLockedLinks.forEach(function (link) {
+			link.addEventListener('click', function (event) {
+				event.preventDefault();
+				openAccessModal(link);
+			});
+		});
+
 		document.addEventListener('keydown', function (event) {
 			if (event.key === 'Escape' && accessModal && !accessModal.hidden) {
 				closeAccessModal();
