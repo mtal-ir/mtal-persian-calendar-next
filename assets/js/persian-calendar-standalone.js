@@ -410,7 +410,7 @@
 
 		isDateBlocked(d) {
 			const canon = toCanonicalKey(d);
-			return canon ? (this.blockedSet.has(canon) || this.historySet.has(canon)) : false;
+			return canon ? this.blockedSet.has(canon) : false;
 		}
 
 		isDateDisabled(d) {
