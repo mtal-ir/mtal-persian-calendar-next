@@ -485,7 +485,7 @@
 }
 
 
-/* Collapsed desktop mode. Hover expands the sidebar and reallocates content space. */
+/* Desktop sidebar: hover overlays content; pinning reserves a real grid column. */
 @media (min-width: 769px) {
 	.woocommerce-account .mtal-account-shell:not(.is-pinned) {
 		grid-template-columns: var(--mtal-account-sidebar-collapsed) minmax(0, 1fr);
@@ -515,12 +515,10 @@
 		display: none;
 	}
 
-	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded {
-		grid-template-columns: var(--mtal-account-sidebar-expanded) minmax(0, 1fr);
-	}
-
+	/* Hover only widens the sidebar visually; the content grid track stays collapsed. */
 	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-sidebar {
 		width: var(--mtal-account-sidebar-expanded);
+		box-shadow: 0 14px 38px rgba(18, 31, 51, .22);
 	}
 
 	.woocommerce-account .mtal-account-shell:not(.is-pinned).is-hover-expanded .mtal-account-menu__label,
