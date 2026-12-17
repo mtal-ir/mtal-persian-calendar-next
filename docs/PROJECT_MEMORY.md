@@ -8786,3 +8786,13 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Commit اصلاح: `abd8cdf33cc02be9a86d2c330cf8a6ccc376ddf3` در شاخه `feature/manual-bookings-history`.
 - Diff فقط همین fallback را اضافه می‌کند؛ هیچ داده یا تنظیمی در سایت تغییر نکرده است. CI برای push این commit هنوز در GitHub Actions ظاهر نشده و Runtime نیز انجام نشده؛ بنابراین اصلاح هنوز PASS نیست.
 - گام بعد: بررسی نتیجه CI، سپس نصب ZIP همین شاخه روی `f.mtal.ir` و مشاهده کارت‌های سوئیت مستقل با حساب‌های دارای تخصیص. تأیید نهایی فقط پس از گزارش Runtime کاربر ثبت شود.
+
+
+## 2026-12-17 — Runtime PASS اصلاح تصویر شاخص کارت سوئیت مستقل
+
+- کاربر پس از نصب build شامل commit کد `abd8cdf33cc02be9a86d2c330cf8a6ccc376ddf3` در `f.mtal.ir` گزارش کرد مشکل تصویر شاخص کارت مدیریت سوئیت‌ها برطرف شده است؛ نتیجه **PASS (Runtime reported)**.
+- CI: `Plugin syntax checks`، run #1582 / ID 50058233389، conclusion=success.
+- علت ریشه‌ای: برای سوئیت مستقل بدون source post، تصویر شاخص native خود پست `mtal_suite` بررسی نمی‌شد. fallback در `MTAL_Suite_Registry::get_display_data()` اضافه شد؛ override و تصویر نوشته منبع اولویت قبلی را حفظ می‌کنند.
+- commit کد: `abd8cdf33cc02be9a86d2c330cf8a6ccc376ddf3` در `feature/manual-bookings-history`.
+- ایراد UI بسته شد و ACC-004 از این جهت کامل است. آزمون بعدی مسیر B: ACC-005، بارگذاری endpoint رزرو دستی و سوابق و بررسی فرم/تقویم/CSS/JavaScript؛ فعلاً بدون ایجاد رکورد.
+- سفارش #107 و نظر pending آن دست‌نخورده بمانند؛ اعلان‌ها خاموش، پرداخت واقعی ممنوع، main بدون تغییر و PR #13 باز و ادغام‌نشده باقی بماند.
