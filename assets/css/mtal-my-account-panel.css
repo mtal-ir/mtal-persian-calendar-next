@@ -1608,6 +1608,10 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 /* Manager/admin role badge lives in the account toolbar, not beside the greeting. */
 .woocommerce-account .mtal-account-toolbar{direction:rtl}
 .woocommerce-account .mtal-account-toolbar__role-badge{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid rgba(99,116,38,.16);border-radius:12px;background:#F3F6EC;color:#637426;font-size:13px;font-weight:700;white-space:nowrap;margin-left:auto}
+.woocommerce-account .mtal-account-toolbar__identity{display:inline-flex;flex:0 0 auto;align-items:center;gap:8px;margin-left:auto}
+.woocommerce-account .mtal-account-toolbar__identity .mtal-account-toolbar__role-badge{margin-left:0}
+.woocommerce-account .mtal-account-toolbar__username{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 13px;border:1px solid rgba(99,116,38,.16);border-radius:12px;background:#fff;color:#43551d;font-size:13px;font-weight:600;white-space:nowrap;direction:rtl}
+.woocommerce-account .mtal-account-toolbar__username bdi{margin-right:4px;direction:ltr;unicode-bidi:isolate}
 .woocommerce-account .mtal-dashboard-header{display:flex;align-items:center;justify-content:flex-end;direction:rtl;text-align:right}
 .woocommerce-account .mtal-dashboard-header h2{margin-bottom:10px;text-align:right}
 .mtal-dashboard-booking-decisions{justify-content:flex-start}
