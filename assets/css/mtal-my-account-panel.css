@@ -1968,3 +1968,114 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 		max-width: none;
 	}
 }
+
+
+/* Locked management destinations for accommodation managers without suites. */
+.woocommerce-account .mtal-account-menu__item.is-locked .mtal-account-menu__link {
+	opacity: .72;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-account-menu__item.is-locked .mtal-account-menu__label::after {
+	content: "  •";
+	color: #fbbf24;
+	font-size: 15px;
+}
+.woocommerce-account .mtal-account-access-modal[hidden] {
+	display: none !important;
+}
+.woocommerce-account .mtal-account-access-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 100100;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	direction: rtl;
+}
+.woocommerce-account .mtal-account-access-modal__backdrop {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	background: rgba(15, 23, 42, .62);
+	cursor: default;
+}
+.woocommerce-account .mtal-account-access-modal__dialog {
+	position: relative;
+	z-index: 1;
+	width: min(460px, 100%);
+	box-sizing: border-box;
+	padding: 28px 24px 22px;
+	border: 1px solid #fed7aa;
+	border-top: 5px solid #ea580c;
+	border-radius: 16px;
+	background: #fff;
+	box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
+	color: #7c2d12;
+	text-align: center;
+}
+.woocommerce-account .mtal-account-access-modal__close {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	width: 34px;
+	height: 34px;
+	border: 0;
+	border-radius: 9px;
+	background: #fff7ed;
+	color: #9a3412;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-account-access-modal__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	margin: 4px auto 12px;
+	border-radius: 50%;
+	background: #ffedd5;
+	color: #c2410c;
+	font-size: 25px;
+	font-weight: 800;
+}
+.woocommerce-account .mtal-account-access-modal__dialog h3 {
+	margin: 0 0 10px;
+	color: #9a3412;
+	font-size: 18px;
+	font-weight: 800;
+}
+.woocommerce-account .mtal-account-access-modal__dialog p {
+	margin: 0;
+	color: #7c2d12;
+	font-size: 14px;
+	line-height: 2;
+}
+.woocommerce-account .mtal-account-access-modal__confirm {
+	min-width: 120px;
+	margin-top: 20px;
+	padding: 10px 20px;
+	border: 0;
+	border-radius: 9px;
+	background: #c2410c;
+	color: #fff;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	cursor: pointer;
+}
+.woocommerce-account .mtal-account-access-modal__confirm:hover {
+	background: #9a3412;
+}
+.woocommerce-account .mtal-account-access-modal__close:focus-visible,
+.woocommerce-account .mtal-account-access-modal__confirm:focus-visible {
+	outline: 3px solid #fdba74;
+	outline-offset: 3px;
+}
+html.mtal-account-access-active {
+	overflow: hidden;
+}
