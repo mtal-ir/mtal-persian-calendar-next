@@ -883,6 +883,12 @@
 				// calendar variables onto its own backdrop before it is displayed.
 				const styleScope = this.mountEl.closest('.elementor-element') || this.mountEl;
 				const computedStyle = window.getComputedStyle(styleScope);
+				// The modal is moved outside the Elementor tree; preserve the font
+				// computed for this widget so it continues to follow the site's typography.
+				const inheritedFontFamily = computedStyle.fontFamily
+					|| window.getComputedStyle(document.body).fontFamily
+					|| 'system-ui, sans-serif';
+				this.modalBackdropEl.style.fontFamily = inheritedFontFamily;
 				[
 					'--mtal-calendar-panel-bg',
 					'--mtal-calendar-panel-border-color',
