@@ -29,6 +29,7 @@ final class MTAL_Persian_Calendar {
 
 	private function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_typography_assets' ) );
 		add_action( 'elementor/elements/categories_registered', array( $this, 'register_elementor_widget_category' ) );
 		add_action( 'elementor/widgets/register', array( $this, 'register_elementor_widgets' ) );
 		add_action( 'elementor_pro/forms/fields/register', array( $this, 'register_elementor_form_field' ) );
@@ -198,7 +199,29 @@ final class MTAL_Persian_Calendar {
 		return true;
 	}
 
+	/**
+	 * Load the shared typography policy throughout the WordPress admin.
+	 * All MTAL components inherit the active admin/site font without bundling one.
+	 */
+	public function enqueue_admin_typography_assets() {
+		$typography_path = MTAL_PC_PATH . 'assets/css/mtal-typography.css';
+		wp_enqueue_style(
+			'mtal-typography',
+			MTAL_PC_URL . 'assets/css/mtal-typography.css',
+			array(),
+			file_exists( $typography_path ) ? (string) filemtime( $typography_path ) : MTAL_PC_VERSION
+		);
+	}
+
 	public function enqueue_assets() {
+		$typography_path = MTAL_PC_PATH . 'assets/css/mtal-typography.css';
+		wp_enqueue_style(
+			'mtal-typography',
+			MTAL_PC_URL . 'assets/css/mtal-typography.css',
+			array(),
+			file_exists( $typography_path ) ? (string) filemtime( $typography_path ) : MTAL_PC_VERSION
+		);
+
 		wp_register_style(
 			'mtal-persian-calendar-css',
 			MTAL_PC_URL . 'assets/css/mtal-calendar.css',
