@@ -453,7 +453,7 @@ final class MTAL_Customer_Account_Bookings {
 			$weekday_index += 7;
 		}
 
-		return $date . ' (' . $weekdays[ $weekday_index ] . ')';
+		return MTAL_Persian_Calendar::to_persian_digits( $date ) . ' (' . $weekdays[ $weekday_index ] . ')';
 	}
 
 	private static function render_status( $order ) {
@@ -644,8 +644,8 @@ final class MTAL_Customer_Account_Bookings {
 		echo '<table class="woocommerce-table shop_table"><tbody>';
 		self::render_row( 'شماره رزرو', esc_html( $order->get_order_number() ) );
 		self::render_row( 'وضعیت', self::render_status( $order ) );
-		self::render_row( 'تاریخ ورود', $check_in ? esc_html( $check_in ) : '—' );
-		self::render_row( 'تاریخ خروج', $check_out ? esc_html( $check_out ) : '—' );
+		self::render_row( 'تاریخ ورود', $check_in ? esc_html( self::format_booking_date_with_weekday( $check_in ) ) : '—' );
+		self::render_row( 'تاریخ خروج', $check_out ? esc_html( self::format_booking_date_with_weekday( $check_out ) ) : '—' );
 		self::render_row( 'تعداد مسافران', $guests ? esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) . ' نفر' ) : '—' );
 		$pricing_snapshot = self::get_effective_pricing_snapshot( $order );
 		$manual_discount_per_night = isset( $pricing_snapshot['manual_discount_per_night_requested'] )
