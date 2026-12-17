@@ -697,7 +697,7 @@ final class MTAL_Booking_Workflow {
 			'تاریخ ورود' => $check_in ? $check_in : '—',
 			'تاریخ خروج' => $check_out ? $check_out : '—',
 			'تعداد نفرات' => $guests ? $guests . ' نفر' : '—',
-			'مبلغ رزرو' => null !== $total && '' !== $total ? wp_strip_all_tags( wc_price( (float) $total, array( 'currency' => $order->get_currency() ) ) ) : wp_strip_all_tags( wc_price( (float) $order->get_total(), array( 'currency' => $order->get_currency() ) ) ),
+			'مبلغ رزرو' => null !== $total && '' !== $total ? wp_strip_all_tags( MTAL_Persian_Calendar::format_price_persian( (float) $total, array( 'currency' => $order->get_currency() ) ) ) : wp_strip_all_tags( MTAL_Persian_Calendar::format_price_persian( (float) $order->get_total(), array( 'currency' => $order->get_currency() ) ) ),
 			'وضعیت سفارش' => wc_get_order_status_name( $order->get_status() ),
 			'مهلت درخواست/پرداخت' => $expires ? wp_date( 'Y-m-d H:i:s', $expires ) : '—',
 		);
