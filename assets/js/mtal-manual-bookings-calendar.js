@@ -118,7 +118,8 @@
                 selectionPolicy: isHistory ? 'past_only' : 'unbounded',
                 enableMonthYearPicker: isHistory,
                 today: config.today,
-                blockedDates: (type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : [],
+                blockedDates: isHistory ? (rules.historyDates || []) : ((type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : []),
+                historyDates: isHistory ? (rules.historyDates || []) : [],
                 holidayDates: rules.holidayDates || [], manualPrices: rules.manualPrices || {},
                 periodicDiscountCampaigns: rules.periodicDiscountCampaigns || [],
                 regularPrice: rules.regularPrice || 0, weekendPrice: rules.weekendPrice || 0,
@@ -145,13 +146,17 @@
             form.setAttribute('data-mtal-calendar-ready', '0');
             checkIn.value = '';
             checkOut.value = '';
-            summary.textContent = 'در حال دریافت روزهای رزروشده…';
+            summary.textContent = isHistory ? 'در حال دریافت سوابق همین سوئیت…' : 'در حال دریافت روزهای رزروشده…';
             setPreview('در حال دریافت تقویم سوئیت…', false);
             mount.innerHTML = '';
             var body = new URLSearchParams();
-            body.set('action', 'mtal_manual_booking_calendar_snapshot');
+            body.set('action', isHistory ? 'mtal_manual_history_calendar_snapshot' : 'mtal_manual_booking_calendar_snapshot');
             body.set('nonce', config.nonce || '');
             body.set('suite_id', suite.value);
+            if (type === 'history-edit') {
+                var historyId = form.querySelector('[name="history_id"]');
+                if (historyId) body.set('history_id', historyId.value);
+            }
             if (type === 'manual-edit') {
                 var bookingId = form.querySelector('[name="booking_id"]');
                 if (bookingId) body.set('booking_id', bookingId.value);
@@ -174,15 +179,12 @@
                 ready = false;
             });
         }
-        if (isHistory) mountCalendar({});
-        else {
-            if (suite) suite.addEventListener('change', loadCalendar);
-            if (guestsInput && (type === 'manual' || type === 'manual-edit')) {
-                guestsInput.addEventListener('input', queuePricePreview);
-                guestsInput.addEventListener('change', queuePricePreview);
-            }
-            loadCalendar();
+        if (suite) suite.addEventListener('change', loadCalendar);
+        if (guestsInput && (type === 'manual' || type === 'manual-edit')) {
+            guestsInput.addEventListener('input', queuePricePreview);
+            guestsInput.addEventListener('change', queuePricePreview);
         }
+        loadCalendar();
         form.addEventListener('submit', function (event) {
             if (!ready || !checkIn.value || !checkOut.value) {
                 event.preventDefault();
