@@ -271,11 +271,11 @@
 		let extraGuestSummary = '';
 		if (payload && payload.checkIn && payload.checkOut) {
 			if (payload.extraGuests > 0 && payload.extraGuestsTotal > 0) {
-				extraGuestSummary = `${payload.extraGuests} نفر اضافه (${payload.extraGuestsTotal.toLocaleString('en-US')} تومان)`;
+				extraGuestSummary = `${toPersianDigits(payload.extraGuests)} نفر اضافه (${toPersianDigits(payload.extraGuestsTotal.toLocaleString('en-US'))} تومان)`;
 			} else if (payload.extraGuests > 0) {
 				extraGuestSummary = `${payload.extraGuests} نفر اضافه`;
 			} else {
-				extraGuestSummary = '0';
+				extraGuestSummary = toPersianDigits(0);
 			}
 		}
 
