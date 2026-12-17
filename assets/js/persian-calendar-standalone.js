@@ -241,6 +241,7 @@
 				typeof options.onRangeCompleted === 'function' ? options.onRangeCompleted : null;
 
 			this.blockedSet = normalizeDateSet(options.blockedDates || []);
+			this.historySet = normalizeDateSet(options.historyDates || []);
 			this.holidaySet = normalizeDateSet(options.holidayDates || []);
 			this.manualPrices = normalizeManualPriceMap(options.manualPrices || {});
 			this.periodicDiscountCampaigns = Array.isArray(options.periodicDiscountCampaigns) ? options.periodicDiscountCampaigns : [];
@@ -314,6 +315,9 @@
 		updateRules(rules = {}) {
 			if (rules.blockedDates !== undefined) {
 				this.blockedSet = normalizeDateSet(rules.blockedDates);
+			}
+			if (rules.historyDates !== undefined) {
+				this.historySet = normalizeDateSet(rules.historyDates);
 			}
 			if (rules.holidayDates !== undefined) {
 				this.holidaySet = normalizeDateSet(rules.holidayDates);
@@ -406,7 +410,7 @@
 
 		isDateBlocked(d) {
 			const canon = toCanonicalKey(d);
-			return canon ? this.blockedSet.has(canon) : false;
+			return canon ? (this.blockedSet.has(canon) || this.historySet.has(canon)) : false;
 		}
 
 		isDateDisabled(d) {
@@ -1151,6 +1155,7 @@
 				btn.appendChild(dayLabel);
 
 				const pastOrOut = this.isPastOrOutOfHorizon(dObj);
+				const historyOccupied = !pastOrOut && this.historySet.has(formatSlash(dObj));
 				const blocked = !pastOrOut && this.isDateBlocked(dObj);
 				const currentJdn = jalaliToJdn(dObj.jy, dObj.jm, dObj.jd);
 				const previousDay = jdnToJalali(currentJdn - 1);
@@ -1158,6 +1163,7 @@
 
 				const allowCheckoutOnBlocked =
 					blocked &&
+					!historyOccupied &&
 					canSelectAsCheckout &&
 					compareDates(dObj, activeStart) > 0 &&
 					!this.hasBlockedBetween(activeStart, dObj);
@@ -1196,6 +1202,10 @@
 							? 'امکان انتخاب به عنوان تاریخ خروج (تحویل تا ۱۲ ظهر)'
 							: 'مسدود / رزرو شده'
 					);
+				}
+
+				if (historyOccupied) {
+					btn.classList.add('is-history-occupied');
 				}
 
 				if (!blocked && !pastOrOut && previousDayBlocked) {
