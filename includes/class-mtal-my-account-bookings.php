@@ -1331,8 +1331,8 @@ final class MTAL_My_Account_Bookings {
 				self::render_field( 'شناسه ثبت', '#' . esc_html( $record_id ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) );
 				self::render_field( 'نام مشتری', esc_html( $customer_name ) );
 				self::render_field( 'شماره تلفن', $phone && $tel_phone ? '<a href="tel:' . esc_attr( $tel_phone ) . '">' . esc_html( $phone ) . '</a>' : '—' );
-				self::render_field( 'تعداد نفرات', esc_html( absint( $record->guests ) . ' نفر' ) );
-				self::render_field( 'تاریخ اقامت', esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) );
+				self::render_field( 'تعداد نفرات', esc_html( MTAL_Persian_Calendar::format_number_persian( absint( $record->guests ) ) . ' نفر' ) );
+				self::render_field( 'تاریخ اقامت', esc_html( MTAL_Persian_Calendar::to_persian_digits( (string) $record->check_in ) . ' تا ' . MTAL_Persian_Calendar::to_persian_digits( (string) $record->check_out ) ) );
 				self::render_field( 'مبلغ', MTAL_Persian_Calendar::format_price_persian( $amount ) );
 				self::render_field( 'وضعیت', self::render_status_badge( 'manual' === $source ? $record->status : 'history', $status_label ) );
 				self::render_field( 'منبع / نوع ثبت', esc_html( $source_label . ' — ' . $type_label ) );
@@ -1668,9 +1668,9 @@ final class MTAL_My_Account_Bookings {
 				self::render_field( 'شماره سفارش', '#' . esc_html( $order->get_order_number() ) );
 				self::render_field( 'نام مشتری', esc_html( $name ) );
 				self::render_field( 'شماره تلفن', $phone && $tel_phone ? '<a href="tel:' . esc_attr( $tel_phone ) . '">' . esc_html( $phone ) . '</a>' : '—' );
-				self::render_field( 'تعداد نفرات', $guests ? esc_html( $guests . ' نفر' ) : '—' );
+				self::render_field( 'تعداد نفرات', $guests ? esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) . ' نفر' ) : '—' );
 				self::render_field( 'نام سوئیت', esc_html( $suite_name ) );
-				self::render_field( 'تاریخ اقامت', esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) );
+				self::render_field( 'تاریخ اقامت', esc_html( ( $check_in ? MTAL_Persian_Calendar::to_persian_digits( $check_in ) : '—' ) . ' تا ' . ( $check_out ? MTAL_Persian_Calendar::to_persian_digits( $check_out ) : '—' ) ) );
 				self::render_field( 'مبلغ فعلی رزرو', MTAL_Persian_Calendar::format_price_persian( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
 				self::render_field( 'وضعیت', self::render_status_badge( $order_status, $status_label ) );
 				echo '</div><div class="mtal-account-booking-row__actions">';
