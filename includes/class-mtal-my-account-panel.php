@@ -1664,10 +1664,17 @@ final class MTAL_My_Account_Panel {
 		$upload_url = admin_url( 'admin-post.php' );
 
 		echo '<div class="mtal-account-toolbar" aria-label="ابزارهای حساب کاربری">';
-		$toolbar_role_label = current_user_can( 'manage_options' )
-			? 'مدیر کل سایت'
-			: ( self::is_accommodation_manager() ? 'مدیر اقامتگاه' : 'میهمان' );
-		echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+		$is_toolbar_admin   = current_user_can( 'manage_options' );
+		$is_toolbar_manager = self::is_accommodation_manager();
+		$toolbar_role_label = $is_toolbar_admin ? 'مدیر کل سایت' : ( $is_toolbar_manager ? 'مدیر اقامتگاه' : 'میهمان' );
+		if ( $is_toolbar_admin || $is_toolbar_manager ) {
+			echo '<div class="mtal-account-toolbar__identity">';
+			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+			echo '<span class="mtal-account-toolbar__username" title="نام کاربری حساب">نام کاربری: <bdi>' . esc_html( $user->user_login ) . '</bdi></span>';
+			echo '</div>';
+		} else {
+			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+		}
 		echo '<button class="mtal-account-avatar" type="button" data-mtal-avatar-open aria-label="مشاهده یا تغییر تصویر پروفایل">';
 		echo '<img src="' . esc_url( $avatar_url ) . '" alt="' . esc_attr( 'تصویر پروفایل ' . $user->display_name ) . '" loading="lazy">';
 		echo '</button>';
