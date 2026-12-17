@@ -2082,3 +2082,15 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 html.mtal-account-access-active {
 	overflow: hidden;
 }
+
+
+/* Keep customer booking detail labels aligned when the desktop table is presented as columns. */
+@media (min-width: 1024px) {
+	.woocommerce-account .mtal-customer-booking-details table.woocommerce-table.shop_table th {
+		display: flex;
+		align-items: center;
+		min-height: 76px;
+		box-sizing: border-box;
+		line-height: 1.7;
+	}
+}
