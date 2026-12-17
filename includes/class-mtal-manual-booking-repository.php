@@ -1350,6 +1350,10 @@ JS
 		if ( $check_out['jdn'] >= $today_jdn ) {
 			return new WP_Error( 'mtal_history_must_be_past', 'سوابق تاریخی فقط برای اقامت‌هایی با تاریخ خروج گذشته قابل ثبت هستند.' );
 		}
+		$minimum_history_jdn = self::get_history_minimum_jdn();
+		if ( $minimum_history_jdn && $check_in['jdn'] < $minimum_history_jdn ) {
+			return new WP_Error( 'mtal_history_date_too_old', 'ثبت یا ویرایش سابقه تاریخی فقط برای ده سال شمسی اخیر امکان‌پذیر است.' );
+		}
 		$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
 		if ( $overlap_id ) {
 			return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
