@@ -157,7 +157,7 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<span>خروج: ' . esc_html( $check_out ) . '</span>';
 		}
 		if ( $guests > 0 ) {
-			echo '<span>مهمانان: ' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span>';
+			echo '<span>مهمانان: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) ) . ' نفر</span>';
 		}
 		echo '</div>';
 	}
@@ -353,19 +353,19 @@ final class MTAL_Customer_Account_Bookings {
 		self::render_summary_item( 'وضعیت سفارش', wp_strip_all_tags( wc_get_order_status_name( $order->get_status() ) ) );
 		self::render_summary_item( 'تاریخ ورود', $check_in ? self::format_booking_date_with_weekday( $check_in ) : '—' );
 		self::render_summary_item( 'تاریخ خروج', $check_out ? self::format_booking_date_with_weekday( $check_out ) : '—' );
-		self::render_summary_item( 'تعداد مهمانان', $guests ? number_format_i18n( $guests ) . ' نفر' : '—' );
+		self::render_summary_item( 'تعداد مهمانان', $guests ? MTAL_Persian_Calendar::format_number_persian( $guests ) . ' نفر' : '—' );
 		$pricing_snapshot = self::get_effective_pricing_snapshot( $order );
 		$manual_discount_per_night = isset( $pricing_snapshot['manual_discount_per_night_requested'] )
 			? max( 0, (float) $pricing_snapshot['manual_discount_per_night_requested'] )
 			: max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
 		$manual_discount_total = isset( $pricing_snapshot['totals']['manual_discount'] ) ? max( 0, (float) $pricing_snapshot['totals']['manual_discount'] ) : 0;
 		if ( $manual_discount_per_night > 0 ) {
-			self::render_summary_item( 'تخفیف دستی هر شب', wp_strip_all_tags( wc_price( $manual_discount_per_night, array( 'currency' => $order->get_currency() ) ) ) );
+			self::render_summary_item( 'تخفیف دستی هر شب', wp_strip_all_tags( MTAL_Persian_Calendar::format_price_persian( $manual_discount_per_night, array( 'currency' => $order->get_currency() ) ) ) );
 		}
 		if ( $manual_discount_total > 0 ) {
-			self::render_summary_item( 'مجموع تخفیف دستی', wp_strip_all_tags( wc_price( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) ) );
+			self::render_summary_item( 'مجموع تخفیف دستی', wp_strip_all_tags( MTAL_Persian_Calendar::format_price_persian( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) ) );
 		}
-		self::render_summary_item( 'مبلغ نهایی رزرو', wp_strip_all_tags( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) );
+		self::render_summary_item( 'مبلغ نهایی رزرو', wp_strip_all_tags( MTAL_Persian_Calendar::format_price_persian( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) );
 		if ( $order->get_payment_method_title() ) {
 			self::render_summary_item( 'روش پرداخت', $order->get_payment_method_title() );
 		}
@@ -549,7 +549,7 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<p>مهلت پرداخت مابه‌التفاوت به پایان رسیده است. رزرو قبلی شما بدون تغییر حفظ شده است.</p>';
 		} else {
 			echo '<p>برای نهایی‌شدن تغییرات رزرو، مابه‌التفاوت را تا پایان مهلت پرداخت کنید.</p>';
-			echo '<p><strong>مبلغ قابل پرداخت: </strong>' . wp_kses_post( wc_price( $delta_order->get_total(), array( 'currency' => $delta_order->get_currency() ) ) ) . '</p>';
+			echo '<p><strong>مبلغ قابل پرداخت: </strong>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $delta_order->get_total(), array( 'currency' => $delta_order->get_currency() ) ) ) . '</p>';
 			echo '<p><strong>زمان باقی‌مانده: </strong>' . esc_html( human_time_diff( time(), $expires ) ) . '</p>';
 			echo '<p><a class="woocommerce-button button" href="' . esc_url( $delta_order->get_checkout_payment_url() ) . '">پرداخت مابه‌التفاوت</a></p>';
 		}
@@ -580,7 +580,7 @@ final class MTAL_Customer_Account_Bookings {
 			return;
 		}
 		echo '<div class="woocommerce-info mtal-booking-edit-credit-notice">';
-		echo '<strong>اعتبار ناشی از تغییر رزرو: </strong>' . wp_kses_post( wc_price( $total, array( 'currency' => $order->get_currency() ) ) );
+		echo '<strong>اعتبار ناشی از تغییر رزرو: </strong>' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $total, array( 'currency' => $order->get_currency() ) ) );
 		echo '<p>این مبلغ به‌عنوان اعتبار داخلی ثبت شده و هنوز بازپرداخت واقعی یا انتقال وجه انجام نشده است. برای پیگیری با پشتیبانی مجموعه تماس بگیرید.</p>';
 		echo '</div>';
 	}
@@ -646,19 +646,19 @@ final class MTAL_Customer_Account_Bookings {
 		self::render_row( 'وضعیت', self::render_status( $order ) );
 		self::render_row( 'تاریخ ورود', $check_in ? esc_html( $check_in ) : '—' );
 		self::render_row( 'تاریخ خروج', $check_out ? esc_html( $check_out ) : '—' );
-		self::render_row( 'تعداد مسافران', $guests ? esc_html( number_format_i18n( $guests ) . ' نفر' ) : '—' );
+		self::render_row( 'تعداد مسافران', $guests ? esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) . ' نفر' ) : '—' );
 		$pricing_snapshot = self::get_effective_pricing_snapshot( $order );
 		$manual_discount_per_night = isset( $pricing_snapshot['manual_discount_per_night_requested'] )
 			? max( 0, (float) $pricing_snapshot['manual_discount_per_night_requested'] )
 			: max( 0, (float) $order->get_meta( '_mtal_booking_manual_discount_per_night' ) );
 		$manual_discount_total = isset( $pricing_snapshot['totals']['manual_discount'] ) ? max( 0, (float) $pricing_snapshot['totals']['manual_discount'] ) : 0;
 		if ( $manual_discount_per_night > 0 ) {
-			self::render_row( 'تخفیف دستی هر شب', wc_price( $manual_discount_per_night, array( 'currency' => $order->get_currency() ) ) );
+			self::render_row( 'تخفیف دستی هر شب', MTAL_Persian_Calendar::format_price_persian( $manual_discount_per_night, array( 'currency' => $order->get_currency() ) ) );
 		}
 		if ( $manual_discount_total > 0 ) {
-			self::render_row( 'مجموع تخفیف دستی', wc_price( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) );
+			self::render_row( 'مجموع تخفیف دستی', MTAL_Persian_Calendar::format_price_persian( $manual_discount_total, array( 'currency' => $order->get_currency() ) ) );
 		}
-		self::render_row( 'مبلغ نهایی رزرو پس از تخفیف', wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
+		self::render_row( 'مبلغ نهایی رزرو پس از تخفیف', MTAL_Persian_Calendar::format_price_persian( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) );
 		self::render_row( 'تاریخ ثبت درخواست', $created ? esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) : '—' );
 		if ( $order->get_customer_note() ) {
 			self::render_row( 'یادداشت ثبت‌شده', esc_html( $order->get_customer_note() ) );
@@ -670,19 +670,19 @@ final class MTAL_Customer_Account_Bookings {
 		echo '<h4>اطلاعات سوئیت</h4>';
 		echo '<table class="woocommerce-table shop_table"><tbody>';
 		if ( $suite['baseCapacity'] ) {
-			self::render_row( 'ظرفیت پایه', esc_html( number_format_i18n( $suite['baseCapacity'] ) . ' نفر' ) );
+			self::render_row( 'ظرفیت پایه', esc_html( MTAL_Persian_Calendar::format_number_persian( $suite['baseCapacity'] ) . ' نفر' ) );
 		}
 		if ( $suite['maxCapacity'] ) {
-			self::render_row( 'حداکثر ظرفیت', esc_html( number_format_i18n( $suite['maxCapacity'] ) . ' نفر' ) );
+			self::render_row( 'حداکثر ظرفیت', esc_html( MTAL_Persian_Calendar::format_number_persian( $suite['maxCapacity'] ) . ' نفر' ) );
 		}
 		if ( $suite['regularPrice'] ) {
-			self::render_row( 'قیمت عادی هر شب', wc_price( $suite['regularPrice'] ) );
+			self::render_row( 'قیمت عادی هر شب', MTAL_Persian_Calendar::format_price_persian( $suite['regularPrice'] ) );
 		}
 		if ( $suite['weekendPrice'] ) {
-			self::render_row( 'قیمت آخر هفته هر شب', wc_price( $suite['weekendPrice'] ) );
+			self::render_row( 'قیمت آخر هفته هر شب', MTAL_Persian_Calendar::format_price_persian( $suite['weekendPrice'] ) );
 		}
 		if ( $suite['extraGuestPrice'] ) {
-			self::render_row( 'هزینه هر نفر اضافه در هر شب', wc_price( $suite['extraGuestPrice'] ) );
+			self::render_row( 'هزینه هر نفر اضافه در هر شب', MTAL_Persian_Calendar::format_price_persian( $suite['extraGuestPrice'] ) );
 		}
 		echo '</tbody></table>';
 		echo '<div class="woocommerce-info mtal-suite-review-notice"><a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-customer-reviews' ) ) . '">برای ثبت یا ویرایش نقد و بررسی اقامت‌ها به بخش «نظرات من» بروید.</a></div>';
@@ -730,8 +730,8 @@ final class MTAL_Customer_Account_Bookings {
 		echo '<div class="mtal-customer-booking-card__body">';
 		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ ورود</span><span class="mtal-customer-booking-card__value">' . esc_html( self::format_booking_date_with_weekday( $check_in ) ) . '</span></div>';
 		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ خروج</span><span class="mtal-customer-booking-card__value">' . esc_html( self::format_booking_date_with_weekday( $check_out ) ) . '</span></div>';
-		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span></div>';
-		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">' . esc_html( $amount_label ) . '</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( wc_price( $amount ) ) . '</span></div>';
+		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) ) . ' نفر</span></div>';
+		echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">' . esc_html( $amount_label ) . '</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( $amount ) ) . '</span></div>';
 		if ( ! $is_history ) {
 			$financial_status = sanitize_key( $stay->financial_status );
 			$financial_label = isset( $financial_labels[ $financial_status ] ) ? $financial_labels[ $financial_status ] : 'وضعیت مالی ثبت‌شده';
@@ -825,8 +825,8 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<div class="mtal-customer-booking-card__body">';
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ ورود</span><span class="mtal-customer-booking-card__value">' . ( $check_in ? esc_html( self::format_booking_date_with_weekday( $check_in ) ) : '—' ) . '</span></div>';
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تاریخ خروج</span><span class="mtal-customer-booking-card__value">' . ( $check_out ? esc_html( self::format_booking_date_with_weekday( $check_out ) ) : '—' ) . '</span></div>';
-			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span></div>';
-			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">مبلغ کل</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) . '</span></div>';
+			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) ) . ' نفر</span></div>';
+			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">مبلغ کل</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( MTAL_Persian_Calendar::format_price_persian( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) . '</span></div>';
 			echo '</div>';
 			echo self::render_customer_lifecycle_card( $order );
 
@@ -887,10 +887,10 @@ final class MTAL_Customer_Account_Bookings {
 				}
 
 				if ( $visible_page === $page ) {
-					echo '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible_page ) ) . '</span>';
+					echo '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible_page ) ) . '</span>';
 				} else {
 					$page_url = add_query_arg( 'booking_page', $visible_page, $base_url );
-					echo '<a class="mtal-pagination__number" href="' . esc_url( $page_url ) . '" aria-label="رفتن به صفحه ' . esc_attr( number_format_i18n( $visible_page ) ) . '">' . esc_html( number_format_i18n( $visible_page ) ) . '</a>';
+					echo '<a class="mtal-pagination__number" href="' . esc_url( $page_url ) . '" aria-label="رفتن به صفحه ' . esc_attr( MTAL_Persian_Calendar::format_number_persian( $visible_page ) ) . '">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible_page ) ) . '</a>';
 				}
 
 				$previous_page = $visible_page;
