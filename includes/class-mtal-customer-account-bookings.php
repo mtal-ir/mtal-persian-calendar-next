@@ -460,6 +460,55 @@ final class MTAL_Customer_Account_Bookings {
 		return esc_html( wc_get_order_status_name( $order->get_status() ) );
 	}
 
+	/**
+	 * Render the stay lifecycle as a compact, read-only progress rail for the guest.
+	 *
+	 * @param WC_Order $order Customer-owned booking order.
+	 * @return string
+	 */
+	private static function render_customer_lifecycle_card( $order ) {
+		if ( ! self::is_customer_booking( $order ) || ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+			return '';
+		}
+
+		$status = MTAL_Booking_Lifecycle::get_status( $order );
+		$labels = MTAL_Booking_Lifecycle::get_status_labels();
+		$review_enabled = MTAL_Booking_Lifecycle::is_review_enabled( $order );
+		$steps = array(
+			'awaiting_checkin' => 'در انتظار ورود',
+			'in_stay'          => 'در حال اقامت',
+			'checked_out'      => 'پایان اقامت',
+		);
+		if ( $review_enabled ) {
+			$steps['review_ready'] = 'آماده ثبت نقد';
+			$steps['review_expired'] = 'پایان مهلت ثبت نقد';
+		}
+
+		$current_index = array_search( $status, array_keys( $steps ), true );
+		$cancelled = MTAL_Booking_Lifecycle::STATUS_CANCELLED === $status;
+		$current_label = $status && isset( $labels[ $status ] ) ? $labels[ $status ] : 'هنوز آغاز نشده';
+		$html = '<section class="mtal-customer-booking-lifecycle" aria-label="چرخه اقامت">';
+		$html .= '<div class="mtal-customer-booking-lifecycle__heading"><strong>چرخه اقامت</strong><span>' . esc_html( $current_label ) . '</span></div>';
+		$html .= '<ol class="mtal-customer-booking-lifecycle__steps">';
+		foreach ( $steps as $key => $label ) {
+			$index = array_search( $key, array_keys( $steps ), true );
+			$classes = '' === $status ? 'is-pending' : ( false !== $current_index && $index <= $current_index ? 'is-done' : 'is-pending' );
+			if ( $cancelled ) {
+				$classes = 'is-stopped';
+			}
+			if ( $key === $status ) {
+				$classes .= ' is-current';
+			}
+			$html .= '<li class="' . esc_attr( $classes ) . '"><span class="mtal-customer-booking-lifecycle__dot"></span><span>' . esc_html( $label ) . '</span></li>';
+		}
+		$html .= '</ol>';
+		if ( $cancelled ) {
+			$html .= '<p class="mtal-customer-booking-lifecycle__notice">این رزرو لغو یا نامعتبر شده و چرخه اقامت ادامه پیدا نمی‌کند.</p>';
+		}
+		$html .= '</section>';
+		return $html;
+	}
+
 	private static function get_current_booking_total( $order ) {
 		$total = $order instanceof WC_Order ? $order->get_meta( '_mtal_booking_total' ) : null;
 		return is_numeric( $total ) && (float) $total >= 0 ? (float) $total : ( $order instanceof WC_Order ? (float) $order->get_total() : 0 );
@@ -732,6 +781,19 @@ final class MTAL_Customer_Account_Bookings {
 			.mtal-customer-booking-card__label{display:block;margin-bottom:4px;color:#777;font-size:12px}
 			.mtal-customer-booking-card__value{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
 			.mtal-customer-booking-card__footer{padding:0 16px 16px}
+			.mtal-customer-booking-lifecycle{margin:0 16px 16px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;background:#fafbf8}
+			.mtal-customer-booking-lifecycle__heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:13px}
+			.mtal-customer-booking-lifecycle__heading span{font-weight:600;color:#637426}
+			.mtal-customer-booking-lifecycle__steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0;padding:0;list-style:none}
+			.mtal-customer-booking-lifecycle__steps li{display:flex;align-items:center;gap:7px;min-width:0;color:#888;font-size:12px}
+			.mtal-customer-booking-lifecycle__dot{width:8px;height:8px;flex:0 0 8px;border:1px solid #cbd5e1;border-radius:50%;background:#fff}
+			.mtal-customer-booking-lifecycle__steps li.is-done{color:#637426}
+			.mtal-customer-booking-lifecycle__steps li.is-done .mtal-customer-booking-lifecycle__dot{border-color:#637426;background:#637426}
+			.mtal-customer-booking-lifecycle__steps li.is-current{font-weight:700}
+			.mtal-customer-booking-lifecycle__steps li.is-current .mtal-customer-booking-lifecycle__dot{box-shadow:0 0 0 3px #d2ddbf}
+			.mtal-customer-booking-lifecycle__steps li.is-stopped{color:#9a6b6b}
+			.mtal-customer-booking-lifecycle__steps li.is-stopped .mtal-customer-booking-lifecycle__dot{border-color:#c88;background:#c88}
+			.mtal-customer-booking-lifecycle__notice{margin:10px 0 0;color:#8a5555;font-size:12px}
 			.mtal-customer-booking-card__footer .button{display:block;text-align:center;width:100%;box-sizing:border-box}
 			@media(max-width:480px){.mtal-customer-booking-card__top{gap:10px;padding:12px}.mtal-customer-booking-card__image{width:82px;height:76px;flex-basis:82px}.mtal-customer-booking-card__body{padding:12px;gap:11px}.mtal-customer-booking-card__footer{padding:0 12px 12px}}
 		</style>';
@@ -766,6 +828,7 @@ final class MTAL_Customer_Account_Bookings {
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">تعداد مسافران</span><span class="mtal-customer-booking-card__value">' . esc_html( number_format_i18n( $guests ) ) . ' نفر</span></div>';
 			echo '<div class="mtal-customer-booking-card__item"><span class="mtal-customer-booking-card__label">مبلغ کل</span><span class="mtal-customer-booking-card__value">' . wp_kses_post( wc_price( self::get_current_booking_total( $order ), array( 'currency' => $order->get_currency() ) ) ) . '</span></div>';
 			echo '</div>';
+			echo self::render_customer_lifecycle_card( $order );
 
 			echo '<div class="mtal-customer-booking-card__footer"><a class="woocommerce-button button" href="' . esc_url( $detail_url ) . '">مشاهده جزئیات رزرو</a></div>';
 			self::render_edit_payment_notice( $order );
