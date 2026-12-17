@@ -996,7 +996,7 @@ final class MTAL_My_Account_Panel {
 		$delta = '';
 		if ( $previous > 0 ) {
 			$change = ( ( $value - $previous ) / $previous ) * 100;
-			$delta = ( $change > 0 ? '+' : '' ) . number_format_i18n( $change, 1 ) . '٪ نسبت به دوره قبل';
+			$delta = ( $change > 0 ? '+' : '' ) . MTAL_Persian_Calendar::format_number_persian( $change, 1 ) . '٪ نسبت به دوره قبل';
 		} elseif ( $value > 0 ) {
 			$delta = 'شروع از صفر در دوره قبل';
 		} else {
@@ -1004,7 +1004,7 @@ final class MTAL_My_Account_Panel {
 		}
 		echo '<article class="mtal-dashboard-stat mtal-dashboard-analytics-stat">';
 		echo '<span class="mtal-dashboard-stat__label-text">' . esc_html( $label ) . '</span>';
-		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( number_format_i18n( (int) $value ) ) . '</strong>';
+		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( (int) $value ) ) . '</strong>';
 		if ( '' !== $description ) {
 			echo '<span class="mtal-dashboard-stat__description">' . esc_html( $description ) . '</span>';
 		}
@@ -1093,7 +1093,7 @@ final class MTAL_My_Account_Panel {
 						echo '<span class="mtal-dashboard-analytics__segment" data-suite-index="' . absint( array_search( $suite_id, array_keys( $current['suites'] ), true ) ) . '" style="height:' . esc_attr( number_format( $segment_height, 2, '.', '' ) ) . '%" aria-hidden="true"></span>';
 					}
 				}
-				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '" data-mtal-date-format="' . esc_attr( $current['bucket_mode'] ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
+				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '" data-mtal-date-format="' . esc_attr( $current['bucket_mode'] ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $bucket['total'] ) ) . '</span></div>';
 			}
 			echo '</div>';
 		}
@@ -1121,7 +1121,7 @@ final class MTAL_My_Account_Panel {
 		}
 		echo '<span class="mtal-dashboard-stat__label-text">' . esc_html( $label ) . '</span>';
 		echo '</span>';
-		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( number_format_i18n( (int) $value ) ) . '</strong>';
+		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( (int) $value ) ) . '</strong>';
 		if ( '' !== $description ) {
 			echo '<span class="mtal-dashboard-stat__description">' . esc_html( $description ) . '</span>';
 		}
@@ -1268,7 +1268,7 @@ final class MTAL_My_Account_Panel {
 				echo '<div class="mtal-dashboard-modal__ratings">';
 				foreach ( MTAL_Suite_Reviews::rating_criteria() as $key => $label ) {
 					if ( isset( $ratings[ $key ] ) ) {
-						echo '<span><strong>' . esc_html( $label ) . '</strong> ' . esc_html( number_format_i18n( (float) $ratings[ $key ], 1 ) ) . ' از ۵</span>';
+						echo '<span><strong>' . esc_html( $label ) . '</strong> ' . esc_html( MTAL_Persian_Calendar::format_number_persian( (float) $ratings[ $key ], 1 ) ) . ' از ۵</span>';
 					}
 				}
 				echo '</div>';
