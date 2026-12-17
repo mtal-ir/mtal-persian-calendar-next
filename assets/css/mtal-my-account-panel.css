@@ -1617,6 +1617,7 @@ body.woocommerce-account .mtal-customer-bookings__pagination .mtal-pagination__e
 .mtal-dashboard-booking-decisions{justify-content:flex-start}
 .mtal-dashboard-action.is-danger{border-color:#a33b32;background:#fff4f2;color:#8f2f28}
 .mtal-dashboard-action.is-danger:hover{background:#a33b32;color:#fff}
+@media(max-width:768px){.woocommerce-account .mtal-account-toolbar__username{display:none}}
 @media(max-width:520px){.woocommerce-account .mtal-account-toolbar__role-badge{padding:0 10px;font-size:12px}}
 
 
