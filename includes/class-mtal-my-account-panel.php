@@ -1670,7 +1670,7 @@ final class MTAL_My_Account_Panel {
 		if ( $is_toolbar_admin || $is_toolbar_manager ) {
 			echo '<div class="mtal-account-toolbar__identity">';
 			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
-			echo '<span class="mtal-account-toolbar__username" title="نام کاربری حساب">نام کاربری: <bdi>' . esc_html( $user->user_login ) . '</bdi></span>';
+			echo '<span class="mtal-account-toolbar__username" title="نام نمایشی حساب">نام نمایشی: <bdi>' . esc_html( $user->display_name ) . '</bdi></span>';
 			echo '</div>';
 		} else {
 			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
