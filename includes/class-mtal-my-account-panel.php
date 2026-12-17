@@ -309,13 +309,13 @@ final class MTAL_My_Account_Panel {
 			$items['mtal-customer-reviews'] = isset( $items['mtal-customer-reviews'] ) ? $items['mtal-customer-reviews'] : 'نظرات من';
 		}
 
-		if ( class_exists( 'MTAL_My_Account_Bookings' ) && MTAL_My_Account_Bookings::can_manage_bookings() ) {
+		if ( class_exists( 'MTAL_My_Account_Bookings' ) && ( MTAL_My_Account_Bookings::can_manage_bookings() || $is_manager ) ) {
 			$items['mtal-bookings'] = isset( $items['mtal-bookings'] ) ? $items['mtal-bookings'] : 'مدیریت رزروها';
 		} else {
 			unset( $items['mtal-bookings'] );
 		}
 
-		if ( class_exists( 'MTAL_Manual_Booking_Repository' ) && class_exists( 'MTAL_My_Account_Bookings' ) && MTAL_My_Account_Bookings::can_manage_bookings() ) {
+		if ( class_exists( 'MTAL_Manual_Booking_Repository' ) && class_exists( 'MTAL_My_Account_Bookings' ) && ( MTAL_My_Account_Bookings::can_manage_bookings() || $is_manager ) ) {
 			$items['mtal-manual-bookings'] = isset( $items['mtal-manual-bookings'] ) ? $items['mtal-manual-bookings'] : 'رزرو دستی و سوابق';
 		} else {
 			unset( $items['mtal-manual-bookings'] );
@@ -324,7 +324,7 @@ final class MTAL_My_Account_Panel {
 		if (
 			class_exists( 'MTAL_My_Account_Suites' )
 			&& class_exists( 'MTAL_My_Account_Bookings' )
-			&& MTAL_My_Account_Bookings::can_manage_bookings()
+			&& ( MTAL_My_Account_Bookings::can_manage_bookings() || $is_manager )
 		) {
 			$items['mtal-suites'] = isset( $items['mtal-suites'] ) ? $items['mtal-suites'] : 'مدیریت سوئیت‌ها';
 		} else {
@@ -519,6 +519,15 @@ final class MTAL_My_Account_Panel {
 		}
 		echo '</nav>';
 		echo '</aside>';
+		echo '<div class="mtal-account-access-modal" data-mtal-access-modal hidden aria-hidden="true">';
+		echo '<button class="mtal-account-access-modal__backdrop" type="button" data-mtal-access-close aria-label="بستن پیام"></button>';
+		echo '<section class="mtal-account-access-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="mtal-account-access-modal-title" tabindex="-1">';
+		echo '<button class="mtal-account-access-modal__close" type="button" data-mtal-access-close aria-label="بستن">×</button>';
+		echo '<span class="mtal-account-access-modal__icon" aria-hidden="true">!</span>';
+		echo '<h3 id="mtal-account-access-modal-title">دسترسی به این بخش فعال نیست</h3>';
+		echo '<p>برای دسترسی به بخش‌های مدیریتی، لازم است حداقل یک سوئیت به حساب شما اختصاص داده شده باشد. پس از تخصیص سوئیت، امکان ورود به این بخش‌ها فعال می‌شود.</p>';
+		echo '<button class="mtal-account-access-modal__confirm" type="button" data-mtal-access-close>متوجه شدم</button>';
+		echo '</section></div>';
 	}
 
 	/**
@@ -527,16 +536,27 @@ final class MTAL_My_Account_Panel {
 	 * @param string $endpoint Endpoint key.
 	 * @param string $label    Menu label.
 	 */
+	private static function is_locked_management_endpoint( $endpoint ) {
+		$management_endpoints = array( 'mtal-bookings', 'mtal-manual-bookings', 'mtal-suites', 'mtal-suite-review-management' );
+		if ( ! in_array( $endpoint, $management_endpoints, true ) || ! self::is_accommodation_manager() ) {
+			return false;
+		}
+		return ! class_exists( 'MTAL_My_Account_Bookings' ) || ! MTAL_My_Account_Bookings::can_manage_bookings();
+	}
+
 	private static function render_account_menu_item( $endpoint, $label ) {
-		$url      = 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint );
+		$locked   = self::is_locked_management_endpoint( $endpoint );
+		$url      = $locked ? '#mtal-manager-access-denied' : ( 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint ) );
 		$active   = self::is_active_endpoint( $endpoint );
 		$classes  = 'mtal-account-menu__item';
 		$classes .= $active ? ' is-active' : '';
+		$classes .= $locked ? ' is-locked' : '';
 		$classes .= 'customer-logout' === $endpoint ? ' is-logout' : '';
 		$label    = wp_strip_all_tags( (string) $label );
+		$title    = $locked ? 'برای دسترسی، حداقل یک سوئیت باید به حساب شما اختصاص داده شود.' : $label;
 
 		echo '<li class="' . esc_attr( $classes ) . '">';
-		echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $label ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
+		echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $title ) . '"' . ( $locked ? ' aria-disabled="true" aria-haspopup="dialog" data-mtal-access-denied' : ( $active ? ' aria-current="page"' : '' ) ) . '>';
 		echo self::get_menu_icon( $endpoint ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static, internally defined SVG paths.
 		echo '<span class="mtal-account-menu__label">' . esc_html( $label ) . '</span>';
 		echo '</a></li>';
