@@ -152,24 +152,31 @@ final class MTAL_Manual_Booking_Repository {
 (function($){
 	'use strict';
 	function asciiDigits(value){
+		var fa='۰۱۲۳۴۵۶۷۸۹', ar='٠١٢٣٤٥٦٧٨٩';
 		return String(value).replace(/[۰-۹٠-٩]/g,function(char){
-			var fa='۰۱۲۳۴۵۶۷۸۹', ar='٠١٢٣٤٥٦٧٨٩';
 			var index=fa.indexOf(char);
-			return String(index>-1?index:ar.indexOf(char));
+			if(index<0){index=ar.indexOf(char);}
+			return index<0?char:String(index);
 		});
+	}
+	function toPersianDigits(value){
+		return String(value).replace(/\d/g,function(digit){return '۰۱۲۳۴۵۶۷۸۹'[Number(digit)];});
 	}
 	function formatPrice(value){
 		var digits=asciiDigits(value).replace(/[^0-9]/g,'');
-		return digits.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+		return toPersianDigits(digits.replace(/\B(?=(\d{3})+(?!\d))/g,','));
+	}
+	function countDigits(value){
+		return (String(value).match(/[0-9۰-۹]/g)||[]).length;
 	}
 	function formatInput(input){
 		var before=input.value;
 		var start=input.selectionStart;
-		var digitsBefore=asciiDigits(before.slice(0,start)).replace(/[^0-9]/g,'').length;
+		var digitsBefore=countDigits(before.slice(0,start));
 		input.value=formatPrice(before);
 		var pos=0,count=0;
 		while(pos<input.value.length&&count<digitsBefore){
-			if(/[0-9]/.test(input.value.charAt(pos)))count++;
+			if(/[0-9۰-۹]/.test(input.value.charAt(pos)))count++;
 			pos++;
 		}
 		if(document.activeElement===input){input.setSelectionRange(pos,pos);}
