@@ -118,7 +118,7 @@
                 selectionPolicy: isHistory ? 'past_only' : 'unbounded',
                 enableMonthYearPicker: isHistory,
                 today: config.today,
-                blockedDates: isHistory ? (rules.historyDates || []) : ((type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : []),
+                blockedDates: (type === 'manual' || type === 'manual-edit') ? (rules.blockedDates || []) : [],
                 historyDates: isHistory ? (rules.historyDates || []) : [],
                 holidayDates: rules.holidayDates || [], manualPrices: rules.manualPrices || {},
                 periodicDiscountCampaigns: rules.periodicDiscountCampaigns || [],
