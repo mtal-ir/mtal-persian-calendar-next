@@ -21,6 +21,7 @@ final class MTAL_Suite_Review_Management {
 		add_action( 'init', array( __CLASS__, 'maybe_flush_endpoint' ), 99 );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ), 42 );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_account_endpoint' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'protect_account_endpoint' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ) );
 		add_action( 'admin_post_mtal_moderate_suite_review', array( __CLASS__, 'handle_moderation' ) );
 		add_action( 'admin_post_mtal_save_suite_review_response', array( __CLASS__, 'handle_save_response' ) );
@@ -51,7 +52,26 @@ final class MTAL_Suite_Review_Management {
 	}
 
 	private static function can_open_management() {
-		return current_user_can( 'manage_options' ) || self::is_accommodation_manager();
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( ! self::is_accommodation_manager() || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			return false;
+		}
+		return ! empty( MTAL_Suite_Registry::get_assigned_suite_ids( get_current_user_id() ) );
+	}
+
+	/**
+	 * Reject direct requests to the account moderation endpoint without an assigned suite.
+	 */
+	public static function protect_account_endpoint() {
+		if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ENDPOINT ) && ! self::can_open_management() ) {
+			wp_die(
+				esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ),
+				esc_html__( 'دسترسی غیرمجاز', 'mtal-persian-calendar' ),
+				array( 'response' => 403 )
+			);
+		}
 	}
 
 	public static function add_account_menu_item( $items ) {
@@ -92,8 +112,11 @@ final class MTAL_Suite_Review_Management {
 
 	public static function render_account_endpoint() {
 		if ( ! is_user_logged_in() || ! self::can_open_management() ) {
-			echo '<div class="woocommerce-error">شما اجازه دسترسی به بخش مدیریت نظرات را ندارید.</div>';
-			return;
+			wp_die(
+				esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ),
+				esc_html__( 'دسترسی غیرمجاز', 'mtal-persian-calendar' ),
+				array( 'response' => 403 )
+			);
 		}
 		echo '<div class="mtal-suite-review-management"><h3>مدیریت نظرات</h3>';
 		self::render_review_list( false );
