@@ -2059,6 +2059,9 @@
 .mtal-manual-bookings-account .mtal-manual-bookings-card__heading h2 { margin:0 0 6px; color:#313a13; font-size:18px; font-weight:850; }
 .mtal-manual-bookings-account .mtal-manual-bookings-card__heading p { margin:0; color:#526120; font-size:13px; line-height:1.9; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:2px; margin:0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card--history-edit { width:100%; max-width:none; margin:18px 0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit { width:100%; max-width:none; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit .mtal-manual-date-picker { width:100%; box-sizing:border-box; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form > p { margin:0 0 12px; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form label { display:block; width:100%; color:#424e19; font-size:13px; font-weight:750; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form input[type=text],.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=tel],.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=number],.mtal-manual-bookings-account .mtal-manual-bookings-form select,.mtal-manual-bookings-account .mtal-manual-bookings-form textarea { width:100%!important; max-width:100%!important; min-height:44px; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd8b5!important; border-radius:10px!important; background:var(--mtal-form-field)!important; color:#313a13!important; font:inherit; box-shadow:none; transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease; }
