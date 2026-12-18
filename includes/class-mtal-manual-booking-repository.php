@@ -63,17 +63,22 @@ final class MTAL_Manual_Booking_Repository {
 	public static function enqueue_account_assets() {
 		global $wp;
 
-		$is_account_page = function_exists( 'is_account_page' ) && is_account_page();
-		$is_manual_bookings_endpoint = $is_account_page
-			&& isset( $wp->query_vars )
-			&& is_array( $wp->query_vars )
-			&& array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
-
 		/*
-		 * This is a custom WordPress/WooCommerce account endpoint, not a native
-		 * WooCommerce endpoint registered in WC_Query. Detect it through the
-		 * resolved WordPress query vars, just like the main MTAL account endpoint.
+		 * WooCommerce resolves custom endpoints through its endpoint query var.
+		 * Check that canonical endpoint first; retain the raw query-var fallback
+		 * for themes/integrations that do not expose is_wc_endpoint_url().
 		 */
+		$is_manual_bookings_endpoint = function_exists( 'is_wc_endpoint_url' )
+			&& is_wc_endpoint_url( self::ACCOUNT_ENDPOINT );
+
+		if ( ! $is_manual_bookings_endpoint && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ) {
+			$is_manual_bookings_endpoint = array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
+		}
+
+		if ( ! $is_manual_bookings_endpoint && function_exists( 'get_query_var' ) ) {
+			$is_manual_bookings_endpoint = null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
+		}
+
 		if (
 			! $is_manual_bookings_endpoint
 			|| ! class_exists( 'MTAL_My_Account_Bookings' )
@@ -81,6 +86,7 @@ final class MTAL_Manual_Booking_Repository {
 		) {
 			return;
 		}
+
 		self::enqueue_admin_assets( 'mtal-booking_page_mtal-manual-bookings' );
 	}
 
@@ -135,7 +141,9 @@ final class MTAL_Manual_Booking_Repository {
 		) );
 		$css = MTAL_PC_PATH . 'assets/css/mtal-calendar.css';
 		wp_enqueue_style( 'mtal-persian-calendar-css', MTAL_PC_URL . 'assets/css/mtal-calendar.css', array(), file_exists( $css ) ? (string) filemtime( $css ) : MTAL_PC_VERSION );
-		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), MTAL_PC_VERSION, true );
+		$calendar_engine_path = MTAL_PC_PATH . 'assets/js/persian-calendar-standalone.js';
+		$calendar_engine_version = file_exists( $calendar_engine_path ) ? (string) filemtime( $calendar_engine_path ) : MTAL_PC_VERSION;
+		wp_enqueue_script( 'mtal-persian-calendar-engine', MTAL_PC_URL . 'assets/js/persian-calendar-standalone.js', array(), $calendar_engine_version, true );
 		$js = MTAL_PC_PATH . 'assets/js/mtal-manual-bookings-calendar.js';
 		wp_enqueue_script( 'mtal-manual-bookings-calendar', MTAL_PC_URL . 'assets/js/mtal-manual-bookings-calendar.js', array( 'mtal-persian-calendar-engine', 'jquery' ), file_exists( $js ) ? (string) filemtime( $js ) : MTAL_PC_VERSION, true );
 		$today = current_datetime();
@@ -1199,9 +1207,9 @@ JS
 			'website' => 'وب‌سایت',
 			'other_company' => 'شرکت دیگر',
 		);
-		echo '<section style="background:#fff;border:1px solid #8c8f94;border-radius:8px;padding:20px;margin:18px 0;max-width:760px;">';
-		echo '<h2>ویرایش سابقه تاریخی #' . esc_html( $record->id ) . '</h2>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history-edit">';
+		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--history-edit">';
+		echo '<div class="mtal-manual-bookings-card__heading"><span class="mtal-manual-bookings-card__eyebrow">مدیریت سوابق اقامت</span><h2>ویرایش سابقه تاریخی #' . esc_html( $record->id ) . '</h2><p>برای اصلاح بازه اقامت، تاریخ ورود و خروج را از تقویم انتخاب کنید.</p></div>';
+		echo '<form class="mtal-manual-bookings-form mtal-manual-bookings-form--history-edit" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history-edit">';
 		echo '<input type="hidden" name="action" value="mtal_update_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( $record->id ) . '">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
 		wp_nonce_field( 'mtal_update_stay_history_' . absint( $record->id ) );
@@ -1211,7 +1219,8 @@ JS
 		echo '<p><label>نام خانوادگی<br><input class="regular-text" name="last_name" type="text" value="' . esc_attr( $record->customer_last_name ) . '"></label></p>';
 		echo '<div class="mtal-manual-date-picker" data-mtal-date-picker="history-edit" data-initial-check-in="' . esc_attr( $record->check_in ) . '" data-initial-check-out="' . esc_attr( $record->check_out ) . '">';
 		echo '<input type="hidden" name="check_in" data-mtal-check-in value="' . esc_attr( $record->check_in ) . '"><input type="hidden" name="check_out" data-mtal-check-out value="' . esc_attr( $record->check_out ) . '">';
-		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary>تاریخ‌های فعلی: ' . esc_html( $record->check_in . ' تا ' . $record->check_out ) . ' — برای اصلاح، بازه را دوباره از تقویم انتخاب کنید.</p>';
+		$display_range = MTAL_Persian_Calendar::to_persian_digits( $record->check_in . ' تا ' . $record->check_out );
+		echo '<p class="mtal-manual-date-picker__summary" data-mtal-date-summary>تاریخ‌های فعلی: ' . esc_html( $display_range ) . ' — برای اصلاح، بازه را از تقویم انتخاب کنید.</p>';
 		echo '<div class="mtal-manual-date-picker__calendar" data-mtal-calendar-mount></div></div>';
 		echo '<p><label>تعداد مسافران<br><input class="small-text" name="guests" type="number" min="1" max="65535" value="' . esc_attr( absint( $record->guests ) ) . '" required></label></p>';
 		echo '<p><label>مبلغ نهایی تاریخی (تومان)<br><input class="regular-text mtal-price-input" name="historical_total" type="text" inputmode="numeric" autocomplete="off" value="' . esc_attr( number_format( absint( $record->historical_total ), 0, '', ',' ) ) . '" required></label></p>';
