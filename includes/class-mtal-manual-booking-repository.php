@@ -195,6 +195,144 @@ final class MTAL_Manual_Booking_Repository {
 		}
 		$account_css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-bookings.css';
 		wp_enqueue_style( 'mtal-my-account-bookings', MTAL_PC_URL . 'assets/css/mtal-my-account-bookings.css', array(), file_exists( $account_css_path ) ? (string) filemtime( $account_css_path ) : MTAL_PC_VERSION );
+
+		wp_add_inline_style( 'mtal-my-account-bookings', <<<'CSS'
+.mtal-manual-bookings-account {
+	width: 100%;
+	min-width: 0;
+	direction: rtl;
+	color: inherit;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-grid {
+	display: grid !important;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+	gap: 18px;
+	width: 100%;
+	margin-top: 18px;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-card {
+	display: block !important;
+	visibility: visible !important;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 18px;
+	border: 1px solid #d2ddbf;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 2px 9px rgba(49, 58, 19, .045);
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading {
+	margin-bottom: 18px;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading h2 {
+	margin: 5px 0 8px;
+	color: #313a13;
+	font-size: 19px;
+	font-weight: 800;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading p {
+	margin: 0;
+	color: #647048;
+	font-size: 13px;
+	line-height: 1.8;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-card__eyebrow {
+	color: #637426;
+	font-size: 12px;
+	font-weight: 700;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form {
+	display: block !important;
+	width: 100%;
+	min-width: 0;
+	margin: 0;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form p {
+	margin: 0 0 14px;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form label {
+	display: block;
+	color: #424e19;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.9;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form input:not([type="hidden"]),
+.mtal-manual-bookings-account .mtal-manual-bookings-form select,
+.mtal-manual-bookings-account .mtal-manual-bookings-form textarea {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	min-height: 42px;
+	box-sizing: border-box;
+	margin-top: 5px;
+	padding: 9px 11px;
+	border: 1px solid #d8dfc9;
+	border-radius: 8px;
+	background: #fff;
+	color: #313a13;
+	font: inherit;
+	font-size: 14px;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form textarea {
+	min-height: 76px;
+	resize: vertical;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form small {
+	display: inline-block;
+	margin-top: 5px;
+	color: #68705a;
+	font-size: 12px;
+	line-height: 1.8;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker {
+	width: 100%;
+	min-width: 0;
+	margin: 14px 0;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker__summary {
+	padding: 10px 12px;
+	border: 1px solid #e2e9d6;
+	border-radius: 8px;
+	background: #f8f9f4;
+	color: #424e19;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker__calendar {
+	width: 100%;
+	min-width: 0;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-submit {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 10px 18px;
+	border: 1px solid #637426;
+	border-radius: 9px;
+	background: #637426;
+	color: #fff;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-submit:hover {
+	background: #424e19;
+	border-color: #424e19;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-edit-card {
+	display: block;
+	width: 100%;
+	max-width: 760px;
+	box-sizing: border-box;
+}
+@media (max-width: 900px) {
+	.mtal-manual-bookings-account .mtal-manual-bookings-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+CSS
+		);
 		$lookup_path = MTAL_PC_PATH . 'assets/js/mtal-customer-lookup.js';
 		wp_enqueue_script( 'mtal-customer-lookup', MTAL_PC_URL . 'assets/js/mtal-customer-lookup.js', array(), file_exists( $lookup_path ) ? (string) filemtime( $lookup_path ) : MTAL_PC_VERSION, true );
 		wp_localize_script( 'mtal-customer-lookup', 'mtalCustomerLookupConfig', array(
