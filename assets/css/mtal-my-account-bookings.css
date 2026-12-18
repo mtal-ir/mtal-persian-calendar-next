@@ -2078,3 +2078,11 @@
 .mtal-manual-bookings-account .mtal-manual-bookings-submit:hover,.mtal-manual-bookings-account .mtal-manual-bookings-submit:focus-visible { border-color:var(--mtal-form-primary-dark)!important; background:var(--mtal-form-primary-dark)!important; color:#fff!important; box-shadow:0 4px 12px rgba(66,78,25,.2); }
 .mtal-manual-bookings-account .mtal-manual-bookings-submit:active { transform:translateY(1px); }
 @media(max-width:800px) { .mtal-manual-bookings-account .mtal-manual-bookings-grid { grid-template-columns:minmax(0,1fr)!important; gap:15px; } .mtal-manual-bookings-account .mtal-manual-bookings-card { padding:17px; } }
+
+
+/* Historical notes should use the full card width on all screen sizes. */
+.mtal-account-booking-row > .mtal-account-booking-row__fields > .mtal-account-booking__field--history-note {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
