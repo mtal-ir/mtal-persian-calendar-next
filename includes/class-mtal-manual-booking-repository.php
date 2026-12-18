@@ -15,6 +15,7 @@ final class MTAL_Manual_Booking_Repository {
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	private static $account_context = false;
+	private static $asset_diagnostic = array();
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_account_endpoint' ) );
@@ -22,6 +23,8 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'woocommerce_account_' . self::ACCOUNT_ENDPOINT . '_endpoint', array( __CLASS__, 'render_account_endpoint' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'protect_account_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_account_assets' ), 40 );
+		add_action( 'wp_head', array( __CLASS__, 'print_asset_diagnostic' ), 9999 );
+		add_action( 'wp_footer', array( __CLASS__, 'print_asset_diagnostic' ), 9999 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 2 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
@@ -63,31 +66,66 @@ final class MTAL_Manual_Booking_Repository {
 	public static function enqueue_account_assets() {
 		global $wp;
 
-		/*
-		 * WooCommerce resolves custom endpoints through its endpoint query var.
-		 * Check that canonical endpoint first; retain the raw query-var fallback
-		 * for themes/integrations that do not expose is_wc_endpoint_url().
-		 */
-		$is_manual_bookings_endpoint = function_exists( 'is_wc_endpoint_url' )
-			&& is_wc_endpoint_url( self::ACCOUNT_ENDPOINT );
+		$is_wc_endpoint = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ACCOUNT_ENDPOINT );
+		$query_var_present = isset( $wp->query_vars ) && is_array( $wp->query_vars ) && array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
+		$get_query_var_present = function_exists( 'get_query_var' ) && null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
+		$is_manual_bookings_endpoint = $is_wc_endpoint || $query_var_present || $get_query_var_present;
+		$account_class_exists = class_exists( 'MTAL_My_Account_Bookings' );
+		$can_manage_bookings = $account_class_exists && MTAL_My_Account_Bookings::can_manage_bookings();
 
-		if ( ! $is_manual_bookings_endpoint && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ) {
-			$is_manual_bookings_endpoint = array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
-		}
+		self::$asset_diagnostic['account_enqueue_callback'] = array(
+			'ran' => true,
+			'is_wc_endpoint_url' => (bool) $is_wc_endpoint,
+			'wp_query_var_present' => (bool) $query_var_present,
+			'get_query_var_present' => (bool) $get_query_var_present,
+			'account_class_exists' => (bool) $account_class_exists,
+			'can_manage_bookings' => (bool) $can_manage_bookings,
+			'will_delegate_to_admin_assets' => (bool) ( $is_manual_bookings_endpoint && $can_manage_bookings ),
+		);
 
-		if ( ! $is_manual_bookings_endpoint && function_exists( 'get_query_var' ) ) {
-			$is_manual_bookings_endpoint = null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
-		}
-
-		if (
-			! $is_manual_bookings_endpoint
-			|| ! class_exists( 'MTAL_My_Account_Bookings' )
-			|| ! MTAL_My_Account_Bookings::can_manage_bookings()
-		) {
+		if ( ! $is_manual_bookings_endpoint || ! $can_manage_bookings ) {
 			return;
 		}
 
 		self::enqueue_admin_assets( 'mtal-booking_page_mtal-manual-bookings' );
+	}
+
+	/**
+	 * Temporary administrator-only diagnostics for the WooCommerce endpoint.
+	 * Remove after identifying why the endpoint assets are absent.
+	 */
+	public static function print_asset_diagnostic() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		global $wp;
+		$is_wc_endpoint = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ACCOUNT_ENDPOINT );
+		$query_var_present = isset( $wp->query_vars ) && is_array( $wp->query_vars ) && array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
+		$get_query_var_present = function_exists( 'get_query_var' ) && null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
+		if ( ! $is_wc_endpoint && ! $query_var_present && ! $get_query_var_present ) {
+			return;
+		}
+
+		$scripts = array();
+		foreach ( array( 'mtal-customer-lookup', 'mtal-persian-calendar-engine', 'mtal-manual-bookings-calendar' ) as $handle ) {
+			$scripts[ $handle ] = array(
+				'registered' => (bool) wp_script_is( $handle, 'registered' ),
+				'enqueued' => (bool) wp_script_is( $handle, 'enqueued' ),
+				'done' => (bool) wp_script_is( $handle, 'done' ),
+			);
+		}
+
+		$diagnostic = array(
+			'phase' => current_filter(),
+			'endpoint_detected' => true,
+			'did_wp_enqueue_scripts' => (int) did_action( 'wp_enqueue_scripts' ),
+			'account_enqueue' => isset( self::$asset_diagnostic['account_enqueue_callback'] ) ? self::$asset_diagnostic['account_enqueue_callback'] : array( 'ran' => false ),
+			'admin_enqueue' => isset( self::$asset_diagnostic['admin_enqueue_callback'] ) ? self::$asset_diagnostic['admin_enqueue_callback'] : array( 'ran' => false ),
+			'scripts' => $scripts,
+		);
+		$json = wp_json_encode( $diagnostic, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		echo "\n<!-- MTAL-ASSET-DIAG " . esc_html( $json ) . " -->\n";
 	}
 
 	public static function render_account_endpoint() {
@@ -121,7 +159,18 @@ final class MTAL_Manual_Booking_Repository {
 	}
 
 	public static function enqueue_admin_assets( $hook_suffix ) {
-		if ( 'mtal-booking_page_mtal-manual-bookings' !== $hook_suffix || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+		$admin_class_exists = class_exists( 'MTAL_Booking_Admin' );
+		$can_manage_admin_bookings = $admin_class_exists && MTAL_Booking_Admin::current_user_can_manage_bookings();
+		$hook_matches = 'mtal-booking_page_mtal-manual-bookings' === $hook_suffix;
+		self::$asset_diagnostic['admin_enqueue_callback'] = array(
+			'ran' => true,
+			'hook_suffix' => (string) $hook_suffix,
+			'expected_hook_matches' => (bool) $hook_matches,
+			'admin_class_exists' => (bool) $admin_class_exists,
+			'can_manage_admin_bookings' => (bool) $can_manage_admin_bookings,
+			'will_enqueue_assets' => (bool) ( $hook_matches && $can_manage_admin_bookings ),
+		);
+		if ( ! $hook_matches || ! $can_manage_admin_bookings ) {
 			return;
 		}
 		$account_css_path = MTAL_PC_PATH . 'assets/css/mtal-my-account-bookings.css';
