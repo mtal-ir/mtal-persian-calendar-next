@@ -1368,7 +1368,7 @@ final class MTAL_My_Account_Bookings {
 					wp_nonce_field( 'mtal_reactivate_manual_booking_' . $record_id );
 					echo '<button type="submit" class="mtal-account-booking-row__external-button" onclick="return confirm(\'رزرو دوباره تأیید شود؟ فقط در صورت آزاد بودن تمام تاریخ‌ها، رزرو به تقویم بازمی‌گردد.\')">تأیید مجدد</button></form>';
 				} elseif ( 'history' === $source ) {
-					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-booking-row__external-form">';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-booking-row__external-form mtal-account-booking-row__external-form--history-delete">';
 					echo '<input type="hidden" name="action" value="mtal_delete_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( $record_id ) . '">';
 					echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
 					wp_nonce_field( 'mtal_delete_stay_history_' . $record_id );
