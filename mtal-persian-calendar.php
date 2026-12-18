@@ -426,9 +426,32 @@ final class MTAL_Persian_Calendar {
 	 * @param array     $args WooCommerce price arguments.
 	 * @return string
 	 */
+	/**
+	 * Convert digits in visible HTML text nodes without changing markup or entities.
+	 * WooCommerce currency symbols may be encoded as numeric HTML entities; a plain
+	 * digit replacement would corrupt the hexadecimal digits inside those entities.
+	 *
+	 * @param string $html HTML fragment returned by WooCommerce.
+	 * @return string
+	 */
+	private static function to_persian_digits_in_html( $html ) {
+		$formatted = preg_replace_callback(
+			'/(<[^>]*>|&(?:#(?:[0-9]+|[xX][0-9A-Fa-f]+)|[A-Za-z][A-Za-z0-9]+);)|([^<]+)/u',
+			static function ( $matches ) {
+				if ( isset( $matches[1] ) && '' !== $matches[1] ) {
+					return $matches[1];
+				}
+				return self::to_persian_digits( isset( $matches[2] ) ? $matches[2] : '' );
+			},
+			(string) $html
+		);
+
+		return null === $formatted ? (string) $html : $formatted;
+	}
+
 	public static function format_price_persian( $price, $args = array() ) {
 		if ( function_exists( 'wc_price' ) ) {
-			return self::to_persian_digits( wc_price( $price, $args ) );
+			return self::to_persian_digits_in_html( wc_price( $price, $args ) );
 		}
 		return self::format_number_persian( $price );
 	}
