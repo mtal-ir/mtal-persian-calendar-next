@@ -9181,3 +9181,13 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - شاخه فعال طبق گزارش کاربر `feature/manual-bookings-history` و HEAD اعلام‌شده `94796d9621c7ee77a057872d08fccc7fa3a2503f` است. این SHA در این مرحله به‌عنوان HEAD اعلام‌شده کاربر ثبت می‌شود؛ تأیید مستقل نوک شاخه انجام نشده است.
 - CI قبلی برای اصلاحات کد با run `50302109742` موفق گزارش شده بود؛ commit `94796d9` خود تغییر مستندات نتیجه CI را ثبت کرده است.
 - هیچ تغییری در `main`، `final-test`، merge، release یا production انجام نشده است.
+
+
+### ریزتنظیم دکمه‌های فرم ویرایش سابقه تاریخی در پیشخوان — 2026-12-18
+- پس از تأیید ظاهری کاربر برای صفحه پیشخوان مدیریت رزرو دستی، دو درخواست ظاهری ثبت شد: دکمه تأیید/ذخیره با سبز اصلی MTAL (`#637426`) و دکمه‌های عملیات در یک ردیف با پوشش کامل عرض ردیف.
+- تغییر فقط CSS در `includes/class-mtal-manual-booking-repository.php` و داخل inline stylesheet محدود به فرم `.mtal-manual-bookings-form--history-edit` است.
+- دکمه اصلی فرم با رنگ سبز اصلی MTAL و حالت hover تیره‌تر تنظیم شد؛ دکمه انصراف در کنار آن با عرض برابر قرار می‌گیرد. دو دکمه در مجموع عرض ردیف را پر می‌کنند.
+- هیچ تغییری در PHP اجرایی فرم، handlerها، nonce، تقویم، قیمت‌گذاری یا داده‌های رزرو/سوابق اعمال نشده است.
+- Commit کد: `4b52ef8fe4b1125055dcce4fc19b9def02bd0126` روی `feature/manual-bookings-history`.
+- CI برای این commit هنوز نتیجه‌ای برنگردانده است؛ وضعیت اجرای خودکار **NOT REPORTED / NOT VERIFIED** است. Runtime نیز پس از نصب ZIP باید بررسی شود.
+- هیچ تغییری در `main`، `final-test`، merge، release یا production انجام نشده است.
