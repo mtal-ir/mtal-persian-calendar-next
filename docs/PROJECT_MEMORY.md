@@ -9069,3 +9069,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - کاربر باید از View Source صفحه، هر دو خط `MTAL-ASSET-DIAG` را پیدا و متن کامل آن‌ها را ارسال کند. اگر نشانگرها نبودند نیز همین نکته گزارش شود.
 - پس از تشخیص علت، کد تشخیصی کاملاً حذف شود؛ تغییر نهایی عملکردی فقط پس از اثبات علت و بررسی رگرسیون انجام شود.
 - هیچ تغییری در `main`، `final-test`، merge، release یا production انجام نشده است.
+
+
+### پیگیری تشخیص فوتر در فرم ویرایش سوابق — 2026-12-18
+- گزارش مرورگر کاربر: در endpoint ویرایش سابقه #4 هیچ اسکریپت اختصاصی MTAL در DOM نیست؛ صفحه با Elementor Canvas رندر شده و footer ظاهری ندارد.
+- بررسی کد Canvas نشان داد `wp_footer()` در template فراخوانی می‌شود؛ نبودن footer ظاهری به معنی اجرا نشدن هوک نیست.
+- commit `07eb2486b8f3372675ea6452d5e8fa3ec53b8c02` ابزار تشخیصی موقت را گسترش داد: marker در ابتدای `wp_footer`، در `wp_print_footer_scripts` و انتهای `wp_footer`؛ همراه با وضعیت `did_action`، وجود callback هسته `_wp_footer_scripts` و queue/done سه handle جاوااسکریپت MTAL.
+- تشخیص endpoint در wp_head ذخیره می‌شود تا اگر query vars پیش از فوتر تغییر کنند، marker فوتر از دست نرود. ابزار فقط برای کاربر `manage_options` و endpoint هدف فعال است.
+- مستند آزمون `docs/FINAL_TEST_SCENARIO.md` در commit `4d849fe582463fe8186bb518023d13684ecb3325` به‌روز شد.
+- CI برای commit کد در workflow `Plugin syntax checks`، run #1739، در زمان ثبت این یادداشت queued بود؛ قبل از نصب ZIP نتیجه نهایی بررسی شود.
+- پس از موفقیت CI، ZIP شاخه `feature/manual-bookings-history` روی `f.mtal.ir` نصب شود و فقط صفحه `/my-account/mtal-manual-bookings/?edit_history=4` باز شود. تمام commentهای `MTAL-ASSET-DIAG` از View Source ارسال شوند؛ هیچ ذخیره/ثبت/حذف انجام نشود. سابقه #4 در سوئیت #42 و بازه ۱۴۰۳/۰۱/۲۱ تا ۱۴۰۳/۰۱/۲۳ باید دست‌نخورده بماند.
+- پس از اثبات علت، تمام ابزار تشخیصی موقت از کد حذف شود. هیچ تغییری در main، final-test، merge، release یا production انجام نشده است.
