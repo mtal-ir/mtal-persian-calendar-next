@@ -9080,3 +9080,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - CI برای commit کد در workflow `Plugin syntax checks`، run #1739، در زمان ثبت این یادداشت queued بود؛ قبل از نصب ZIP نتیجه نهایی بررسی شود.
 - پس از موفقیت CI، ZIP شاخه `feature/manual-bookings-history` روی `f.mtal.ir` نصب شود و فقط صفحه `/my-account/mtal-manual-bookings/?edit_history=4` باز شود. تمام commentهای `MTAL-ASSET-DIAG` از View Source ارسال شوند؛ هیچ ذخیره/ثبت/حذف انجام نشود. سابقه #4 در سوئیت #42 و بازه ۱۴۰۳/۰۱/۲۱ تا ۱۴۰۳/۰۱/۲۳ باید دست‌نخورده بماند.
 - پس از اثبات علت، تمام ابزار تشخیصی موقت از کد حذف شود. هیچ تغییری در main، final-test، merge، release یا production انجام نشده است.
+
+
+### ادامه آزمون نهایی و بازبینی فقط‌خواندنی محیط — 2026-12-18
+- کاربر تأکید کرد هر تصمیم یا پیام مهم باید هم‌زمان در دفترچه‌های پروژه ثبت شود. از این پس ثبت تصمیم‌ها در `PROJECT_MEMORY.md` و ثبت وضعیت/شواهد آزمون‌ها در `FINAL_TEST_SCENARIO.md` بخشی از روال ثابت کار است؛ نتایج قبلی حذف یا بازنویسی نمی‌شوند.
+- نقطه شروع از سناریوی مادر `docs/FINAL_TEST_SCENARIO.md` گرفته شد. نسخه نصب‌شده روی `f.mtal.ir` طبق بررسی قبلی `0.7.0` است؛ پوشه افزونه از شاخه `feature/manual-bookings-history` و فایل اصلی Repository با همان شاخه مطابقت داده شده بود.
+- بازبینی فقط‌خواندنی با WPVibe در 2026-12-18 مشخصات محیط را تأیید کرد: WordPress 7.2، PHP 8.3.37، Hello Elementor 3.5.2 و WooCommerce/Elementor/Elementor Pro فعال هستند.
+- `wp cron test` نشان داد `DISABLE_WP_CRON=true` و spawn داخلی غیرفعال است. فهرست Cron رویدادهای MTAL شامل `mtal_booking_lifecycle_recovery`، `mtal_booking_notification_worker` و `mtal_booking_lifecycle_event` است؛ وجود این رویدادها به‌تنهایی اجرای Cron سطح سرور را اثبات نمی‌کند. هیچ رویدادی دستی اجرا یا حذف نشد.
+- فهرست محصولات WooCommerce خالی بود؛ Checkout تا آماده‌شدن محصول آزمایشی برای سبد و آزمون Runtime مسدود است. در این نوبت هیچ محصولی ایجاد نشد، هیچ سفارشی ساخته نشد و هیچ پرداختی انجام نشد.
+- هیچ داده یا تنظیمی در سایت تغییر نکرد. ENV-005 و ENV-006 همچنان IN_PROGRESS هستند. گام بعدی: با تأیید کاربر یک محصول ساده آزمایشی برای آزمون Checkout (بدون پرداخت) آماده شود؛ بررسی اجرای Cron میزبان نیز فقط با مدرک سطح سرور تکمیل شود.
+- سناریوی مادر با commit مستندات `abb27ac53544f31c39f934938db6d57dd8bcc523` به‌روزرسانی شد. شاخه فعال `feature/manual-bookings-history`؛ HEAD هنگام بازبینی `58076cdf4dcfde8ed0858400e4b2601c02b5d81c` بود.
+- هیچ تغییری در `main`، merge، release یا production انجام نشد.
