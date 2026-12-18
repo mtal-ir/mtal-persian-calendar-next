@@ -24,6 +24,8 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'template_redirect', array( __CLASS__, 'protect_account_endpoint' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_account_assets' ), 40 );
 		add_action( 'wp_head', array( __CLASS__, 'print_asset_diagnostic' ), 9999 );
+		add_action( 'wp_footer', array( __CLASS__, 'print_asset_diagnostic' ), 1 );
+		add_action( 'wp_print_footer_scripts', array( __CLASS__, 'print_asset_diagnostic' ), 1 );
 		add_action( 'wp_footer', array( __CLASS__, 'print_asset_diagnostic' ), 9999 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 2 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
@@ -111,8 +113,12 @@ final class MTAL_Manual_Booking_Repository {
 		$is_wc_endpoint = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ACCOUNT_ENDPOINT );
 		$query_var_present = isset( $wp->query_vars ) && is_array( $wp->query_vars ) && array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
 		$get_query_var_present = function_exists( 'get_query_var' ) && null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
-		if ( ! $is_wc_endpoint && ! $query_var_present && ! $get_query_var_present ) {
+		$endpoint_detected = $is_wc_endpoint || $query_var_present || $get_query_var_present;
+		if ( ! $endpoint_detected && empty( self::$asset_diagnostic['endpoint_detected_at_head'] ) ) {
 			return;
+		}
+		if ( $endpoint_detected ) {
+			self::$asset_diagnostic['endpoint_detected_at_head'] = true;
 		}
 
 		$scripts = array();
@@ -124,12 +130,18 @@ final class MTAL_Manual_Booking_Repository {
 			);
 		}
 
+		$wp_scripts = function_exists( 'wp_scripts' ) ? wp_scripts() : null;
 		$diagnostic = array(
 			'phase' => current_filter(),
 			'endpoint_detected' => true,
 			'did_wp_enqueue_scripts' => (int) did_action( 'wp_enqueue_scripts' ),
+			'did_wp_footer' => (int) did_action( 'wp_footer' ),
+			'did_wp_print_footer_scripts' => (int) did_action( 'wp_print_footer_scripts' ),
+			'core_wp_footer_callback_priority' => has_action( 'wp_footer', '_wp_footer_scripts' ),
 			'account_enqueue' => isset( self::$asset_diagnostic['account_enqueue_callback'] ) ? self::$asset_diagnostic['account_enqueue_callback'] : array( 'ran' => false ),
 			'admin_enqueue' => isset( self::$asset_diagnostic['admin_enqueue_callback'] ) ? self::$asset_diagnostic['admin_enqueue_callback'] : array( 'ran' => false ),
+			'footer_script_queue' => $wp_scripts instanceof WP_Scripts ? array_values( array_intersect( array( 'mtal-customer-lookup', 'mtal-persian-calendar-engine', 'mtal-manual-bookings-calendar' ), $wp_scripts->queue ) ) : array(),
+			'footer_script_done' => $wp_scripts instanceof WP_Scripts ? array_values( array_intersect( array( 'mtal-customer-lookup', 'mtal-persian-calendar-engine', 'mtal-manual-bookings-calendar' ), $wp_scripts->done ) ) : array(),
 			'scripts' => $scripts,
 		);
 		$json = wp_json_encode( $diagnostic, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
