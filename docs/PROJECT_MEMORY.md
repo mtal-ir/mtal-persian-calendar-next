@@ -9191,3 +9191,11 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Commit کد: `4b52ef8fe4b1125055dcce4fc19b9def02bd0126` روی `feature/manual-bookings-history`.
 - CI برای این commit هنوز نتیجه‌ای برنگردانده است؛ وضعیت اجرای خودکار **NOT REPORTED / NOT VERIFIED** است. Runtime نیز پس از نصب ZIP باید بررسی شود.
 - هیچ تغییری در `main`، `final-test`، merge، release یا production انجام نشده است.
+
+
+### بازگشت از تغییرات ظاهری دکمه‌ها — 2026-12-18
+- کاربر درخواست کرد تغییرات ظاهری دکمه‌ها حذف و وضعیت به قبل از آن اصلاح بازگردانده شود؛ هیچ طراحی یا بهینه‌سازی تازه‌ای مدنظر نیست.
+- commit `ca45a46dcc5169c133ee93aa0f45a8900a6b186a` فقط بلوک CSS افزوده‌شده در commit `4b52ef8fe4b1125055dcce4fc19b9def02bd0126` را از `includes/class-mtal-manual-booking-repository.php` حذف کرد. هیچ بخش دیگری از PHP/JS/CSS، منطق فرم، تقویم، endpoint، داده‌ها یا سوابق تغییر نکرد.
+- مقایسه با HEAD گزارش‌شده زمان PASS رابط ووکامرس (`94796d9621c7ee77a057872d08fccc7fa3a2503f`) نشان می‌دهد فایل کد اجرایی به همان وضعیت قبلی بازگشته است؛ اختلاف باقی‌مانده در فایل مذکور صرفاً newline انتهایی است. اصلاحات قبلی مربوط به نمایش کارت‌ها/فرم‌ها و استقلال اسکریپت منو از موتور تقویم حفظ شده‌اند.
+- CI برای commit بازگشت هنوز نتیجه‌ای گزارش نکرده (**NOT REPORTED**). Runtime پس از نصب ZIP این HEAD هنوز تأیید نشده است.
+- هیچ داده‌ای تغییر نکرده؛ سوابق #4 و #5 دست‌نخورده‌اند. هیچ تغییری در main، final-test، merge، release یا production انجام نشده است.
