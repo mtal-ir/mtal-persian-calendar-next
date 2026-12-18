@@ -9055,3 +9055,16 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Runtime همچنان **PENDING / FAIL** است؛ ZIP این اصلاح تکمیلی هنوز آزمون نشده است.
 - برای تشخیص قطعی تقویم، در آزمون بعدی باید Console مرورگر و درخواست admin-ajax.php بررسی شود؛ لازم است مشخص شود آیا فایل mtal-manual-bookings-calendar.js بارگذاری شده، آیا خطای JavaScript رخ داده، و پاسخ AJAX برای mtal_manual_history_calendar_snapshot چه status/body دارد.
 - هیچ سابقه‌ای تغییر نکرده؛ سابقه #4 در سوئیت #42 باید دست‌نخورده بماند. main، merge، release و production تغییر نکرده‌اند.
+
+### تشخیص موقت بارگذاری JavaScript در فرم ویرایش سوابق — 2026-12-18
+- کاربر با افزودن ابزار تشخیصی موقت و محدود به شاخه feature موافقت کرد.
+- HEAD احرازشده پیش از تغییر: `fe033bfffdae48ed3d1a60c9b25199fedf9567a7`.
+- Commit تشخیصی: `b3e807d95c3ad686482c7b5576a46f5a5a41945d` — `Add temporary WooCommerce calendar asset diagnostics`.
+- تنها فایل کد تغییرکرده: `includes/class-mtal-manual-booking-repository.php`.
+- ابزار تشخیصی فقط برای کاربر دارای `manage_options` و فقط در endpoint «مدیریت رزرو دستی و سوابق»، دو HTML comment با پیشوند `MTAL-ASSET-DIAG` در head/footer چاپ می‌کند. خروجی شامل نتیجه تشخیص endpoint، اجرای callbackها، نتیجه capabilityها، hook suffix و وضعیت ثبت/صف/چاپ سه handle جاوااسکریپت است؛ هیچ نام، شماره تماس یا داده رزرو در خروجی قرار نمی‌گیرد.
+- رفتار اصلی enqueue حفظ شده؛ این commit برای مشاهده Runtime است، نه رفع قطعی مشکل.
+- CI برای commit کد آغاز شده است: workflow `Plugin syntax checks`، run #1727 با وضعیت `in_progress` در لحظه ثبت این یادداشت؛ نتیجه نهایی باید جداگانه بررسی شود. یک اجرای pull_request #1728 نیز در صف بوده است.
+- پس از موفقیت CI، ZIP شاخه GitHub نصب شود و فقط صفحه `/my-account/mtal-manual-bookings/?edit_history=4` باز شود. هیچ دکمه ذخیره/حذف/ثبت زده نشود و سابقه #4 در سوئیت #42 دست‌نخورده بماند.
+- کاربر باید از View Source صفحه، هر دو خط `MTAL-ASSET-DIAG` را پیدا و متن کامل آن‌ها را ارسال کند. اگر نشانگرها نبودند نیز همین نکته گزارش شود.
+- پس از تشخیص علت، کد تشخیصی کاملاً حذف شود؛ تغییر نهایی عملکردی فقط پس از اثبات علت و بررسی رگرسیون انجام شود.
+- هیچ تغییری در `main`، `final-test`، merge، release یا production انجام نشده است.
