@@ -67,11 +67,19 @@ final class MTAL_Manual_Booking_Repository {
 		global $wp;
 
 		$is_wc_endpoint = function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ACCOUNT_ENDPOINT );
-		$query_var_present = isset( $wp->query_vars ) && is_array( $wp->query_vars ) && array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
-		$get_query_var_present = function_exists( 'get_query_var' ) && null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
-		$is_manual_bookings_endpoint = $is_wc_endpoint || $query_var_present || $get_query_var_present;
+		$is_manual_bookings_endpoint = $is_wc_endpoint;
+		$query_var_present = false;
+		if ( ! $is_manual_bookings_endpoint && isset( $wp->query_vars ) && is_array( $wp->query_vars ) ) {
+			$query_var_present = array_key_exists( self::ACCOUNT_ENDPOINT, $wp->query_vars );
+			$is_manual_bookings_endpoint = $query_var_present;
+		}
+		$get_query_var_present = false;
+		if ( ! $is_manual_bookings_endpoint && function_exists( 'get_query_var' ) ) {
+			$get_query_var_present = null !== get_query_var( self::ACCOUNT_ENDPOINT, null );
+			$is_manual_bookings_endpoint = $get_query_var_present;
+		}
 		$account_class_exists = class_exists( 'MTAL_My_Account_Bookings' );
-		$can_manage_bookings = $account_class_exists && MTAL_My_Account_Bookings::can_manage_bookings();
+		$can_manage_bookings = $is_manual_bookings_endpoint && $account_class_exists && MTAL_My_Account_Bookings::can_manage_bookings();
 
 		self::$asset_diagnostic['account_enqueue_callback'] = array(
 			'ran' => true,
