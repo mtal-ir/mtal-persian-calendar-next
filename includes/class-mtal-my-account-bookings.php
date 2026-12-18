@@ -1341,6 +1341,9 @@ final class MTAL_My_Account_Bookings {
 				self::render_field( 'مبلغ', MTAL_Persian_Calendar::format_price_persian( $amount ) );
 				self::render_field( 'وضعیت', self::render_status_badge( 'manual' === $source ? $record->status : 'history', $status_label ) );
 				self::render_field( 'منبع / نوع ثبت', esc_html( $source_label . ' — ' . $type_label ) );
+				if ( 'history' === $source && ! empty( $record->notes ) ) {
+					self::render_field( 'یادداشت', nl2br( esc_html( (string) $record->notes ) ) );
+				}
 				echo '</div><div class="mtal-account-booking-row__actions mtal-account-booking-row__external-actions">';
 
 				if ( 'manual' === $source && 'confirmed' === $record->status ) {
