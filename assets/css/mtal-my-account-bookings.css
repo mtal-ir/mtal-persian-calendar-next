@@ -2059,7 +2059,7 @@
 .mtal-manual-bookings-account .mtal-manual-bookings-card__heading h2 { margin:0 0 6px; color:#313a13; font-size:18px; font-weight:850; }
 .mtal-manual-bookings-account .mtal-manual-bookings-card__heading p { margin:0; color:#526120; font-size:13px; line-height:1.9; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:2px; margin:0; }
-.mtal-manual-bookings-account .mtal-manual-bookings-card--history-edit { width:100%; max-width:none; margin:18px 0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card--history-edit { width:100%; max-width:760px; margin:18px 0; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit { width:100%; max-width:none; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit .mtal-manual-date-picker { width:100%; box-sizing:border-box; }
 .mtal-manual-bookings-account .mtal-manual-bookings-form > p { margin:0 0 12px; }
