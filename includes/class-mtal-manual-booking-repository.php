@@ -326,6 +326,56 @@ final class MTAL_Manual_Booking_Repository {
 	max-width: 760px;
 	box-sizing: border-box;
 }
+
+/* History editor actions: full-width two-button row with MTAL primary green. */
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit > p.submit {
+	display: inline-flex;
+	vertical-align: top;
+	width: calc(50% - 6px);
+	box-sizing: border-box;
+	margin: 12px 0 0;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit > p.submit input.button-primary {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 10px 14px;
+	border: 1px solid #637426;
+	border-radius: 9px;
+	background: #637426;
+	color: #fff;
+	font: inherit;
+	font-weight: 700;
+	box-shadow: none;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit > p.submit input.button-primary:hover,
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit > p.submit input.button-primary:focus {
+	border-color: #424e19;
+	background: #424e19;
+	color: #fff;
+}
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit > a.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	vertical-align: top;
+	width: calc(50% - 6px);
+	min-height: 44px;
+	box-sizing: border-box;
+	margin: 12px 0 0 8px;
+	padding: 10px 14px;
+	border: 1px solid #d2ddbf;
+	border-radius: 9px;
+	background: #f8f9f4;
+	color: #424e19;
+	font: inherit;
+	font-weight: 700;
+	text-align: center;
+}
+
 @media (max-width: 900px) {
 	.mtal-manual-bookings-account .mtal-manual-bookings-grid {
 		grid-template-columns: minmax(0, 1fr);
