@@ -1030,7 +1030,7 @@ final class MTAL_My_Account_Bookings {
 		$is_cancellable = self::is_order_cancellable( $order );
 		$template_id = 'mtal-booking-detail-' . absint( $order_id );
 		$active_section = isset( $_GET['mtal_booking_section'] ) ? sanitize_key( wp_unslash( $_GET['mtal_booking_section'] ) ) : 'details';
-		$sections = array( 'details', 'lifecycle', 'edit', 'finance' );
+		$sections = self::$admin_context ? array( 'details', 'lifecycle', 'edit', 'finance' ) : array( 'details', 'lifecycle', 'finance' );
 		if ( ! in_array( $active_section, $sections, true ) ) {
 			$active_section = 'details';
 		}
@@ -1040,6 +1040,9 @@ final class MTAL_My_Account_Bookings {
 			'edit'      => array( 'label' => 'ویرایش و تخفیف', 'icon' => '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>' ),
 			'finance'   => array( 'label' => 'امور مالی', 'icon' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>' ),
 		);
+		if ( ! self::$admin_context ) {
+			unset( $detail_tabs['edit'] );
+		}
 
 		echo '<section class="mtal-account-booking-detail" data-mtal-booking-detail>';
 		echo '<div class="mtal-account-booking-detail__topbar">';
@@ -1117,11 +1120,13 @@ final class MTAL_My_Account_Bookings {
 		echo '<section class="mtal-account-booking-detail__panel' . ( 'lifecycle' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-lifecycle' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-lifecycle' ) . '" data-mtal-booking-panel="lifecycle"' . ( 'lifecycle' !== $active_section ? ' hidden' : '' ) . '>';
 		self::render_lifecycle_details( $order );
 		echo '</section>';
-		echo '<section class="mtal-account-booking-detail__panel' . ( 'edit' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-edit' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-edit' ) . '" data-mtal-booking-panel="edit"' . ( 'edit' !== $active_section ? ' hidden' : '' ) . '>';
-		self::render_edit_form( $order );
-		self::render_edit_payment_status( $order );
-		self::render_manual_discount_section( $order );
-		echo '</section>';
+		if ( self::$admin_context ) {
+			echo '<section class="mtal-account-booking-detail__panel' . ( 'edit' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-edit' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-edit' ) . '" data-mtal-booking-panel="edit"' . ( 'edit' !== $active_section ? ' hidden' : '' ) . '>';
+			self::render_edit_form( $order );
+			self::render_edit_payment_status( $order );
+			self::render_manual_discount_section( $order );
+			echo '</section>';
+		}
 		echo '<section class="mtal-account-booking-detail__panel' . ( 'finance' === $active_section ? ' is-active' : '' ) . '" id="' . esc_attr( $template_id . '-panel-finance' ) . '" role="tabpanel" aria-labelledby="' . esc_attr( $template_id . '-tab-finance' ) . '" data-mtal-booking-panel="finance"' . ( 'finance' !== $active_section ? ' hidden' : '' ) . '>';
 		if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
 			MTAL_Booking_Refunds::render_order_section( $order, false );
@@ -1339,8 +1344,6 @@ final class MTAL_My_Account_Bookings {
 				echo '</div><div class="mtal-account-booking-row__actions mtal-account-booking-row__external-actions">';
 
 				if ( 'manual' === $source && 'confirmed' === $record->status ) {
-					$edit_url = add_query_arg( 'edit_manual', $record_id, $edit_endpoint_url );
-					echo '<a class="mtal-account-booking-row__external-button" href="' . esc_url( $edit_url ) . '">ویرایش</a>';
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-booking-row__external-form">';
 					echo '<input type="hidden" name="action" value="mtal_cancel_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $record_id ) . '">';
 					echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
@@ -1353,8 +1356,6 @@ final class MTAL_My_Account_Bookings {
 					wp_nonce_field( 'mtal_reactivate_manual_booking_' . $record_id );
 					echo '<button type="submit" class="mtal-account-booking-row__external-button" onclick="return confirm(\'رزرو دوباره تأیید شود؟ فقط در صورت آزاد بودن تمام تاریخ‌ها، رزرو به تقویم بازمی‌گردد.\')">تأیید مجدد</button></form>';
 				} elseif ( 'history' === $source ) {
-					$edit_url = add_query_arg( 'edit_history', $record_id, $edit_endpoint_url );
-					echo '<a class="mtal-account-booking-row__external-button" href="' . esc_url( $edit_url ) . '">ویرایش</a>';
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-booking-row__external-form">';
 					echo '<input type="hidden" name="action" value="mtal_delete_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( $record_id ) . '">';
 					echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
