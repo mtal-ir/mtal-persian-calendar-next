@@ -1063,6 +1063,7 @@ Commit:
 - هیچ داده‌ای submit یا تغییر داده نشود؛ سابقه #4 در سوئیت #42 حفظ شود. تست Runtime پس از ZIP تکمیلی همچنان PENDING است.
 
 ### تشخیص موقت بارگذاری JavaScript در فرم ویرایش سوابق — 2026-12-18
+- تکمیل بازبینی کد: commit `60833abb4bbefc4261aba4ca8d41080d15b2529b`، شرط‌های endpoint را با همان short-circuit نسخه قبلی حفظ می‌کند تا بررسی capability روی صفحات نامرتبط اجرا نشود؛ این commit نیز صرفاً ابزار تشخیص را محدود می‌کند.
 - کاربر با افزودن ابزار تشخیصی موقت و محدود به شاخه feature موافقت کرد.
 - HEAD احرازشده پیش از تغییر: `fe033bfffdae48ed3d1a60c9b25199fedf9567a7`.
 - Commit تشخیصی: `b3e807d95c3ad686482c7b5576a46f5a5a41945d` — `Add temporary WooCommerce calendar asset diagnostics`.
