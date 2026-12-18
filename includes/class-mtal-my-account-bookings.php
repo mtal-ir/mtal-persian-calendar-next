@@ -421,8 +421,17 @@ final class MTAL_My_Account_Bookings {
 		return $query_orders( $args );
 	}
 
-	private static function render_field( $label, $value ) {
-		echo '<div class="mtal-account-booking__field"><span class="mtal-account-booking__label">' . esc_html( $label ) . '</span><span class="mtal-account-booking__value">' . wp_kses_post( $value ) . '</span></div>';
+	private static function format_booking_reference( $type, $number ) {
+		$number = trim( (string) $number );
+		if ( preg_match( '/^\\d+$/', $number ) ) {
+			$number = str_pad( $number, 6, '0', STR_PAD_LEFT );
+		}
+		return strtoupper( sanitize_key( $type ) ) . '-' . $number;
+	}
+
+	private static function render_field( $label, $value, $extra_class = '' ) {
+		$class = 'mtal-account-booking__field' . ( $extra_class ? ' ' . sanitize_html_class( $extra_class ) : '' );
+		echo '<div class="' . esc_attr( $class ) . '"><span class="mtal-account-booking__label">' . esc_html( $label ) . '</span><span class="mtal-account-booking__value">' . wp_kses_post( $value ) . '</span></div>';
 	}
 
 	private static function render_table_row( $label, $value ) {
@@ -1065,7 +1074,7 @@ final class MTAL_My_Account_Bookings {
 				echo '<div class="mtal-account-booking-detail__suite-image">' . wp_kses_post( $suite_image ) . '</div>';
 			}
 		}
-		echo '<div class="mtal-account-booking-detail__heading"><p class="mtal-account-booking-detail__eyebrow">مدیریت رزرو</p><h2>جزئیات رزرو #' . esc_html( $order->get_order_number() ) . '</h2>';
+		echo '<div class="mtal-account-booking-detail__heading"><p class="mtal-account-booking-detail__eyebrow">مدیریت رزرو</p><h2>جزئیات رزرو ' . esc_html( self::format_booking_reference( 'WEB', $order->get_order_number() ) ) . '</h2>';
 		echo '<p class="mtal-account-booking-detail__subtitle">' . esc_html( $suite_name ) . ' · ' . esc_html( $name ) . '</p></div></div>';
 		echo '</header>';
 		echo '<div class="mtal-account-booking-detail__summary">';
@@ -1090,7 +1099,7 @@ final class MTAL_My_Account_Bookings {
 		self::render_table_row( 'شماره تماس', $phone ? esc_html( $phone ) : '—' );
 		self::render_table_row( 'ایمیل', $email ? esc_html( $email ) : '—' );
 		self::render_table_row( 'سوئیت', esc_html( $suite_name ) );
-		self::render_table_row( 'شناسه سفارش', esc_html( $order_id ) );
+		self::render_table_row( 'شناسه رزرو', esc_html( self::format_booking_reference( 'WEB', $order->get_order_number() ) ) );
 		self::render_table_row( 'تاریخ ورود', esc_html( $check_in ? $check_in : '—' ) );
 		self::render_table_row( 'تاریخ خروج', esc_html( $check_out ? $check_out : '—' ) );
 		self::render_table_row( 'تعداد مسافران', $guests ? esc_html( $guests . ' نفر' ) : '—' );
@@ -1187,7 +1196,7 @@ final class MTAL_My_Account_Bookings {
 				$financial_html .= '<br><small>مانده قابل ثبت: ' . MTAL_Persian_Calendar::format_price_persian( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
 			}
 			echo '<tr>';
-			echo '<td><a href="' . esc_url( $detail_url ) . '">#' . esc_html( $order->get_order_number() ) . '</a>';
+			echo '<td><a href="' . esc_url( $detail_url ) . '">' . esc_html( self::format_booking_reference( 'WEB', $order->get_order_number() ) ) . '</a>';
 			if ( $created ) {
 				echo '<br><small>' . esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) . '</small>';
 			}
@@ -1278,7 +1287,7 @@ final class MTAL_My_Account_Bookings {
 				}
 
 				if ( self::$admin_context ) {
-					echo '<tr><td>#' . esc_html( $record_id ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) . '</td>';
+					echo '<tr><td>' . esc_html( self::format_booking_reference( 'manual' === $source ? 'MAN' : 'HIS', $record_id ) ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) . '</td>';
 					echo '<td>' . esc_html( $customer_name ) . '<br><small>' . esc_html( $record->phone ? $record->phone : '—' ) . '</small></td>';
 					echo '<td>' . esc_html( $suite_name ) . '</td>';
 					echo '<td>' . esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) . '</td>';
@@ -1333,7 +1342,7 @@ final class MTAL_My_Account_Bookings {
 				}
 				echo '<h4 class="mtal-account-booking-row__suite-title">' . esc_html( $suite_name ) . '</h4></header>';
 				echo '<div class="mtal-account-booking-row__fields">';
-				self::render_field( 'شناسه ثبت', '#' . esc_html( $record_id ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) );
+				self::render_field( 'شناسه رزرو', esc_html( self::format_booking_reference( 'manual' === $source ? 'MAN' : 'HIS', $record_id ) ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) );
 				self::render_field( 'نام مشتری', esc_html( $customer_name ) );
 				self::render_field( 'شماره تلفن', $phone && $tel_phone ? '<a href="tel:' . esc_attr( $tel_phone ) . '">' . esc_html( $phone ) . '</a>' : '—' );
 				self::render_field( 'تعداد نفرات', esc_html( MTAL_Persian_Calendar::format_number_persian( absint( $record->guests ) ) . ' نفر' ) );
@@ -1342,7 +1351,7 @@ final class MTAL_My_Account_Bookings {
 				self::render_field( 'وضعیت', self::render_status_badge( 'manual' === $source ? $record->status : 'history', $status_label ) );
 				self::render_field( 'منبع / نوع ثبت', esc_html( $source_label . ' — ' . $type_label ) );
 				if ( 'history' === $source && ! empty( $record->notes ) ) {
-					self::render_field( 'یادداشت', nl2br( esc_html( (string) $record->notes ) ) );
+					self::render_field( 'یادداشت', nl2br( esc_html( (string) $record->notes ) ), 'mtal-account-booking__field--history-note' );
 				}
 				echo '</div><div class="mtal-account-booking-row__actions mtal-account-booking-row__external-actions">';
 
@@ -1669,7 +1678,7 @@ final class MTAL_My_Account_Bookings {
 				echo '<h4 class="mtal-account-booking-row__suite-title">' . esc_html( $suite_name ) . '</h4></header>';
 				echo self::render_lifecycle_status_rail( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped markup is generated by the renderer.
 				echo '<div class="mtal-account-booking-row__fields">';
-				self::render_field( 'شماره سفارش', '#' . esc_html( $order->get_order_number() ) );
+				self::render_field( 'شناسه رزرو', esc_html( self::format_booking_reference( 'WEB', $order->get_order_number() ) ) );
 				self::render_field( 'نام مشتری', esc_html( $name ) );
 				self::render_field( 'شماره تلفن', $phone && $tel_phone ? '<a href="tel:' . esc_attr( $tel_phone ) . '">' . esc_html( $phone ) . '</a>' : '—' );
 				self::render_field( 'تعداد نفرات', $guests ? esc_html( MTAL_Persian_Calendar::format_number_persian( $guests ) . ' نفر' ) : '—' );
