@@ -2086,3 +2086,26 @@
     width: 100% !important;
     box-sizing: border-box !important;
 }
+
+
+/* Historical-record delete action: full-card width and destructive red styling. */
+.mtal-account-booking-row__actions > .mtal-account-booking-row__external-form--history-delete {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+}
+.mtal-account-booking-row__external-form--history-delete .mtal-account-booking-row__external-button--danger {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-height: 42px !important;
+    box-sizing: border-box !important;
+    background: #b91c1c !important;
+    border-color: #b91c1c !important;
+    color: #fff !important;
+}
+.mtal-account-booking-row__external-form--history-delete .mtal-account-booking-row__external-button--danger:hover {
+    background: #991b1b !important;
+    border-color: #991b1b !important;
+}
