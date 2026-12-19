@@ -100,7 +100,21 @@ final class MTAL_Notification_Storage {
 		global $wpdb;
 		$table_name = self::table_name();
 		$revocations_table = $wpdb->prefix . 'mtal_sms_destination_revocations';
-// Preserve every historical revocation fingerprint: the configured key
+		$required_columns = array( 'payload', 'sms_destination_ciphertext', 'sms_destination_fingerprint', 'channel', 'status' );
+		foreach ( $required_columns as $column ) {
+			$wpdb->last_error = '';
+			$found = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", $column ) );
+			if ( ! empty( $wpdb->last_error ) || ! $found ) {
+				return false;
+			}
+		}
+		$wpdb->last_error = '';
+		$has_revocation_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $revocations_table ) ) );
+		if ( ! empty( $wpdb->last_error ) || $has_revocation_table !== $revocations_table ) {
+			return false;
+		}
+
+		// Preserve every historical revocation fingerprint: the configured key
 		// must exactly match the legacy derived key before migration can proceed.
 		if ( ! self::legacy_fingerprint_key_is_preserved() || ! self::get_active_encryption_key() ) {
 			return false;
