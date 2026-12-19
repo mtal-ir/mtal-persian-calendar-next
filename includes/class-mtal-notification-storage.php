@@ -61,6 +61,21 @@ final class MTAL_Notification_Storage {
 			KEY sms_destination_fingerprint (sms_destination_fingerprint)
 		) {$charset_collate};";
 		dbDelta( $sql );
+		$revocations_table = $wpdb->prefix . 'mtal_sms_destination_revocations';
+		$revocations_sql = "CREATE TABLE {$revocations_table} (
+			fingerprint char(64) NOT NULL,
+			revoked_at datetime NOT NULL,
+			revocation_source varchar(50) NOT NULL DEFAULT 'explicit',
+			PRIMARY KEY  (fingerprint),
+			KEY revoked_at (revoked_at)
+		) {$charset_collate};";
+		dbDelta( $revocations_sql );
+		$has_ciphertext = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'sms_destination_ciphertext' ) );
+		$has_fingerprint = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'sms_destination_fingerprint' ) );
+		$has_revocation_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $revocations_table ) );
+		if ( ! $has_ciphertext || ! $has_fingerprint || $has_revocation_table !== $revocations_table ) {
+			return;
+		}
 		// Legacy SMS rows cannot be safely assigned a current destination.
 		// Hold them for review instead of resolving a potentially changed number.
 		$wpdb->query(
@@ -225,6 +240,49 @@ final class MTAL_Notification_Storage {
 			$name = 'mtal_sms_dst_' . substr( $fingerprint, 0, 40 );
 			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
 		}
+	}
+
+
+	/** Check whether a keyed destination fingerprint has been explicitly revoked. */
+	public static function is_sms_destination_revoked( $fingerprint ) {
+		global $wpdb;
+		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			return true;
+		}
+		$table = $wpdb->prefix . 'mtal_sms_destination_revocations';
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT fingerprint FROM {$table} WHERE fingerprint = %s LIMIT 1", $fingerprint ) );
+	}
+
+	/** Persist a revocation so future notifications cannot reuse this destination. */
+	public static function add_sms_destination_revocation( $fingerprint, $source = 'explicit' ) {
+		global $wpdb;
+		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			return false;
+		}
+		$table = $wpdb->prefix . 'mtal_sms_destination_revocations';
+		$source = sanitize_key( $source );
+		if ( '' === $source ) {
+			$source = 'explicit';
+		}
+		return false !== $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$table} (fingerprint, revoked_at, revocation_source) VALUES (%s, %s, %s)
+				ON DUPLICATE KEY UPDATE revoked_at = VALUES(revoked_at), revocation_source = VALUES(revocation_source)",
+				$fingerprint,
+				current_time( 'mysql', true ),
+				$source
+			)
+		);
+	}
+
+	/** Explicitly clear a revocation only after a new authorization/consent action. */
+	public static function clear_sms_destination_revocation( $fingerprint ) {
+		global $wpdb;
+		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			return false;
+		}
+		$table = $wpdb->prefix . 'mtal_sms_destination_revocations';
+		return false !== $wpdb->delete( $table, array( 'fingerprint' => $fingerprint ), array( '%s' ) );
 	}
 
 	/** Cancel all unsent records for a revoked destination. */
