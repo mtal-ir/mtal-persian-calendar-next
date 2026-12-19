@@ -283,12 +283,12 @@ final class MTAL_Booking_Admin {
 				echo '<td>' . esc_html( $suite_name ) . '</td>';
 				echo '<td>' . esc_html( $check_in . ' تا ' . $check_out ) . '</td>';
 				echo '<td>' . esc_html( $guests ) . '</td>';
-				$financial_html = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
+				$financial_html = MTAL_Persian_Calendar::format_price_persian( $order->get_total(), array( 'currency' => $order->get_currency() ) );
 				if ( class_exists( 'MTAL_Booking_Refunds' ) ) {
 					$financial = MTAL_Booking_Refunds::get_summary( $order );
-					$financial_html .= '<br><small>مانده پس از بازپرداخت واقعی: ' . wc_price( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
-					$financial_html .= '<br><small>استرداد داخلی: ' . wc_price( $financial['internal'], array( 'currency' => $order->get_currency() ) ) . '</small>';
-					$financial_html .= '<br><small>مانده قابل ثبت: ' . wc_price( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>مانده پس از بازپرداخت واقعی: ' . MTAL_Persian_Calendar::format_price_persian( $financial['paid'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>استرداد داخلی: ' . MTAL_Persian_Calendar::format_price_persian( $financial['internal'], array( 'currency' => $order->get_currency() ) ) . '</small>';
+					$financial_html .= '<br><small>مانده قابل ثبت: ' . MTAL_Persian_Calendar::format_price_persian( $financial['remaining'], array( 'currency' => $order->get_currency() ) ) . '</small>';
 				}
 				echo '<td>' . wp_kses_post( $financial_html ) . '</td>';
 				echo '<td>' . esc_html( wc_get_order_status_name( $status ) );
@@ -301,7 +301,12 @@ final class MTAL_Booking_Admin {
 				}
 				echo '</td>';
 				echo '<td><a class="button button-small" href="' . esc_url( $edit_url ) . '">جزئیات</a>';
-				if ( 'mtal-pending' === $status ) {
+				if ( 'pending' === $status
+					&& class_exists( 'MTAL_Manual_Booking_Order' )
+					&& MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+					&& 'approved' === $order->get_meta( '_mtal_booking_approval_state' ) ) {
+					MTAL_Booking_Workflow::render_manual_payment_form( $order );
+				} elseif ( 'mtal-pending' === $status ) {
 					$decision_url = add_query_arg(
 						array(
 							'action'   => 'mtal_booking_decision',

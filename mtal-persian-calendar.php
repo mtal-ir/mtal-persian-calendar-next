@@ -29,6 +29,7 @@ final class MTAL_Persian_Calendar {
 
 	private function __construct() {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_typography_assets' ) );
 		add_action( 'elementor/elements/categories_registered', array( $this, 'register_elementor_widget_category' ) );
 		add_action( 'elementor/widgets/register', array( $this, 'register_elementor_widgets' ) );
 		add_action( 'elementor_pro/forms/fields/register', array( $this, 'register_elementor_form_field' ) );
@@ -198,7 +199,29 @@ final class MTAL_Persian_Calendar {
 		return true;
 	}
 
+	/**
+	 * Load the shared typography policy throughout the WordPress admin.
+	 * All MTAL components inherit the active admin/site font without bundling one.
+	 */
+	public function enqueue_admin_typography_assets() {
+		$typography_path = MTAL_PC_PATH . 'assets/css/mtal-typography.css';
+		wp_enqueue_style(
+			'mtal-typography',
+			MTAL_PC_URL . 'assets/css/mtal-typography.css',
+			array(),
+			file_exists( $typography_path ) ? (string) filemtime( $typography_path ) : MTAL_PC_VERSION
+		);
+	}
+
 	public function enqueue_assets() {
+		$typography_path = MTAL_PC_PATH . 'assets/css/mtal-typography.css';
+		wp_enqueue_style(
+			'mtal-typography',
+			MTAL_PC_URL . 'assets/css/mtal-typography.css',
+			array(),
+			file_exists( $typography_path ) ? (string) filemtime( $typography_path ) : MTAL_PC_VERSION
+		);
+
 		wp_register_style(
 			'mtal-persian-calendar-css',
 			MTAL_PC_URL . 'assets/css/mtal-calendar.css',
@@ -267,6 +290,7 @@ final class MTAL_Persian_Calendar {
 			array(
 				'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
 				'isUserLoggedIn'  => is_user_logged_in(),
+				'userId'          => get_current_user_id(),
 				'loginUrl'        => function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url(),
 				'nonce'           => wp_create_nonce( 'mtal_calendar_rules_nonce' ),
 				'maxMonths'       => 3,
@@ -365,6 +389,74 @@ final class MTAL_Persian_Calendar {
 	}
 
 	/**
+	 * Convert visible numeric text to Persian digits without changing stored values.
+	 *
+	 * @param mixed $value Display value.
+	 * @return string
+	 */
+	public static function to_persian_digits( $value ) {
+		return strtr( (string) $value, array(
+			'0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+			'5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
+			'٠' => '۰', '١' => '۱', '٢' => '۲', '٣' => '۳', '٤' => '۴',
+			'٥' => '۵', '٦' => '۶', '٧' => '۷', '٨' => '۸', '٩' => '۹',
+		) );
+	}
+
+	/**
+	 * Format a visible number with the site's separators and Persian digits.
+	 *
+	 * @param int|float $number Numeric value.
+	 * @param int       $decimals Number of decimal places.
+	 * @return string
+	 */
+	public static function format_number_persian( $number, $decimals = 0 ) {
+		$decimals  = max( 0, absint( $decimals ) );
+		$formatted = function_exists( 'number_format_i18n' )
+			? number_format_i18n( (float) $number, $decimals )
+			: number_format( (float) $number, $decimals );
+		return self::to_persian_digits( $formatted );
+	}
+
+	/**
+	 * Format a WooCommerce price for display using Persian digits.
+	 * The returned HTML structure from WooCommerce is preserved.
+	 *
+	 * @param int|float $price Price value.
+	 * @param array     $args WooCommerce price arguments.
+	 * @return string
+	 */
+	/**
+	 * Convert digits in visible HTML text nodes without changing markup or entities.
+	 * WooCommerce currency symbols may be encoded as numeric HTML entities; a plain
+	 * digit replacement would corrupt the hexadecimal digits inside those entities.
+	 *
+	 * @param string $html HTML fragment returned by WooCommerce.
+	 * @return string
+	 */
+	private static function to_persian_digits_in_html( $html ) {
+		$formatted = preg_replace_callback(
+			'/(<[^>]*>|&(?:#(?:[0-9]+|[xX][0-9A-Fa-f]+)|[A-Za-z][A-Za-z0-9]+);)|([^<]+)/u',
+			static function ( $matches ) {
+				if ( isset( $matches[1] ) && '' !== $matches[1] ) {
+					return $matches[1];
+				}
+				return self::to_persian_digits( isset( $matches[2] ) ? $matches[2] : '' );
+			},
+			(string) $html
+		);
+
+		return null === $formatted ? (string) $html : $formatted;
+	}
+
+	public static function format_price_persian( $price, $args = array() ) {
+		if ( function_exists( 'wc_price' ) ) {
+			return self::to_persian_digits_in_html( wc_price( $price, $args ) );
+		}
+		return self::format_number_persian( $price );
+	}
+
+	/**
 	 * Format a WooCommerce/WordPress date-time using the Jalali calendar.
 	 *
 	 * @param DateTimeInterface|null $datetime Date in the WordPress site timezone.
@@ -421,7 +513,6 @@ final class MTAL_Persian_Calendar {
 		if ( class_exists( 'MTAL_Booking_Workflow' ) ) {
 			$booking_order_id = MTAL_Booking_Workflow::get_valid_active_booking_order_id(
 				isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0,
-				isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( $_POST['token'] ) ) : '',
 				$suite_id
 			);
 		}
@@ -480,7 +571,6 @@ final class MTAL_Persian_Calendar {
 		$booking_order_id = class_exists( 'MTAL_Booking_Workflow' )
 			? MTAL_Booking_Workflow::get_valid_active_booking_order_id(
 				isset( $_REQUEST['order_id'] ) ? absint( $_REQUEST['order_id'] ) : 0,
-				isset( $_REQUEST['token'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['token'] ) ) : '',
 				$suite_id
 			)
 			: 0;
@@ -754,6 +844,7 @@ MTAL_Admin_Menu::init();
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-identity-provider-interface.php';
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-identity-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-integration.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-customer-registry.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-variable-builder.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-recipient-resolver.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-provider-interface.php';
@@ -762,6 +853,10 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-sms-log-storage.php';
 add_action( 'init', array( 'MTAL_SMS_Log_Storage', 'maybe_upgrade' ), 1 );
 require_once MTAL_PC_PATH . 'includes/class-mtal-sms-log-admin.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-storage.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-notification-security-diagnostic.php';
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	WP_CLI::add_command( 'mtal notifications security-check', array( 'MTAL_Notification_Security_Diagnostic', 'run' ) );
+}
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification.php';
 MTAL_Notification::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-event-dispatcher.php';
@@ -770,8 +865,10 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-booking-notification-worker.php
 MTAL_Booking_Notification_Worker::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-calendar-lock.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-workflow.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-manual-booking-order.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-form.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-calendar-data.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-manual-booking-repository.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-edit-reservations.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-reviews.php';
@@ -785,6 +882,8 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-accommodation-manager-role.php'
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-review-management.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-github-updater.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-my-account-panel.php';
+register_activation_hook( __FILE__, array( 'MTAL_Customer_Registry', 'create_table' ) );
+register_activation_hook( __FILE__, array( 'MTAL_Manual_Booking_Repository', 'create_tables' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Suite_Registry', 'activate' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Notification_Storage', 'create_table' ) );
 register_activation_hook( __FILE__, array( 'MTAL_My_Account_Bookings', 'activate' ) );

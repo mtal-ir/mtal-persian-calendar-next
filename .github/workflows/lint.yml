@@ -2,9 +2,9 @@ name: Plugin syntax checks
 
 on:
   pull_request:
-    branches: [main, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout]
+    branches: [main, final-test, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout]
   push:
-    branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, final-test, fix/mobile-calendar-modal-layout]
+    branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, feature/manual-bookings-history, final-test, fix/mobile-calendar-modal-layout]
 
 jobs:
   lint:
@@ -24,6 +24,7 @@ jobs:
         run: |
           node --check assets/js/datepicker-init.js
           node --check assets/js/persian-calendar-standalone.js
+          node --check assets/js/mtal-manual-bookings-calendar.js
           node --check assets/js/calendar-display-widget.js
           node --check assets/js/availability-search-widget.js
           node --check assets/js/booking-edit.js

@@ -146,9 +146,39 @@ final class MTAL_Suite_Admin {
 var frame;
 $('#mtal-suite-select-image').on('click',function(e){e.preventDefault();if(frame){frame.open();return;}frame=wp.media({title:'انتخاب تصویر سوئیت',button:{text:'استفاده از تصویر'},multiple:false,library:{type:'image'}});frame.on('select',function(){var item=frame.state().get('selection').first().toJSON();$('#mtal-suite-image-id').val(item.id);$('#mtal-suite-image-preview').empty().append($('<img>',{src:item.url,alt:'',css:{maxWidth:'180px',height:'auto'}}));$('#mtal-suite-remove-image').prop('hidden',false);});frame.open();});
 $('#mtal-suite-remove-image').on('click',function(e){e.preventDefault();$('#mtal-suite-image-id').val('0');$('#mtal-suite-image-preview').empty();$(this).prop('hidden',true);});
-function formatPrice(value){var digits=String(value).replace(/[^0-9]/g,'');return digits.replace(/\B(?=(\d{3})+(?!\d))/g,',');}
-$('.mtal-price-input').each(function(){this.value=formatPrice(this.value);}).on('input',function(){var start=this.selectionStart;var before=this.value;var digitsBefore=before.slice(0,start).replace(/[^0-9]/g,'').length;this.value=formatPrice(before);var pos=0,count=0;while(pos<this.value.length&&count<digitsBefore){if(/[0-9]/.test(this.value.charAt(pos)))count++;pos++;}this.setSelectionRange(pos,pos);});
-$('form').on('submit',function(){$('.mtal-price-input').each(function(){this.value=this.value.replace(/,/g,'');});});
+function asciiDigits(value){var fa='۰۱۲۳۴۵۶۷۸۹',ar='٠١٢٣٤٥٦٧٨٩';return String(value).replace(/[۰-۹٠-٩]/g,function(char){var index=fa.indexOf(char);if(index<0){index=ar.indexOf(char);}return index<0?char:String(index);});}
+function toPersianDigits(value){return String(value).replace(/\d/g,function(digit){return '۰۱۲۳۴۵۶۷۸۹'[Number(digit)];});}
+function countDigits(value){return (String(value).match(/[0-9۰-۹]/g)||[]).length;}
+function formatPrice(value){var digits=asciiDigits(value).replace(/[^0-9]/g,'');return toPersianDigits(digits.replace(/\B(?=(\d{3})+(?!\d))/g,','));}
+$('.mtal-price-input').each(function(){this.value=formatPrice(this.value);}).on('input',function(){var start=this.selectionStart;var before=this.value;var digitsBefore=countDigits(before.slice(0,start));this.value=formatPrice(before);var pos=0,count=0;while(pos<this.value.length&&count<digitsBefore){if(/[0-9۰-۹]/.test(this.value.charAt(pos)))count++;pos++;}this.setSelectionRange(pos,pos);});
+$('form').on('submit',function(){$('.mtal-price-input').each(function(){this.value=asciiDigits(this.value).replace(/[^0-9]/g,'');});});
+var $managerPicker=$('#mtal-suite-manager-picker');
+var $managerSelected=$('.mtal-suite-manager-selected');
+if($managerPicker.length&&$managerSelected.length){
+function refreshManagerOptions(){
+var selectedIds=[];
+$managerSelected.find('.mtal-suite-manager-chip').each(function(){selectedIds.push(String($(this).data('manager-id')));});
+$managerPicker.find('option').each(function(){if(this.value){$(this).prop('disabled',selectedIds.indexOf(String(this.value))!==-1);}});
+}
+$managerPicker.on('change',function(){
+var id=String(this.value);
+if(!id){return;}
+var $option=$(this).find('option:selected');
+var label=$option.text();
+var $chip=$('<span>',{class:'mtal-suite-manager-chip','data-manager-id':id}).css({display:'inline-flex',alignItems:'center',gap:'8px',padding:'6px 10px',border:'1px solid #c3d0a8',borderRadius:'20px',background:'#f4f7ed'});
+$chip.append($('<span>').text(label));
+$chip.append($('<input>',{type:'hidden',name:'suite_manager_ids[]',value:id}));
+$chip.append($('<button>',{type:'button',class:'mtal-suite-manager-remove','aria-label':'حذف '+label,title:'حذف مدیر',text:'×'}).css({border:0,background:'transparent',color:'#a12622',cursor:'pointer',fontSize:'18px',lineHeight:1,padding:0}));
+$managerSelected.append($chip);
+this.value='';
+refreshManagerOptions();
+});
+$managerSelected.on('click','.mtal-suite-manager-remove',function(){
+$(this).closest('.mtal-suite-manager-chip').remove();
+refreshManagerOptions();
+});
+refreshManagerOptions();
+}
 });})(jQuery);
 JS
 		);
@@ -511,11 +541,25 @@ JS
 			echo '<tr><th><label for="mtal-suite-manager-ids">مدیران اقامتگاه</label></th><td>';
 			echo '<input type="hidden" name="suite_manager_ids_present" value="1">';
 			if ( ! empty( $manager_users ) ) {
-				echo '<select id="mtal-suite-manager-ids" name="suite_manager_ids[]" multiple="multiple" size="6" style="min-width:320px;max-width:100%;">';
+				echo '<div class="mtal-suite-manager-picker" style="max-width:520px;">';
+				echo '<div class="mtal-suite-manager-selected" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;">';
 				foreach ( $manager_users as $manager_user ) {
-					echo '<option value="' . absint( $manager_user->ID ) . '"' . selected( in_array( absint( $manager_user->ID ), $manager_ids, true ), true, false ) . '>' . esc_html( $manager_user->display_name . ' — ' . $manager_user->user_email ) . '</option>';
+					$manager_user_id = absint( $manager_user->ID );
+					if ( ! in_array( $manager_user_id, $manager_ids, true ) ) {
+						continue;
+					}
+					$manager_label = $manager_user->display_name . ' — ' . $manager_user->user_email;
+					echo '<span class="mtal-suite-manager-chip" data-manager-id="' . $manager_user_id . '" style="display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #c3d0a8;border-radius:20px;background:#f4f7ed;">';
+					echo '<span>' . esc_html( $manager_label ) . '</span><input type="hidden" name="suite_manager_ids[]" value="' . $manager_user_id . '">';
+					echo '<button type="button" class="mtal-suite-manager-remove" aria-label="' . esc_attr( 'حذف ' . $manager_user->display_name ) . '" title="حذف مدیر" style="border:0;background:transparent;color:#a12622;cursor:pointer;font-size:18px;line-height:1;padding:0;">&times;</button></span>';
 				}
-				echo '</select><p class="description">برای انتخاب چند مدیر، هنگام کلیک کلید Ctrl یا Command را نگه دارید. فقط کاربران دارای نقش «مدیر اقامتگاه» قابل انتخاب هستند.</p>';
+				echo '</div>';
+				echo '<select id="mtal-suite-manager-picker" style="min-width:320px;max-width:100%;"><option value="">انتخاب مدیر برای افزودن…</option>';
+				foreach ( $manager_users as $manager_user ) {
+					echo '<option value="' . absint( $manager_user->ID ) . '">' . esc_html( $manager_user->display_name . ' — ' . $manager_user->user_email ) . '</option>';
+				}
+				echo '</select>';
+				echo '<p class="description">برای افزودن مدیر، نام او را از فهرست انتخاب کنید. مدیران انتخاب‌شده بالای فهرست نمایش داده می‌شوند و با × می‌توانید هرکدام را حذف کنید.</p></div>';
 			} else {
 				echo '<p class="description">هنوز کاربری با نقش «مدیر اقامتگاه» ایجاد نشده است.</p>';
 			}
@@ -789,204 +833,95 @@ JS
 	}
 
 	/**
-	 * Render the dedicated, read-only MTAL diagnostics screen.
+	 * Render the administrator-only, read-only notification security preflight.
+	 *
+	 * The report is generated only after an explicit button click. It does not
+	 * execute migration, send SMS, or persist the report.
 	 */
 	public static function render_diagnostics_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 
-		if ( ! class_exists( 'MTAL_Suite_Registry' ) ) {
-			wp_die( esc_html__( 'مدل سوئیت‌های MTAL در دسترس نیست.', 'mtal-persian-calendar' ) );
-		}
-
 		echo '<div class="wrap" dir="rtl">';
-		echo '<h1>عیب‌یابی MTAL</h1>';
-		echo '<p>این صفحه فقط وضعیت داده‌ها و مهاجرت را نمایش می‌دهد؛ هیچ تنظیم یا داده‌ای را تغییر نمی‌دهد و مقادیر متا یا اطلاعات شخصی مشتریان را نشان نمی‌دهد.</p>';
-		self::render_nias_integration_diagnostics();
-		self::render_migration_diagnostics();
+		echo '<h1>عیب‌یابی و گزارش‌های امنیتی MTAL</h1>';
+		echo '<p>این بخش برای بررسی امنیت ذخیره‌سازی اعلان‌ها و پیامک‌هاست. گزارش فقط پس از درخواست مدیرکل ساخته می‌شود و هیچ داده یا تنظیمی را تغییر نمی‌دهد.</p>';
+		echo '<div class="notice notice-info inline"><p><strong>حالت فقط‌خواندنی:</strong> هیچ پیامکی ارسال نمی‌شود، مهاجرتی اجرا نمی‌شود و هیچ کلید، شماره تلفن، متن پیامک یا محتوای رمزگذاری‌شده‌ای نمایش داده نمی‌شود.</p></div>';
+
+		$run_requested = isset( $_GET['mtal_security_preflight'] )
+			&& '1' === (string) wp_unslash( $_GET['mtal_security_preflight'] );
+		$nonce_valid = isset( $_GET['_wpnonce'] )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'mtal_security_preflight' );
+
+		if ( $run_requested && $nonce_valid ) {
+			if ( ! class_exists( 'MTAL_Notification_Security_Diagnostic' ) ) {
+				echo '<div class="notice notice-error"><p>ابزار پیش‌بررسی امنیت اعلان‌ها در دسترس نیست.</p></div>';
+			} else {
+				$report = MTAL_Notification_Security_Diagnostic::build_report();
+				self::render_security_preflight_report( $report );
+			}
+		} elseif ( $run_requested ) {
+			echo '<div class="notice notice-error"><p>درخواست بررسی معتبر نیست. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.</p></div>';
+		}
+
+		$run_url = wp_nonce_url(
+			add_query_arg(
+				array( 'page' => 'mtal-diagnostics', 'mtal_security_preflight' => '1' ),
+				admin_url( 'admin.php' )
+			),
+			'mtal_security_preflight'
+		);
+		echo '<p style="margin-top:20px;"><a class="button button-primary" href="' . esc_url( $run_url ) . '">اجرای پیش‌بررسی امنیتی</a></p>';
+		echo '<p class="description">برای دریافت گزارش تازه، دکمه را بزنید. نتیجه در همین صفحه و بدون ذخیره‌سازی نمایش داده می‌شود.</p>';
 		echo '</div>';
 	}
 
 	/**
-	 * Show read-only Nias integration diagnostics to site administrators.
+	 * Render safe scalar diagnostic fields without exposing secret material.
 	 *
-	 * This check never sends an SMS or reads customer mobile numbers.
+	 * @param string $title Section title.
+	 * @param array  $items Report fields.
 	 */
-	private static function render_nias_integration_diagnostics() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+	private static function render_security_report_group( $title, $items ) {
+		if ( empty( $items ) || ! is_array( $items ) ) {
 			return;
 		}
-
-		$identity_functions = array(
-			'nias_user_mobile'      => function_exists( 'nias_user_mobile' ),
-			'nias_normalize_mobile' => function_exists( 'nias_normalize_mobile' ),
-		);
-		$sms_functions = array(
-			'nias_sms_is_configured' => function_exists( 'nias_sms_is_configured' ),
-			'nias_sms_send_pattern'  => function_exists( 'nias_sms_send_pattern' ),
-		);
-
-		$identity_provider = null;
-		$identity_error    = null;
-		if ( class_exists( 'MTAL_Integration' ) && method_exists( 'MTAL_Integration', 'get_identity_provider' ) ) {
-			$identity_provider = MTAL_Integration::get_identity_provider();
-			if ( is_wp_error( $identity_provider ) ) {
-				$identity_error = $identity_provider->get_error_message();
-				$identity_provider = null;
+		echo '<h3>' . esc_html( $title ) . '</h3>';
+		echo '<table class="widefat striped" style="max-width:900px;margin-bottom:18px;"><tbody>';
+		foreach ( $items as $key => $value ) {
+			if ( is_bool( $value ) ) {
+				$display = $value ? 'بله' : 'خیر';
+			} elseif ( null === $value ) {
+				$display = 'قابل بررسی نیست';
+			} elseif ( is_array( $value ) || is_object( $value ) ) {
+				$display = wp_json_encode( $value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			} else {
+				$display = (string) $value;
 			}
+			echo '<tr><th style="width:38%;"><code>' . esc_html( (string) $key ) . '</code></th><td><code>' . esc_html( $display ) . '</code></td></tr>';
 		}
-
-		$sms_provider = null;
-		$sms_error    = null;
-		if ( class_exists( 'MTAL_Integration' ) && method_exists( 'MTAL_Integration', 'get_sms_provider' ) ) {
-			$sms_provider = MTAL_Integration::get_sms_provider();
-			if ( is_wp_error( $sms_provider ) ) {
-				$sms_error = $sms_provider->get_error_message();
-				$sms_provider = null;
-			}
-		}
-
-		$identity_available = null;
-		if ( $identity_provider && method_exists( $identity_provider, 'is_available' ) ) {
-			try {
-				$identity_available = (bool) $identity_provider->is_available();
-			} catch ( Throwable $error ) {
-				$identity_error = 'بررسی ارائه‌دهنده هویت با خطا متوقف شد.';
-			}
-		}
-
-		$sms_available = null;
-		if ( $sms_provider && method_exists( $sms_provider, 'is_available' ) ) {
-			try {
-				$sms_available = (bool) $sms_provider->is_available();
-			} catch ( Throwable $error ) {
-				$sms_error = 'بررسی ارائه‌دهنده پیامک با خطا متوقف شد.';
-			}
-		}
-
-		$yes_no = static function ( $value ) {
-			return $value ? 'موجود' : 'ناموجود';
-		};
-		$ready_label = static function ( $value ) {
-			if ( true === $value ) {
-				return 'آماده';
-			}
-			if ( false === $value ) {
-				return 'آماده نیست';
-			}
-			return 'قابل بررسی نیست';
-		};
-
-		echo '<div class="notice notice-info" style="padding:12px 16px;margin:16px 0;">';
-		echo '<h2 style="margin-top:0;">وضعیت اتصال به Nias Login (فقط خواندنی)</h2>';
-		echo '<p>این بررسی فقط وجود اجزای اتصال و وضعیت اعلام‌شده توسط Providerها را می‌سنجد. هیچ پیامکی ارسال نمی‌شود، شماره موبایلی خوانده یا نمایش داده نمی‌شود و هیچ تنظیم یا داده‌ای تغییر نمی‌کند.</p>';
-
-		echo '<h3>سرویس هویت</h3><ul style="list-style:disc;padding-right:20px;">';
-		echo '<li>کلاس آداپتور هویت MTAL: <strong>' . esc_html( $yes_no( class_exists( 'MTAL_Nias_Identity_Provider' ) ) ) . '</strong></li>';
-		foreach ( $identity_functions as $function => $exists ) {
-			echo '<li>تابع <code>' . esc_html( $function ) . '</code>: <strong>' . esc_html( $yes_no( $exists ) ) . '</strong></li>';
-		}
-		echo '<li>Provider انتخاب‌شده: <strong>' . esc_html( $identity_provider ? get_class( $identity_provider ) : 'در دسترس نیست' ) . '</strong></li>';
-		echo '<li>آمادگی Provider هویت: <strong>' . esc_html( $ready_label( $identity_available ) ) . '</strong></li>';
-		if ( $identity_error ) {
-			echo '<li>جزئیات: ' . esc_html( $identity_error ) . '</li>';
-		}
-		echo '</ul>';
-
-		echo '<h3>سرویس پیامک</h3><ul style="list-style:disc;padding-right:20px;">';
-		echo '<li>کلاس آداپتور پیامک MTAL: <strong>' . esc_html( $yes_no( class_exists( 'MTAL_Nias_SMS_Provider' ) ) ) . '</strong></li>';
-		foreach ( $sms_functions as $function => $exists ) {
-			echo '<li>تابع <code>' . esc_html( $function ) . '</code>: <strong>' . esc_html( $yes_no( $exists ) ) . '</strong></li>';
-		}
-		echo '<li>Provider انتخاب‌شده: <strong>' . esc_html( $sms_provider ? get_class( $sms_provider ) : 'در دسترس نیست' ) . '</strong></li>';
-		echo '<li>آمادگی Provider پیامک: <strong>' . esc_html( $ready_label( $sms_available ) ) . '</strong></li>';
-		if ( $sms_error ) {
-			echo '<li>جزئیات: ' . esc_html( $sms_error ) . '</li>';
-		}
-		echo '</ul></div>';
+		echo '</tbody></table>';
 	}
 
 	/**
-	 * Show read-only migration diagnostics to site administrators.
+	 * Display the read-only notification encryption preflight report.
+	 *
+	 * @param array $report Diagnostic report.
 	 */
-	private static function render_migration_diagnostics() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+	private static function render_security_preflight_report( $report ) {
+		if ( ! is_array( $report ) ) {
+			echo '<div class="notice notice-error"><p>ساخت گزارش پیش‌بررسی ناموفق بود.</p></div>';
 			return;
 		}
-
-		$state_v1 = get_option( '_mtal_suite_calendar_migration_v1', array() );
-		$state_v2 = get_option( '_mtal_suite_calendar_migration_v2', array() );
-		$state_v3 = get_option( '_mtal_suite_calendar_migration_v3', array() );
-		$statuses = array( 'publish', 'private', 'draft', 'pending', 'future' );
-
-
-		$source_post_type = class_exists( 'MTAL_Suite_Source_Settings' ) ? MTAL_Suite_Source_Settings::get_source_post_type() : '';
-		$source_status_counts = $source_post_type && post_type_exists( $source_post_type ) ? wp_count_posts( $source_post_type ) : false;
-		$all_sources_count = 0;
-		foreach ( $statuses as $status ) {
-			if ( $source_status_counts && isset( $source_status_counts->$status ) ) {
-				$all_sources_count += (int) $source_status_counts->$status;
-			}
-		}
-
-
-
-		$mtal_status_counts = wp_count_posts( MTAL_Suite_Registry::POST_TYPE );
-		$mtal_count = 0;
-		foreach ( $statuses as $status ) {
-			if ( isset( $mtal_status_counts->$status ) ) {
-				$mtal_count += (int) $mtal_status_counts->$status;
-			}
-		}
-
-		$source_samples = $source_post_type && post_type_exists( $source_post_type ) ? new WP_Query(
-			array(
-				'post_type'              => $source_post_type,
-				'post_status'            => $statuses,
-				'posts_per_page'         => 10,
-				'orderby'                => 'ID',
-				'order'                  => 'ASC',
-				'fields'                 => 'ids',
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-			)
-		) : (object) array( 'posts' => array() );
-
-		echo '<div class="notice notice-info" style="padding:12px 16px;margin:16px 0;">';
-		echo '<h2 style="margin-top:0;">گزارش وضعیت مهاجرت (فقط خواندنی)</h2>';
-		echo '<p>این گزارش فقط برای مدیرکل نمایش داده می‌شود. از مقادیر متاهای ذخیره‌شده هیچ‌کدام نمایش داده نمی‌شود.</p>';
-		echo '<ul style="list-style:disc;padding-right:20px;">';
-		echo '<li>نوع نوشته منبع انتخاب‌شده: <strong>' . esc_html( $source_post_type ? $source_post_type : 'حالت مستقل MTAL' ) . '</strong></li>';
-		echo '<li>وضعیت ثبت منبع: <strong>' . ( $source_post_type && post_type_exists( $source_post_type ) ? 'ثبت شده' : ( $source_post_type ? 'در دسترس نیست' : 'بدون منبع خارجی' ) ) . '</strong></li>';
-		echo '<li>تعداد کل نوشته‌های منبع در وضعیت‌های بررسی‌شده: <strong>' . absint( $all_sources_count ) . '</strong></li>';
-
-		echo '<li>تعداد رکوردهای مستقل <code>' . esc_html( MTAL_Suite_Registry::POST_TYPE ) . '</code>: <strong>' . absint( $mtal_count ) . '</strong></li>';
-		echo '<li>وضعیت مهاجرت v1: <code>' . esc_html( wp_json_encode( $state_v1 ) ) . '</code></li>';
-		echo '<li>وضعیت مهاجرت v2: <code>' . esc_html( wp_json_encode( $state_v2 ) ) . '</code></li>';
-		echo '<li>وضعیت مهاجرت v3: <code>' . esc_html( wp_json_encode( $state_v3 ) ) . '</code></li>';
-		echo '</ul>';
-
-		if ( ! empty( $source_samples->posts ) ) {
-			echo '<h3>نمونه نوشته‌های منبع و نام کلیدهای متا (حداکثر ۱۰ مورد)</h3>';
-			echo '<table class="widefat striped"><thead><tr><th>شناسه</th><th>عنوان</th><th>نام کلیدهای متا</th></tr></thead><tbody>';
-			foreach ( $source_samples->posts as $source_post_id ) {
-				$all_meta = get_post_meta( $source_post_id );
-				$keys = array_keys( $all_meta );
-				sort( $keys );
-				echo '<tr>';
-				echo '<td>' . absint( $source_post_id ) . '</td>';
-				echo '<td>' . esc_html( get_the_title( $source_post_id ) ) . '</td>';
-				echo '<td><code>' . esc_html( implode( ', ', $keys ) ) . '</code></td>';
-				echo '</tr>';
-			}
-			echo '</tbody></table>';
-		} else {
-			echo '<p><strong>هیچ نوشته‌ای از نوع <code>suites</code> در وضعیت‌های بررسی‌شده پیدا نشد.</strong></p>';
-		}
-
-		echo '</div>';
+		$ready = ! empty( $report['summary']['ready_for_migration_review'] );
+		echo '<div class="notice ' . ( $ready ? 'notice-success' : 'notice-warning' ) . ' inline"><p><strong>' . ( $ready ? 'پیش‌بررسی اولیه کامل است.' : 'پیش‌بررسی دارای مانع یا بررسی ناقص است.' ) . '</strong> این نتیجه مجوز اجرای مهاجرت نیست.</p></div>';
+		self::render_security_report_group( 'خلاصه و تضمین‌های اجرا', array_intersect_key( $report, array_flip( array( 'mode', 'writes_performed', 'secrets_or_plaintext_exposed' ) ) ) );
+		self::render_security_report_group( 'خلاصه آمادگی', isset( $report['summary'] ) ? $report['summary'] : array() );
+		self::render_security_report_group( 'وضعیت دیتابیس', isset( $report['database'] ) ? $report['database'] : array() );
+		self::render_security_report_group( 'وضعیت پیکربندی', isset( $report['configuration'] ) ? $report['configuration'] : array() );
+		self::render_security_report_group( 'شمارش رکوردها و قالب‌ها', isset( $report['counts'] ) ? $report['counts'] : array() );
+		self::render_security_report_group( 'شناسه‌های کلید ناشناخته (در صورت وجود)', isset( $report['unknown_key_ids'] ) ? $report['unknown_key_ids'] : array() );
+		self::render_security_report_group( 'موارد نیازمند بررسی', isset( $report['issues'] ) ? $report['issues'] : array() );
 	}
 
 	public static function render_page() {
@@ -1083,7 +1018,7 @@ JS
 				$card_status = get_post_status_object( $suite_card->post_status );
 				echo '<article style="padding:16px;border:1px solid #dcdcde;border-radius:10px;background:#fff;min-width:0;">' . $card_image . '<h2 style="font-size:16px;margin:12px 0 4px;">' . esc_html( $display_card['title'] ) . '</h2><p style="margin:0 0 10px;color:#646970;">شناسه MTAL: #' . absint( $suite_card->ID ) . ' · ' . esc_html( $card_status && ! empty( $card_status->label ) ? $card_status->label : $suite_card->post_status ) . '</p>';
 				echo '<p>ظرفیت پایه: ' . absint( get_post_meta( $suite_card->ID, '_mtal_base_capacity', true ) ?: 2 ) . ' نفر · حداکثر: ' . absint( get_post_meta( $suite_card->ID, '_mtal_suite_max_capacity', true ) ?: 5 ) . ' نفر</p>';
-				echo '<p>قیمت عادی: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_regular_price', true ) ) ) ) . ' · آخر هفته: ' . esc_html( number_format_i18n( absint( get_post_meta( $suite_card->ID, '_mtal_weekend_price', true ) ) ) ) . '</p>';
+				echo '<p>قیمت عادی: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( absint( get_post_meta( $suite_card->ID, '_mtal_regular_price', true ) ) ) ) . ' · آخر هفته: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( absint( get_post_meta( $suite_card->ID, '_mtal_weekend_price', true ) ) ) ) . '</p>';
 				$card_source_label = 'native' === $source_mode ? 'مدیریت مستقل MTAL' : ( 'source_type_mismatch' === $card_source_status ? 'اتصال قدیمی — نیازمند بازبینی' : ( 'missing' === $card_source_status ? 'منبع قبلی در دسترس نیست' : ( $source_card ? get_the_title( $source_card ) . ' (#' . $source_card->ID . ')' : 'بدون اتصال' ) ) );
 				echo '<p>منبع محتوا: ' . esc_html( $card_source_label ) . '</p>';
 				echo '<p style="display:flex;flex-wrap:wrap;gap:6px;"><a class="button button-small" href="' . esc_url( $card_edit ) . '">ویرایش</a><a class="button button-small" href="' . esc_url( $card_calendar ) . '">تقویم</a><a class="button button-small" href="' . esc_url( $card_discount ) . '">تخفیف اقامت طولانی</a><a class="button button-small" href="' . esc_url( $card_periodic ) . '">تخفیف دوره‌ای</a></p></article>';
@@ -1091,16 +1026,17 @@ JS
 			echo '</div>';
 		} else {
 			echo '<div style="overflow-x:auto;">';
-		echo '<table class="widefat striped" style="min-width:900px;">';
+		echo '<table class="widefat striped" style="min-width:1100px;">';
 		echo '<thead><tr>';
 		echo '<th style="width:280px;">سوئیت و مدیریت</th>';
+		echo '<th style="width:180px;">مدیر مسئول</th>';
 		echo '<th style="width:270px;">ظرفیت و قیمت‌گذاری</th>';
 		echo '<th>منبع محتوا</th>';
 		echo '<th style="width:120px;">وضعیت</th>';
 		echo '</tr></thead><tbody>';
 
 		if ( ! $suites_query->have_posts() ) {
-			echo '<tr><td colspan="4">هنوز سوئیتی در مدل مستقل MTAL ثبت نشده است. برای شروع از دکمه «افزودن سوئیت» استفاده کنید.</td></tr>';
+			echo '<tr><td colspan="5">هنوز سوئیتی در مدل مستقل MTAL ثبت نشده است. برای شروع از دکمه «افزودن سوئیت» استفاده کنید.</td></tr>';
 		} else {
 			foreach ( $suites_query->posts as $suite ) {
 				$display = MTAL_Suite_Display_Resolver::get_data( $suite->ID );
@@ -1135,6 +1071,13 @@ JS
 				$regular_price = absint( get_post_meta( $suite->ID, '_mtal_regular_price', true ) );
 				$weekend_price = absint( get_post_meta( $suite->ID, '_mtal_weekend_price', true ) );
 				$extra_guest_price = absint( get_post_meta( $suite->ID, '_mtal_extra_guest_price', true ) );
+				$manager_names = array();
+				foreach ( MTAL_Suite_Registry::get_manager_ids( $suite->ID ) as $manager_id ) {
+					$manager_user = get_userdata( $manager_id );
+					if ( $manager_user && '' !== trim( (string) $manager_user->display_name ) ) {
+						$manager_names[] = $manager_user->display_name;
+					}
+				}
 
 				echo '<tr>';
 				echo '<td style="vertical-align:middle;">';
@@ -1154,11 +1097,13 @@ JS
 					echo '<input type="hidden" name="action" value="mtal_toggle_suite_hidden"><input type="hidden" name="suite_id" value="' . absint( $suite->ID ) . '"><input type="hidden" name="hidden_mode" value="hide"><input type="hidden" name="redirect_to" value="' . esc_attr( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '"><button class="button button-small" type="submit">پنهان‌کردن</button></form>';
 				}
 				echo '<div style="clear:both;"></div></td>';
+				$manager_label = $manager_names ? implode( '، ', $manager_names ) : 'بدون مدیر';
+				echo '<td style="vertical-align:middle;line-height:1.9;">' . esc_html( $manager_label ) . '</td>';
 				echo '<td style="vertical-align:middle;line-height:1.9;">';
 				echo '<div>ظرفیت پایه: <strong>' . absint( $base_capacity ) . '</strong> نفر</div>';
 				echo '<div>حداکثر گنجایش: <strong>' . absint( $max_capacity ) . '</strong> نفر</div>';
-				echo '<div>قیمت عادی: <strong>' . esc_html( number_format_i18n( $regular_price ) ) . '</strong></div>';
-				echo '<div style="color:#646970;font-size:12px;">آخر هفته: ' . esc_html( number_format_i18n( $weekend_price ) ) . ' · نفر اضافه: ' . esc_html( number_format_i18n( $extra_guest_price ) ) . '</div>';
+				echo '<div>قیمت عادی: <strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $regular_price ) ) . '</strong></div>';
+				echo '<div style="color:#646970;font-size:12px;">آخر هفته: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $weekend_price ) ) . ' · نفر اضافه: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $extra_guest_price ) ) . '</div>';
 				echo '</td>';
 				echo '<td style="vertical-align:middle;">' . $source_label . '</td>';
 				echo '<td style="vertical-align:middle;">' . esc_html( $status_label ) . '</td>';

@@ -18,7 +18,7 @@ final class MTAL_Calendar_Data {
 	 * @param int $exclude_order_id Optional order whose own holds are ignored.
 	 * @return array|WP_Error
 	 */
-	public static function get_snapshot( $reference_id, $exclude_order_id = 0 ) {
+	public static function get_snapshot( $reference_id, $exclude_order_id = 0, $exclude_manual_booking_id = 0 ) {
 		$suite_id = MTAL_Persian_Calendar::resolve_suite_id( $reference_id );
 		if ( ! $suite_id ) {
 			return new WP_Error( 'mtal_invalid_suite', 'سوئیت معتبر نیست.' );
@@ -32,6 +32,12 @@ final class MTAL_Calendar_Data {
 		$held_dates = class_exists( 'MTAL_Booking_Workflow' )
 			? MTAL_Booking_Workflow::active_held_dates( $suite_id, absint( $exclude_order_id ) )
 			: array();
+
+		// Confirmed manager-created bookings are independent of WooCommerce,
+		// but their occupied nights participate in the same shared calendar.
+		if ( class_exists( 'MTAL_Manual_Booking_Repository' ) ) {
+			$held_dates = array_merge( $held_dates, MTAL_Manual_Booking_Repository::active_suite_dates( $suite_id, absint( $exclude_manual_booking_id ) ) );
+		}
 
 		$data['suiteId'] = $suite_id;
 		$data['heldDates'] = array_values( array_unique( array_filter( $held_dates, 'is_string' ) ) );

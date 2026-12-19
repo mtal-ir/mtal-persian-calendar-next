@@ -1869,3 +1869,264 @@
     border-top: 1px solid #e2e9d6;
 }
 .mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search { margin-top: 0; }
+
+/* Keep booking search on the same desktop row as the stay lifecycle filter. */
+.mtal-account-bookings-filter__controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.mtal-account-bookings-filter__controls > .mtal-account-bookings-filter__field--search {
+    grid-column: span 2;
+    margin-top: 0;
+}
+@media (max-width: 700px) {
+    .mtal-account-bookings-filter__controls {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .mtal-account-bookings-filter__controls > .mtal-account-bookings-filter__field--search {
+        grid-column: auto;
+    }
+}
+
+/* WooCommerce account: external/manual stay cards use the same booking-card layout with a subtle surface tint. */
+.mtal-account-booking-row--external {
+    background: #f8f9f4 !important;
+    border-color: #d2ddbf !important;
+}
+.mtal-account-booking-row--external .mtal-account-booking-row__suite-head {
+    border-bottom-color: #e2e9d6;
+}
+.mtal-account-booking-row--external .mtal-account-booking-row__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.mtal-account-booking-row--external .mtal-account-booking-row__actions.mtal-account-booking-row__external-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch;
+}
+.mtal-account-booking-row__external-form {
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0;
+    margin: 0 !important;
+}
+.mtal-account-booking-row__external-button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #637426 !important;
+    border-radius: 8px;
+    background: #637426 !important;
+    color: #fff !important;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none !important;
+    cursor: pointer;
+}
+.mtal-account-booking-row__external-button:hover,
+.mtal-account-booking-row__external-button:focus-visible {
+    border-color: #424e19 !important;
+    background: #424e19 !important;
+    color: #fff !important;
+}
+.mtal-account-booking-row__external-button--danger {
+    border-color: #e2caca !important;
+    background: #fff7f7 !important;
+    color: #a32929 !important;
+}
+.mtal-account-booking-row__external-button--danger:hover,
+.mtal-account-booking-row__external-button--danger:focus-visible {
+    border-color: #a32929 !important;
+    background: #a32929 !important;
+    color: #fff !important;
+}
+
+/* Manual booking and historical stay forms inside the WooCommerce account shell. */
+.mtal-manual-bookings-account {
+    width: 100%;
+    max-width: 100%;
+    direction: rtl;
+    color: #313a13;
+}
+.mtal-manual-bookings-account > h1,
+.mtal-manual-bookings-account > h3 {
+    margin: 0 0 10px;
+    color: #313a13;
+    font-size: 20px;
+    font-weight: 800;
+}
+.mtal-manual-bookings-account > p {
+    color: #526120;
+    line-height: 1.9;
+}
+.mtal-manual-bookings-account > div[style*="display:grid"] {
+    width: 100%;
+    max-width: 100% !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.mtal-manual-bookings-account section {
+    box-sizing: border-box;
+    min-width: 0;
+    border-color: #d2ddbf !important;
+    border-radius: 12px !important;
+    background: #f8f9f4 !important;
+    color: #313a13;
+}
+.mtal-manual-bookings-account section h2 {
+    color: #313a13;
+    font-size: 17px;
+    font-weight: 800;
+}
+.mtal-manual-bookings-account label {
+    display: inline-block;
+    max-width: 100%;
+    color: #424e19;
+    font-weight: 700;
+    line-height: 1.9;
+}
+.mtal-manual-bookings-account input[type="text"],
+.mtal-manual-bookings-account input[type="tel"],
+.mtal-manual-bookings-account input[type="number"],
+.mtal-manual-bookings-account select,
+.mtal-manual-bookings-account textarea {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid #cbd5b8;
+    border-radius: 8px;
+    background: #fff;
+    color: #313a13;
+    font: inherit;
+}
+.mtal-manual-bookings-account textarea {
+    min-height: 82px;
+}
+.mtal-manual-bookings-account .button,
+.mtal-manual-bookings-account input[type="submit"] {
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 1px solid #637426;
+    border-radius: 8px;
+    background: #637426;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker {
+    min-width: 0;
+    margin: 14px 0;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker__calendar {
+    min-width: 0;
+    width: 100%;
+}
+.mtal-manual-bookings-account .mtal-manual-date-picker__summary {
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: #e2e9d6;
+    color: #313a13;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row--external .mtal-account-booking-row__actions.mtal-account-booking-row__external-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .mtal-manual-bookings-account > div[style*="display:grid"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row--external .mtal-account-booking-row__fields {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* Complete manual-booking and historical-record workspace in WooCommerce My Account. */
+.mtal-manual-bookings-account { --mtal-form-primary:#637426; --mtal-form-primary-dark:#424e19; --mtal-form-surface:#f8f9f4; --mtal-form-field:#e2e9d6; --mtal-form-border:#d2ddbf; width:100%!important; max-width:none!important; direction:rtl; }
+.mtal-manual-bookings-account > p { margin:0 0 18px; }
+.mtal-manual-bookings-account .mtal-manual-bookings-grid { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; align-items:start; gap:20px; width:100%!important; max-width:none!important; margin:18px 0 0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card { display:flex; flex-direction:column; min-width:0; width:100%; box-sizing:border-box; padding:22px; border:1px solid var(--mtal-form-border)!important; border-radius:16px!important; background:var(--mtal-form-surface)!important; color:#313a13; box-shadow:0 5px 18px rgba(49,58,19,.06); }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading { margin:0 0 16px; padding:0 0 14px; border-bottom:1px solid #e2e9d6; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__eyebrow { display:inline-flex; margin-bottom:5px; color:var(--mtal-form-primary); font-size:11px; font-weight:800; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading h2 { margin:0 0 6px; color:#313a13; font-size:18px; font-weight:850; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card__heading p { margin:0; color:#526120; font-size:13px; line-height:1.9; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; gap:2px; margin:0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-card--history-edit { width:100%; max-width:760px; margin:18px 0; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit { width:100%; max-width:none; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form--history-edit .mtal-manual-date-picker { width:100%; box-sizing:border-box; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form > p { margin:0 0 12px; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form label { display:block; width:100%; color:#424e19; font-size:13px; font-weight:750; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=text],.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=tel],.mtal-manual-bookings-account .mtal-manual-bookings-form input[type=number],.mtal-manual-bookings-account .mtal-manual-bookings-form select,.mtal-manual-bookings-account .mtal-manual-bookings-form textarea { width:100%!important; max-width:100%!important; min-height:44px; box-sizing:border-box; padding:10px 12px; border:1px solid #cbd8b5!important; border-radius:10px!important; background:var(--mtal-form-field)!important; color:#313a13!important; font:inherit; box-shadow:none; transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form textarea { min-height:88px; resize:vertical; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form input:focus,.mtal-manual-bookings-account .mtal-manual-bookings-form select:focus,.mtal-manual-bookings-account .mtal-manual-bookings-form textarea:focus { border-color:var(--mtal-form-primary)!important; background:#edf2e4!important; outline:0; box-shadow:0 0 0 3px rgba(99,116,38,.13)!important; }
+.mtal-manual-bookings-account .mtal-manual-bookings-form small { display:inline-block; margin-top:5px; color:#68764a; font-size:11px; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-customer-lookup-result { min-height:0; margin:-5px 0 9px!important; color:#526120; font-size:12px; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-manual-date-picker { margin:8px 0 16px; padding:13px; border:1px solid var(--mtal-form-border); border-radius:12px; background:#f1f5e9; }
+.mtal-manual-bookings-account .mtal-manual-date-picker__summary { margin:0 0 12px; padding:10px 12px; border:1px solid #d2ddbf; border-radius:9px; background:#e2e9d6; color:#313a13; font-size:12px; font-weight:700; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-manual-date-picker__calendar,.mtal-manual-bookings-account .mtal-manual-date-picker__calendar .mtal-cal-panel { width:100%; max-width:100%; min-width:0; box-sizing:border-box; }
+.mtal-manual-bookings-account [data-mtal-price-preview] { margin:0 0 14px; padding:10px 13px; border:1px solid #d2ddbf; border-radius:10px; background:#eaf0df; color:#313a13; }
+.mtal-manual-bookings-account [data-mtal-price-preview] p { margin:3px 0; color:#424e19; font-size:12px; line-height:1.8; }
+.mtal-manual-bookings-account .mtal-manual-bookings-submit { display:flex!important; align-items:center; justify-content:center; width:100%!important; min-height:48px; margin:auto 0 0!important; padding:12px 18px!important; border:1px solid var(--mtal-form-primary)!important; border-radius:11px!important; background:var(--mtal-form-primary)!important; color:#fff!important; font:inherit; font-size:14px; font-weight:800; line-height:1.5; text-align:center; cursor:pointer; box-shadow:0 3px 8px rgba(99,116,38,.16); transition:background-color .18s ease,transform .18s ease,box-shadow .18s ease; }
+.mtal-manual-bookings-account .mtal-manual-bookings-submit:hover,.mtal-manual-bookings-account .mtal-manual-bookings-submit:focus-visible { border-color:var(--mtal-form-primary-dark)!important; background:var(--mtal-form-primary-dark)!important; color:#fff!important; box-shadow:0 4px 12px rgba(66,78,25,.2); }
+.mtal-manual-bookings-account .mtal-manual-bookings-submit:active { transform:translateY(1px); }
+@media(max-width:800px) { .mtal-manual-bookings-account .mtal-manual-bookings-grid { grid-template-columns:minmax(0,1fr)!important; gap:15px; } .mtal-manual-bookings-account .mtal-manual-bookings-card { padding:17px; } }
+
+
+/* Historical notes should use the full card width on all screen sizes. */
+.mtal-account-booking-row > .mtal-account-booking-row__fields > .mtal-account-booking__field--history-note {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+
+/* Historical-record delete action: full-card width and destructive red styling. */
+.mtal-account-booking-row__actions > .mtal-account-booking-row__external-form--history-delete {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+}
+.mtal-account-booking-row__external-form--history-delete .mtal-account-booking-row__external-button--danger {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-height: 42px !important;
+    box-sizing: border-box !important;
+    background: #b91c1c !important;
+    border-color: #b91c1c !important;
+    color: #fff !important;
+}
+.mtal-account-booking-row__external-form--history-delete .mtal-account-booking-row__external-button--danger:hover {
+    background: #991b1b !important;
+    border-color: #991b1b !important;
+}
+
+
+/* Force the destructive color in every non-hover state against theme button rules. */
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger,
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:visited,
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:focus,
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:active {
+    background: #b91c1c !important;
+    background-color: #b91c1c !important;
+    background-image: none !important;
+    border-color: #b91c1c !important;
+    color: #fff !important;
+    box-shadow: none !important;
+}
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:hover {
+    background: #991b1b !important;
+    background-color: #991b1b !important;
+    background-image: none !important;
+    border-color: #991b1b !important;
+    color: #fff !important;
+}

@@ -19,6 +19,15 @@ final class MTAL_Nias_Identity_Provider implements MTAL_Identity_Provider_Interf
 	}
 
 	/**
+	 * Return the stable identifier for this adapter.
+	 *
+	 * @return string
+	 */
+	public function get_provider_id() {
+		return 'nias';
+	}
+
+	/**
 	 * Read and normalize the verified mobile number stored by Nias Login.
 	 *
 	 * Nias Login is configured on this site to require SMS-code verification

@@ -332,7 +332,7 @@ final class MTAL_Suite_Reviews {
 		if ( $total_reviews ) {
 			$first_item = $offset + 1;
 			$last_item = min( $offset + self::PER_PAGE, $total_reviews );
-			echo '<p class="mtal-customer-reviews__summary">نمایش ' . esc_html( number_format_i18n( $first_item ) ) . ' تا ' . esc_html( number_format_i18n( $last_item ) ) . ' از ' . esc_html( number_format_i18n( $total_reviews ) ) . ' اقامت</p>';
+			echo '<p class="mtal-customer-reviews__summary">نمایش ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $first_item ) ) . ' تا ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $last_item ) ) . ' از ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $total_reviews ) ) . ' اقامت</p>';
 			echo '<div class="mtal-customer-reviews__grid">';
 			foreach ( $page_reviews as $review_card ) {
 				$order = $review_card['order'];
@@ -408,9 +408,9 @@ final class MTAL_Suite_Reviews {
 					echo '<span class="mtal-pagination__ellipsis" aria-hidden="true">…</span>';
 				}
 				if ( $visible_page === $page ) {
-					echo '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible_page ) ) . '</span>';
+					echo '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible_page ) ) . '</span>';
 				} else {
-					echo '<a class="mtal-pagination__number" href="' . esc_url( add_query_arg( 'reviews_page', $visible_page, $base_url ) ) . '" aria-label="رفتن به صفحه ' . esc_attr( number_format_i18n( $visible_page ) ) . '">' . esc_html( number_format_i18n( $visible_page ) ) . '</a>';
+					echo '<a class="mtal-pagination__number" href="' . esc_url( add_query_arg( 'reviews_page', $visible_page, $base_url ) ) . '" aria-label="رفتن به صفحه ' . esc_attr( MTAL_Persian_Calendar::format_number_persian( $visible_page ) ) . '">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible_page ) ) . '</a>';
 				}
 				$previous_page = $visible_page;
 			}
@@ -1187,8 +1187,8 @@ final class MTAL_Suite_Reviews {
 			'pages'   => $total ? ( $per_page ? (int) ceil( $total / $per_page ) : 1 ) : 0,
 			'summary' => sprintf(
 				'★ %s از ۵　 |　 %s نظر',
-				number_format_i18n( (float) $summary['average'], 2 ),
-				number_format_i18n( absint( $summary['count'] ) )
+				MTAL_Persian_Calendar::format_number_persian( (float) $summary['average'], 2 ),
+				MTAL_Persian_Calendar::format_number_persian( absint( $summary['count'] ) )
 			),
 		);
 	}

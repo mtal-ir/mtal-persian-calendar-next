@@ -114,7 +114,7 @@ final class MTAL_Booking_Variable_Builder {
 			: '';
 
 		$formatted_total = function_exists( 'wc_price' )
-			? wc_price( (float) $total, array( 'currency' => $order->get_currency() ) )
+			? MTAL_Persian_Calendar::format_price_persian( (float) $total, array( 'currency' => $order->get_currency() ) )
 			: (string) $total;
 		$formatted_total = html_entity_decode(
 			wp_strip_all_tags( (string) $formatted_total ),

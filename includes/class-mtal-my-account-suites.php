@@ -638,11 +638,11 @@ JS
 				echo '<article class="mtal-account-suites__card">';
 				echo '<div class="mtal-account-suites__identity">' . $image . '<div class="mtal-account-suites__identity-text"><h3>' . esc_html( $display['title'] ) . '</h3><span>شناسه مستقل MTAL: #' . absint( $suite->ID ) . '</span><span class="mtal-account-suites__status">' . esc_html( $status_label ) . '</span></div></div>';
 				echo '<div class="mtal-account-suites__details">';
-				echo '<div><span>قیمت عادی هر شب</span><strong>' . esc_html( number_format_i18n( $regular ) ) . '</strong></div>';
-				echo '<div><span>قیمت آخر هفته</span><strong>' . esc_html( number_format_i18n( $weekend ) ) . '</strong></div>';
-				echo '<div><span>هزینه نفر اضافه</span><strong>' . esc_html( number_format_i18n( $extra ) ) . '</strong></div>';
-				echo '<div><span>ظرفیت پایه</span><strong>' . esc_html( number_format_i18n( $base ) ) . ' نفر</strong></div>';
-				echo '<div><span>حداکثر گنجایش</span><strong>' . esc_html( number_format_i18n( $max ) ) . ' نفر</strong></div>';
+				echo '<div><span>قیمت عادی هر شب</span><strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $regular ) ) . '</strong></div>';
+				echo '<div><span>قیمت آخر هفته</span><strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $weekend ) ) . '</strong></div>';
+				echo '<div><span>هزینه نفر اضافه</span><strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $extra ) ) . '</strong></div>';
+				echo '<div><span>ظرفیت پایه</span><strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $base ) ) . ' نفر</strong></div>';
+				echo '<div><span>حداکثر گنجایش</span><strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $max ) ) . ' نفر</strong></div>';
 				echo '<div class="mtal-account-suites__source"><span>نوشته منبع</span><strong>' . ( $source ? esc_html( get_the_title( $source ) ) . ' (#' . absint( $source->ID ) . ')' : 'بدون اتصال' ) . '</strong></div>';
 				echo '</div>';
 				echo '<div class="mtal-account-suites__actions"><a href="' . esc_url( self::get_suite_editor_url( $suite->ID ) ) . '">ویرایش</a><a href="' . esc_url( self::get_suite_calendar_url( $suite->ID ) ) . '">تقویم</a><a href="' . esc_url( self::get_suite_discount_url( $suite->ID ) ) . '">تخفیف اقامت طولانی</a><a href="' . esc_url( add_query_arg( array( 'mtal_suite_action' => 'periodic-discounts', 'suite_id' => absint( $suite->ID ) ), $account_url ) ) . '">تخفیف‌های دوره‌ای</a></div>';
@@ -661,9 +661,9 @@ JS
 			for ( $i = 1; $i <= (int) $query->max_num_pages; $i++ ) {
 				$url = add_query_arg( 'mtal_suites_page', $i );
 				if ( $i === $page ) {
-					echo '<span aria-current="page">' . esc_html( number_format_i18n( $i ) ) . '</span>';
+					echo '<span aria-current="page">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $i ) ) . '</span>';
 				} else {
-					echo '<a href="' . esc_url( $url ) . '">' . esc_html( number_format_i18n( $i ) ) . '</a>';
+					echo '<a href="' . esc_url( $url ) . '">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $i ) ) . '</a>';
 				}
 			}
 			echo '</nav>';
