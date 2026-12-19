@@ -223,6 +223,9 @@ final class MTAL_Customer_Registry {
 			}
 
 			$registry_orders = $customer ? self::get_registry_booking_orders( absint( $customer->id ) ) : array();
+			if ( is_wp_error( $registry_orders ) ) {
+				return $registry_orders;
+			}
 			foreach ( $registry_orders as $order ) {
 				$owner_id = absint( $order->get_customer_id() );
 				if ( $owner_id && $owner_id !== $user_id ) {
@@ -262,11 +265,13 @@ final class MTAL_Customer_Registry {
 					$customer = self::get_by_phone( $phone );
 				}
 			} else {
-				$updates = array(
-					'wp_user_id' => $user_id,
-					'phone_verified_at' => $now,
-					'updated_at' => $now,
-				);
+				$updates = array();
+				if ( empty( $customer->wp_user_id ) ) {
+					$updates['wp_user_id'] = $user_id;
+					$updates['phone_verified_at'] = $now;
+				} elseif ( empty( $customer->phone_verified_at ) ) {
+					$updates['phone_verified_at'] = $now;
+				}
 				if ( '' === (string) $customer->first_name && '' !== $first_name ) {
 					$updates['first_name'] = $first_name;
 				}
@@ -276,11 +281,14 @@ final class MTAL_Customer_Registry {
 				if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
 					$updates['email'] = sanitize_email( $user->user_email );
 				}
-				$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ) ) );
-				if ( false === $updated ) {
-					return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد.' );
+				if ( ! empty( $updates ) ) {
+					$updates['updated_at'] = $now;
+					$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ) ) );
+					if ( false === $updated ) {
+						return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد.' );
+					}
+					$customer = self::get_by_phone( $phone );
 				}
-				$customer = self::get_by_phone( $phone );
 			}
 
 			if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
@@ -307,7 +315,7 @@ final class MTAL_Customer_Registry {
 	 */
 	private static function get_registry_booking_orders( $customer_id ) {
 		if ( ! function_exists( 'wc_get_orders' ) ) {
-			return array();
+			return new WP_Error( 'mtal_customer_order_query_unavailable', 'ووکامرس برای بازیابی سفارش‌های پروفایل در دسترس نیست.' );
 		}
 		$orders = wc_get_orders(
 			array(
@@ -329,8 +337,8 @@ final class MTAL_Customer_Registry {
 				),
 			)
 		);
-		if ( ! is_array( $orders ) ) {
-			return array();
+		if ( is_wp_error( $orders ) || ! is_array( $orders ) ) {
+			return new WP_Error( 'mtal_customer_order_query_failed', 'بازیابی سفارش‌های متصل به پروفایل انجام نشد؛ اتصال خودکار متوقف شد.' );
 		}
 		$matched = array();
 		foreach ( $orders as $order ) {

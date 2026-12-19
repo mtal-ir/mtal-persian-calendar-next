@@ -9514,3 +9514,5 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - انتقال از `WC_Order::set_customer_id()` و `save()` استفاده می‌کند و متای `_mtal_customer_link_audit` و Order Note شامل Registry ID، مالک قبلی/جدید، منبع Nias و timestamp ثبت می‌کند. مبلغ، پرداخت، وضعیت، تاریخ‌ها، نفرات و billing/guest details تغییر نمی‌کنند.
 - اجرای مجدد idempotent است؛ خطای میانی با تلاش بعدی قابل تکمیل است. بررسی verified linking علاوه بر `wp_login` هنگام بازدید صفحات My Account نیز انجام می‌شود.
 - سناریوهای MANUAL-070 تا MANUAL-078 افزوده شدند؛ همه Runtime NOT STARTED هستند. هیچ staging/Production data، پیامک یا پرداخت واقعی تغییر نکرده است.
+
+- سخت‌سازی تکمیلی: در ورودهای تکراری، `phone_verified_at` فقط هنگام اتصال اولیه یا تکمیل مقدار خالی ثبت می‌شود؛ خطای WooCommerce order query باعث توقف اتصال می‌شود و به‌اشتباه به‌عنوان نبود سفارش تلقی نمی‌شود.
