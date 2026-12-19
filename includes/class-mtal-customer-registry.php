@@ -305,7 +305,7 @@ final class MTAL_Customer_Registry {
 			}
 
 			self::sync_missing_user_profile_fields( $user_id, $customer );
-			$linked = self::link_guest_booking_orders( $customer, $user_id, $registry_orders );
+			$linked = self::link_guest_booking_orders( $customer, $user_id, $registry_orders, $provider_id );
 			if ( is_wp_error( $linked ) ) {
 				return $linked;
 			}
@@ -371,7 +371,7 @@ final class MTAL_Customer_Registry {
 	 * @param WC_Order[] $registry_orders Matching MTAL orders.
 	 * @return true|WP_Error
 	 */
-	private static function link_guest_booking_orders( $customer, $user_id, $registry_orders ) {
+	private static function link_guest_booking_orders( $customer, $user_id, $registry_orders, $provider_id ) {
 		global $wpdb;
 		$customer_id = absint( $customer->id );
 		$user_id = absint( $user_id );
@@ -416,7 +416,7 @@ final class MTAL_Customer_Registry {
 						'registry_id'    => $customer_id,
 						'from_user_id'   => 0,
 						'to_user_id'     => $user_id,
-						'identity_source'=> MTAL_Integration::get_identity_provider_id(),
+						'identity_source'=> sanitize_key( $provider_id ),
 						'linked_at'      => $linked_at,
 						'linked_at_utc'  => current_time( 'mysql', true ),
 					)
