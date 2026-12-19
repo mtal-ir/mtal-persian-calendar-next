@@ -113,7 +113,7 @@ final class MTAL_Notification_Storage {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT id, channel, payload, sms_destination_ciphertext FROM {$table_name}
-					WHERE id > %d AND (payload LIKE 'gcm:%%' OR sms_destination_ciphertext LIKE 'gcm1:%%')
+					WHERE id > %d AND (payload LIKE 'gcm:%' OR sms_destination_ciphertext LIKE 'gcm1:%')
 					ORDER BY id ASC LIMIT 100",
 					$last_id
 				)
@@ -159,7 +159,7 @@ final class MTAL_Notification_Storage {
 		}
 
 		// No legacy envelopes may remain when the version marker is advanced.
-		$legacy_left = $wpdb->get_var( "SELECT id FROM {$table_name} WHERE payload LIKE 'gcm:%%' OR sms_destination_ciphertext LIKE 'gcm1:%%' LIMIT 1" );
+		$legacy_left = $wpdb->get_var( "SELECT id FROM {$table_name} WHERE payload LIKE 'gcm:%' OR sms_destination_ciphertext LIKE 'gcm1:%' LIMIT 1" );
 		if ( ! empty( $wpdb->last_error ) || $legacy_left ) {
 			return;
 		}
