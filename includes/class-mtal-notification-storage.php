@@ -130,8 +130,8 @@ final class MTAL_Notification_Storage {
 					$last_id
 				)
 			);
-			if ( ! is_array( $rows ) ) {
-				return;
+			if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) {
+				return false;
 			}
 			if ( empty( $rows ) ) {
 				break;
@@ -176,9 +176,7 @@ final class MTAL_Notification_Storage {
 			return false;
 		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
-	}
-
-		return true;
+		return self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' );
 	}
 
 	public static function insert( $data ) {
