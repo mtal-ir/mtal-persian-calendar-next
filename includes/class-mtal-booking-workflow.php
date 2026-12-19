@@ -738,6 +738,9 @@ final class MTAL_Booking_Workflow {
 			}
 		}
 		if ( $order && $order->get_meta( '_mtal_booking_suite_id' ) ) {
+			if ( 'yes' === $order->get_meta( '_mtal_booking_manual_payment_finalized' ) || $order->is_paid() ) {
+				return false;
+			}
 			if ( $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
 				return false;
 			}
@@ -797,6 +800,12 @@ final class MTAL_Booking_Workflow {
 					MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_rejected', $order_id, array( 'source' => 'manager_decision' ) );
 				}
 			} elseif ( 'approve' === $decision ) {
+				if ( MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY ) ) {
+					$order->update_meta_data( '_mtal_booking_approval_state', 'approved' );
+					$order->update_meta_data( '_mtal_booking_approved_at', time() );
+					$order->update_meta_data( '_mtal_booking_approved_by', get_current_user_id() );
+					$order->save();
+				}
 				$order->update_status( 'pending', 'درخواست توسط مدیر تأیید شد؛ لینک پرداخت برای مشتری فعال است.' );
 				$order->add_order_note( 'لینک پرداخت: ' . $order->get_checkout_payment_url() );
 				self::email_booking_decision( $order, true );
@@ -1030,6 +1039,119 @@ final class MTAL_Booking_Workflow {
 			}
 		} finally {
 			self::release_order_transition_lock( $lock_name );
+		}
+	}
+
+	/**
+	 * Register a full off-site payment for a manager-entered booking.
+	 *
+	 * The WooCommerce payment_complete() API is authoritative for paid state,
+	 * paid date, order status and payment-complete hooks. A per-order transition
+	 * lock serializes this operation against online callbacks and expiry.
+	 *
+	 * @param int    $order_id       WooCommerce order ID.
+	 * @param string $payment_method cash, pos or bank_transfer.
+	 * @return true|WP_Error
+	 */
+	public static function finalize_manual_payment( $order_id, $payment_method ) {
+		$order_id = absint( $order_id );
+		$methods = array(
+			'cash'          => array( 'id' => 'mtal_manual_cash', 'title' => 'پرداخت نقدی حضوری' ),
+			'pos'           => array( 'id' => 'mtal_manual_pos', 'title' => 'پرداخت با کارت‌خوان حضوری' ),
+			'bank_transfer' => array( 'id' => 'mtal_manual_bank_transfer', 'title' => 'واریز بانکی تأییدشده توسط مدیر' ),
+		);
+		if ( ! $order_id || ! isset( $methods[ $payment_method ] ) ) {
+			return new WP_Error( 'mtal_manual_payment_invalid_method', 'روش پرداخت حضوری معتبر نیست.' );
+		}
+
+		$locks = self::acquire_order_transition_lock( $order_id );
+		if ( ! $locks ) {
+			return new WP_Error( 'mtal_booking_transition_busy', 'این رزرو هم‌زمان در حال تغییر است؛ چند لحظه بعد دوباره تلاش کنید.' );
+		}
+
+		try {
+			$order = wc_get_order( $order_id );
+			if ( ! $order || ! $order->get_meta( '_mtal_booking_suite_id' )
+				|| MTAL_Manual_Booking_Order::SOURCE_MANUAL !== $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY ) ) {
+				return new WP_Error( 'mtal_manual_payment_order_invalid', 'سفارش رزرو دستی معتبر پیدا نشد.' );
+			}
+
+			$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+			if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+				return new WP_Error( 'mtal_manual_payment_forbidden', 'شما به مدیریت این سوئیت دسترسی ندارید.' );
+			}
+
+			if ( $order->is_paid() || $order->get_date_paid() ) {
+				return new WP_Error( 'mtal_manual_payment_already_paid', 'این سفارش قبلاً پرداخت شده است؛ پرداخت حضوری دیگری ثبت نشد.' );
+			}
+			if ( 'pending' !== $order->get_status()
+				|| 'approved' !== $order->get_meta( '_mtal_booking_approval_state' )
+				|| $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
+				return new WP_Error( 'mtal_manual_payment_not_approved', 'تسویه حضوری فقط پس از تأیید اولیه مدیر و پیش از لغو سفارش امکان‌پذیر است.' );
+			}
+
+			$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+			if ( ! $expires || $expires <= time() ) {
+				return new WP_Error( 'mtal_manual_payment_expired', 'مهلت ۳۰ دقیقه‌ای این درخواست به پایان رسیده است؛ پرداخت حضوری ثبت نشد.' );
+			}
+
+			$expected_total = (float) wc_format_decimal( $order->get_meta( '_mtal_booking_total' ), wc_get_price_decimals() );
+			$order_total = (float) wc_format_decimal( $order->get_total(), wc_get_price_decimals() );
+			if ( $expected_total <= 0 || $order_total <= 0 || $expected_total !== $order_total ) {
+				return new WP_Error( 'mtal_manual_payment_amount_mismatch', 'مبلغ سفارش با مبلغ توافق‌شده یکسان نیست؛ تسویه حضوری متوقف شد.' );
+			}
+
+			$paid_at = time();
+			$paid_by = get_current_user_id();
+			$method = $methods[ $payment_method ];
+			$order->set_payment_method( $method['id'] );
+			$order->set_payment_method_title( $method['title'] );
+			$order->update_meta_data( '_mtal_booking_manual_payment_finalizing', 'yes' );
+			$order->update_meta_data( '_mtal_booking_manual_payment_method', $payment_method );
+			$order->update_meta_data( '_mtal_booking_manual_payment_method_id', $method['id'] );
+			$order->update_meta_data( '_mtal_booking_manual_payment_method_title', $method['title'] );
+			$order->update_meta_data( '_mtal_booking_manual_payment_amount', $order_total );
+			$order->update_meta_data( '_mtal_booking_manual_payment_currency', $order->get_currency() );
+			$order->update_meta_data( '_mtal_booking_manual_payment_recorded_at', $paid_at );
+			$order->update_meta_data( '_mtal_booking_manual_payment_recorded_by', $paid_by );
+			$order->update_meta_data( '_mtal_booking_manual_payment_finalized', 'yes' );
+			$order->add_order_note(
+				'مدیر ثبت کرد که کل مبلغ رزرو به‌طور کامل خارج از سایت دریافت شده است. روش: '
+				. $method['title'] . '؛ مبلغ: ' . wc_price( $order_total, array( 'currency' => $order->get_currency() ) )
+				. '؛ مدیر ثبت‌کننده: #' . $paid_by . '؛ زمان ثبت: ' . wp_date( 'Y-m-d H:i:s', $paid_at ) . '.'
+			);
+			$order->save();
+
+			// The customer must not be able to start a new online payment once
+			// the manual settlement has entered its guarded finalization section.
+			$force_completed = static function( $status, $callback_order_id ) use ( $order_id ) {
+				return absint( $callback_order_id ) === $order_id ? 'completed' : $status;
+			};
+			add_filter( 'woocommerce_payment_complete_order_status', $force_completed, PHP_INT_MAX, 2 );
+			$payment_complete = $order->payment_complete();
+			remove_filter( 'woocommerce_payment_complete_order_status', $force_completed, PHP_INT_MAX );
+
+			$order = wc_get_order( $order_id );
+			if ( ! $payment_complete || ! $order || ! $order->is_paid() ) {
+				if ( $order ) {
+					$order->delete_meta_data( '_mtal_booking_manual_payment_finalizing' );
+					$order->delete_meta_data( '_mtal_booking_manual_payment_finalized' );
+					$order->save();
+					$order->add_order_note( 'ثبت پرداخت حضوری از طریق WooCommerce payment_complete موفق نشد؛ سفارش برای بررسی باقی ماند و لینک پرداخت باید بررسی شود.' );
+				}
+				return new WP_Error( 'mtal_manual_payment_completion_failed', 'ووکامرس پرداخت را نهایی نکرد؛ وضعیت سفارش را بررسی کنید و دوباره بدون بررسی اقدام نکنید.' );
+			}
+
+			if ( 'completed' !== $order->get_status() ) {
+				$order->update_status( 'completed', 'پرداخت کامل حضوری با API ووکامرس ثبت شد؛ وضعیت نهایی رزرو completed است.' );
+			}
+			$order->update_meta_data( '_mtal_booking_manual_payment_finalizing', 'no' );
+			$order->update_meta_data( '_mtal_booking_manual_payment_finalized_at', time() );
+			$order->save();
+
+			return true;
+		} finally {
+			self::release_order_transition_lock( $locks );
 		}
 	}
 
