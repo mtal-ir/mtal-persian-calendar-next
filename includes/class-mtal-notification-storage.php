@@ -87,7 +87,22 @@ final class MTAL_Notification_Storage {
 			return;
 		}
 
-		
+		// A genuinely fresh, empty installation has no legacy ciphertext to
+		// migrate. Mark its schema current so the worker can start once keys
+		// are configured. Never infer freshness from an existing data set.
+		if ( false === get_option( self::DB_VERSION_OPTION, false ) ) {
+			$wpdb->last_error = '';
+			$notification_count = $wpdb->get_var( "SELECT COUNT(*) FROM {$table_name}" );
+			if ( ! empty( $wpdb->last_error ) || null === $notification_count ) {
+				return;
+			}
+			$wpdb->last_error = '';
+			$revocation_count = $wpdb->get_var( "SELECT COUNT(*) FROM {$revocations_table}" );
+			if ( ! empty( $wpdb->last_error ) || null === $revocation_count || 0 !== (int) $notification_count || 0 !== (int) $revocation_count ) {
+				return;
+			}
+			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
+		}
 	}
 
 	/**
