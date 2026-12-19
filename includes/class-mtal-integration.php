@@ -57,6 +57,23 @@ final class MTAL_Integration {
 	}
 
 	/**
+	 * Return the stable identifier of the active identity provider.
+	 *
+	 * @return string|WP_Error
+	 */
+	public static function get_identity_provider_id() {
+		$provider = self::get_identity_provider();
+		if ( is_wp_error( $provider ) ) {
+			return $provider;
+		}
+		if ( ! $provider->is_available() || ! is_callable( array( $provider, 'get_provider_id' ) ) ) {
+			return new WP_Error( 'mtal_identity_provider_unavailable', 'شناسه سرویس هویت فعال در دسترس نیست.' );
+		}
+		$provider_id = sanitize_key( $provider->get_provider_id() );
+		return '' !== $provider_id ? $provider_id : new WP_Error( 'mtal_identity_provider_invalid_id', 'شناسه سرویس هویت معتبر نیست.' );
+	}
+
+	/**
 	 * Return the verified mobile number for a user via the active provider.
 	 *
 	 * @param int $user_id WordPress user ID.
