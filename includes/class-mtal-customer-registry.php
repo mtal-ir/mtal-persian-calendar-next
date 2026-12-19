@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 
 	public static function init() {
@@ -49,6 +49,7 @@ final class MTAL_Customer_Registry {
 			last_name varchar(100) NOT NULL DEFAULT '',
 			email varchar(191) NOT NULL DEFAULT '',
 			phone_verified_at datetime NULL DEFAULT NULL,
+			phone_verified_provider varchar(100) NOT NULL DEFAULT '',
 			created_via varchar(40) NOT NULL DEFAULT 'manager',
 			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
@@ -186,6 +187,10 @@ final class MTAL_Customer_Registry {
 		}
 
 		$verified_phone = MTAL_Integration::get_verified_mobile( $user_id );
+		$provider_id = MTAL_Integration::get_identity_provider_id();
+		if ( is_wp_error( $provider_id ) ) {
+			return $provider_id;
+		}
 		if ( is_wp_error( $verified_phone ) ) {
 			return $verified_phone;
 		}
@@ -250,6 +255,7 @@ final class MTAL_Customer_Registry {
 						'last_name' => $last_name,
 						'email' => sanitize_email( $user->user_email ),
 						'phone_verified_at' => $now,
+						'phone_verified_provider' => $provider_id,
 						'created_via' => 'verified_account',
 						'created_by' => 0,
 						'created_at' => $now,
@@ -268,9 +274,12 @@ final class MTAL_Customer_Registry {
 				$updates = array();
 				if ( empty( $customer->wp_user_id ) ) {
 					$updates['wp_user_id'] = $user_id;
+				}
+				if ( empty( $customer->phone_verified_at ) ) {
 					$updates['phone_verified_at'] = $now;
-				} elseif ( empty( $customer->phone_verified_at ) ) {
-					$updates['phone_verified_at'] = $now;
+				}
+			if ( (string) $customer->phone_verified_provider !== $provider_id ) {
+					$updates['phone_verified_provider'] = $provider_id;
 				}
 				if ( '' === (string) $customer->first_name && '' !== $first_name ) {
 					$updates['first_name'] = $first_name;
@@ -407,7 +416,7 @@ final class MTAL_Customer_Registry {
 						'registry_id'    => $customer_id,
 						'from_user_id'   => 0,
 						'to_user_id'     => $user_id,
-						'identity_source'=> 'nias_verified',
+						'identity_source'=> MTAL_Integration::get_identity_provider_id(),
 						'linked_at'      => $linked_at,
 						'linked_at_utc'  => current_time( 'mysql', true ),
 					)
