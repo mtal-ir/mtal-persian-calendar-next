@@ -63,8 +63,8 @@ final class MTAL_Manual_Booking_Order {
 		if ( ! $start || ! $end || is_wp_error( $start ) || is_wp_error( $end ) || empty( $start['jdn'] ) || empty( $end['jdn'] ) || $end['jdn'] <= $start['jdn'] ) {
 			return new WP_Error( 'mtal_manual_booking_invalid_dates', 'تاریخ ورود و خروج معتبر نیستند.' );
 		}
-		$check_in = str_replace( '-', '/', $check_in );
-		$check_out = str_replace( '-', '/', $check_out );
+		$check_in = (string) $start['slash'];
+		$check_out = (string) $end['slash'];
 
 		$guests = isset( $data['guests'] ) ? absint( $data['guests'] ) : 0;
 		if ( $guests < 1 ) {
@@ -72,10 +72,15 @@ final class MTAL_Manual_Booking_Order {
 		}
 
 		$raw_total = isset( $data['total'] ) ? $data['total'] : null;
-		if ( ! is_scalar( $raw_total ) || ! is_numeric( str_replace( array( ',', '٬', ' ' ), '', (string) $raw_total ) ) ) {
+		if ( ! is_scalar( $raw_total ) ) {
 			return new WP_Error( 'mtal_manual_booking_invalid_total', 'مبلغ توافق‌شده رزرو معتبر نیست.' );
 		}
-		$total = (float) wc_format_decimal( str_replace( array( ',', '٬', ' ' ), '', (string) $raw_total ), wc_get_price_decimals() );
+		$normalized_total = strtr( (string) $raw_total, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
+		$normalized_total = str_replace( array( ',', '٬', ' ' ), '', $normalized_total );
+		if ( ! is_numeric( $normalized_total ) ) {
+			return new WP_Error( 'mtal_manual_booking_invalid_total', 'مبلغ توافق‌شده رزرو معتبر نیست.' );
+		}
+		$total = (float) wc_format_decimal( $normalized_total, wc_get_price_decimals() );
 		if ( $total <= 0 ) {
 			return new WP_Error( 'mtal_manual_booking_invalid_total', 'مبلغ توافق‌شده باید بیشتر از صفر باشد.' );
 		}
