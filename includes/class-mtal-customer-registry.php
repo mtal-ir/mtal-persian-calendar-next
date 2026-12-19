@@ -99,6 +99,16 @@ final class MTAL_Customer_Registry {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE phone = %s LIMIT 1", $phone ) );
 	}
 
+	public static function get_by_id( $customer_id ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		if ( ! $customer_id ) {
+			return false;
+		}
+		$table = self::table_name();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d LIMIT 1", $customer_id ) );
+	}
+
 	public static function get_by_user_id( $user_id ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
