@@ -72,7 +72,11 @@ final class MTAL_Notification_Security_Diagnostic {
 			&& is_string( MTAL_SMS_FINGERPRINT_KEY )
 			&& (bool) preg_match( '/^[a-f0-9]{64}$/i', MTAL_SMS_FINGERPRINT_KEY );
 		$fingerprint_matches_legacy = false;
-		if ( $fingerprint_format_valid ) {
+		$legacy_auth_constants_available = defined( 'AUTH_KEY' ) && is_string( AUTH_KEY ) && '' !== AUTH_KEY
+			&& defined( 'AUTH_SALT' ) && is_string( AUTH_SALT ) && '' !== AUTH_SALT;
+		if ( $fingerprint_format_valid && $legacy_auth_constants_available ) {
+			// wp_salt() is safe here because both auth constants are explicitly
+			// defined; it will not generate or persist fallback salts.
 			$salt = wp_salt( 'auth' );
 			if ( is_string( $salt ) && '' !== $salt ) {
 				$legacy_fingerprint = hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-fingerprint-key-v1', true );
@@ -87,6 +91,7 @@ final class MTAL_Notification_Security_Diagnostic {
 			'active_key_available' => $active_key_available,
 			'fingerprint_key_format_valid' => $fingerprint_format_valid,
 			'fingerprint_key_matches_legacy' => $fingerprint_matches_legacy,
+			'legacy_auth_constants_available' => $legacy_auth_constants_available,
 			'openssl_available' => function_exists( 'openssl_encrypt' ) && function_exists( 'openssl_decrypt' ),
 		);
 
@@ -185,6 +190,9 @@ final class MTAL_Notification_Security_Diagnostic {
 		}
 		if ( ! $active_key_available || 0 !== $invalid_key_count ) {
 			$report['issues'][] = 'encryption_key_configuration_invalid';
+		}
+		if ( ! $legacy_auth_constants_available ) {
+			$report['issues'][] = 'legacy_auth_constants_missing_read_only_check_refused';
 		}
 		if ( ! $fingerprint_format_valid || ! $fingerprint_matches_legacy ) {
 			$report['issues'][] = 'fingerprint_key_not_preserved';
