@@ -11,6 +11,15 @@ final class MTAL_Notification_Storage {
 	const DB_VERSION = '5';
 	const DB_VERSION_OPTION = 'mtal_notifications_db_version';
 
+	/** Runtime guard: no queueing or delivery until migration and key config are ready. */
+	public static function is_security_ready() {
+		return self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' )
+			&& false !== self::get_active_encryption_key()
+			&& defined( 'MTAL_SMS_FINGERPRINT_KEY' )
+			&& is_string( MTAL_SMS_FINGERPRINT_KEY )
+			&& (bool) preg_match( '/^[a-f0-9]{64}$/i', MTAL_SMS_FINGERPRINT_KEY );
+	}
+
 	public static function table_name() {
 		global $wpdb;
 		return $wpdb->prefix . 'mtal_notifications';
