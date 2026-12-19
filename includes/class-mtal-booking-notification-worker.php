@@ -262,6 +262,10 @@ final class MTAL_Booking_Notification_Worker {
 					|| ! hash_equals( $fingerprint, (string) $fresh_record->sms_destination_fingerprint ) ) {
 					continue;
 				}
+				if ( MTAL_Notification_Storage::is_sms_destination_revoked( $fingerprint ) ) {
+					MTAL_Notification::mark_cancelled( $record->id );
+					continue;
+				}
 				if ( class_exists( 'MTAL_Booking_Lifecycle' )
 					&& ! MTAL_Booking_Lifecycle::is_notification_enabled( $fresh_record->event_type ) ) {
 					MTAL_Notification::mark_cancelled( $fresh_record->id );
