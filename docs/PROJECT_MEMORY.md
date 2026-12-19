@@ -9629,3 +9629,12 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - CI روی commit کد `65617b8`، workflow run `50513386279`: PHP syntax و JavaScript syntax هر دو SUCCESS.
 - CI فقط بررسی syntax است. اجرای WP-CLI روی محیط واقعی/آزمایشی، آزمون read-only بودن در زمان اجرا، بررسی queryها روی MySQL/MariaDB واقعی، تست migration/retry، و تست worker/HPOS/concurrency هنوز اجرا نشده‌اند.
 - PR #13 همچنان Open و Draft است؛ هیچ Merge، Release، Deploy یا تغییری روی Staging/Production انجام نشده است.
+
+
+### بازبینی امنیتی ابزار پیش‌بررسی اعلان‌ها — اصلاحات تکمیلی (2026-12-19)
+- در بازبینی نهایی مشخص شد `wp_salt('auth')` در بعضی پیکربندی‌های فاقد AUTH_KEY/AUTH_SALT می‌تواند salt جایگزین تولید و در option ذخیره کند؛ این با تضمین read-only ابزار ناسازگار بود.
+- اصلاح شد: ابزار فقط در صورت تعریف و غیرخالی بودن هر دو ثابت `AUTH_KEY` و `AUTH_SALT` تطابق fingerprint قدیمی را با `wp_salt('auth')` بررسی می‌کند؛ در غیر این صورت بدون فراخوانی wp_salt گزارش blocker می‌دهد.
+- در نصب تازه نیز `create_table()` فقط وقتی DB version option واقعاً وجود ندارد و هر دو جدول اعلان و revocation خالی‌اند، نسخه 5 را ثبت می‌کند. اگر هرکدام داده داشته باشد یا query خطا بدهد، marker ثبت نمی‌شود و مسیر مهاجرت قدیمی محفوظ می‌ماند.
+- commitهای اصلاح: `879a0cb14fcdce6c7d238672c42a2c0f220f2973` و `a2d037c2f9b98509b002bdd19248d5353d458800`.
+- CI برای head `a2d037c2`: مرحله PHP syntax موفق شده؛ مرحله JavaScript هنوز در حال اجرا هنگام ثبت این یادداشت بود. نتیجه نهایی باید دوباره بررسی شود.
+- آزمون runtime و read-only همچنان اجرا نشده است؛ هیچ سایت/داده‌ای تغییر نکرده است.
