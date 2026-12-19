@@ -1324,3 +1324,22 @@ Commit:
 | MANUAL-083 | صف پیامک پس از انتخاب مسیر | اعلان فقط پس از موفقیت کامل انتقال وضعیت/پرداخت enqueue شود؛ پیامک وضعیت قبلی پس از تغییر وضعیت ارسال نشود؛ retry idempotent باشد | NOT STARTED — فقط dry-run؛ SMS واقعی نیازمند مجوز جداگانه |
 | MANUAL-084 | یکسان‌بودن چرخه اقامت رزرو دستی جدید و اینترنتی | پس از نهایی‌شدن معتبر، هر دو نوع سفارش از eventها و زمان‌بندی مشترک بر اساس تاریخ ورود/خروج استفاده کنند؛ هیچ event یا الگوی اختصاصی برای manual ساخته نشود | NOT STARTED |
 | MANUAL-085 | عدم اعمال قانون ثابت ۱۴روزه | عدد ۱۴ روز صرفاً مثال است؛ هیچ فاصله ۱۴روزه یا زمان‌بندی جدید مخصوص رزرو دستی افزوده نشود و الگوی مصوب فعلی رزرو اینترنتی مرجع هر دو باشد | NOT STARTED |
+
+
+### گروه H — Snapshot مقصد پیامک، هویت مستقل از Provider و baseline خالی
+
+| شناسه | سناریو | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-086 | مهاجرت schema اعلان از نسخه ۳ | ستون ciphertext مقصد و fingerprint اضافه شوند؛ هیچ ردیف/سفارش/رزرو/log حذف یا بازنویسی نشود | NOT STARTED |
+| MANUAL-087 | baseline اولیه بدون رزرو قبلی | baseline با صف رزرو خالی و T0 ثبت شود؛ هیچ رویداد گذشته backfill نشود | NOT STARTED |
+| MANUAL-088 | رکورد صف قدیمی بدون Snapshot به‌صورت غیرمنتظره وجود دارد | رکورد به `needs_review` قرنطینه شود؛ با شماره جاری یا billing تکمیل و ارسال نشود؛ داده حذف نشود | NOT STARTED |
+| MANUAL-089 | رمزگذاری و رمزگشایی Snapshot مقصد | AES-256-GCM با اعتبارسنجی اصالت؛ در نبود کلید/قابلیت امن enqueue و ارسال fail-closed شود؛ شماره خام در DB plaintext/log/payload دیده نشود | NOT STARTED |
+| MANUAL-090 | تغییر شماره بعد از enqueue | پیامک صف‌شده به مقصد Snapshot قبلی بماند؛ پیامک‌های بعدی از مقصد جدید استفاده کنند | NOT STARTED |
+| MANUAL-091 | ابطال مقصد پیش از ارسال | تمام اعلان‌های ارسال‌نشده با fingerprint مقصد متوقف شوند؛ به شماره جدید منتقل نشوند؛ sent/uncertain تغییر نکنند | NOT STARTED |
+| MANUAL-092 | رقابت Worker با ابطال مقصد | Worker پیش از فراخوانی Provider مجازبودن مقصد را دوباره بررسی کند؛ پس از ابطال پیامک ارسال نشود | NOT STARTED |
+| MANUAL-093 | گیرنده مشتری Guest | نوع مرجع `guest_customer` و شناسه Registry استفاده شود؛ با WordPress user ID اشتباه نشود | NOT STARTED |
+| MANUAL-094 | گیرنده مدیر و مشتری عضو | مقصد هر گیرنده در لحظه enqueue Snapshot شود؛ تغییر شماره بعدی روی پیامک صف‌شده اثر نگذارد | NOT STARTED |
+| MANUAL-095 | کلید idempotency چندنوع گیرنده | ترکیب recipient_type و recipient_id مانع برخورد Guest/Customer/Manager با شناسه عددی یکسان شود | NOT STARTED |
+| MANUAL-096 | شناسه عمومی Provider هویت | Registry و audit اتصال سفارش شناسه provider فعال را ثبت کنند؛ هیچ مقدار hardcode شده `nias_verified` باقی نماند | NOT STARTED |
+| MANUAL-097 | شماره دستی مدیر و احراز هویت | شماره واردشده توسط مدیر فقط مقصد SMS باشد؛ احراز هویت یا انتقال مالکیت حساب از آن استنتاج نشود | NOT STARTED |
+| MANUAL-098 | Dry Run و Emergency kill switch | Dry Run شماره خام را نمایش ندهد؛ kill switch حتی با Snapshot معتبر ارسال را متوقف کند | NOT STARTED |
