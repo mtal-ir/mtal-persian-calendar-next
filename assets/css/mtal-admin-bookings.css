@@ -1,0 +1,1894 @@
+.mtal-account-bookings-grid{display:grid;grid-template-columns:1fr;gap:12px;width:100%;direction:rtl}.mtal-account-booking-row{width:100%;min-width:0;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:12px;background:#fff;padding:12px;box-shadow:0 2px 8px rgba(15,23,42,.04)}.mtal-account-booking-row__fields{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px 12px!important;align-items:stretch!important}.mtal-account-booking-row__fields .mtal-account-booking__field{min-width:0;padding:9px 10px;border:1px solid #edf2f7;border-radius:8px;background:#f8fafc}.mtal-account-booking-row__actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin-top:10px;padding-top:10px;border-top:1px solid #edf2f7;align-items:stretch!important}.mtal-account-booking-row__actions form{display:flex!important;min-width:0!important;width:100%!important;margin:0!important;align-items:stretch!important}.mtal-account-booking-row__actions button,.mtal-account-booking-row__actions form button{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:42px;box-sizing:border-box;border:0;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:700;cursor:pointer;white-space:normal}.mtal-account-booking-row__approve{background:#15803d!important;color:#fff!important}.mtal-account-booking-row__reject{background:#b91c1c!important;color:#fff!important}.mtal-account-booking-row__details{background:#eff6ff!important;color:#1d4ed8!important;border:1px solid #bfdbfe!important}.mtal-account-booking.mtal-account-booking{border:1px solid #e2e8f0;border-radius:14px;padding:18px;background:#fff;box-shadow:0 3px 14px rgba(15,23,42,.045);direction:rtl}.mtal-account-booking__head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #edf2f7}.mtal-account-booking__title{font-weight:800;color:#172554;font-size:16px}.mtal-account-booking__status{display:inline-flex;align-items:center;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;background:#e2e8f0;color:#334155}.mtal-account-booking__status--mtal-pending{background:#fff1d6;color:#9a5800}.mtal-account-booking__status--pending{background:#dbeafe;color:#1d4ed8}.mtal-account-booking__status--processing,.mtal-account-booking__status--completed{background:#dcfce7;color:#166534}.mtal-account-booking__status--on-hold{background:#fef3c7;color:#92400e}.mtal-account-booking__status--cancelled,.mtal-account-booking__status--failed{background:#fee2e2;color:#991b1b}.mtal-account-booking__status--refunded{background:#f3e8ff;color:#7e22ce}.mtal-account-booking__summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}.mtal-account-booking__field{min-width:0;padding:4px 0}.mtal-account-booking__label{display:block;color:#64748b;font-size:12px;font-weight:600;margin-bottom:6px}.mtal-account-booking__value{display:block;color:#1e293b;font-size:14px;font-weight:600;line-height:1.8;overflow-wrap:anywhere}.mtal-account-booking__notice{margin:14px 0 0;padding:9px 12px;border-radius:9px;background:#fff7ed;color:#9a3412;font-size:13px;font-weight:600}.mtal-account-booking__notice--expired{background:#fee2e2;color:#991b1b}.mtal-account-booking__details{margin-top:14px}.mtal-account-booking-dialog{position:fixed;inset:0;z-index:99999;width:min(720px,calc(100% - 32px));max-width:720px;max-height:90vh;overflow:auto;margin:auto;border:1px solid #e2e8f0;border-radius:16px;padding:22px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.25);direction:rtl;color:#1e293b}.mtal-account-booking-dialog::backdrop{background:rgba(15,23,42,.62)}.mtal-account-booking-modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid #e2e8f0}.mtal-account-booking-modal__head h3{margin:0;font-size:18px}.mtal-account-booking-modal__close{border:0;background:#f1f5f9;color:#334155;border-radius:8px;padding:8px 12px;cursor:pointer}.mtal-account-booking__table-wrap{width:100%;overflow-x:auto;border:1px solid #e2e8f0;border-radius:10px}.mtal-account-booking__table{width:100%;border-collapse:collapse;margin:0;min-width:0}.mtal-account-booking__table th,.mtal-account-booking__table td{padding:11px 14px;text-align:right;border-bottom:1px solid #edf2f7;line-height:1.8;vertical-align:top}.mtal-account-booking__table th{width:34%;background:#f8fafc;color:#475569;font-size:13px;font-weight:700;white-space:nowrap}.mtal-account-booking__table td{color:#1e293b;font-size:14px;overflow-wrap:anywhere}.mtal-account-booking__table tr:last-child th,.mtal-account-booking__table tr:last-child td{border-bottom:0}.mtal-account-booking-modal__actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb}.mtal-account-booking-modal__actions form{margin:0}.mtal-account-booking-modal__actions button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer}.mtal-account-booking-modal__approve{background:#15803d;color:#fff}.mtal-account-booking-modal__reject{background:#b91c1c;color:#fff}.mtal-account-booking__details-button{border:1px solid #cbd5e1;background:#f8fafc;color:#1e40af;border-radius:9px;padding:9px 15px;font-weight:700;cursor:pointer}.mtal-account-bookings-notice{padding:11px 14px;border-radius:9px;background:#eff6ff;color:#1d4ed8;margin:12px 0}@media(max-width:700px){.mtal-account-booking-row{padding:9px}.mtal-account-booking-row__fields{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}.mtal-account-booking-row__fields .mtal-account-booking__field{padding:7px}.mtal-account-booking-row__actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}.mtal-account-booking-row__actions button{padding:8px 5px;font-size:12px}.mtal-account-booking__summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px}.mtal-account-booking{padding:14px}.mtal-account-booking-dialog{width:calc(100% - 16px);max-height:88vh;padding:14px;border-radius:13px}.mtal-account-booking__table th,.mtal-account-booking__table td{padding:9px 10px}.mtal-account-booking__table th{width:38%;white-space:normal}}@media(max-width:420px){.mtal-account-booking-row__fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}.mtal-account-booking-row__actions{grid-template-columns:repeat(3,minmax(0,1fr))!important}.mtal-account-booking__summary{grid-template-columns:1fr}.mtal-account-booking-modal__actions{display:grid}.mtal-account-booking-modal__actions form,.mtal-account-booking-modal__actions button{width:100%}}
+
+/* Verified booking grid layout */
+.mtal-account-booking-row {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 18px !important;
+    margin: 0 0 18px !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    background: #fff !important;
+    box-shadow: 0 3px 12px rgba(0,0,0,.05) !important;
+    direction: rtl !important;
+}
+.mtal-account-booking-row__fields {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 16px 20px !important;
+    width: 100% !important;
+    margin-bottom: 20px !important;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__field {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+    padding: 10px 12px !important;
+    border: 1px solid #edf0f4 !important;
+    border-radius: 8px !important;
+    background: #f8fafc !important;
+}
+.mtal-account-booking__label {
+    display: block !important;
+    color: #64748b !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+}
+.mtal-account-booking__value {
+    display: block !important;
+    color: #1e293b !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    overflow-wrap: anywhere !important;
+}
+.mtal-account-booking-row__actions {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    width: 100% !important;
+    align-items: stretch !important;
+}
+.mtal-account-booking-row__actions form {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+.mtal-account-booking-row__actions button {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-height: 42px !important;
+    margin: 0 !important;
+    padding: 9px 12px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    box-sizing: border-box !important;
+}
+.mtal-account-booking-row__actions form:first-child button {
+    background: #16a34a !important;
+    color: #fff !important;
+}
+.mtal-account-booking-row__actions form:nth-child(2) button {
+    background: #dc2626 !important;
+    color: #fff !important;
+}
+.mtal-account-booking-row__details {
+    background: #2563eb !important;
+    color: #fff !important;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row { padding: 12px !important; }
+    .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    .mtal-account-booking-row__actions {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 7px !important;
+    }
+    .mtal-account-booking-row__actions button {
+        padding: 8px 4px !important;
+        font-size: 12px !important;
+    }
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row__fields {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+
+/* Horizontal status filter chips */
+.mtal-account-bookings-filter {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    margin: 18px 0;
+    direction: rtl;
+}
+.mtal-account-bookings-filter__label {
+    display: block;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+}
+.mtal-account-bookings-filter__scroll {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 3px 2px 10px;
+    direction: rtl;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+.mtal-account-bookings-filter__scroll::-webkit-scrollbar {
+    height: 6px;
+}
+.mtal-account-bookings-filter__scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+}
+.mtal-account-bookings-filter__option {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 9px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    color: #475569;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.mtal-account-bookings-filter__option:hover {
+    border-color: #94a3b8;
+    background: #f8fafc;
+}
+.mtal-account-bookings-filter__option.is-active {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+    color: #fff;
+}
+.mtal-account-bookings-filter__option:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+
+/* Keep the horizontal status rail scrollable inside narrow account layouts. */
+.mtal-account-bookings-filter,
+.mtal-account-bookings-filter__scroll {
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+.mtal-account-bookings-filter__scroll {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    max-width: 100% !important;
+    touch-action: pan-x pan-y;
+}
+.mtal-account-bookings-filter__option {
+    flex: 0 0 auto !important;
+    width: auto !important;
+}
+.mtal-account-bookings-filter__option.is-active {
+    background-color: #1d4ed8 !important;
+    border-color: #1d4ed8 !important;
+    color: #fff !important;
+}
+
+/* Booking status filter colors — matched to the admin booking report. */
+.mtal-account-bookings-filter__option--mtal-pending {
+    background-color: #fff1d6 !important;
+    border-color: #fff1d6 !important;
+    color: #9a5806 !important;
+}
+.mtal-account-bookings-filter__option--pending {
+    background-color: #dbeafe !important;
+    border-color: #dbeafe !important;
+    color: #2261dc !important;
+}
+.mtal-account-bookings-filter__option--cancelled {
+    background-color: #fee2e2 !important;
+    border-color: #fee2e2 !important;
+    color: #991b1b !important;
+}
+.mtal-account-bookings-filter__option--processing,
+.mtal-account-bookings-filter__option--completed {
+    background-color: #dcfce7 !important;
+    border-color: #dcfce7 !important;
+    color: #166534 !important;
+}
+.mtal-account-bookings-filter__option--all {
+    background-color: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+    color: #475569 !important;
+}
+/* Keep each chip's report color when selected; emphasize it with an outline. */
+.mtal-account-bookings-filter__option.is-active {
+    box-shadow: inset 0 0 0 1px currentColor !important;
+    filter: saturate(1.08);
+}
+
+/* Additional report statuses and selected-chip color consistency. */
+.mtal-account-bookings-filter__option--refunded,
+.mtal-account-bookings-filter__option--refunded.is-active {
+    background-color: #f3e8ff !important;
+    border-color: #f3e8ff !important;
+    color: #7e22ce !important;
+}
+.mtal-account-bookings-filter__option--failed,
+.mtal-account-bookings-filter__option--failed.is-active {
+    background-color: #fee2e2 !important;
+    border-color: #fee2e2 !important;
+    color: #991b1b !important;
+}
+.mtal-account-bookings-filter__option--on-hold,
+.mtal-account-bookings-filter__option--on-hold.is-active {
+    background-color: #fff1d6 !important;
+    border-color: #fff1d6 !important;
+    color: #9a5806 !important;
+}
+/* Selected states retain the exact report palette for every known status. */
+.mtal-account-bookings-filter__option--mtal-pending.is-active {
+    background-color: #fff1d6 !important;
+    border-color: #fff1d6 !important;
+    color: #9a5806 !important;
+}
+.mtal-account-bookings-filter__option--pending.is-active {
+    background-color: #dbeafe !important;
+    border-color: #dbeafe !important;
+    color: #2261dc !important;
+}
+.mtal-account-bookings-filter__option--cancelled.is-active {
+    background-color: #fee2e2 !important;
+    border-color: #fee2e2 !important;
+    color: #991b1b !important;
+}
+.mtal-account-bookings-filter__option--processing.is-active,
+.mtal-account-bookings-filter__option--completed.is-active {
+    background-color: #dcfce7 !important;
+    border-color: #dcfce7 !important;
+    color: #166534 !important;
+}
+
+
+/* Manager booking cancellation controls */
+.mtal-account-booking-row__actions {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+}
+.mtal-account-booking-cancel-form {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+.mtal-account-booking-cancel-form input[name="cancel_reason"] {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #1e293b;
+    font: inherit;
+    font-size: 12px;
+}
+.mtal-account-booking-row__cancel,
+.mtal-account-booking-modal__cancel {
+    background: #991b1b !important;
+    color: #fff !important;
+}
+.mtal-account-booking-modal__actions .mtal-account-booking-cancel-form {
+    flex: 1 1 220px;
+}
+.mtal-account-booking-modal__actions .mtal-account-booking-cancel-form input[name="cancel_reason"] {
+    min-height: 38px;
+    font-size: 13px;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row__actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+/* Expandable booking cancellation form */
+.mtal-account-booking-cancel {
+    display: block;
+    min-width: 0;
+    width: 100%;
+}
+.mtal-account-booking-cancel > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #991b1b;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    list-style: none;
+    cursor: pointer;
+}
+.mtal-account-booking-cancel > summary::-webkit-details-marker {
+    display: none;
+}
+.mtal-account-booking-cancel[open] > summary {
+    margin-bottom: 6px;
+}
+.mtal-account-booking-cancel-form__actions {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+}
+.mtal-account-booking-cancel-form__actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-account-booking-cancel-form__confirm {
+    background: #991b1b !important;
+    color: #fff !important;
+}
+.mtal-account-booking-cancel-form__dismiss {
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+}
+.mtal-account-booking-modal__actions .mtal-account-booking-cancel {
+    flex: 1 1 220px;
+}
+.mtal-account-booking-modal__actions .mtal-account-booking-cancel > summary {
+    min-height: 42px;
+}
+
+
+/* Internal booking refund ledger */
+.mtal-booking-refunds {
+	margin-top: 22px;
+	padding: 16px;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	background: #f8fafc;
+	direction: rtl;
+}
+.mtal-booking-refunds h4 {
+	margin: 0 0 14px;
+	font-size: 16px;
+}
+.mtal-booking-refunds__summary {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px 16px;
+	margin-bottom: 16px;
+}
+.mtal-booking-refunds__summary p {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.8;
+}
+.mtal-booking-refunds__form {
+	display: grid;
+	gap: 10px;
+	padding: 14px;
+	margin: 14px 0;
+	border: 1px solid #dbeafe;
+	border-radius: 10px;
+	background: #fff;
+}
+.mtal-booking-refunds__form label {
+	display: grid;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 700;
+}
+.mtal-booking-refunds__form input,
+.mtal-booking-refunds__form textarea {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 9px 10px;
+	border: 1px solid #cbd5e1;
+	border-radius: 7px;
+	font: inherit;
+}
+.mtal-booking-refunds__form button {
+	justify-self: start;
+}
+.mtal-booking-refunds__form .description,
+.mtal-booking-refunds__notice {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.8;
+}
+.mtal-booking-refunds__notice {
+	padding: 9px 12px;
+	border-radius: 8px;
+	background: #eff6ff;
+	color: #1d4ed8;
+	margin-bottom: 12px;
+}
+.mtal-booking-refunds__table-wrap {
+	overflow-x: auto;
+	margin-top: 14px;
+}
+.mtal-booking-refunds__table {
+	min-width: 560px;
+}
+.mtal-booking-refunds__table td {
+	vertical-align: top;
+}
+.mtal-booking-refunds__table tr.is-deleted {
+	opacity: .6;
+	text-decoration: line-through;
+}
+.mtal-booking-refunds__table details form {
+	display: grid;
+	gap: 6px;
+	margin: 8px 0;
+}
+.mtal-booking-refunds__table input,
+.mtal-booking-refunds__table textarea {
+	max-width: 220px;
+}
+@media (max-width: 600px) {
+	.mtal-booking-refunds__summary {
+		grid-template-columns: 1fr;
+	}
+	.mtal-booking-refunds {
+		padding: 11px;
+	}
+}
+
+
+/* Booking-specific manual discount controls in the manager My Account endpoint */
+.mtal-booking-manual-discount {
+	margin: 18px 0;
+	padding: 16px;
+	border: 1px solid #dbeafe;
+	border-radius: 10px;
+	background: #f8fafc;
+	direction: rtl;
+}
+.mtal-booking-manual-discount h4 {
+	margin: 0 0 12px;
+}
+.mtal-booking-manual-discount p {
+	margin: 6px 0;
+	line-height: 1.8;
+}
+.mtal-booking-manual-discount__form {
+	display: grid;
+	gap: 9px;
+	margin-top: 12px;
+}
+.mtal-booking-manual-discount__form label {
+	font-weight: 700;
+}
+.mtal-booking-manual-discount__form input {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 360px;
+	min-height: 40px;
+	padding: 8px 10px;
+	border: 1px solid #cbd5e1;
+	border-radius: 7px;
+	font: inherit;
+}
+.mtal-booking-manual-discount__form .description,
+.mtal-booking-manual-discount__locked {
+	font-size: 12px;
+	color: #64748b;
+}
+.mtal-booking-manual-discount__form button {
+	justify-self: start;
+}
+@media (max-width: 600px) {
+	.mtal-booking-manual-discount {
+		padding: 12px;
+	}
+	.mtal-booking-manual-discount__form button {
+		width: 100%;
+	}
+}
+
+
+/* Manager booking summary: eight fields in two rows on desktop and four on mobile. */
+.mtal-account-booking-row__fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__field {
+    min-width: 0 !important;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__value a {
+    color: #1d4ed8;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    direction: ltr;
+    unicode-bidi: plaintext;
+    overflow-wrap: anywhere;
+}
+.mtal-account-booking-row__fields .mtal-account-booking__value a:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+
+/* Independent WooCommerce and post-completion lifecycle status rails. */
+.mtal-lifecycle-rail {
+    direction: rtl;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 18px;
+    padding: 14px 15px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+.mtal-lifecycle-rail__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 11px;
+    color: #1e293b;
+    font-size: 13px;
+}
+.mtal-lifecycle-rail__heading span {
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+.mtal-lifecycle-rail__steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0;
+    margin: 0 0 16px;
+    list-style: none;
+}
+.mtal-lifecycle-rail__steps--stay {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-bottom: 0;
+}
+.mtal-lifecycle-rail__steps li {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    color: #94a3b8;
+    font-size: 11px;
+    line-height: 1.55;
+    text-align: center;
+}
+.mtal-lifecycle-rail__dot {
+    display: block;
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border: 2px solid #cbd5e1;
+    border-radius: 50%;
+    background: #fff;
+    box-sizing: content-box;
+}
+.mtal-lifecycle-rail__steps li.is-done {
+    color: #166534;
+    font-weight: 700;
+}
+.mtal-lifecycle-rail__steps li.is-done .mtal-lifecycle-rail__dot {
+    border-color: #16a34a;
+    background: #16a34a;
+}
+.mtal-lifecycle-rail__steps li.is-current {
+    color: #1d4ed8;
+}
+.mtal-lifecycle-rail__steps li.is-current .mtal-lifecycle-rail__dot {
+    border-color: #2563eb;
+    background: #2563eb;
+    box-shadow: 0 0 0 3px #dbeafe;
+}
+.mtal-lifecycle-rail__steps li.is-skipped {
+    color: #64748b;
+    font-weight: 600;
+}
+.mtal-lifecycle-rail__steps li.is-skipped .mtal-lifecycle-rail__dot {
+    border-style: dashed;
+    border-color: #94a3b8;
+    background: #e2e8f0;
+}
+.mtal-lifecycle-rail__steps li.is-stopped {
+    color: #b91c1c;
+}
+.mtal-lifecycle-rail__steps li.is-stopped .mtal-lifecycle-rail__dot {
+    border-color: #dc2626;
+    background: #fee2e2;
+}
+.mtal-lifecycle-rail__notice {
+    margin: 12px 0 0;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 12px;
+}
+.mtal-lifecycle-settings,
+.mtal-lifecycle-details {
+    direction: rtl;
+    margin: 16px 0;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+}
+.mtal-lifecycle-settings > summary {
+    color: #1e293b;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-lifecycle-settings > p {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.8;
+}
+.mtal-lifecycle-settings form {
+    display: grid;
+    gap: 10px;
+}
+.mtal-lifecycle-settings form label {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #334155;
+    font-size: 13px;
+}
+.mtal-lifecycle-settings form input[type="checkbox"] {
+    margin-top: 3px;
+}
+.mtal-lifecycle-settings form button {
+    justify-self: start;
+    margin-top: 5px;
+}
+.mtal-lifecycle-details h4 {
+    margin: 0 0 12px;
+}
+.mtal-lifecycle-details h5 {
+    margin: 18px 0 8px;
+}
+.mtal-lifecycle-details p {
+    font-size: 13px;
+    line-height: 1.8;
+}
+.mtal-lifecycle-details__table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.mtal-lifecycle-details__history {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0 20px 0 0;
+}
+.mtal-lifecycle-details__history li {
+    padding: 0 0 8px 4px;
+    color: #334155;
+    font-size: 13px;
+}
+.mtal-lifecycle-details__history li small {
+    display: block;
+    margin-top: 3px;
+    color: #64748b;
+    font-size: 11px;
+}
+.mtal-lifecycle-details__history li p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 12px;
+}
+@media (max-width: 600px) {
+    .mtal-lifecycle-rail {
+        padding: 11px 9px;
+    }
+    .mtal-lifecycle-rail__steps,
+    .mtal-lifecycle-rail__steps--stay {
+        gap: 4px;
+    }
+    .mtal-lifecycle-rail__steps li {
+        font-size: 9px;
+        overflow-wrap: anywhere;
+    }
+    .mtal-lifecycle-rail__heading {
+        align-items: flex-start;
+        font-size: 12px;
+    }
+    .mtal-lifecycle-rail__heading span {
+        text-align: left;
+        font-size: 10px;
+    }
+    .mtal-lifecycle-settings,
+    .mtal-lifecycle-details {
+        padding: 11px;
+    }
+    .mtal-lifecycle-settings form button {
+        width: 100%;
+    }
+}
+
+
+/* Approval-time review preference and fixed mobile booking summary grid. */
+.mtal-lifecycle-rail__steps--stay-review-disabled {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mtal-booking-decision-form--approve {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+}
+.mtal-booking-review-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: right;
+}
+.mtal-booking-review-toggle input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    margin: 0;
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-row > .mtal-account-booking-row__fields {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, auto);
+        grid-auto-flow: row;
+        gap: 7px !important;
+    }
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row > .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, auto);
+    }
+    .mtal-booking-review-toggle {
+        font-size: 10px;
+    }
+}
+
+
+/* Per-booking lifecycle switches shown inline with their own event rows. */
+.mtal-lifecycle-setting-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 9px;
+	min-width: 150px;
+	margin: 0;
+}
+.mtal-lifecycle-setting-form label {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0;
+	color: #334155;
+	font-size: 12px;
+	white-space: nowrap;
+}
+.mtal-lifecycle-setting-form input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+.mtal-lifecycle-setting-form button {
+	min-height: 30px;
+	padding: 4px 9px;
+	border: 1px solid #cbd5e1;
+	border-radius: 6px;
+	background: #f8fafc;
+	color: #334155;
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+}
+.mtal-lifecycle-details__table-wrap td {
+	vertical-align: middle;
+}
+@media (max-width: 600px) {
+	.mtal-lifecycle-setting-form {
+		min-width: 125px;
+		gap: 5px;
+	}
+	.mtal-lifecycle-setting-form button {
+		min-height: 28px;
+	}
+}
+
+/* Combined booking status, suite and search controls. */
+.mtal-account-bookings-filter__controls {
+    display: grid;
+    grid-template-columns: minmax(180px, .8fr) minmax(260px, 1.6fr);
+    gap: 12px;
+    align-items: end;
+    width: 100%;
+    direction: rtl;
+}
+.mtal-account-bookings-filter__field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+}
+.mtal-account-bookings-filter__field select,
+.mtal-account-bookings-filter__field input {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    border: 1px solid #d2ddbF;
+    border-radius: 9px;
+    padding: 9px 12px;
+    background: #f8f9f4;
+    color: #313a13;
+    font: inherit;
+    font-size: 14px;
+}
+.mtal-account-bookings-filter__field input { direction: rtl; }
+.mtal-account-bookings-filter__submit {
+    min-height: 44px;
+    border: 0;
+    border-radius: 9px;
+    padding: 9px 18px;
+    background: #637426;
+    color: #f3f6ec;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-account-bookings-filter__submit:hover,
+.mtal-account-bookings-filter__submit:focus-visible {
+    background: #424e19;
+    color: #f3f6ec;
+}
+@media (max-width: 700px) {
+    .mtal-account-bookings-filter__controls { grid-template-columns: 1fr; gap: 9px; }
+    
+}
+
+/* AJAX feedback for booking filters and live search. */
+.mtal-account-bookings-results.is-loading {
+    opacity: .55;
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+.mtal-account-bookings-page [aria-busy="true"] {
+    cursor: progress;
+}
+
+
+/* Booking manager responsive cards and search guidance. */
+.mtal-account-bookings-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mtal-account-bookings-filter__help {
+    margin: 8px 0 12px;
+    color: #647048;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.8;
+}
+.mtal-account-bookings-filter__field select:disabled,
+.mtal-account-bookings-filter__option:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+@media (max-width: 1024px) {
+    .mtal-account-bookings-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* Numbered MTAL pagination for the manager booking list. */
+.mtal-account-bookings-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 24px 0 8px;
+    direction: rtl;
+}
+.mtal-account-bookings-pagination .page-numbers {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid #d2ddbf;
+    border-radius: 50%;
+    background: #d2ddbf;
+    color: #637426 !important;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none !important;
+    transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.mtal-account-bookings-pagination .page-numbers.current,
+.mtal-account-bookings-pagination .page-numbers:hover,
+.mtal-account-bookings-pagination .page-numbers:focus-visible {
+    border-color: #637426;
+    background: #637426;
+    color: #fff !important;
+}
+.mtal-account-bookings-pagination .page-numbers.current {
+    cursor: default;
+}
+@media (max-width: 480px) {
+    .mtal-account-bookings-pagination {
+        gap: 6px;
+    }
+    .mtal-account-bookings-pagination .page-numbers {
+        width: 36px;
+        min-width: 36px;
+        min-height: 36px;
+    }
+}
+
+/* Unified mobile-style manager booking cards at every viewport width. */
+.mtal-account-booking-row__suite-head {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    min-width: 0;
+    margin: 0 0 14px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid #edf2f7;
+    direction: rtl;
+}
+.mtal-account-booking-row__suite-image-wrap {
+    display: flex;
+    flex: 0 0 64px;
+    width: 100%;
+    height: 64px;
+    min-height: 64px;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: #f3f6ec;
+}
+.mtal-account-booking-row__suite-image {
+    display: block;
+    width: 100%;
+    height: 64px;
+    max-height: 64px;
+    object-fit: cover;
+}
+.mtal-account-booking-row__suite-title {
+    min-width: 0;
+    margin: 0;
+    color: #313a13;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+.mtal-account-booking-row > .mtal-account-booking-row__fields {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(4, auto) !important;
+    grid-auto-flow: row !important;
+    gap: 7px !important;
+    margin-bottom: 12px !important;
+}
+.mtal-account-booking-row > .mtal-account-booking-row__fields .mtal-account-booking__field {
+    min-width: 0 !important;
+    padding: 7px !important;
+}
+.mtal-account-booking-row > .mtal-account-booking-row__actions {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+}
+.mtal-account-booking-row > .mtal-account-booking-row__actions form {
+    display: flex !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+.mtal-account-booking-row > .mtal-account-booking-row__actions button,
+.mtal-account-booking-row > .mtal-account-booking-row__actions form button {
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 42px !important;
+    padding: 8px 4px !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+}
+.mtal-lifecycle-rail__steps li:not(:first-child)::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 7px);
+    right: calc(-50% - 1px);
+    height: 2px;
+    background: #cbd5e1;
+    z-index: 0;
+}
+.mtal-lifecycle-rail__steps--woo li.is-done + li.is-done::before {
+    background: #16a34a;
+}
+.mtal-lifecycle-rail__steps--stay li.is-done:not(.is-current) + li.is-done::before {
+    background: #16a34a;
+}
+.mtal-lifecycle-rail__steps li .mtal-lifecycle-rail__dot {
+    position: relative;
+    z-index: 1;
+}
+@media (max-width: 380px) {
+    .mtal-account-booking-row > .mtal-account-booking-row__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, auto) !important;
+    }
+}
+
+
+/* Clearly separate WooCommerce booking/payment filters from stay lifecycle filters. */
+.mtal-account-bookings-filter__scroll {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+}
+.mtal-account-bookings-filter__group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+    width: max-content;
+    max-width: 100%;
+}
+.mtal-account-bookings-filter__group-label {
+    display: block;
+    color: #526120;
+    font-size: 12px;
+    font-weight: 800;
+}
+.mtal-account-bookings-filter__group-options {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: 100%;
+}
+
+.mtal-account-booking-row__suite-image-wrap img {
+    display: block;
+    width: 100%;
+    height: 64px;
+    max-height: 64px;
+    object-fit: cover;
+}
+
+
+/* Booking manager: three compact dropdowns on desktop and a full-width search row. */
+.mtal-account-bookings-filter__controls {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-items: end !important;
+    width: 100% !important;
+}
+.mtal-account-bookings-filter__controls .mtal-account-bookings-filter__field {
+    width: 100%;
+    min-width: 0;
+}
+.mtal-account-bookings-filter__controls select {
+    width: 100%;
+    min-width: 0;
+}
+.mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    margin-top: 10px;
+}
+.mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search input {
+    width: 100%;
+}
+@media (max-width: 700px) {
+    .mtal-account-bookings-filter__controls {
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 9px !important;
+    }
+    .mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search {
+        margin-top: 0;
+    }
+}
+
+/* Preserve the source image ratio: compact thumbnail beside the suite title. */
+.mtal-account-booking-row__suite-head {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+}
+.mtal-account-booking-row__suite-image-wrap {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 64px;
+    max-width: 120px;
+    height: 64px !important;
+    min-height: 64px !important;
+}
+.mtal-account-booking-row__suite-image-wrap img,
+.mtal-account-booking-row__suite-image {
+    display: block !important;
+    width: auto !important;
+    max-width: 120px !important;
+    height: 64px !important;
+    max-height: 64px !important;
+    object-fit: contain !important;
+}
+.mtal-account-booking-row__suite-title {
+    flex: 1 1 auto;
+}
+
+
+/* Keep booking action buttons in two columns at every viewport size. */
+.mtal-account-booking-row > .mtal-account-booking-row__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+
+/* Booking details modal: shared tab layout for desktop and mobile */
+.mtal-account-booking-dialog { display:none; overflow:hidden; padding:0; }
+.mtal-account-booking-dialog[open] { display:flex; flex-direction:column; }
+.mtal-account-booking-modal__layout { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; min-height:0; max-height:90vh; overflow:hidden; }
+.mtal-account-booking-modal__sticky-head { position:sticky; top:0; z-index:5; flex:0 0 auto; padding:20px 22px 0; background:#fff; border-bottom:1px solid #e2e8f0; }
+.mtal-account-booking-modal__title { margin:0 0 14px; }
+.mtal-account-booking-modal__title h3 { margin:0; color:#1e293b; font-size:18px; line-height:1.6; }
+.mtal-account-booking-modal__tabs-row { display:flex; align-items:stretch; gap:10px; min-width:0; }
+.mtal-account-booking-modal__tabs { display:flex; flex:1 1 auto; min-width:0; gap:6px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+.mtal-account-booking-modal__tabs::-webkit-scrollbar { display:none; }
+.mtal-account-booking-modal__tab { position:relative; display:inline-flex; flex:1 0 auto; align-items:center; justify-content:center; min-width:112px; min-height:44px; padding:10px 14px; border:0; border-radius:9px 9px 0 0; background:#f3f6ec; color:#424e19; font:inherit; font-size:13px; font-weight:700; white-space:nowrap; cursor:pointer; }
+.mtal-account-booking-modal__tab.is-active { background:#637426; color:#fff; }
+.mtal-account-booking-modal__close { flex:0 0 auto; align-self:flex-start; min-width:42px; min-height:42px; margin:0 0 5px; border:0; border-radius:9px; background:#f1f5f9; color:#334155; font-size:18px; font-weight:700; cursor:pointer; }
+.mtal-account-booking-modal__body { flex:1 1 auto; min-height:0; padding:18px 22px 22px; overflow-y:auto; overscroll-behavior:contain; }
+.mtal-account-booking-modal__panel[hidden] { display:none!important; }
+.mtal-account-booking-modal__panel > :first-child { margin-top:0; }
+@media (max-width:700px) {
+ .mtal-account-booking-dialog { width:calc(100% - 16px); max-height:88vh; padding:0; }
+ .mtal-account-booking-modal__layout { max-height:88vh; }
+ .mtal-account-booking-modal__sticky-head { padding:12px 12px 0; }
+ .mtal-account-booking-modal__title { margin-bottom:9px; }
+ .mtal-account-booking-modal__title h3 { font-size:16px; }
+ .mtal-account-booking-modal__tabs-row { gap:7px; }
+ .mtal-account-booking-modal__tab { flex:0 0 auto; min-width:104px; min-height:42px; padding:9px 12px; font-size:12px; }
+ .mtal-account-booking-modal__close { min-width:40px; min-height:40px; }
+ .mtal-account-booking-modal__body { padding:14px 12px 18px; }
+}
+
+
+/* Booking modal tabs: icon-led controls with clear hover/active states. */
+.mtal-account-booking-modal__tab {
+    gap: 8px;
+    background: #e2e9d6;
+    color: #424e19;
+    transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.mtal-account-booking-modal__tab:hover,
+.mtal-account-booking-modal__tab:focus-visible,
+.mtal-account-booking-modal__tab.is-active {
+    background: #637426;
+    color: #fff;
+}
+.mtal-account-booking-modal__tab:focus-visible {
+    outline: 2px solid #313a13;
+    outline-offset: 2px;
+}
+.mtal-account-booking-modal__tab-icon {
+    display: block;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.mtal-account-booking-modal__tab-label {
+    display: inline-block;
+}
+
+/* Edit booking is always expanded above the manual discount section. */
+.mtal-booking-edit {
+    display: block;
+    margin: 0 0 20px;
+    padding: 16px;
+    border: 1px solid #d2ddbF;
+    border-radius: 12px;
+    background: #f8f9f4;
+    direction: rtl;
+}
+.mtal-booking-edit__title {
+    margin: 0 0 14px;
+    color: #313a13;
+    font-size: 16px;
+    font-weight: 800;
+}
+.mtal-booking-edit__form {
+    display: grid;
+    gap: 10px;
+}
+.mtal-booking-edit__form label {
+    margin-top: 4px;
+    color: #424e19;
+    font-weight: 700;
+}
+.mtal-booking-edit__form select,
+.mtal-booking-edit__form input[type="number"] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 420px;
+    min-height: 42px;
+    padding: 8px 11px;
+    border: 1px solid #cbd5b8;
+    border-radius: 8px;
+    background: #fff;
+    color: #26320f;
+    font: inherit;
+}
+.mtal-booking-edit__calendar {
+    min-width: 0;
+    margin-top: 6px;
+}
+.mtal-booking-edit__price {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #e2e9d6;
+    color: #313a13;
+    line-height: 1.9;
+}
+.mtal-booking-edit__submit {
+    justify-self: start;
+    min-height: 42px;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #637426;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+}
+.mtal-booking-edit__submit:disabled {
+    opacity: .48;
+    cursor: not-allowed;
+}
+.mtal-booking-edit__message {
+    margin: 0;
+}
+.mtal-booking-manual-discount {
+    margin-top: 0;
+    border-color: #d2ddbF;
+    background: #f3f6ec;
+}
+.mtal-booking-manual-discount h4 {
+    color: #313a13;
+}
+@media (max-width: 600px) {
+    .mtal-booking-edit {
+        padding: 12px;
+    }
+    .mtal-booking-edit__submit {
+        width: 100%;
+    }
+}
+
+
+/* Standalone booking details view. Keep all styling scoped to this endpoint. */
+.mtal-account-booking-detail {
+    --mtal-calendar-accent: #637426;
+    --mtal-calendar-panel-bg: #f8f9f4;
+    --mtal-calendar-panel-border-color: #d2ddbf;
+    --mtal-calendar-panel-border-width: 1px;
+    --mtal-calendar-panel-radius: 14px;
+    --mtal-calendar-panel-padding: 14px;
+    --mtal-calendar-month-title-color: #313a13;
+    --mtal-calendar-weekday-color: #526120;
+    --mtal-calendar-day-color: #313a13;
+    --mtal-calendar-selected-bg: #637426;
+    --mtal-calendar-selected-color: #fff;
+    --mtal-calendar-holiday-bg: #fef2f2;
+    --mtal-calendar-holiday-color: #b91c1c;
+    --mtal-calendar-blocked-bg: #f1f5f9;
+    --mtal-calendar-blocked-color: #94a3b8;
+    --mtal-calendar-price-color: #526120;
+    --mtal-calendar-discount-price-color: #637426;
+    --mtal-calendar-button-bg: #f3f6ec;
+    --mtal-calendar-button-color: #424e19;
+    --mtal-calendar-summary-bg: #e2e9d6;
+    --mtal-calendar-summary-color: #313a13;
+    --mtal-calendar-summary-total-color: #313a13;
+    direction: rtl;
+    width: 100%;
+    max-width: 100%;
+    color: #313a13;
+}
+.mtal-account-booking-detail__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 16px;
+}
+.mtal-account-booking-detail__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #526120 !important;
+    font-weight: 700;
+    text-decoration: none !important;
+}
+.mtal-account-booking-detail__back:hover,
+.mtal-account-booking-detail__back:focus-visible {
+    color: #313a13 !important;
+    text-decoration: underline !important;
+}
+.mtal-account-booking-detail__order-number {
+    color: #647044;
+    font-size: 13px;
+    font-weight: 700;
+}
+.mtal-account-booking-detail__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 16px;
+    padding: 20px 22px;
+    border: 1px solid #d2ddbf;
+    border-radius: 14px;
+    background: #f8f9f4;
+}
+.mtal-account-booking-detail__eyebrow {
+    margin: 0 0 4px;
+    color: #637426;
+    font-size: 12px;
+    font-weight: 800;
+}
+.mtal-account-booking-detail__header h2 {
+    margin: 0;
+    color: #313a13;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.5;
+}
+.mtal-account-booking-detail__subtitle {
+    margin: 5px 0 0;
+    color: #526120;
+    font-size: 13px;
+}
+.mtal-account-booking-detail__status {
+    flex: 0 0 auto;
+}
+.mtal-account-booking-detail__summary {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 16px;
+}
+.mtal-account-booking-detail__summary > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    gap: 5px;
+    padding: 12px;
+    border: 1px solid #e2e9d6;
+    border-radius: 10px;
+    background: #fff;
+}
+.mtal-account-booking-detail__summary span {
+    color: #68764a;
+    font-size: 11px;
+    font-weight: 700;
+}
+.mtal-account-booking-detail__summary strong {
+    color: #313a13;
+    font-size: 13px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+.mtal-account-booking-detail .mtal-lifecycle-rail {
+    margin: 0 0 16px;
+}
+.mtal-account-booking-detail__workspace {
+    display: grid;
+    grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.mtal-account-booking-detail__nav {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px;
+    border: 1px solid #d2ddbf;
+    border-radius: 12px;
+    background: #f3f6ec;
+}
+.mtal-account-booking-detail__nav-item {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 11px 13px !important;
+    border: 1px solid transparent !important;
+    border-radius: 9px !important;
+    background: transparent !important;
+    color: #424e19 !important;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: right;
+    cursor: pointer;
+    box-shadow: none !important;
+    transition: background-color .18s ease, color .18s ease, border-color .18s ease;
+}
+.mtal-account-booking-detail__nav-item svg {
+    display: block;
+    flex: 0 0 19px;
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.mtal-account-booking-detail__nav-item:hover,
+.mtal-account-booking-detail__nav-item:focus-visible,
+.mtal-account-booking-detail__nav-item.is-active {
+    border-color: #637426 !important;
+    background: #637426 !important;
+    color: #fff !important;
+}
+.mtal-account-booking-detail__nav-item:focus-visible {
+    outline: 2px solid #313a13;
+    outline-offset: 2px;
+}
+.mtal-account-booking-detail__content {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #d2ddbf;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 9px rgba(49, 58, 19, .045);
+}
+.mtal-account-booking-detail__panel[hidden] {
+    display: none !important;
+}
+.mtal-account-booking-detail__panel > :first-child {
+    margin-top: 0;
+}
+.mtal-account-booking-detail__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e9d6;
+}
+.mtal-account-booking-detail__actions form {
+    margin: 0;
+}
+.mtal-account-booking-detail__actions button,
+.mtal-account-booking-detail__actions .mtal-account-booking-cancel > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 10px 15px;
+    border: 0;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mtal-account-booking-detail__actions .mtal-account-booking-modal__approve {
+    background: #637426;
+    color: #fff;
+}
+.mtal-account-booking-detail__actions .mtal-account-booking-modal__reject {
+    background: #b91c1c;
+    color: #fff;
+}
+.mtal-account-booking-detail__actions .mtal-account-booking-modal__cancel {
+    background: #f3f6ec;
+    color: #424e19;
+}
+.mtal-account-booking-detail .mtal-booking-edit {
+    --mtal-primary: #637426;
+    --mtal-primary-dark: #313a13;
+    --mtal-range-bg: rgba(99, 116, 38, .16);
+    --mtal-accent: #fe9d02;
+    --mtal-accent-soft: rgba(254, 157, 2, .14);
+    border-color: #d2ddbf;
+    background: #f8f9f4;
+}
+.mtal-account-booking-detail .mtal-booking-edit__calendar {
+    width: 100%;
+    min-width: 0;
+}
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-panel {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-selected,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-range-start,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-range-end {
+    background: #637426 !important;
+    color: #fff !important;
+}
+.mtal-account-bookings-page .mtal-account-booking-row__details {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #637426 !important;
+    border-radius: 8px;
+    background: #637426 !important;
+    color: #fff !important;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none !important;
+    box-sizing: border-box;
+}
+.mtal-account-bookings-page .mtal-account-booking-row__details:hover,
+.mtal-account-bookings-page .mtal-account-booking-row__details:focus-visible {
+    background: #424e19 !important;
+    color: #fff !important;
+}
+@media (max-width: 900px) {
+    .mtal-account-booking-detail__summary {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 700px) {
+    .mtal-account-booking-detail__topbar {
+        align-items: flex-start;
+    }
+    .mtal-account-booking-detail__header {
+        align-items: flex-start;
+        padding: 15px;
+    }
+    .mtal-account-booking-detail__header h2 {
+        font-size: 18px;
+    }
+    .mtal-account-booking-detail__summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .mtal-account-booking-detail__summary > div {
+        padding: 10px;
+    }
+    .mtal-account-booking-detail__workspace {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+    .mtal-account-booking-detail__nav {
+        position: static;
+        flex-direction: row;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 7px;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+    }
+    .mtal-account-booking-detail__nav-item {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 118px;
+        min-height: 42px;
+        justify-content: center;
+        padding: 8px 11px !important;
+        white-space: nowrap;
+    }
+    .mtal-account-booking-detail__content {
+        padding: 13px;
+    }
+    .mtal-account-booking-detail__actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .mtal-account-booking-detail__actions form,
+    .mtal-account-booking-detail__actions button,
+    .mtal-account-booking-detail__actions .mtal-account-booking-cancel,
+    .mtal-account-booking-detail__actions .mtal-account-booking-cancel > summary {
+        width: 100%;
+        box-sizing: border-box;
+    }
+}
+@media (max-width: 420px) {
+    .mtal-account-booking-detail__order-number {
+        font-size: 11px;
+    }
+    .mtal-account-booking-detail__summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .mtal-account-booking-detail__header {
+        flex-direction: column;
+    }
+}
+
+/* Booking detail visual refinements: presentation only; calendar engine and rules remain unchanged. */
+.mtal-account-booking-detail { color: #313a13; }
+
+/* Suite image and heading: preserve the approved Staging layout. */
+.mtal-account-booking-detail__header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.mtal-account-booking-detail__header-main {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 14px;
+}
+.mtal-account-booking-detail__suite-image {
+    display: block;
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    max-width: 200px;
+    overflow: hidden;
+    border: 1px solid #d2ddbf;
+    border-radius: 10px;
+    background: #e2e9d6;
+}
+.mtal-account-booking-detail__suite-image img {
+    display: block;
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+}
+.mtal-account-booking-detail__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.mtal-account-booking-detail__header h2,
+.mtal-account-booking-detail__subtitle,
+.mtal-account-booking-detail__summary strong,
+.mtal-account-booking-detail__content { color: #313a13; }
+
+/* The status now lives in the topbar, opposite the back link. */
+.mtal-account-booking-detail__topbar {
+    align-items: center;
+}
+.mtal-account-booking-detail__status {
+    flex: 0 0 auto;
+}
+
+/* Calendar appearance only; its engine, selection and pricing logic are unchanged. */
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-day-price { display: none !important; }
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    color: #313a13;
+    box-sizing: border-box;
+    border: 1px solid #313a13 !important;
+}
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-friday,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-holiday {
+    color: #dc2626 !important;
+}
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-selected,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-range-start,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-range-end {
+    color: #fff !important;
+}
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-disabled,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-day.is-blocked { opacity: .65; }
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-weekday,
+.mtal-account-booking-detail .mtal-booking-edit__calendar .mtal-cal-month-title { color: #313a13; }
+
+@media (max-width: 700px) {
+    .mtal-account-booking-detail__header {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+    }
+    .mtal-account-booking-detail__header-main {
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+    }
+    .mtal-account-booking-detail__suite-image {
+        flex: 0 0 auto;
+        height: 72px;
+        max-width: 105px;
+    }
+    .mtal-account-booking-detail__heading {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .mtal-account-booking-detail__topbar {
+        align-items: center;
+    }
+    .mtal-account-booking-detail__status {
+        flex: 0 0 auto;
+    }
+}
+@media (max-width: 420px) {
+    .mtal-account-booking-detail__suite-image {
+        height: auto;
+        max-width: 120px;
+    }
+}
+
+/* Collapsible wrapper for the My Account booking filters. */
+.mtal-account-bookings-filter__details {
+    width: 100%;
+    border: 1px solid #d2ddbf;
+    border-radius: 12px;
+    background: #f8f9f4;
+    overflow: hidden;
+}
+.mtal-account-bookings-filter__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
+    padding: 10px 14px;
+    color: #313a13;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    list-style: none;
+}
+.mtal-account-bookings-filter__summary::-webkit-details-marker { display: none; }
+.mtal-account-bookings-filter__summary::after {
+    content: '+';
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: #e2e9d6;
+    color: #313a13;
+    font-size: 18px;
+    line-height: 1;
+}
+.mtal-account-bookings-filter__details[open] > .mtal-account-bookings-filter__summary::after { content: '−'; }
+.mtal-account-bookings-filter__summary:focus-visible {
+    outline: 2px solid #637426;
+    outline-offset: -3px;
+}
+.mtal-account-bookings-filter__content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px 14px;
+    border-top: 1px solid #e2e9d6;
+}
+.mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search { margin-top: 0; }
+
+
+/* WordPress admin booking-management screen. */
+.mtal-wp-admin-bookings { max-width: 1480px; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-view-switch { display:flex; gap:8px; margin:16px 0; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-view-switch button[aria-pressed="true"] { background:#637426; border-color:#637426; color:#fff; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-cards[hidden] { display:none !important; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-table-wrap { overflow-x:auto; margin:16px 0 24px; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-table { min-width:980px; direction:rtl; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-table th,
+.mtal-wp-admin-bookings .mtal-admin-bookings-table td { vertical-align:middle; text-align:right; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-table small { color:#68705a; }
+.mtal-wp-admin-bookings .mtal-admin-bookings-table .mtal-account-booking__status { white-space:nowrap; }
+.mtal-wp-admin-bookings .mtal-account-bookings-filter { margin-top:18px; }
+.mtal-wp-admin-bookings .mtal-account-bookings-filter__details { background:#fff; }
+.mtal-wp-admin-bookings .mtal-account-booking-detail { margin-top:18px; }
+.mtal-wp-admin-bookings .mtal-account-booking-detail__back { display:inline-flex; margin-bottom:12px; }
+.mtal-wp-admin-bookings .mtal-booking-edit { max-width:100%; }
+.mtal-wp-admin-bookings .mtal-account-bookings-pagination { margin:20px 0; }
+@media (max-width:782px) {
+  .mtal-wp-admin-bookings { margin-right:0; }
+  .mtal-wp-admin-bookings .mtal-admin-bookings-view-switch { flex-wrap:wrap; }
+}
