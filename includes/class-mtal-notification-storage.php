@@ -57,7 +57,8 @@ final class MTAL_Notification_Storage {
 			UNIQUE KEY notification_key (notification_key),
 			KEY order_id (order_id),
 			KEY status_available (status,available_at),
-			KEY event_type (event_type)
+			KEY event_type (event_type),
+			KEY sms_destination_fingerprint (sms_destination_fingerprint)
 		) {$charset_collate};";
 		dbDelta( $sql );
 		// Legacy SMS rows cannot be safely assigned a current destination.
