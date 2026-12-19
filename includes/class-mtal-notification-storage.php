@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Notification_Storage {
 
-	const DB_VERSION = '3';
+	const DB_VERSION = '4';
 	const DB_VERSION_OPTION = 'mtal_notifications_db_version';
 
 	public static function table_name() {
@@ -38,6 +38,8 @@ final class MTAL_Notification_Storage {
 			channel varchar(20) NOT NULL,
 			pattern_id varchar(191) NOT NULL DEFAULT '',
 			payload longtext NULL,
+			sms_destination_ciphertext longtext NULL,
+			sms_destination_fingerprint char(64) NOT NULL DEFAULT '',
 			status varchar(20) NOT NULL DEFAULT 'queued',
 			attempts int(10) unsigned NOT NULL DEFAULT 0,
 			available_at datetime NOT NULL,
@@ -58,6 +60,14 @@ final class MTAL_Notification_Storage {
 			KEY event_type (event_type)
 		) {$charset_collate};";
 		dbDelta( $sql );
+		// Legacy SMS rows cannot be safely assigned a current destination.
+		// Hold them for review instead of resolving a potentially changed number.
+		$wpdb->query(
+			"UPDATE {$table_name}
+			SET status = 'needs_review', last_error = 'Legacy SMS notification has no encrypted destination snapshot.'
+			WHERE channel = 'sms' AND status IN ('queued','failed','processing')
+			AND (sms_destination_ciphertext IS NULL OR sms_destination_ciphertext = '')"
+		);
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 	}
 
@@ -133,6 +143,106 @@ final class MTAL_Notification_Storage {
 		return false === $plaintext
 			? new WP_Error( 'notification_payload_decryption_failed', 'رمزگشایی محتوای اعلان انجام نشد.' )
 			: $plaintext;
+	}
+
+	/**
+	 * Encrypt a normalized SMS destination with a key dedicated to this field.
+	 *
+	 * @param string $mobile Normalized Iranian mobile.
+	 * @return string|WP_Error
+	 */
+	public static function encrypt_sms_destination( $mobile ) {
+		$mobile = is_string( $mobile ) ? trim( $mobile ) : '';
+		if ( ! preg_match( '/^09[0-9]{9}$/', $mobile ) ) {
+			return new WP_Error( 'notification_destination_invalid', 'مقصد پیامک معتبر نیست.' );
+		}
+		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'random_bytes' ) ) {
+			return new WP_Error( 'notification_destination_encryption_unavailable', 'رمزگذاری مقصد پیامک در این سرور در دسترس نیست.' );
+		}
+		try {
+			$iv = random_bytes( 12 );
+		} catch ( Exception $exception ) {
+			return new WP_Error( 'notification_destination_encryption_failed', 'ساخت مقدار تصادفی برای رمزگذاری مقصد انجام نشد.' );
+		}
+		$salt = wp_salt( 'auth' );
+		if ( ! is_string( $salt ) || '' === $salt ) {
+			return new WP_Error( 'notification_destination_encryption_unavailable', 'کلید رمزگذاری مقصد پیامک در دسترس نیست.' );
+		}
+		$key = hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-encryption-v1', true );
+		$tag = '';
+		$ciphertext = openssl_encrypt( $mobile, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
+		if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
+			return new WP_Error( 'notification_destination_encryption_failed', 'رمزگذاری مقصد پیامک انجام نشد.' );
+		}
+		return 'gcm1:' . base64_encode( $iv . $tag . $ciphertext );
+	}
+
+	/** Decrypt an SMS destination only for in-memory delivery. */
+	public static function decrypt_sms_destination( $encrypted ) {
+		if ( 0 !== strpos( (string) $encrypted, 'gcm1:' ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return new WP_Error( 'notification_destination_unreadable', 'Snapshot مقصد پیامک معتبر یا قابل پشتیبانی نیست.' );
+		}
+		$raw = base64_decode( substr( (string) $encrypted, 5 ), true );
+		if ( false === $raw || strlen( $raw ) < 29 ) {
+			return new WP_Error( 'notification_destination_corrupt', 'Snapshot رمزگذاری‌شده مقصد پیامک ناقص است.' );
+		}
+		$salt = wp_salt( 'auth' );
+		if ( ! is_string( $salt ) || '' === $salt ) {
+			return new WP_Error( 'notification_destination_decryption_unavailable', 'کلید رمزگشایی مقصد پیامک در دسترس نیست.' );
+		}
+		$key = hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-encryption-v1', true );
+		$plaintext = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), '' );
+		if ( ! is_string( $plaintext ) || ! preg_match( '/^09[0-9]{9}$/', $plaintext ) ) {
+			return new WP_Error( 'notification_destination_decryption_failed', 'رمزگشایی یا اعتبارسنجی مقصد پیامک انجام نشد.' );
+		}
+		return $plaintext;
+	}
+
+	/** Return a keyed fingerprint for revocation matching; never the phone itself. */
+	public static function fingerprint_sms_destination( $mobile ) {
+		$mobile = is_string( $mobile ) ? trim( $mobile ) : '';
+		$salt = wp_salt( 'auth' );
+		if ( ! preg_match( '/^09[0-9]{9}$/', $mobile ) || ! is_string( $salt ) || '' === $salt ) {
+			return new WP_Error( 'notification_destination_fingerprint_invalid', 'ساخت شناسه امن مقصد پیامک ممکن نیست.' );
+		}
+		return hash_hmac( 'sha256', $mobile, hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-fingerprint-key-v1', true ) );
+	}
+
+	/** Acquire a destination-scoped lock shared by delivery and revocation. */
+	public static function acquire_destination_lock( $fingerprint ) {
+		global $wpdb;
+		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			return false;
+		}
+		$name = 'mtal_sms_dst_' . substr( $fingerprint, 0, 40 );
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $name ) );
+	}
+
+	public static function release_destination_lock( $fingerprint ) {
+		global $wpdb;
+		if ( is_string( $fingerprint ) && preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			$name = 'mtal_sms_dst_' . substr( $fingerprint, 0, 40 );
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+		}
+	}
+
+	/** Cancel all unsent records for a revoked destination. */
+	public static function cancel_unsent_for_fingerprint( $fingerprint ) {
+		global $wpdb;
+		if ( ! is_string( $fingerprint ) || ! preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			return false;
+		}
+		$table = self::table_name();
+		return $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = 'cancelled', available_at = %s, updated_at = %s, last_error = %s
+				WHERE sms_destination_fingerprint = %s AND status IN ('queued','failed','processing')",
+				'9999-12-31 23:59:59',
+				current_time( 'mysql', true ),
+				'SMS destination revoked; delivery stopped.',
+				$fingerprint
+			)
+		);
 	}
 
 	/**
