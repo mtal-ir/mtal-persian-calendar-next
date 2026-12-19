@@ -301,7 +301,12 @@ final class MTAL_Booking_Admin {
 				}
 				echo '</td>';
 				echo '<td><a class="button button-small" href="' . esc_url( $edit_url ) . '">جزئیات</a>';
-				if ( 'mtal-pending' === $status ) {
+				if ( 'pending' === $status
+					&& class_exists( 'MTAL_Manual_Booking_Order' )
+					&& MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+					&& 'approved' === $order->get_meta( '_mtal_booking_approval_state' ) ) {
+					MTAL_Booking_Workflow::render_manual_payment_form( $order );
+				} elseif ( 'mtal-pending' === $status ) {
 					$decision_url = add_query_arg(
 						array(
 							'action'   => 'mtal_booking_decision',
