@@ -9516,3 +9516,5 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - سناریوهای MANUAL-070 تا MANUAL-078 افزوده شدند؛ همه Runtime NOT STARTED هستند. هیچ staging/Production data، پیامک یا پرداخت واقعی تغییر نکرده است.
 
 - سخت‌سازی تکمیلی: در ورودهای تکراری، `phone_verified_at` فقط هنگام اتصال اولیه یا تکمیل مقدار خالی ثبت می‌شود؛ خطای WooCommerce order query باعث توقف اتصال می‌شود و به‌اشتباه به‌عنوان نبود سفارش تلقی نمی‌شود.
+
+- CI مرحله Registry/Nias: commit `0933a84601277a8d80172a56861907f957d0e4b0` ابتدا به علت تعریف تکراری hook ورود fail شد؛ در `4dfceef2b1f6ab359019180635fab2416a0a8cbe` اصلاح شد و commit نهایی سخت‌سازی `47366e8c1c63543ed6a4fc29aad0ba665a5e8655` در هر دو اجرای GitHub Actions با موفقیت syntax check شد. هیچ Runtime test اجرا نشده است.

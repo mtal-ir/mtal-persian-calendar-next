@@ -311,7 +311,7 @@ final class MTAL_Customer_Registry {
 	 * Find only MTAL booking orders belonging to one Registry profile.
 	 * WooCommerce CRUD/query APIs keep this compatible with HPOS.
 	 *
-	 * @return WC_Order[]
+	 * @return WC_Order[]|WP_Error
 	 */
 	private static function get_registry_booking_orders( $customer_id ) {
 		if ( ! function_exists( 'wc_get_orders' ) ) {
