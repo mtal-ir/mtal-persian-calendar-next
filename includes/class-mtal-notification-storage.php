@@ -72,7 +72,7 @@ final class MTAL_Notification_Storage {
 		dbDelta( $revocations_sql );
 		$has_ciphertext = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'sms_destination_ciphertext' ) );
 		$has_fingerprint = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'sms_destination_fingerprint' ) );
-		$has_revocation_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $revocations_table ) );
+		$has_revocation_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $revocations_table ) ) );
 		if ( ! $has_ciphertext || ! $has_fingerprint || $has_revocation_table !== $revocations_table ) {
 			return;
 		}
