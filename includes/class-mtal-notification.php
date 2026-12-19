@@ -50,6 +50,11 @@ final class MTAL_Notification {
 			return new WP_Error( 'mtal_notification_invalid_request', 'مشخصات اعلان یا گیرنده معتبر نیست.' );
 		}
 
+		$existing = MTAL_Notification_Storage::get_by_key( $key );
+		if ( $existing ) {
+			return absint( $existing->id );
+		}
+
 		// Reject obvious personal/contact fields; the verified mobile is resolved only at send time.
 		foreach ( array( 'mobile', 'phone', 'recipient', 'email', 'password', 'token' ) as $forbidden_key ) {
 			if ( array_key_exists( $forbidden_key, $payload ) ) {
@@ -88,10 +93,6 @@ final class MTAL_Notification {
 			return $encrypted_payload;
 		}
 
-		$existing = MTAL_Notification_Storage::get_by_key( $key );
-		if ( $existing ) {
-			return absint( $existing->id );
-		}
 
 		$now = current_time( 'mysql', true );
 		$data = array(
