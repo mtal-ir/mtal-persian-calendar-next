@@ -9617,3 +9617,15 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - ابزار هیچ مقدار کلید، شماره تلفن، plaintext، ciphertext یا fingerprint واقعی را چاپ نمی‌کند و هیچ رکورد/گزینه/فایلی را تغییر نمی‌دهد.
 - گزارش PASS مهاجرت را اجرا یا مجاز نمی‌کند؛ فقط می‌گوید preflight از نظر بررسی‌های تعریف‌شده برای بررسی انسانی آماده است.
 - اجرای WP-CLI روی سایت، بررسی واقعی CLI، syntax CI و هر نوع migration هنوز انجام نشده‌اند؛ تا زمان آزمون عملی وضعیت‌ها NOT STARTED باقی می‌مانند.
+
+
+### وضعیت پیاده‌سازی ابزار پیش‌بررسی — تکمیل کدنویسی اولیه (2026-12-19)
+- آخرین HEAD کد ابزار: `65617b86e130ad9ec70d29496236f63e59f34822` روی `feature/manual-bookings-history`.
+- دستور WP-CLI: `wp mtal notifications security-check`.
+- فایل جدید: `includes/class-mtal-notification-security-diagnostic.php`.
+- ابزار وضعیت نسخه مبدأ DB (نسخه 4/نسخه 5/تنظیم‌نشده)، تنظیمات keyring و active key، تطابق fingerprint key با derivation قدیمی، OpenSSL، جدول‌ها و ستون‌های لازم، شمار envelopeهای gcm/gcm1/gcm2، قالب و طول ciphertext، key IDهای ناشناخته، snapshotهای ناقص فعال و سلامت fingerprintهای revocation را بررسی می‌کند.
+- ابزار مقدار secret، شماره تلفن، plaintext، ciphertext یا fingerprint واقعی را چاپ نمی‌کند. داده‌های قدیمی gcm/gcm1 به‌تنهایی مانع پیش‌بررسی نیستند؛ وجودشان موضوع مهاجرت است. snapshotهای فعالِ بدون مقصد به‌عنوان هشدار گزارش می‌شوند و در مسیر مهاجرت به `needs_review` قرنطینه خواهند شد.
+- مهاجرت از `maybe_upgrade()` و بارگذاری عادی WordPress جدا شده است. `migrate_legacy_ciphertext()` فقط پس از عبور از preflight قابل اجراست؛ هنوز دستور اجرایی/مجوز مهاجرت ارائه نشده و این متد اجرا نشده است.
+- CI روی commit کد `65617b8`، workflow run `50513386279`: PHP syntax و JavaScript syntax هر دو SUCCESS.
+- CI فقط بررسی syntax است. اجرای WP-CLI روی محیط واقعی/آزمایشی، آزمون read-only بودن در زمان اجرا، بررسی queryها روی MySQL/MariaDB واقعی، تست migration/retry، و تست worker/HPOS/concurrency هنوز اجرا نشده‌اند.
+- PR #13 همچنان Open و Draft است؛ هیچ Merge، Release، Deploy یا تغییری روی Staging/Production انجام نشده است.
