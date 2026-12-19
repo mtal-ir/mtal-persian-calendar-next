@@ -55,7 +55,7 @@ final class MTAL_Notification {
 			return absint( $existing->id );
 		}
 
-		// Reject obvious personal/contact fields; the verified mobile is resolved only at send time.
+		// Reject obvious personal/contact fields; the verified mobile is snapshotted at enqueue time.
 		foreach ( array( 'mobile', 'phone', 'recipient', 'email', 'password', 'token' ) as $forbidden_key ) {
 			if ( array_key_exists( $forbidden_key, $payload ) ) {
 				return new WP_Error( 'mtal_notification_sensitive_payload', 'اطلاعات تماس یا هویتی نباید در محتوای ذخیره‌شده اعلان باشد.' );
@@ -83,10 +83,19 @@ final class MTAL_Notification {
 			if ( is_wp_error( $sms_destination_fingerprint ) ) {
 				return $sms_destination_fingerprint;
 			}
-			if ( MTAL_Notification_Storage::is_sms_destination_revoked( $sms_destination_fingerprint ) ) {
+		}
+
+		$destination_lock_acquired = false;
+		if ( self::CHANNEL_SMS === $channel ) {
+			if ( ! MTAL_Notification_Storage::acquire_destination_lock( $sms_destination_fingerprint ) ) {
+				return new WP_Error( 'notification_destination_busy', 'مقصد پیامک هم‌زمان در حال پردازش است؛ ثبت اعلان را دوباره بررسی کنید.' );
+			}
+			$destination_lock_acquired = true;
+		}
+		try {
+			if ( self::CHANNEL_SMS === $channel && MTAL_Notification_Storage::is_sms_destination_revoked( $sms_destination_fingerprint ) ) {
 				return new WP_Error( 'notification_destination_revoked', 'این مقصد پیامک قبلاً لغو شده و برای استفاده دوباره به رضایت/مجوز صریح نیاز دارد.' );
 			}
-		}
 
 		$encrypted_payload = MTAL_Notification_Storage::encrypt_payload( $encoded_payload );
 		if ( is_wp_error( $encrypted_payload ) ) {
@@ -128,6 +137,11 @@ final class MTAL_Notification {
 		}
 		$existing = MTAL_Notification_Storage::get_by_key( $key );
 		return $existing ? absint( $existing->id ) : new WP_Error( 'mtal_notification_storage_error', 'ثبت اعلان در پایگاه داده انجام نشد.' );
+		} finally {
+			if ( $destination_lock_acquired ) {
+				MTAL_Notification_Storage::release_destination_lock( $sms_destination_fingerprint );
+			}
+		}
 	}
 
 	/**
