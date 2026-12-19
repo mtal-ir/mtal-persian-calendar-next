@@ -9456,3 +9456,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - سناریوهای جدید MANUAL-018 (تسویه کامل حضوری و ابطال لینک) و MANUAL-019 (رقابت هم‌زمان دو مسیر پرداخت) به docs/FINAL_TEST_SCENARIO.md افزوده شدند. هر دو هنوز NOT STARTED / BLOCKED طبق پیش‌نیاز gateway هستند؛ هیچ Runtime PASS ادعا نشده است.
 - مستند معماری: docs/MANUAL_BOOKING_WOO_ORDER_ARCHITECTURE.md. آخرین commitهای این به‌روزرسانی‌ها: ef2c5d7b13f7391a1587805a4d6465f3cedba11c و 30a3607d4fd705b82f9913c1f1c45e1755cfdacc.
 - پیاده‌سازی هنوز شروع نشده؛ گام بعدی پیش از کدنویسی، بازبینی HEAD واقعی شاخه و اسناد وابسته است. هیچ merge، release، deploy، تغییر main یا تغییر Production انجام نشده است.
+## تصریح وضعیت نهایی پرداخت حضوری — 2026-12-19
+
+- کاربر تأکید کرد دکمه «تأیید نهایی» باید سفارش را مستقیماً به وضعیت `completed` منتقل کند و این وضعیت مطابق سیاست فعلی افزونه و توافق قبلی پذیرفته است.
+- برای مسیر تسویه حضوری، وضعیت میانی `processing` لازم نیست. با این حال ثبت واقعی paid از طریق WooCommerce CRUD/payment APIs الزامی است؛ تغییر status به‌تنهایی کافی نیست.
+- سند معماری و آزمون MANUAL-018 به‌روزرسانی شدند تا انتقال مستقیم به `completed` و paid بودن واقعی را صریحاً الزام کنند.
+- Commitهای این تصریح: 356eb8a1aede6a51aa6000dd939340178616cd7c و fbb2715d0984063f0e9e4deb6f10296b93c5313a.
