@@ -250,7 +250,12 @@ final class MTAL_Notification_Storage {
 			return true;
 		}
 		$table = $wpdb->prefix . 'mtal_sms_destination_revocations';
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT fingerprint FROM {$table} WHERE fingerprint = %s LIMIT 1", $fingerprint ) );
+		$revoked = $wpdb->get_var( $wpdb->prepare( "SELECT fingerprint FROM {$table} WHERE fingerprint = %s LIMIT 1", $fingerprint ) );
+		// If revocation state cannot be read, fail closed and suppress delivery.
+		if ( ! empty( $wpdb->last_error ) ) {
+			return true;
+		}
+		return (bool) $revoked;
 	}
 
 	/** Persist a revocation so future notifications cannot reuse this destination. */
