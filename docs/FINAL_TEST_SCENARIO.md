@@ -1365,3 +1365,15 @@ Commit:
 | MANUAL-110 | رقابت هم‌زمان enqueue و revoke | اگر revoke برنده قفل شود enqueue بعدی رد شود؛ اگر enqueue اول باشد revoke پس از آن صف را cancel کند؛ هیچ پنجرهٔ بدون قفل باقی نماند | NOT STARTED |
 | MANUAL-111 | رقابت Worker و revoke | قفل مشترک مانع فراخوانی Provider برای مقصدی شود که revoke آن پیش از شروع ارسال ثبت شده است؛ وضعیت‌های sent/uncertain بازنویسی نشوند | NOT STARTED |
 | MANUAL-112 | Guest recipient و سفارش HPOS پس از تغییرات | شناسه Registry و شماره Snapshot صحیح بمانند؛ مسیرهای سفارش فقط از WooCommerce CRUD/query API استفاده کنند؛ runtime HPOS بررسی شود | NOT STARTED |
+
+ 
+## MANUAL-113 — ابزار پیش‌بررسی فقط‌خواندنی مهاجرت اعلان‌ها
+- دستور: `wp mtal notifications security-check`
+- انتظار: گزارش ساختاریافته از نسخه DB، جدول‌ها/ستون‌ها، تنظیمات کلید، تطابق fingerprint، شمار envelopeهای قدیمی/جدید، snapshotهای ناقص، کلیدهای ناشناخته و revocation.
+- معیار امنیتی: هیچ secret، شماره تلفن، plaintext، ciphertext یا fingerprint چاپ نشود؛ هیچ DB row/option/file تغییر نکند؛ هیچ پیامکی ارسال نشود.
+- نتیجه: NOT STARTED (نیازمند اجرای کنترل‌شده روی محیط تست).
+ 
+## MANUAL-114 — عدم اجرای خودکار مهاجرت هنگام بارگذاری افزونه
+- انتظار: درخواست عادی WordPress و اجرای دستور security-check باعث تبدیل ciphertext یا ارتقای DB_VERSION نشود.
+- معیار امنیتی: فقط اجرای مهاجرت مجاز و جداگانه پس از بررسی گزارش می‌تواند DB_VERSION را ارتقا دهد.
+- نتیجه: NOT STARTED (نیازمند تست runtime).
