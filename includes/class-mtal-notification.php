@@ -21,6 +21,7 @@ final class MTAL_Notification {
 
 	public static function init() {
 		add_action( 'init', array( 'MTAL_Notification_Storage', 'maybe_upgrade' ), 1 );
+		add_action( 'mtal_sms_destination_revoked', array( __CLASS__, 'handle_destination_revoked' ), 10, 1 );
 	}
 
 	/**
@@ -131,6 +132,10 @@ final class MTAL_Notification {
 	 * @param string $mobile Normalized revoked destination.
 	 * @return int|WP_Error Number of stopped notifications or an error.
 	 */
+	public static function handle_destination_revoked( $mobile ) {
+		return self::revoke_sms_destination( $mobile );
+	}
+
 	public static function revoke_sms_destination( $mobile ) {
 		$fingerprint = MTAL_Notification_Storage::fingerprint_sms_destination( $mobile );
 		if ( is_wp_error( $fingerprint ) ) {
