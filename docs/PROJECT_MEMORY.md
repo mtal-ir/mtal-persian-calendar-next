@@ -9232,3 +9232,9 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - در assets/css/mtal-my-account-bookings.css دکمه حذف با رنگ قرمز، hover تیره‌تر و عرض کامل ردیف تنظیم شد. هیچ دکمه حذف دیگری، فرم یا handler، nonce، تأیید حذف و منطق داده تغییر نکرد.
 - این تغییر فقط روی شاخه feature/manual-bookings-history انجام شد. نیازمند نصب ZIP و تأیید ظاهری Runtime توسط کاربر است؛ هنوز روی سایت تست یا production اعمال نشده است.
 - هیچ سابقه/رزرو واقعی حذف یا ویرایش نشد و هیچ تغییری در main، final-test، merge یا release انجام نشد.
+
+
+### تثبیت رنگ قرمز دکمه حذف سوابق تاریخی — 2026-12-19
+- در تست Runtime کاربر گزارش کرد پس‌زمینه دکمه حذف در حالت عادی همچنان سبز است و فقط در hover قرمز می‌شود.
+- برای غلبه بر استایل‌های دکمه قالب، selector اختصاصی‌تر با body و button، و override برای حالت‌های عادی/visited/focus/active و hover اضافه شد؛ background-color و background-image نیز صریحاً تنظیم شدند.
+- منطق حذف، فرم و handler بدون تغییر باقی مانده‌اند. این اصلاح روی feature/manual-bookings-history است و مجدداً نیازمند نصب و تست Runtime است.
