@@ -9576,3 +9576,18 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 
 - اصلاحات دفاعی تکمیلی: بررسی notification_key پیش از کنترل revocation انجام می‌شود تا retry یک رویداد قبلاً enqueue‌شده پس از ابطال، همان رکورد موجود را برگرداند و آن را احیا نکند. اگر جدول revocation قابل خواندن نباشد، بررسی مقصد fail-closed است. آزمون‌های MANUAL-102 و MANUAL-103 اضافه شدند.
 - CI روی commit کد نهایی `782d87ae932aafb73bc9ed92cb13140fa262cfb3` هم در رویداد Push و هم Pull Request موفق شد؛ CI روی commit دفترچه‌ها `cf74b26aef32035d5db3344a69072554eee86cda` نیز موفق است. این بررسی‌ها فقط syntax check هستند؛ هیچ runtime/staging test یا ارسال واقعی انجام نشده است.
+
+
+## الحاقیه — سخت‌سازی کلیدها و مهاجرت اعلان‌ها (2026-12-19)
+
+- پیاده‌سازی اولیه روی شاخه `feature/manual-bookings-history` انجام شده؛ هنوز هیچ سایت یا داده عملیاتی تغییر نکرده است.
+- `MTAL_Notification_Storage::DB_VERSION` از 4 به 5 ارتقا یافته است. ارتقا فقط پس از وجود جدول‌ها/ستون‌های لازم، تنظیم کلیدهای معتبر، حفظ دقیق fingerprint key قدیمی، موفقیت quarantine و تبدیل همه envelopeهای قدیمی انجام می‌شود.
+- کلید fingerprint از `MTAL_SMS_FINGERPRINT_KEY` به‌صورت hex 64 کاراکتری خوانده می‌شود. در migration مقدار آن باید دقیقاً برابر کلید HMAC مشتق‌شده از auth salt قدیمی باشد تا fingerprintهای جدول revocation موجود بدون تغییر معتبر بمانند. مقدار secret هرگز در گفتگو یا مستندات ثبت نمی‌شود.
+- کلیدهای رمزگذاری از آرایه `MTAL_NOTIFICATION_ENCRYPTION_KEYS` و شناسه فعال از `MTAL_NOTIFICATION_ACTIVE_KEY_ID` خوانده می‌شوند. هر کلید 32 بایت (hex 64 کاراکتری) است. envelope نسخه‌دار `gcm2:<key-id>:` برای payload و مقصد SMS استفاده می‌شود؛ کلیدهای قبلی تا پایان عمر ciphertextهای وابسته باید در keyring باقی بمانند.
+- مهاجرت، payloadهای `gcm:` و مقصدهای `gcm1:` را با کلید legacy فعلی رمزگشایی و با کلید فعال جدید رمزگذاری می‌کند. عملیات batch و retry-safe است؛ هر ردیف فقط پس از رمزگشایی/رمزگذاری موفق به‌روزرسانی می‌شود. خطای هر ردیف یا SQL مانع ارتقای DB_VERSION می‌شود.
+- رکوردهای SMS فعال فاقد Snapshot مقصد به `needs_review` منتقل می‌شوند. داده‌ای حذف نمی‌شود. اگر کلید legacy یا کلیدهای جدید در دسترس نباشند، migration متوقف می‌ماند و worker هیچ event fan-out یا delivery انجام نمی‌دهد.
+- `is_security_ready()` شرط DB_VERSION و کلیدهای runtime را بررسی می‌کند. تا وقتی migration کامل و تنظیمات معتبر نباشند، worker متوقف است.
+- enqueue مقصد SMS را زیر همان قفل fingerprint که revocation و worker استفاده می‌کنند، از نظر revocation بررسی و سپس insert می‌کند؛ بنابراین فاصله بین بررسی لغو و درج صف حذف شده است.
+- Commitهای پیاده‌سازی این بخش: `c6dcc43a5743951a7820aa124631f482e80e4f81` (رمزگذاری نسخه‌دار و migration)، `3059233ecc5f04ee160d4014fc22cd0a95b07436` (قفل enqueue)، `4a8c51e86758a70d7d5c4b2333d91500e70e45b6` (security readiness) و `87682b98d60baf5df90015814e17bcc2988219d8` (توقف worker تا آمادگی).
+- وضعیت آزمون: هنوز PHP/JS CI، migration واقعی، تست کلیدها، concurrency، HPOS و runtime اجرا/تأیید نشده‌اند. موارد MANUAL-104 تا MANUAL-112 در سناریوی مادر اضافه می‌شوند و همگی فعلاً NOT STARTED هستند.
+- پیکربندی secret فقط در `wp-config.php` یا environment سرور انجام می‌شود؛ هیچ secret واقعی در Git، دیتابیس، گزارش CI یا گفتگو ذخیره نمی‌شود. تا زمان آماده‌سازی پیکربندی در محیط مقصد، SMS باید خاموش بماند.
