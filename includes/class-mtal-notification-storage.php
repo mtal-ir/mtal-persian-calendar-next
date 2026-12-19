@@ -100,6 +100,13 @@ final class MTAL_Notification_Storage {
 		global $wpdb;
 		$table_name = self::table_name();
 		$revocations_table = $wpdb->prefix . 'mtal_sms_destination_revocations';
+		if ( ! class_exists( 'MTAL_Notification_Security_Diagnostic' ) ) {
+			return false;
+		}
+		$preflight = MTAL_Notification_Security_Diagnostic::build_report();
+		if ( empty( $preflight['summary']['ready_for_migration_review'] ) ) {
+			return false;
+		}
 		$required_columns = array( 'payload', 'sms_destination_ciphertext', 'sms_destination_fingerprint', 'channel', 'status' );
 		foreach ( $required_columns as $column ) {
 			$wpdb->last_error = '';
