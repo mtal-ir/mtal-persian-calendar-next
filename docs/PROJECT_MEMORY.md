@@ -9558,3 +9558,13 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - schema اعلان فعلی DB_VERSION=3 است؛ طرح ارتقا فقط ستون‌های Snapshot/fingerprint را اضافه می‌کند و هیچ داده موجودی را حذف یا بازنویسی نمی‌کند. اگر ردیف قدیمی بدون Snapshot پیدا شد، به `needs_review` می‌رود.
 - معماری در `docs/MANUAL_BOOKING_WOO_ORDER_ARCHITECTURE.md` و آزمون‌های MANUAL-086 تا MANUAL-098 در `docs/FINAL_TEST_SCENARIO.md` ثبت شدند. این آزمون‌ها NOT STARTED هستند؛ هیچ کد یا تنظیم سایت تغییر نکرده، هیچ پیامک واقعی ارسال نشده و هیچ deploy انجام نشده است.
 - اصلاح تناقض متن قدیمی «۱۴ روز پس از ورود»: عدد ۱۴ روز فقط مثال بوده و هیچ قانون ثابت ۱۴روزه وجود ندارد؛ زمان‌بندی فعلی چرخه اینترنتی مرجع مشترک رزروهای دستی و اینترنتی جدید است.
+
+
+## پیشرفت پیاده‌سازی — Snapshot و revocation پیامک (2026-12-19)
+
+- قرارداد Identity Provider اکنون شناسه پایدار `get_provider_id()` دارد؛ adapter نیاس مقدار `nias` را برمی‌گرداند و Integration شناسه فعال را ارائه می‌کند. Registry به DB_VERSION=2 ارتقا یافته و ستون `phone_verified_provider` را ثبت می‌کند؛ audit اتصال سفارش از شناسه provider فعال استفاده می‌کند و مقدار hardcode شده `nias_verified` حذف شده است.
+- جدول اعلان از DB_VERSION=3 به 4 ارتقا یافته و ستون‌های `sms_destination_ciphertext` و `sms_destination_fingerprint` دارد. رمزگذاری مقصد AES-256-GCM با domain/key مستقل از payload است؛ fingerprint با HMAC مستقل ساخته می‌شود.
+- Resolver اکنون مشتری Guest را با `recipient_type=guest_customer` و شناسه Registry تشخیص می‌دهد. Worker مقصد را هنگام enqueue Snapshot می‌کند و هنگام ارسال دیگر شماره را از پروفایل/Provider دوباره resolve نمی‌کند.
+- Worker و revocation از قفل یکسان بر اساس fingerprint استفاده می‌کنند. جدول `mtal_sms_destination_revocations` ابطال را پایدار نگه می‌دارد؛ enqueueهای آینده به مقصد لغوشده رد می‌شوند. فقط رویداد صریح `mtal_sms_destination_reauthorized` می‌تواند مقصد را برای اعلان‌های آینده مجاز کند؛ اعلان‌های cancelled قبلی برنمی‌گردند.
+- رکوردهای SMS قدیمی فاقد Snapshot هنگام ارتقا به `needs_review` منتقل می‌شوند و در query ارسال قرار نمی‌گیرند. وضعیت sent/uncertain حفظ می‌شود. جدول revocation به Uninstall اضافه شد و فقط تحت گزینه حذف جدول‌ها پاک می‌شود.
+- پنل لاگ SMS نوع گیرنده Guest و وضعیت needs_review را می‌شناسد. آزمون‌های MANUAL-086 تا MANUAL-101 هنوز NOT STARTED هستند. CI syntax check تا commit `e99b9636bb532952f5fb2aea0c4f375e2c169fa6` باید جداگانه بررسی شود؛ هیچ runtime test یا ارسال واقعی انجام نشده است.
