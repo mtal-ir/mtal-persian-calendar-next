@@ -9501,3 +9501,5 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - یادداشت مدیر در متای سفارش و Order Note ذخیره می‌شود. رویداد `mtal_booking_created` پس از ثبت موفق order/hold dispatch می‌شود؛ هیچ SMS واقعی ارسال نشده است.
 - سناریوهای MANUAL-020، MANUAL-023، MANUAL-068 و MANUAL-069 برای این اتصال/تداخل/رقابت/deadline مستند شدند؛ تمام Runtime tests همچنان NOT STARTED هستند.
 - این commit فقط کد و مستندات شاخه feature را تغییر می‌دهد. هیچ staging/Production، سفارش، داده مشتری، پیامک یا پرداخت واقعی تغییر نکرده است؛ merge/release/deploy نیز انجام نشده است.
+
+- اصلاح UX پس از ایجاد سفارش دستی جدید: redirect موفق به صفحه جزئیات همان Woo order در فهرست مشترک مدیریت رزروها انجام می‌شود؛ در صورت ورود از endpoint پنل مدیر، redirect به endpoint رزروهای مدیر انجام می‌شود. صفحه مخزن Legacy همچنان فقط برای سوابق و عملیات داده‌های قدیمی است.

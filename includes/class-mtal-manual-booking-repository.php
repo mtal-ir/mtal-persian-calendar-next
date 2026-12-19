@@ -757,7 +757,15 @@ JS
 		if ( is_wp_error( $result ) ) {
 			$url = add_query_arg( 'error', rawurlencode( $result->get_error_message() ), $url );
 		} else {
-			$url = add_query_arg( 'saved', absint( $result ), $url );
+			// New manual bookings are WooCommerce orders, so open the shared
+			// booking-management detail view instead of the Legacy-only screen.
+			$return_path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			if ( false !== strpos( $return_path, '/' . self::ACCOUNT_ENDPOINT ) && function_exists( 'wc_get_account_endpoint_url' ) ) {
+				$url = wc_get_account_endpoint_url( 'mtal-bookings' );
+			} else {
+				$url = add_query_arg( 'page', 'mtal-booking-management', admin_url( 'admin.php' ) );
+			}
+			$url = add_query_arg( 'mtal_booking_order', absint( $result ), $url );
 		}
 		wp_safe_redirect( $url );
 		exit;
