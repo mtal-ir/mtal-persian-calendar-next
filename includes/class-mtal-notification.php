@@ -22,6 +22,7 @@ final class MTAL_Notification {
 	public static function init() {
 		add_action( 'init', array( 'MTAL_Notification_Storage', 'maybe_upgrade' ), 1 );
 		add_action( 'mtal_sms_destination_revoked', array( __CLASS__, 'handle_destination_revoked' ), 10, 1 );
+		add_action( 'mtal_sms_destination_reauthorized', array( __CLASS__, 'handle_destination_reauthorized' ), 10, 1 );
 	}
 
 	/**
@@ -76,6 +77,9 @@ final class MTAL_Notification {
 			$sms_destination_fingerprint = MTAL_Notification_Storage::fingerprint_sms_destination( $sms_destination );
 			if ( is_wp_error( $sms_destination_fingerprint ) ) {
 				return $sms_destination_fingerprint;
+			}
+			if ( MTAL_Notification_Storage::is_sms_destination_revoked( $sms_destination_fingerprint ) ) {
+				return new WP_Error( 'notification_destination_revoked', 'این مقصد پیامک قبلاً لغو شده و برای استفاده دوباره به رضایت/مجوز صریح نیاز دارد.' );
 			}
 		}
 
@@ -136,6 +140,10 @@ final class MTAL_Notification {
 		return self::revoke_sms_destination( $mobile );
 	}
 
+	public static function handle_destination_reauthorized( $mobile ) {
+		return self::restore_sms_destination( $mobile );
+	}
+
 	public static function revoke_sms_destination( $mobile ) {
 		$fingerprint = MTAL_Notification_Storage::fingerprint_sms_destination( $mobile );
 		if ( is_wp_error( $fingerprint ) ) {
@@ -145,8 +153,27 @@ final class MTAL_Notification {
 			return new WP_Error( 'notification_destination_busy', 'مقصد پیامک هم‌زمان در حال پردازش است؛ ابطال را دوباره بررسی کنید.' );
 		}
 		try {
+			if ( ! MTAL_Notification_Storage::add_sms_destination_revocation( $fingerprint ) ) {
+				return new WP_Error( 'notification_destination_revoke_failed', 'ثبت ابطال مقصد پیامک انجام نشد.' );
+			}
 			$result = MTAL_Notification_Storage::cancel_unsent_for_fingerprint( $fingerprint );
 			return false === $result ? new WP_Error( 'notification_destination_revoke_failed', 'توقف پیامک‌های صف‌شده برای مقصد لغوشده انجام نشد.' ) : (int) $result;
+		} finally {
+			MTAL_Notification_Storage::release_destination_lock( $fingerprint );
+		}
+	}
+
+	/** Re-authorize a destination for future notifications only; cancelled rows stay cancelled. */
+	public static function restore_sms_destination( $mobile ) {
+		$fingerprint = MTAL_Notification_Storage::fingerprint_sms_destination( $mobile );
+		if ( is_wp_error( $fingerprint ) ) {
+			return $fingerprint;
+		}
+		if ( ! MTAL_Notification_Storage::acquire_destination_lock( $fingerprint ) ) {
+			return new WP_Error( 'notification_destination_busy', 'مقصد پیامک هم‌زمان در حال پردازش است؛ مجوزدهی را دوباره بررسی کنید.' );
+		}
+		try {
+			return MTAL_Notification_Storage::clear_sms_destination_revocation( $fingerprint );
 		} finally {
 			MTAL_Notification_Storage::release_destination_lock( $fingerprint );
 		}
