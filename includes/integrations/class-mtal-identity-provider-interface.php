@@ -20,6 +20,13 @@ interface MTAL_Identity_Provider_Interface {
 	public function is_available();
 
 	/**
+	 * Stable, non-secret identifier for this identity provider.
+	 *
+	 * @return string Provider slug (for example, nias).
+	 */
+	public function get_provider_id();
+
+	/**
 	 * Get the verified mobile number for a WordPress user.
 	 *
 	 * @param int $user_id WordPress user ID.
