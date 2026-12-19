@@ -1350,3 +1350,18 @@ Commit:
 
 | MANUAL-102 | retry همان notification_key پس از ابطال مقصد | رکورد موجود cancelled با همان شناسه بازگردد؛ event retry به‌علت revocation بی‌نهایت fail نشود و اعلان قبلی احیا نشود | NOT STARTED |
 | MANUAL-103 | جدول revocation در دسترس نیست | خواندن وضعیت revocation با خطای DB باید ارسال و enqueue را fail-closed کند | NOT STARTED |
+
+
+## آزمون‌های سخت‌سازی کلیدها، migration و race conditions
+
+| شناسه | سناریو | معیار پذیرش | وضعیت |
+|---|---|---|---|
+| MANUAL-104 | نبودن هر یک از کلیدهای الزامی | enqueue و worker fail-closed؛ هیچ fallback به auth salt برای عملیات عادی و هیچ ارسال انجام نشود؛ DB_VERSION ارتقا نیابد | NOT STARTED |
+| MANUAL-105 | مهاجرت Snapshotهای legacy | payload با prefix `gcm:` و مقصد با prefix `gcm1:` با کلید legacy رمزگشایی و با envelope `gcm2:<key-id>:` رمزگذاری شوند؛ plaintext در DB/log ثبت نشود | NOT STARTED |
+| MANUAL-106 | پایداری fingerprint و revocation پس از چرخش encryption key | fingerprint مقصد ثابت بماند و revocation قبلی همچنان enqueue مقصد را رد کند؛ تغییر encryption key نباید revocation را بی‌اثر کند | NOT STARTED |
+| MANUAL-107 | key ID ناشناخته یا حذف‌شده | decrypt با خطای کنترل‌شده متوقف شود؛ رکورد ارسال نشود و هیچ کلید دیگری به‌عنوان fallback امتحان نشود | NOT STARTED |
+| MANUAL-108 | شکست SQL یا update در migration | DB_VERSION روی مقدار قبلی بماند؛ worker متوقف باشد؛ هیچ ردیف خراب به‌عنوان مهاجرت‌شده علامت نخورد | NOT STARTED |
+| MANUAL-109 | اجرای مجدد migration پس از توقف میانی | ردیف‌های gcm2 دوباره رمزگذاری نشوند؛ ادامه migration idempotent باشد و فقط پس از تکمیل همه ردیف‌ها DB_VERSION ارتقا یابد | NOT STARTED |
+| MANUAL-110 | رقابت هم‌زمان enqueue و revoke | اگر revoke برنده قفل شود enqueue بعدی رد شود؛ اگر enqueue اول باشد revoke پس از آن صف را cancel کند؛ هیچ پنجرهٔ بدون قفل باقی نماند | NOT STARTED |
+| MANUAL-111 | رقابت Worker و revoke | قفل مشترک مانع فراخوانی Provider برای مقصدی شود که revoke آن پیش از شروع ارسال ثبت شده است؛ وضعیت‌های sent/uncertain بازنویسی نشوند | NOT STARTED |
+| MANUAL-112 | Guest recipient و سفارش HPOS پس از تغییرات | شناسه Registry و شماره Snapshot صحیح بمانند؛ مسیرهای سفارش فقط از WooCommerce CRUD/query API استفاده کنند؛ runtime HPOS بررسی شود | NOT STARTED |
