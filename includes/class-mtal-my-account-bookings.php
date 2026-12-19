@@ -1117,6 +1117,11 @@ final class MTAL_My_Account_Bookings {
 			self::render_decision_form( $order_id, 'approve', 'تأیید و ارسال لینک پرداخت', 'mtal-account-booking-modal__approve' );
 			self::render_decision_form( $order_id, 'reject', 'رد درخواست و آزادسازی تاریخ‌ها', 'mtal-account-booking-modal__reject' );
 			echo '</div>';
+		} elseif ( self::$admin_context && 'pending' === $order_status
+			&& class_exists( 'MTAL_Manual_Booking_Order' )
+			&& MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+			&& 'approved' === $order->get_meta( '_mtal_booking_approval_state' ) ) {
+			MTAL_Booking_Workflow::render_manual_payment_form( $order );
 		} elseif ( 'mtal-pending' === $order_status ) {
 			echo '<p class="mtal-account-booking__notice">مهلت این درخواست به پایان رسیده است و امکان تصمیم‌گیری ندارد.</p>';
 		}
@@ -1216,6 +1221,11 @@ final class MTAL_My_Account_Bookings {
 				self::render_decision_form( $order_id, 'approve', 'تأیید', 'mtal-account-booking-row__approve' );
 				self::render_decision_form( $order_id, 'reject', 'رد', 'mtal-account-booking-row__reject' );
 				echo '</div>';
+			} elseif ( self::$admin_context && 'pending' === $status
+				&& class_exists( 'MTAL_Manual_Booking_Order' )
+				&& MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+				&& 'approved' === $order->get_meta( '_mtal_booking_approval_state' ) ) {
+				MTAL_Booking_Workflow::render_manual_payment_form( $order );
 			}
 			echo '</td></tr>';
 		}
