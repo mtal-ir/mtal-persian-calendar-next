@@ -738,7 +738,7 @@ final class MTAL_Booking_Workflow {
 			}
 		}
 		if ( $order && $order->get_meta( '_mtal_booking_suite_id' ) ) {
-			if ( 'yes' === $order->get_meta( '_mtal_booking_manual_payment_finalized' ) || $order->is_paid() ) {
+			if ( 'yes' === $order->get_meta( '_mtal_booking_manual_payment_finalizing' ) || 'yes' === $order->get_meta( '_mtal_booking_manual_payment_finalized' ) || $order->is_paid() ) {
 				return false;
 			}
 			if ( $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
@@ -1084,6 +1084,9 @@ final class MTAL_Booking_Workflow {
 			if ( $order->is_paid() || $order->get_date_paid() ) {
 				return new WP_Error( 'mtal_manual_payment_already_paid', 'این سفارش قبلاً پرداخت شده است؛ پرداخت حضوری دیگری ثبت نشد.' );
 			}
+			if ( 'yes' === $order->get_meta( '_mtal_booking_manual_payment_finalizing' ) ) {
+				return new WP_Error( 'mtal_manual_payment_reconciliation_required', 'ثبت پرداخت حضوری قبلی کامل نشده و نیازمند بررسی مدیر است؛ دوباره پرداخت را ثبت نکنید.' );
+			}
 			if ( 'pending' !== $order->get_status()
 				|| 'approved' !== $order->get_meta( '_mtal_booking_approval_state' )
 				|| $order->get_meta( '_mtal_booking_cancelled_at' ) ) {
@@ -1114,7 +1117,6 @@ final class MTAL_Booking_Workflow {
 			$order->update_meta_data( '_mtal_booking_manual_payment_currency', $order->get_currency() );
 			$order->update_meta_data( '_mtal_booking_manual_payment_recorded_at', $paid_at );
 			$order->update_meta_data( '_mtal_booking_manual_payment_recorded_by', $paid_by );
-			$order->update_meta_data( '_mtal_booking_manual_payment_finalized', 'yes' );
 			$order->add_order_note(
 				'مدیر ثبت کرد که کل مبلغ رزرو به‌طور کامل خارج از سایت دریافت شده است. روش: '
 				. $method['title'] . '؛ مبلغ: ' . wc_price( $order_total, array( 'currency' => $order->get_currency() ) )
@@ -1146,6 +1148,7 @@ final class MTAL_Booking_Workflow {
 				$order->update_status( 'completed', 'پرداخت کامل حضوری با API ووکامرس ثبت شد؛ وضعیت نهایی رزرو completed است.' );
 			}
 			$order->update_meta_data( '_mtal_booking_manual_payment_finalizing', 'no' );
+			$order->update_meta_data( '_mtal_booking_manual_payment_finalized', 'yes' );
 			$order->update_meta_data( '_mtal_booking_manual_payment_finalized_at', time() );
 			$order->save();
 
