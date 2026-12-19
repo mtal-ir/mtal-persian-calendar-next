@@ -154,7 +154,6 @@ final class MTAL_Notification_Security_Diagnostic {
 			'malformed_or_unrecognized_payload',
 			'malformed_versioned_payload_envelopes',
 			'malformed_legacy_sms_destination_envelopes',
-			'missing_active_sms_destination_snapshots',
 			'malformed_or_unrecognized_sms_destinations',
 			'malformed_versioned_sms_destination_envelopes',
 			'malformed_revocation_fingerprints',
@@ -198,6 +197,9 @@ final class MTAL_Notification_Security_Diagnostic {
 		}
 		if ( ! self::no_unknown_keys( $unknown_key_ids ) ) {
 			$report['issues'][] = 'ciphertext_references_unknown_key_ids';
+		}
+		if ( ! empty( $report['counts']['missing_active_sms_destination_snapshots'] ) ) {
+			$report['issues'][] = 'active_sms_rows_missing_destination_snapshot_will_be_quarantined';
 		}
 		if ( ! self::all_zero( $report['counts'], $blocking_counts ) ) {
 			$report['issues'][] = 'legacy_or_malformed_records_need_review';
