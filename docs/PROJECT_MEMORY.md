@@ -9462,3 +9462,12 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - برای مسیر تسویه حضوری، وضعیت میانی `processing` لازم نیست. با این حال ثبت واقعی paid از طریق WooCommerce CRUD/payment APIs الزامی است؛ تغییر status به‌تنهایی کافی نیست.
 - سند معماری و آزمون MANUAL-018 به‌روزرسانی شدند تا انتقال مستقیم به `completed` و paid بودن واقعی را صریحاً الزام کنند.
 - Commitهای این تصریح: 356eb8a1aede6a51aa6000dd939340178616cd7c و fbb2715d0984063f0e9e4deb6f10296b93c5313a.
+## آغاز مرحله ۱ — زیرساخت سفارش دستی WooCommerce — 2026-12-19
+
+- HEAD پیش از کدنویسی شاخه `feature/manual-bookings-history` برابر `135eeeb8209160cc2817fb615bd3fd95fdbe803f` تأیید شد.
+- کلاس جدید `includes/class-mtal-manual-booking-order.php` اضافه شد تا سفارش‌های دستی جدید را به‌صورت WooCommerce Order با منشأ `manual`، مبلغ توافقی، شناسه پروفایل Registry، شناسه مدیر سازنده و متاهای رزرو بسازد. این کلاس فعلاً از هیچ فرم/endpoint فراخوانی نمی‌شود و Hold یا اعلان ایجاد نمی‌کند.
+- متد `MTAL_Customer_Registry::get_by_id()` افزوده شد؛ سفارش فقط در صورت وجود اتصال معتبر Registry به `wp_user_id` به حساب متصل می‌شود. شماره دستی به‌تنهایی اثبات هویت نیست.
+- Bootstrap افزونه فایل جدید را بارگذاری می‌کند. هنوز API تسویه حضوری، قفل پرداخت، تأیید مدیر و UI در این مرحله متصل نشده‌اند.
+- Commitهای کد مرحله اول: `53e16a1cfaeae26135250b77e1d3c0ca03d8a3a9`، `df8be4cca677efd90ca2dc6807083855475492b9`، `b874d2f12632bdc82e52367a91b77c9eef19b742` و اصلاح نرمال‌سازی `63d45a7885c87be52c83d9568262f8ef81eb18a0`.
+- محدودیت پرداخت هم‌زمان: قفل MTAL از ثبت دو پرداخت در سفارش جلوگیری می‌کند، اما دریافت وجه در سمت gateway ممکن است قبل از callback رخ دهد. برای تضمین جلوگیری از برداشت واقعی دوگانه، رفتار gateway مشخص باید بررسی شود و callback دیررس پس از تسویه حضوری باید مسیر reconciliation/void/refund داشته باشد؛ تا زمان آزمون sandbox این تضمین ادعا نمی‌شود.
+- هیچ Runtime، staging data، SMS، پرداخت واقعی، merge، release یا deploy انجام نشده است. موارد MANUAL همچنان در وضعیت Runtime اولیه هستند.
