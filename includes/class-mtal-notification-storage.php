@@ -26,10 +26,9 @@ final class MTAL_Notification_Storage {
 	}
 
 	public static function maybe_upgrade() {
-		if ( self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' ) ) {
-			return;
-		}
-		self::create_table();
+		// Security migration is deliberately not automatic. Run the read-only
+		// WP-CLI preflight first, review its report, then authorize migration
+		// through a separate controlled operation.
 	}
 
 	public static function create_table() {
@@ -88,10 +87,23 @@ final class MTAL_Notification_Storage {
 			return;
 		}
 
-		// Preserve every historical revocation fingerprint: the configured key
+		
+	}
+
+	/**
+	 * Run the legacy ciphertext migration only after an explicit preflight review.
+	 * This method is intentionally not called during normal WordPress requests.
+	 *
+	 * @return bool Whether the migration completed and its version marker was saved.
+	 */
+	public static function migrate_legacy_ciphertext() {
+		global $wpdb;
+		$table_name = self::table_name();
+		$revocations_table = $wpdb->prefix . 'mtal_sms_destination_revocations';
+// Preserve every historical revocation fingerprint: the configured key
 		// must exactly match the legacy derived key before migration can proceed.
 		if ( ! self::legacy_fingerprint_key_is_preserved() || ! self::get_active_encryption_key() ) {
-			return;
+			return false;
 		}
 
 		// Legacy SMS rows without a destination snapshot cannot be safely sent.
@@ -102,7 +114,7 @@ final class MTAL_Notification_Storage {
 			AND (sms_destination_ciphertext IS NULL OR sms_destination_ciphertext = '')"
 		);
 		if ( false === $quarantined ) {
-			return;
+			return false;
 		}
 
 		// Convert legacy ciphertext in bounded batches. Each row is updated only
@@ -130,29 +142,29 @@ final class MTAL_Notification_Storage {
 				if ( 0 === strpos( (string) $row->payload, 'gcm:' ) ) {
 					$plain_payload = self::decrypt_legacy_payload( $row->payload );
 					if ( is_wp_error( $plain_payload ) ) {
-						return;
+						return false;
 					}
 					$encrypted_payload = self::encrypt_payload( $plain_payload );
 					if ( is_wp_error( $encrypted_payload ) ) {
-						return;
+						return false;
 					}
 					$updates['payload'] = $encrypted_payload;
 				}
 				if ( 0 === strpos( (string) $row->sms_destination_ciphertext, 'gcm1:' ) ) {
 					$plain_destination = self::decrypt_legacy_sms_destination( $row->sms_destination_ciphertext );
 					if ( is_wp_error( $plain_destination ) ) {
-						return;
+						return false;
 					}
 					$encrypted_destination = self::encrypt_sms_destination( $plain_destination );
 					if ( is_wp_error( $encrypted_destination ) ) {
-						return;
+						return false;
 					}
 					$updates['sms_destination_ciphertext'] = $encrypted_destination;
 				}
 				if ( ! empty( $updates ) ) {
 					$updated = $wpdb->update( $table_name, $updates, array( 'id' => $last_id ) );
 					if ( false === $updated ) {
-						return;
+						return false;
 					}
 				}
 			}
@@ -161,9 +173,12 @@ final class MTAL_Notification_Storage {
 		// No legacy envelopes may remain when the version marker is advanced.
 		$legacy_left = $wpdb->get_var( "SELECT id FROM {$table_name} WHERE payload LIKE 'gcm:%' OR sms_destination_ciphertext LIKE 'gcm1:%' LIMIT 1" );
 		if ( ! empty( $wpdb->last_error ) || $legacy_left ) {
-			return;
+			return false;
 		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
+	}
+
+		return true;
 	}
 
 	public static function insert( $data ) {
