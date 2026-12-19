@@ -100,6 +100,7 @@ final class MTAL_SMS_Log_Admin {
 			'failed' => 'ناموفق',
 			'uncertain' => 'نامشخص',
 			'cancelled' => 'لغوشده',
+			'needs_review' => 'نیازمند بررسی',
 		);
 	}
 
@@ -132,7 +133,7 @@ final class MTAL_SMS_Log_Admin {
 		if ( ! isset( $statuses[ $filters['notification_status'] ] ) ) {
 			$filters['notification_status'] = '';
 		}
-		if ( ! in_array( $filters['recipient_type'], array( 'customer', 'manager', 'admin', 'system' ), true ) ) {
+		if ( ! in_array( $filters['recipient_type'], array( 'customer', 'guest_customer', 'manager', 'admin', 'system' ), true ) ) {
 			$filters['recipient_type'] = '';
 		}
 		return $filters;
@@ -178,7 +179,7 @@ final class MTAL_SMS_Log_Admin {
 	}
 
 	private static function recipient_label( $value ) {
-		$labels = array( 'customer' => 'مشتری', 'manager' => 'مدیر اقامتگاه', 'admin' => 'مدیر سایت', 'system' => 'سیستم' );
+		$labels = array( 'customer' => 'مشتری حساب‌دار', 'guest_customer' => 'مشتری مهمان', 'manager' => 'مدیر اقامتگاه', 'admin' => 'مدیر سایت', 'system' => 'سیستم' );
 		return isset( $labels[ $value ] ) ? $labels[ $value ] : ( '' !== $value ? $value : '—' );
 	}
 
