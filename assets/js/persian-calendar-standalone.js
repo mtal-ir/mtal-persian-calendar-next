@@ -232,7 +232,9 @@
 				: 'customer_booking';
 			this.visibleMonthCount = Math.max(1, Math.min(3, parseInt(options.visibleMonthCount || (this.mode === 'modal_3months' ? 3 : (this.mode === 'inline_2col' || this.mode === 'inline_responsive' ? 2 : 1)), 10)));
 			this.browseHorizon = options.browseHorizon === 'unbounded' ? 'unbounded' : 'limited';
-			this.selectionPolicy = options.selectionPolicy === 'unbounded' ? 'unbounded' : 'limited';
+			this.selectionPolicy = ['limited', 'unbounded', 'past_only'].includes(options.selectionPolicy) ? options.selectionPolicy : 'limited';
+			this.pastOnlyYearCount = this.selectionPolicy === 'past_only' ? Math.max(0, parseInt(options.pastOnlyYearCount || 0, 10)) : 0;
+			this.enableMonthYearPicker = options.enableMonthYearPicker === true;
 			this.browseMaxMonths = Math.max(1, Math.min(3, parseInt(options.browseMaxMonths || legacyMaxMonths, 10)));
 			this.selectionMaxMonths = Math.max(1, Math.min(3, parseInt(options.selectionMaxMonths || legacyMaxMonths, 10)));
 			this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
@@ -240,6 +242,7 @@
 				typeof options.onRangeCompleted === 'function' ? options.onRangeCompleted : null;
 
 			this.blockedSet = normalizeDateSet(options.blockedDates || []);
+			this.historySet = normalizeDateSet(options.historyDates || []);
 			this.holidaySet = normalizeDateSet(options.holidayDates || []);
 			this.manualPrices = normalizeManualPriceMap(options.manualPrices || {});
 			this.periodicDiscountCampaigns = Array.isArray(options.periodicDiscountCampaigns) ? options.periodicDiscountCampaigns : [];
@@ -250,8 +253,15 @@
 			this.extraGuestPrice = Math.max(0, parseInt(options.extraGuestPrice || 0, 10));
 			this.guestsCount = Math.max(1, parseInt(options.guestsCount || this.baseCapacity, 10));
 
-			this.today = getTodayJalali();
-			this.minDate = { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
+			this.today = options.today && typeof options.today === 'object'
+				? { jy: parseInt(options.today.jy, 10), jm: parseInt(options.today.jm, 10), jd: parseInt(options.today.jd, 10) }
+				: getTodayJalali();
+			if ( ! this.today.jy || this.today.jm < 1 || this.today.jm > 12 || this.today.jd < 1 || this.today.jd > getJalaliMonthDays(this.today.jy, this.today.jm) ) {
+				this.today = getTodayJalali();
+			}
+			this.minDate = this.selectionPolicy === 'past_only'
+				? { jy: this.pastOnlyYearCount > 0 ? Math.max(1300, this.today.jy - this.pastOnlyYearCount + 1) : 1300, jm: 1, jd: 1 }
+				: { jy: this.today.jy, jm: this.today.jm, jd: this.today.jd };
 
 			const selectionHorizonMonth = addMonthsJalali(this.today.jy, this.today.jm, this.selectionMaxMonths - 1);
 			const selectionHorizonDate = {
@@ -266,8 +276,13 @@
 				jd: getJalaliMonthDays(browseHorizonMonth.jy, browseHorizonMonth.jm),
 			};
 			const supportedMaxDate = { jy: 1500, jm: 12, jd: getJalaliMonthDays(1500, 12) };
-			this.maxDate = this.selectionPolicy === 'limited' ? selectionHorizonDate : supportedMaxDate;
-			this.browseMaxDate = this.browseHorizon === 'limited' ? browseHorizonDate : supportedMaxDate;
+			const yesterday = jdnToJalali(jalaliToJdn(this.today.jy, this.today.jm, this.today.jd) - 1);
+			this.maxDate = this.selectionPolicy === 'limited'
+				? selectionHorizonDate
+				: (this.selectionPolicy === 'past_only' ? yesterday : supportedMaxDate);
+			this.browseMaxDate = this.selectionPolicy === 'past_only'
+				? this.maxDate
+				: (this.browseHorizon === 'limited' ? browseHorizonDate : supportedMaxDate);
 
 			this.startDate = null;
 			this.endDate = null;
@@ -301,6 +316,9 @@
 		updateRules(rules = {}) {
 			if (rules.blockedDates !== undefined) {
 				this.blockedSet = normalizeDateSet(rules.blockedDates);
+			}
+			if (rules.historyDates !== undefined) {
+				this.historySet = normalizeDateSet(rules.historyDates);
 			}
 			if (rules.holidayDates !== undefined) {
 				this.holidaySet = normalizeDateSet(rules.holidayDates);
@@ -866,6 +884,12 @@
 				// calendar variables onto its own backdrop before it is displayed.
 				const styleScope = this.mountEl.closest('.elementor-element') || this.mountEl;
 				const computedStyle = window.getComputedStyle(styleScope);
+				// The modal is moved outside the Elementor tree; preserve the font
+				// computed for this widget so it continues to follow the site's typography.
+				const inheritedFontFamily = computedStyle.fontFamily
+					|| window.getComputedStyle(document.body).fontFamily
+					|| 'system-ui, sans-serif';
+				this.modalBackdropEl.style.fontFamily = inheritedFontFamily;
 				[
 					'--mtal-calendar-panel-bg',
 					'--mtal-calendar-panel-border-color',
@@ -1003,10 +1027,55 @@
 			const titleWrap = document.createElement('div');
 			titleWrap.className = 'mtal-cal-title-wrap';
 
-			const titleEl = document.createElement('div');
-			titleEl.className = 'mtal-cal-month-title';
-			titleEl.textContent = `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
-			titleWrap.appendChild(titleEl);
+			if (this.enableMonthYearPicker) {
+				const pickerWrap = document.createElement('div');
+				pickerWrap.className = 'mtal-cal-month-year-picker';
+				pickerWrap.style.display = 'flex';
+				pickerWrap.style.alignItems = 'center';
+				pickerWrap.style.justifyContent = 'center';
+				pickerWrap.style.gap = '6px';
+
+				const monthSelect = document.createElement('select');
+				monthSelect.className = 'mtal-cal-month-select';
+				monthSelect.setAttribute('aria-label', 'انتخاب ماه');
+				PERSIAN_MONTHS.forEach((monthName, index) => {
+					const option = document.createElement('option');
+					option.value = String(index + 1);
+					option.textContent = monthName;
+					option.selected = index + 1 === jm;
+					monthSelect.appendChild(option);
+				});
+
+				const yearSelect = document.createElement('select');
+				yearSelect.className = 'mtal-cal-year-select';
+				yearSelect.setAttribute('aria-label', 'انتخاب سال');
+				for (let year = this.minDate.jy; year <= this.today.jy; year += 1) {
+					const option = document.createElement('option');
+					option.value = String(year);
+					option.textContent = toPersianDigits(year);
+					option.selected = year === jy;
+					yearSelect.appendChild(option);
+				}
+
+				const handleMonthYearChange = () => {
+					const nextYear = parseInt(yearSelect.value, 10);
+					const nextMonth = parseInt(monthSelect.value, 10);
+					if (!nextYear || nextMonth < 1 || nextMonth > 12) return;
+					this.viewYear = nextYear;
+					this.viewMonth = nextMonth;
+					this.render();
+				};
+				monthSelect.addEventListener('change', handleMonthYearChange);
+				yearSelect.addEventListener('change', handleMonthYearChange);
+				pickerWrap.appendChild(monthSelect);
+				pickerWrap.appendChild(yearSelect);
+				titleWrap.appendChild(pickerWrap);
+			} else {
+				const titleEl = document.createElement('div');
+				titleEl.className = 'mtal-cal-month-title';
+				titleEl.textContent = `${PERSIAN_MONTHS[jm - 1]} ${toPersianDigits(jy)}`;
+				titleWrap.appendChild(titleEl);
+			}
 
 			if (showBadge && this.selectionPolicy === 'limited') {
 				const badgeEl = document.createElement('span');
@@ -1093,6 +1162,7 @@
 				btn.appendChild(dayLabel);
 
 				const pastOrOut = this.isPastOrOutOfHorizon(dObj);
+				const historyOccupied = !pastOrOut && this.historySet.has(formatSlash(dObj));
 				const blocked = !pastOrOut && this.isDateBlocked(dObj);
 				const currentJdn = jalaliToJdn(dObj.jy, dObj.jm, dObj.jd);
 				const previousDay = jdnToJalali(currentJdn - 1);
@@ -1100,6 +1170,7 @@
 
 				const allowCheckoutOnBlocked =
 					blocked &&
+					!historyOccupied &&
 					canSelectAsCheckout &&
 					compareDates(dObj, activeStart) > 0 &&
 					!this.hasBlockedBetween(activeStart, dObj);
@@ -1138,6 +1209,10 @@
 							? 'امکان انتخاب به عنوان تاریخ خروج (تحویل تا ۱۲ ظهر)'
 							: 'مسدود / رزرو شده'
 					);
+				}
+
+				if (historyOccupied) {
+					btn.classList.add('is-history-occupied');
 				}
 
 				if (!blocked && !pastOrOut && previousDayBlocked) {

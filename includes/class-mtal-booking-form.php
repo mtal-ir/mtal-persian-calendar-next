@@ -125,7 +125,7 @@ final class MTAL_Booking_Form {
 			wp_send_json_error( array( 'message' => $handler->errors[0] ), 400 );
 		}
 
-		if ( empty( $handler->response_data['mtal_booking_order_id'] ) || empty( $handler->response_data['mtal_booking_access_token'] ) ) {
+		if ( empty( $handler->response_data['mtal_booking_order_id'] ) ) {
 			wp_send_json_error( array( 'message' => 'ثبت درخواست کامل نشد؛ لطفاً وضعیت رزرو را بررسی و در صورت نیاز با پشتیبانی تماس بگیرید.' ), 500 );
 		}
 

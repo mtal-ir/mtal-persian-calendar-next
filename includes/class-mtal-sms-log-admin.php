@@ -214,7 +214,7 @@ final class MTAL_SMS_Log_Admin {
 			$class = false !== strpos( $result, 'failed' ) ? 'notice-error' : 'notice-success';
 			echo '<div class="notice ' . esc_attr( $class ) . ' is-dismissible"><p>' . esc_html( $messages[ $result ] );
 			if ( $count ) {
-				echo ' تعداد: ' . esc_html( number_format_i18n( $count ) );
+				echo ' تعداد: ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $count ) );
 			}
 			echo '</p></div>';
 		}
@@ -239,7 +239,7 @@ final class MTAL_SMS_Log_Admin {
 		$clear = add_query_arg( array( 'page' => MTAL_Admin_Menu::SETTINGS_SLUG, 'tab' => self::PAGE_TAB ), admin_url( 'admin.php' ) );
 		echo ' <a class="button" href="' . esc_url( $clear ) . '">پاک‌کردن فیلترها</a></form>';
 
-		echo '<p>تعداد رکوردهای منطبق: <strong>' . esc_html( number_format_i18n( $data['total'] ) ) . '</strong> — ' . esc_html( self::PER_PAGE ) . ' رکورد در هر صفحه</p>';
+		echo '<p>تعداد رکوردهای منطبق: <strong>' . esc_html( MTAL_Persian_Calendar::format_number_persian( $data['total'] ) ) . '</strong> — ' . esc_html( self::PER_PAGE ) . ' رکورد در هر صفحه</p>';
 		$endpoint = admin_url( 'admin-post.php' );
 		echo '<form method="post" action="' . esc_url( $endpoint ) . '"><input type="hidden" name="action" value="mtal_sms_logs_bulk_delete">';
 		wp_nonce_field( 'mtal_sms_logs_bulk_delete', 'mtal_sms_logs_nonce' );

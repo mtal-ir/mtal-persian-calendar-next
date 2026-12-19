@@ -1,0 +1,14 @@
+/*
+ * MTAL Booking shared typography policy.
+ *
+ * Components inherit the font selected by the active theme/site. Native form
+ * controls inherit as well, instead of falling back to browser control fonts.
+ * No font family is bundled or imposed by MTAL.
+ */
+:where([class*="mtal-"]) {
+	font-family: inherit !important;
+}
+
+:where([class*="mtal-"]) :is(button, input, select, textarea) {
+	font-family: inherit !important;
+}

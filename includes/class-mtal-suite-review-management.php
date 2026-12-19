@@ -21,6 +21,7 @@ final class MTAL_Suite_Review_Management {
 		add_action( 'init', array( __CLASS__, 'maybe_flush_endpoint' ), 99 );
 		add_filter( 'woocommerce_account_menu_items', array( __CLASS__, 'add_account_menu_item' ), 42 );
 		add_action( 'woocommerce_account_' . self::ENDPOINT . '_endpoint', array( __CLASS__, 'render_account_endpoint' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'protect_account_endpoint' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ) );
 		add_action( 'admin_post_mtal_moderate_suite_review', array( __CLASS__, 'handle_moderation' ) );
 		add_action( 'admin_post_mtal_save_suite_review_response', array( __CLASS__, 'handle_save_response' ) );
@@ -51,7 +52,26 @@ final class MTAL_Suite_Review_Management {
 	}
 
 	private static function can_open_management() {
-		return current_user_can( 'manage_options' ) || self::is_accommodation_manager();
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( ! self::is_accommodation_manager() || ! class_exists( 'MTAL_Suite_Registry' ) ) {
+			return false;
+		}
+		return ! empty( MTAL_Suite_Registry::get_assigned_suite_ids( get_current_user_id() ) );
+	}
+
+	/**
+	 * Reject direct requests to the account moderation endpoint without an assigned suite.
+	 */
+	public static function protect_account_endpoint() {
+		if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( self::ENDPOINT ) && ! self::can_open_management() ) {
+			wp_die(
+				esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ),
+				esc_html__( 'دسترسی غیرمجاز', 'mtal-persian-calendar' ),
+				array( 'response' => 403 )
+			);
+		}
 	}
 
 	public static function add_account_menu_item( $items ) {
@@ -92,8 +112,11 @@ final class MTAL_Suite_Review_Management {
 
 	public static function render_account_endpoint() {
 		if ( ! is_user_logged_in() || ! self::can_open_management() ) {
-			echo '<div class="woocommerce-error">شما اجازه دسترسی به بخش مدیریت نظرات را ندارید.</div>';
-			return;
+			wp_die(
+				esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ),
+				esc_html__( 'دسترسی غیرمجاز', 'mtal-persian-calendar' ),
+				array( 'response' => 403 )
+			);
 		}
 		echo '<div class="mtal-suite-review-management"><h3>مدیریت نظرات</h3>';
 		self::render_review_list( false );
@@ -334,12 +357,12 @@ final class MTAL_Suite_Review_Management {
 				? add_query_arg( 'review_page', absint( $target ), $base_url )
 				: add_query_arg( 'review_page', absint( $target ), $base_url );
 		};
-		echo '<p class="mtal-review-pagination__summary">نمایش ' . esc_html( number_format_i18n( ( ( $page - 1 ) * 12 ) + 1 ) ) . ' تا ' . esc_html( number_format_i18n( min( $page * 12, $total ) ) ) . ' از ' . esc_html( number_format_i18n( $total ) ) . ' نظر</p><nav class="mtal-review-pagination" aria-label="صفحه‌بندی مدیریت نظرات">';
+		echo '<p class="mtal-review-pagination__summary">نمایش ' . esc_html( MTAL_Persian_Calendar::format_number_persian( ( ( $page - 1 ) * 12 ) + 1 ) ) . ' تا ' . esc_html( MTAL_Persian_Calendar::format_number_persian( min( $page * 12, $total ) ) ) . ' از ' . esc_html( MTAL_Persian_Calendar::format_number_persian( $total ) ) . ' نظر</p><nav class="mtal-review-pagination" aria-label="صفحه‌بندی مدیریت نظرات">';
 		foreach ( array( array( 1, 'ابتدا' ), array( max( 1, $page - 1 ), 'قبلی' ) ) as $item ) echo 1 === $page ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
 		$previous = 0;
 		foreach ( $visible_pages as $visible ) {
 			if ( $previous && $visible - $previous > 1 ) echo '<span class="mtal-pagination__ellipsis" aria-hidden="true">…</span>';
-			echo $visible === $page ? '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( number_format_i18n( $visible ) ) . '</span>' : '<a class="mtal-pagination__number" href="' . esc_url( $url( $visible ) ) . '">' . esc_html( number_format_i18n( $visible ) ) . '</a>';
+			echo $visible === $page ? '<span class="mtal-pagination__number is-current" aria-current="page">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible ) ) . '</span>' : '<a class="mtal-pagination__number" href="' . esc_url( $url( $visible ) ) . '">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $visible ) ) . '</a>';
 			$previous = $visible;
 		}
 		foreach ( array( array( min( $total_pages, $page + 1 ), 'بعدی' ), array( $total_pages, 'انتها' ) ) as $item ) echo $page >= $total_pages ? '<span class="mtal-pagination__control is-disabled" aria-disabled="true">' . esc_html( $item[1] ) . '</span>' : '<a class="mtal-pagination__control" href="' . esc_url( $url( $item[0] ) ) . '">' . esc_html( $item[1] ) . '</a>';
