@@ -132,14 +132,15 @@ final class MTAL_Booking_Notification_Worker {
 				$queue_payload['_mtal_message_text'] = $message_text;
 			}
 
-			$notification_key = 'booking-event:' . absint( $event->id ) . ':user:' . absint( $recipient['user_id'] );
+			$notification_key = 'booking-event:' . absint( $event->id ) . ':' . sanitize_key( $recipient['recipient_type'] ) . ':' . absint( $recipient['recipient_id'] );
 			$notification_id = MTAL_Notification::enqueue(
 				array(
 					'notification_key' => $notification_key,
 					'order_id' => absint( $event->order_id ),
 					'event_type' => $event->event_type,
 					'recipient_type' => $recipient['recipient_type'],
-					'recipient_id' => absint( $recipient['user_id'] ),
+					'recipient_id' => absint( $recipient['recipient_id'] ),
+					'sms_destination' => $recipient['mobile'],
 					'channel' => MTAL_Notification::CHANNEL_SMS,
 					'pattern_id' => $pattern_id,
 					'payload' => $queue_payload,
@@ -238,76 +239,85 @@ final class MTAL_Booking_Notification_Worker {
 				continue;
 			}
 
-			$mobile = MTAL_Integration::get_verified_mobile( absint( $record->recipient_id ) );
-			if ( is_wp_error( $mobile ) || ! is_string( $mobile ) || ! preg_match( '/^09[0-9]{9}$/', $mobile ) ) {
+			$fingerprint = (string) $record->sms_destination_fingerprint;
+			$mobile = MTAL_Notification_Storage::decrypt_sms_destination( (string) $record->sms_destination_ciphertext );
+			if ( is_wp_error( $mobile ) || ! preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
 				MTAL_Notification::mark_failed(
 					$record->id,
-					is_wp_error( $mobile ) ? $mobile : new WP_Error( 'verified_mobile_invalid', 'شماره تأییدشده گیرنده معتبر نیست.' ),
+					is_wp_error( $mobile ) ? $mobile : new WP_Error( 'notification_destination_snapshot_missing', 'Snapshot مقصد پیامک موجود یا معتبر نیست.' ),
 					false
 				);
 				continue;
 			}
 
-			// Recheck immediately before the provider call so a switch disabled
-			// while this item was being prepared prevents delivery.
-			if ( class_exists( 'MTAL_Booking_Lifecycle' )
-				&& ! MTAL_Booking_Lifecycle::is_notification_enabled( $record->event_type ) ) {
-				MTAL_Notification::mark_cancelled( $record->id );
+			// The same destination-scoped lock serializes delivery against explicit
+			// revocation. A revoked item is cancelled before the provider is called.
+			if ( ! MTAL_Notification_Storage::acquire_destination_lock( $fingerprint ) ) {
+				MTAL_Notification::mark_failed( $record->id, new WP_Error( 'notification_destination_busy', 'قفل مقصد پیامک در دسترس نیست.' ), true );
 				continue;
 			}
-
-			$message_text = isset( $payload['_mtal_message_text'] ) && is_string( $payload['_mtal_message_text'] )
-				? $payload['_mtal_message_text']
-				: '';
-			unset( $payload['_mtal_message_text'] );
-
-			// Prefer direct text from the active provider. Pattern fallback remains
-			// available only for a future provider that explicitly supports it.
-			if ( '' !== $message_text && is_callable( array( $provider, 'supports_text' ) )
-				&& $provider->supports_text() && is_callable( array( $provider, 'send_text' ) ) ) {
-				$result = $provider->send_text( $message_text, $mobile );
-			} elseif ( '' !== trim( (string) $record->pattern_id ) ) {
-				$result = $provider->send( (string) $record->pattern_id, $payload, $mobile );
-			} else {
-				$result = new WP_Error( 'mtal_sms_no_delivery_method', 'درگاه فعال از ارسال متن آزاد پشتیبانی نمی‌کند و الگوی جایگزین نیز تنظیم نشده است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
-			}
-			if ( is_wp_error( $result ) ) {
-				$error_data = $result->get_error_data();
-				$delivery_state = is_array( $error_data ) && isset( $error_data['delivery_state'] )
-					? sanitize_key( $error_data['delivery_state'] )
-					: 'unknown';
-				if ( 'unknown' === $delivery_state ) {
-					MTAL_Notification::mark_uncertain( $record->id, $result );
-				} elseif ( 'rejected' === $delivery_state ) {
-					MTAL_Notification::mark_failed( $record->id, $result, false );
-				} else {
-					$retryable = is_array( $error_data ) && ! empty( $error_data['retryable'] );
-					MTAL_Notification::mark_failed( $record->id, $result, $retryable );
+			try {
+				$fresh_record = MTAL_Notification::get( $record->id );
+				if ( ! $fresh_record || MTAL_Notification::STATUS_PROCESSING !== $fresh_record->status
+					|| ! hash_equals( $fingerprint, (string) $fresh_record->sms_destination_fingerprint ) ) {
+					continue;
 				}
-				continue;
-			}
-			$provider_data = array();
-			if ( is_array( $result )
-				&& isset( $result['provider_message_id'], $result['provider_ret_status'] )
-				&& is_scalar( $result['provider_message_id'] )
-				&& '' !== trim( (string) $result['provider_message_id'] )
-				&& is_numeric( $result['provider_ret_status'] )
-				&& 1 === (int) $result['provider_ret_status'] ) {
-				$provider_data = $result;
-			} elseif ( true !== $result ) {
-				MTAL_Notification::mark_uncertain(
-					$record->id,
-					new WP_Error( 'notification_delivery_unconfirmed', 'نتیجه ارسال پیامک به‌طور قطعی تأیید نشد.' )
-				);
-				continue;
-			}
-			if ( ! MTAL_Notification::mark_sent( $record->id, $provider_data ) ) {
-				// Payamito accepted the request, but the local state update failed.
-				// Retrying here could send a duplicate, so pause for manual review.
-				MTAL_Notification::mark_uncertain(
-					$record->id,
-					new WP_Error( 'notification_state_update_failed', 'پیامیتو درخواست را پذیرفت اما ثبت وضعیت محلی انجام نشد؛ نتیجه نیازمند بررسی است.' )
-				);
+				if ( class_exists( 'MTAL_Booking_Lifecycle' )
+					&& ! MTAL_Booking_Lifecycle::is_notification_enabled( $fresh_record->event_type ) ) {
+					MTAL_Notification::mark_cancelled( $fresh_record->id );
+					continue;
+				}
+
+				$message_text = isset( $payload['_mtal_message_text'] ) && is_string( $payload['_mtal_message_text'] )
+					? $payload['_mtal_message_text']
+					: '';
+				unset( $payload['_mtal_message_text'] );
+				if ( '' !== $message_text && is_callable( array( $provider, 'supports_text' ) )
+					&& $provider->supports_text() && is_callable( array( $provider, 'send_text' ) ) ) {
+					$result = $provider->send_text( $message_text, $mobile );
+				} elseif ( '' !== trim( (string) $fresh_record->pattern_id ) ) {
+					$result = $provider->send( (string) $fresh_record->pattern_id, $payload, $mobile );
+				} else {
+					$result = new WP_Error( 'mtal_sms_no_delivery_method', 'درگاه فعال از ارسال متن آزاد پشتیبانی نمی‌کند و الگوی جایگزین نیز تنظیم نشده است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+				}
+				if ( is_wp_error( $result ) ) {
+					$error_data = $result->get_error_data();
+					$delivery_state = is_array( $error_data ) && isset( $error_data['delivery_state'] )
+						? sanitize_key( $error_data['delivery_state'] )
+						: 'unknown';
+					if ( 'unknown' === $delivery_state ) {
+						MTAL_Notification::mark_uncertain( $record->id, $result );
+					} elseif ( 'rejected' === $delivery_state ) {
+						MTAL_Notification::mark_failed( $record->id, $result, false );
+					} else {
+						$retryable = is_array( $error_data ) && ! empty( $error_data['retryable'] );
+						MTAL_Notification::mark_failed( $record->id, $result, $retryable );
+					}
+					continue;
+				}
+				$provider_data = array();
+				if ( is_array( $result )
+					&& isset( $result['provider_message_id'], $result['provider_ret_status'] )
+					&& is_scalar( $result['provider_message_id'] )
+					&& '' !== trim( (string) $result['provider_message_id'] )
+					&& is_numeric( $result['provider_ret_status'] )
+					&& 1 === (int) $result['provider_ret_status'] ) {
+					$provider_data = $result;
+				} elseif ( true !== $result ) {
+					MTAL_Notification::mark_uncertain(
+						$record->id,
+						new WP_Error( 'notification_delivery_unconfirmed', 'نتیجه ارسال پیامک به‌طور قطعی تأیید نشد.' )
+					);
+					continue;
+				}
+				if ( ! MTAL_Notification::mark_sent( $record->id, $provider_data ) ) {
+					MTAL_Notification::mark_uncertain(
+						$record->id,
+						new WP_Error( 'notification_state_update_failed', 'پیامیتو درخواست را پذیرفت اما ثبت وضعیت محلی انجام نشد؛ نتیجه نیازمند بررسی است.' )
+					);
+				}
+			} finally {
+				MTAL_Notification_Storage::release_destination_lock( $fingerprint );
 			}
 		}
 	}
