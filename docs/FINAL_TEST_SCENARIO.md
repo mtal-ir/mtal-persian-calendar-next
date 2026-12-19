@@ -1194,3 +1194,88 @@ Commit:
 - تنها بلوک CSS افزوده‌شده در `4b52ef8fe4b1125055dcce4fc19b9def02bd0126` حذف شد. اصلاحات قبلی endpoint ووکامرس (کارت‌ها/فرم‌ها و dependency اسکریپت منو) باقی مانده‌اند.
 - CI هنوز برای commit بازگشت نتیجه‌ای نداده (**NOT REPORTED**). پس از نصب ZIP همین HEAD، فقط ظاهر قبلی دکمه‌ها و سلامت رابط ووکامرس/پیشخوان بازبینی شود؛ هیچ submit، ذخیره، انصراف، حذف یا تغییر داده انجام نشود.
 - سوابق #4 و #5 محفوظ‌اند؛ main، final-test، merge، release و production دست‌نخورده‌اند.
+
+
+## MANUAL-WOO-001 — سناریوی رزرو دستی جدید مبتنی بر سفارش واقعی ووکامرس
+**وضعیت کلی: NOT STARTED — معماری پیشنهادی ثبت شده، منتظر تأیید نهایی کاربر است.**
+**محدوده:** فقط رزروهای دستی جدید. رزروهای دستی قدیمی و سوابق تاریخی نباید migrate یا تغییر داده شوند.
+
+### حفاظت‌های محیط آزمون
+- محیط هدف staging یعنی `f.mtal.ir` است؛ هیچ آزمون روی Production انجام نشود.
+- در اطلاعات فعلی این staging درگاه پرداخت متصل ندارد و SMS خاموش است. تا زمان فراهم‌شدن gateway آزمایشی، آزمون پرداخت واقعی/درگاه انجام‌نشده محسوب می‌شود.
+- ارسال SMS واقعی ممنوع است مگر با اجازه صریح جداگانه. آزمون پیامک ابتدا باید dry-run/صف و log را بررسی کند.
+- سفارش‌ها و رزروهای واقعی موجود از جمله #107 و #134، سوابق تاریخی #4 و #5 و داده‌های مشتری نباید ویرایش یا حذف شوند.
+- هیچ test record یا test cleanup بدون هماهنگی و تأیید صریح انجام نشود.
+
+### گروه A — ایجاد سفارش دستی و هویت مشتری
+| شناسه | آزمون | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-001 | مدیر مجاز فرم رزرو دستی را تکمیل و ارسال کند | Woo order واقعی با منشأ manual ساخته شود؛ نه رکورد تازه در جدول legacy | NOT STARTED |
+| MANUAL-002 | ثبت شماره مشتری بدون حساب Nias-linked | Customer Registry profile ایجاد/بازیابی شود؛ order با customer_id=0 و customer registry ID ساخته شود؛ شماره به حساب WP وصل نشود | NOT STARTED |
+| MANUAL-003 | مشتری از قبل با Nias به همان پروفایل متصل باشد | سفارش به همان Woo customer متصل شود و سابقه registry حفظ شود | NOT STARTED |
+| MANUAL-004 | شماره/سوئیت/تاریخ/مبلغ نامعتبر یا مدیر فاقد دسترسی | درخواست رد شود؛ هیچ order یا hold ناقصی باقی نماند | NOT STARTED |
+| MANUAL-005 | مبلغ توافقی مدیر در برابر برآورد قیمت | مبلغ نهایی Woo order دقیقاً مبلغ توافقی باشد؛ quote فقط اطلاعاتی بماند؛ currency مطابق تنظیم Woo و بدون مالیات ناخواسته | NOT STARTED |
+| MANUAL-006 | بررسی متاها و سابقه مشتری | suite، dates، guests، total، customer registry ID، source و creator ذخیره شوند؛ lookup مشتری order را نشان دهد | NOT STARTED |
+
+### گروه B — تأیید، deadline و پرداخت
+| شناسه | آزمون | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-010 | ایجاد درخواست و بررسی status | وضعیت اولیه mtal-pending و deadline برابر زمان ایجاد + ۳۰ دقیقه باشد | NOT STARTED |
+| MANUAL-011 | تأیید مدیر پیش از deadline | status به pending برود؛ لینک استاندارد Woo payment فعال شود؛ deadline اولیه تغییر نکند | NOT STARTED |
+| MANUAL-012 | تأیید نزدیک پایان مهلت | فقط باقیمانده همان deadline برای پرداخت باقی بماند؛ تایمر جدید ۳۰ دقیقه‌ای ایجاد نشود | NOT STARTED |
+| MANUAL-013 | عدم تأیید تا پایان deadline | order لغو/منقضی شود؛ hold تاریخ آزاد شود؛ order برای سابقه باقی بماند | NOT STARTED |
+| MANUAL-014 | عدم پرداخت تا پایان deadline پس از approval | لینک قدیمی دیگر پرداخت را نپذیرد؛ تاریخ آزاد شود؛ سفارش حذف نشود | NOT STARTED |
+| MANUAL-015 | پرداخت موفق پیش از deadline | order paid/processing یا completed طبق gateway؛ hold به حالت دائمی تبدیل شود؛ رزرو قطعی شود | BLOCKED — gateway آزمایشی متصل نیست |
+| MANUAL-016 | callback پرداخت پس از expiry/cancel یا race با expiry | order به on-hold و late-payment علامت‌گذاری شود؛ تاریخ آزاد بماند؛ lifecycle و پیامک تأیید پرداخت شروع نشود | NOT STARTED |
+| MANUAL-017 | درخواست مجدد پس از expiry | order جدید و لینک جدید ساخته شود؛ order قبلی و سوابق آن حفظ شوند | NOT STARTED |
+
+### گروه C — تقویم و نمایش در پنل‌ها
+| شناسه | آزمون | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-020 | تقویم بلافاصله پس از ساخت order | شب‌های رزرو در hold table ثبت و برای سوئیت مسدود شوند | NOT STARTED |
+| MANUAL-021 | پرداخت موفق | hold با expires_at=0 باقی بماند و تاریخ‌ها همچنان مسدود باشند | BLOCKED — gateway |
+| MANUAL-022 | انقضا یا لغو | همه شب‌های همان order آزاد شوند و تاریخ‌های دیگر دست‌نخورده بمانند | NOT STARTED |
+| MANUAL-023 | دو درخواست هم‌زمان برای تاریخ‌های متداخل | suite lock و unique key مانع overbooking شوند؛ فقط یک order بتواند تاریخ‌ها را claim کند | NOT STARTED |
+| MANUAL-024 | فهرست مدیریت رزروها و فیلتر نوع | order جدید در کنار WEB و legacy MAN/HIS نمایش یابد و منشأ manual قابل تشخیص/فیلتر باشد | NOT STARTED |
+| MANUAL-025 | پنل مشتری برای پروفایل متصل | پس از Nias verification، سفارش manual در رزروهای مشتری نمایش داده شود | NOT STARTED |
+| MANUAL-026 | مشتری بدون حساب متصل | با لینک پرداخت guest بتواند پرداخت کند؛ تا قبل از Nias verification سفارش در My Account او نمایش داده نشود | NOT STARTED |
+| MANUAL-027 | ورود بعدی با Nias و همان شماره | اتصال سفارش/پروفایل فقط پس از verification انجام شود و دسترسی حساب به سوابق مجاز شود | NOT STARTED |
+
+### گروه D — چرخه پیامک و صف اعلان (فقط dry-run در staging)
+| شناسه | آزمون | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-030 | ایجاد manual order | پیامک ثبت درخواست به مشتری پیش از approval ارسال نشود | NOT STARTED |
+| MANUAL-031 | approval مدیر | پیامک مشتری شامل مبلغ نهایی و payment URL استاندارد باشد؛ manager audience فقط مدیرهای assigned suite | NOT STARTED |
+| MANUAL-032 | پرداخت معتبر | پیامک تأیید پرداخت dispatch شود و lifecycle مشترک یک‌بار آغاز شود | BLOCKED — gateway؛ SMS dry-run |
+| MANUAL-033 | مشتری بدون حساب | queue recipient type مستقل با registry ID داشته باشد؛ شماره در لحظه ارسال از Registry resolve شود؛ phone خام در payload/queue ذخیره نشود | NOT STARTED |
+| MANUAL-034 | مدیر کل در کنار مدیر اقامتگاه | مدیر کل پیامک مدیریتی دریافت نکند؛ فقط مدیر مسئول سوئیت مقصد باشد | NOT STARTED |
+| MANUAL-035 | SMS master/audience روشن هنگام ایجاد رزرو | snapshot رزرو اجازه اعلان‌های مربوط را حفظ کند؛ خاموشی بعدی policy رزرو قبلی را لغو نکند | NOT STARTED |
+| MANUAL-036 | رزرو در زمان خاموش بودن master یا audience ساخته شود | روشن‌کردن بعدی اعلان‌های آن رزرو را backfill نکند | NOT STARTED |
+| MANUAL-037 | خاموشی master پس از ایجاد رزرو | ارسال موقتاً pause شود؛ notificationهای واجد شرایط cancel نشوند؛ پس از روشن‌شدن ادامه یابند | NOT STARTED |
+| MANUAL-038 | لغو/انقضای order با event/notification معلق | اعلان‌های ارسال‌نشده همان رزرو متوقف شوند؛ فقط cancellation notice مجاز بماند؛ sent/uncertain حفظ شوند | NOT STARTED |
+| MANUAL-039 | environment guard | staging بدون اجازه صریح هرگز provider واقعی را فراخوانی نکند؛ guard مستقل از snapshot/master باشد | NOT STARTED |
+| MANUAL-040 | رویدادهای lifecycle پس از پرداخت | check-in، checkout، invitation، reminders و review expiry مطابق قواعد مشترک و فقط یک‌بار زمان‌بندی شوند | BLOCKED — gateway؛ SMS dry-run |
+
+### گروه E — لغو، حذف و HPOS
+| شناسه | آزمون | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-050 | لغو order manual جدید توسط مدیر مجاز | status، تاریخچه، قفل تقویم، lifecycle schedule و اعلان‌های ارسال‌نشده هماهنگ شوند | NOT STARTED |
+| MANUAL-051 | حذف فیزیکی سفارش در HPOS | holdها، cronها، event outbox و notificationهای ارسال‌نشده cleanup شوند؛ logهای sent/uncertain حفظ شوند | NOT STARTED |
+| MANUAL-052 | دسترسی مدیر به سوئیت دیگر | مشاهده/تأیید/لغو/ویرایش سفارش خارج از سوئیت‌های مجاز ممنوع باشد | NOT STARTED |
+| MANUAL-053 | تست order APIs روی HPOS | create/read/update/status/meta/payment hooks و فهرست‌ها بدون اتکا به postmeta قدیمی کار کنند | NOT STARTED |
+
+### گروه F — عدم رگرسیون داده‌های قدیمی
+| شناسه | آزمون | انتظار | وضعیت |
+|---|---|---|---|
+| MANUAL-060 | رزروهای manual قدیمی در جدول مستقل | بدون migration باقی بمانند؛ confirmed/cancelled و تقویم فعلی آن‌ها حفظ شود | NOT STARTED |
+| MANUAL-061 | سوابق تاریخی HIS | همچنان فقط آرشیو باشند؛ نه order، نه calendar blocker و نه SMS lifecycle | NOT STARTED |
+| MANUAL-062 | سفارش‌های اینترنتی قدیمی | رفتار قبلی و دسترسی حساب مشتری حفظ شود؛ هیچ داده مالی/ارزی بازنویسی نشود | NOT STARTED |
+| MANUAL-063 | سفارش‌های Woo قدیمی بدون SMS snapshot | baseline policy فقط پس از تأیید نهایی و به‌صورت migration کنترل‌شده اجرا شود؛ هیچ event گذشته backfill نشود | NOT STARTED |
+
+### سیاست اجرای آزمون
+- ابتدا CI/PHP syntax و تست‌های خودکار روی شاخه feature.
+- سپس تست‌های بدون پرداخت و بدون provider در staging.
+- پرداخت gateway فقط با sandbox/test credentials؛ در نبود آن MANUAL-015/021/032/040 مسدود باقی می‌مانند.
+- SMS واقعی فقط پس از اجازه روشن کاربر؛ تا آن زمان queue، recipient resolution و متن نهایی dry-run شوند.
+- هر تست جداگانه گزارش و وضعیت فقط بر اساس نتیجه واقعی PASS/FAIL/BLOCKED شود.
+- هیچ داده واقعی پاک یا ویرایش نشود؛ cleanup فقط برای رکوردهای آزمایشی جدید و پس از تأیید کاربر.
