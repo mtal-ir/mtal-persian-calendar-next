@@ -9471,3 +9471,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Commitهای کد مرحله اول: `53e16a1cfaeae26135250b77e1d3c0ca03d8a3a9`، `df8be4cca677efd90ca2dc6807083855475492b9`، `b874d2f12632bdc82e52367a91b77c9eef19b742` و اصلاح نرمال‌سازی `63d45a7885c87be52c83d9568262f8ef81eb18a0`.
 - محدودیت پرداخت هم‌زمان: قفل MTAL از ثبت دو پرداخت در سفارش جلوگیری می‌کند، اما دریافت وجه در سمت gateway ممکن است قبل از callback رخ دهد. برای تضمین جلوگیری از برداشت واقعی دوگانه، رفتار gateway مشخص باید بررسی شود و callback دیررس پس از تسویه حضوری باید مسیر reconciliation/void/refund داشته باشد؛ تا زمان آزمون sandbox این تضمین ادعا نمی‌شود.
 - هیچ Runtime، staging data، SMS، پرداخت واقعی، merge، release یا deploy انجام نشده است. موارد MANUAL همچنان در وضعیت Runtime اولیه هستند.
+## تکمیل API پرداخت حضوری WooCommerce — 2026-12-19
+
+- `MTAL_Booking_Workflow::finalize_manual_payment($order_id, $payment_method)` افزوده شد. روش‌های مجاز فعلی: `cash`، `pos` و `bank_transfer`.
+- API از همان قفل انتقال سفارش و قفل سوئیت استفاده می‌کند؛ فقط سفارش منشأ manual، تأییدشده اولیه، پرداخت‌نشده، لغونشده و داخل deadline با مجوز مدیر مسئول سوئیت قابل تسویه است.
+- مبلغ ذخیره‌شده در رزرو با کل مبلغ واقعی سفارش مقایسه می‌شود؛ پرداخت جزئی/مغایر رد می‌شود. شناسه/عنوان روش، مبلغ، ارز، زمان و مدیر ثبت‌کننده در متا و یادداشت سفارش ثبت می‌شوند.
+- ثبت paid با `WC_Order::payment_complete()` انجام می‌شود و فیلتر موقت وضعیت را مستقیماً `completed` می‌کند. مسیر `confirm_paid_booking` برای تثبیت Hold و dispatch رویداد پرداخت از hookهای استاندارد WooCommerce استفاده می‌کند.
+- وضعیت‌های `finalizing` و `finalized` جدا هستند: در زمان عملیات، لینک پرداخت سمت سرور بسته می‌شود؛ فقط پس از موفقیت `payment_complete()`، finalized ثبت می‌شود. وضعیت finalizing مانده پس از crash نیازمند reconciliation است و نباید کورکورانه دوباره ثبت شود.
+- در تأیید اولیه، برای سفارش manual زمان و مدیر approval نیز ثبت می‌شود. API پرداخت حضوری هنوز به UI/endpoint متصل نشده است.
+- تست‌های MANUAL-018، 019، 064 و 065 مستند شدند. همه همچنان Runtime NOT STARTED/BLOCKED هستند؛ CI تنها آزمون نحوی را پوشش می‌دهد.
+- نکته درگاه خارجی همچنان برقرار است: callback بعد از تسویه حضوری ممکن است در برخی gatewayها پس از charge بیرونی برسد؛ باید در sandbox همان gateway مسیر reconciliation/void/refund بررسی شود.
+- هیچ Runtime، staging data، SMS، پرداخت واقعی، merge، release یا deploy انجام نشده است.
