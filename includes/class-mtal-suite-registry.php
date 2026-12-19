@@ -698,6 +698,13 @@ final class MTAL_Suite_Registry {
 				$image_id = absint( $source_image_id );
 				$image_source = 'source';
 			}
+		} else {
+			// Independent MTAL suites own their featured image directly.
+			$suite_image_id = get_post_thumbnail_id( $suite_id );
+			if ( $suite_image_id ) {
+				$image_id = absint( $suite_image_id );
+				$image_source = 'suite';
+			}
 		}
 
 		return array(

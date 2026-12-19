@@ -1239,7 +1239,7 @@ final class MTAL_Booking_Edit_Reservations {
 				$details[] = 'تعداد نفرات: ' . absint( $target['guests'] );
 			}
 			if ( isset( $target['new_total'] ) ) {
-				$details[] = 'مبلغ جدید رزرو: ' . wp_strip_all_tags( wc_price( (float) $target['new_total'], array( 'currency' => $order->get_currency() ) ) );
+				$details[] = 'مبلغ جدید رزرو: ' . wp_strip_all_tags( MTAL_Persian_Calendar::format_price_persian( (float) $target['new_total'], array( 'currency' => $order->get_currency() ) ) );
 			}
 		}
 		if ( $plain_text ) {

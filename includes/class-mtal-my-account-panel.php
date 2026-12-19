@@ -263,7 +263,7 @@ final class MTAL_My_Account_Panel {
 		wp_enqueue_script(
 			'mtal-my-account-panel',
 			MTAL_PC_URL . 'assets/js/mtal-my-account-panel.js',
-			array( 'mtal-persian-calendar-engine' ),
+			array(),
 			file_exists( $js_path ) ? (string) filemtime( $js_path ) : MTAL_PC_VERSION,
 			true
 		);
@@ -309,16 +309,22 @@ final class MTAL_My_Account_Panel {
 			$items['mtal-customer-reviews'] = isset( $items['mtal-customer-reviews'] ) ? $items['mtal-customer-reviews'] : 'نظرات من';
 		}
 
-		if ( class_exists( 'MTAL_My_Account_Bookings' ) && MTAL_My_Account_Bookings::can_manage_bookings() ) {
+		if ( class_exists( 'MTAL_My_Account_Bookings' ) && ( MTAL_My_Account_Bookings::can_manage_bookings() || $is_manager ) ) {
 			$items['mtal-bookings'] = isset( $items['mtal-bookings'] ) ? $items['mtal-bookings'] : 'مدیریت رزروها';
 		} else {
 			unset( $items['mtal-bookings'] );
 		}
 
+		if ( class_exists( 'MTAL_Manual_Booking_Repository' ) && class_exists( 'MTAL_My_Account_Bookings' ) && ( MTAL_My_Account_Bookings::can_manage_bookings() || $is_manager ) ) {
+			$items['mtal-manual-bookings'] = isset( $items['mtal-manual-bookings'] ) ? $items['mtal-manual-bookings'] : 'رزرو دستی و سوابق';
+		} else {
+			unset( $items['mtal-manual-bookings'] );
+		}
+
 		if (
 			class_exists( 'MTAL_My_Account_Suites' )
 			&& class_exists( 'MTAL_My_Account_Bookings' )
-			&& MTAL_My_Account_Bookings::can_manage_bookings()
+			&& ( MTAL_My_Account_Bookings::can_manage_bookings() || $is_manager )
 		) {
 			$items['mtal-suites'] = isset( $items['mtal-suites'] ) ? $items['mtal-suites'] : 'مدیریت سوئیت‌ها';
 		} else {
@@ -338,6 +344,7 @@ final class MTAL_My_Account_Panel {
 			'mtal-customer-bookings',
 			'mtal-customer-reviews',
 			'mtal-bookings',
+			'mtal-manual-bookings',
 			'mtal-suites',
 			'mtal-suite-review-management',
 			'edit-address',
@@ -379,6 +386,7 @@ final class MTAL_My_Account_Panel {
 			'mtal-customer-bookings'       => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h3m-3 3h7"/>',
 			'mtal-customer-reviews'        => '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
 			'mtal-bookings'                => '<path d="M4 5h16v15H4zM8 3v4m8-4v4M4 10h16"/><path d="m8 15 2 2 5-5"/>',
+			'mtal-manual-bookings'          => '<path d="M4 4h16v16H4zM8 8h8M8 12h5M8 16h3"/><path d="m16 14 2 2 3-4"/>',
 			'mtal-suites'                  => '<path d="M3 21V5l9-3 9 3v16M3 9h18M8 21v-6h8v6M8 7h.01M16 7h.01"/>',
 			'mtal-suite-review-management' => '<path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/><path d="m16 16 1.5 1.5L21 14"/>',
 			'edit-address'                => '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -437,7 +445,7 @@ final class MTAL_My_Account_Panel {
 		}
 
 		$is_grouped_navigation = current_user_can( 'manage_options' ) || self::is_accommodation_manager();
-		$management_endpoints  = array( 'mtal-bookings', 'mtal-suites', 'mtal-suite-review-management' );
+		$management_endpoints  = array( 'mtal-bookings', 'mtal-manual-bookings', 'mtal-suites', 'mtal-suite-review-management' );
 		$personal_items        = array();
 		$management_items      = array();
 		$logout_item           = null;
@@ -511,6 +519,15 @@ final class MTAL_My_Account_Panel {
 		}
 		echo '</nav>';
 		echo '</aside>';
+		echo '<div class="mtal-account-access-modal" data-mtal-access-modal hidden aria-hidden="true">';
+		echo '<button class="mtal-account-access-modal__backdrop" type="button" data-mtal-access-close aria-label="بستن پیام"></button>';
+		echo '<section class="mtal-account-access-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="mtal-account-access-modal-title" tabindex="-1">';
+		echo '<button class="mtal-account-access-modal__close" type="button" data-mtal-access-close aria-label="بستن">×</button>';
+		echo '<span class="mtal-account-access-modal__icon" aria-hidden="true">!</span>';
+		echo '<h3 id="mtal-account-access-modal-title">دسترسی به این بخش فعال نیست</h3>';
+		echo '<p>برای دسترسی به بخش‌های مدیریتی، لازم است حداقل یک سوئیت به حساب شما اختصاص داده شده باشد. پس از تخصیص سوئیت، امکان ورود به این بخش‌ها فعال می‌شود.</p>';
+		echo '<button class="mtal-account-access-modal__confirm" type="button" data-mtal-access-close>متوجه شدم</button>';
+		echo '</section></div>';
 	}
 
 	/**
@@ -519,16 +536,27 @@ final class MTAL_My_Account_Panel {
 	 * @param string $endpoint Endpoint key.
 	 * @param string $label    Menu label.
 	 */
+	private static function is_locked_management_endpoint( $endpoint ) {
+		$management_endpoints = array( 'mtal-bookings', 'mtal-manual-bookings', 'mtal-suites', 'mtal-suite-review-management' );
+		if ( ! in_array( $endpoint, $management_endpoints, true ) || ! self::is_accommodation_manager() ) {
+			return false;
+		}
+		return ! class_exists( 'MTAL_My_Account_Bookings' ) || ! MTAL_My_Account_Bookings::can_manage_bookings();
+	}
+
 	private static function render_account_menu_item( $endpoint, $label ) {
-		$url      = 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint );
+		$locked   = self::is_locked_management_endpoint( $endpoint );
+		$url      = $locked ? '#mtal-manager-access-denied' : ( 'dashboard' === $endpoint ? wc_get_page_permalink( 'myaccount' ) : wc_get_account_endpoint_url( $endpoint ) );
 		$active   = self::is_active_endpoint( $endpoint );
 		$classes  = 'mtal-account-menu__item';
 		$classes .= $active ? ' is-active' : '';
+		$classes .= $locked ? ' is-locked' : '';
 		$classes .= 'customer-logout' === $endpoint ? ' is-logout' : '';
 		$label    = wp_strip_all_tags( (string) $label );
+		$title    = $locked ? 'برای دسترسی، حداقل یک سوئیت باید به حساب شما اختصاص داده شود.' : $label;
 
 		echo '<li class="' . esc_attr( $classes ) . '">';
-		echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $label ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>';
+		echo '<a class="mtal-account-menu__link" href="' . esc_url( $url ) . '" title="' . esc_attr( $title ) . '"' . ( $locked ? ' aria-disabled="true" aria-haspopup="dialog" data-mtal-access-denied' : ( $active ? ' aria-current="page"' : '' ) ) . '>';
 		echo self::get_menu_icon( $endpoint ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static, internally defined SVG paths.
 		echo '<span class="mtal-account-menu__label">' . esc_html( $label ) . '</span>';
 		echo '</a></li>';
@@ -968,7 +996,7 @@ final class MTAL_My_Account_Panel {
 		$delta = '';
 		if ( $previous > 0 ) {
 			$change = ( ( $value - $previous ) / $previous ) * 100;
-			$delta = ( $change > 0 ? '+' : '' ) . number_format_i18n( $change, 1 ) . '٪ نسبت به دوره قبل';
+			$delta = ( $change > 0 ? '+' : '' ) . MTAL_Persian_Calendar::format_number_persian( $change, 1 ) . '٪ نسبت به دوره قبل';
 		} elseif ( $value > 0 ) {
 			$delta = 'شروع از صفر در دوره قبل';
 		} else {
@@ -976,7 +1004,7 @@ final class MTAL_My_Account_Panel {
 		}
 		echo '<article class="mtal-dashboard-stat mtal-dashboard-analytics-stat">';
 		echo '<span class="mtal-dashboard-stat__label-text">' . esc_html( $label ) . '</span>';
-		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( number_format_i18n( (int) $value ) ) . '</strong>';
+		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( (int) $value ) ) . '</strong>';
 		if ( '' !== $description ) {
 			echo '<span class="mtal-dashboard-stat__description">' . esc_html( $description ) . '</span>';
 		}
@@ -1065,7 +1093,7 @@ final class MTAL_My_Account_Panel {
 						echo '<span class="mtal-dashboard-analytics__segment" data-suite-index="' . absint( array_search( $suite_id, array_keys( $current['suites'] ), true ) ) . '" style="height:' . esc_attr( number_format( $segment_height, 2, '.', '' ) ) . '%" aria-hidden="true"></span>';
 					}
 				}
-				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '" data-mtal-date-format="' . esc_attr( $current['bucket_mode'] ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( number_format_i18n( $bucket['total'] ) ) . '</span></div>';
+				echo '</div><span class="mtal-dashboard-analytics__axis-label" data-mtal-gregorian-date="' . esc_attr( isset( $bucket['date'] ) ? $bucket['date'] : '' ) . '" data-mtal-date-format="' . esc_attr( $current['bucket_mode'] ) . '">' . esc_html( $bucket['label'] ) . '</span><span class="mtal-dashboard-analytics__axis-value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( $bucket['total'] ) ) . '</span></div>';
 			}
 			echo '</div>';
 		}
@@ -1093,7 +1121,7 @@ final class MTAL_My_Account_Panel {
 		}
 		echo '<span class="mtal-dashboard-stat__label-text">' . esc_html( $label ) . '</span>';
 		echo '</span>';
-		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( number_format_i18n( (int) $value ) ) . '</strong>';
+		echo '<strong class="mtal-dashboard-stat__value">' . esc_html( MTAL_Persian_Calendar::format_number_persian( (int) $value ) ) . '</strong>';
 		if ( '' !== $description ) {
 			echo '<span class="mtal-dashboard-stat__description">' . esc_html( $description ) . '</span>';
 		}
@@ -1215,7 +1243,9 @@ final class MTAL_My_Account_Panel {
 			return;
 		}
 		$reviews = self::get_dashboard_pending_reviews( $suite_ids );
-		echo '<section class="mtal-dashboard-section mtal-dashboard-reviews"><div class="mtal-dashboard-section__heading"><h3>آخرین نظرات در انتظار بررسی</h3><a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت همه نظرات</a></div>';
+		echo '<section class="mtal-dashboard-section mtal-dashboard-reviews"><div class="mtal-dashboard-section__heading"><h3>آخرین نظرات در انتظار بررسی</h3>';
+		self::render_dashboard_management_link( 'mtal-suite-review-management', 'مدیریت همه نظرات' );
+		echo '</div>';
 		if ( empty( $reviews ) ) {
 			echo '<p class="mtal-dashboard-empty">نظر در انتظار بررسی وجود ندارد.</p></section>';
 			return;
@@ -1238,7 +1268,7 @@ final class MTAL_My_Account_Panel {
 				echo '<div class="mtal-dashboard-modal__ratings">';
 				foreach ( MTAL_Suite_Reviews::rating_criteria() as $key => $label ) {
 					if ( isset( $ratings[ $key ] ) ) {
-						echo '<span><strong>' . esc_html( $label ) . '</strong> ' . esc_html( number_format_i18n( (float) $ratings[ $key ], 1 ) ) . ' از ۵</span>';
+						echo '<span><strong>' . esc_html( $label ) . '</strong> ' . esc_html( MTAL_Persian_Calendar::format_number_persian( (float) $ratings[ $key ], 1 ) ) . ' از ۵</span>';
 					}
 				}
 				echo '</div>';
@@ -1254,13 +1284,28 @@ final class MTAL_My_Account_Panel {
 	}
 
 	/**
+	 * Render a dashboard shortcut using the same access-denied modal as the account sidebar.
+	 *
+	 * @param string $endpoint Account endpoint.
+	 * @param string $label Link label.
+	 */
+	private static function render_dashboard_management_link( $endpoint, $label ) {
+		$locked = self::is_locked_management_endpoint( $endpoint );
+		$url = $locked ? '#mtal-manager-access-denied' : wc_get_account_endpoint_url( $endpoint );
+		$attributes = $locked ? ' aria-disabled="true" aria-haspopup="dialog" data-mtal-access-denied' : '';
+		echo '<a href="' . esc_url( $url ) . '"' . $attributes . '>' . esc_html( $label ) . '</a>';
+	}
+
+	/**
 	 * Render a short list of booking orders without cancelled/failed/refunded items.
 	 *
 	 * @param WC_Order[] $orders Booking orders.
 	 */
 	private static function render_dashboard_recent_bookings( $orders, $endpoint = 'mtal-customer-bookings', $link_label = 'مشاهده همه رزروهای من', $detail_endpoint = 'mtal-customer-bookings' ) {
 		echo '<section class="mtal-dashboard-section">';
-		echo '<div class="mtal-dashboard-section__heading"><h3>آخرین رزروها</h3><a href="' . esc_url( wc_get_account_endpoint_url( $endpoint ) ) . '">' . esc_html( $link_label ) . '</a></div>';
+		echo '<div class="mtal-dashboard-section__heading"><h3>آخرین رزروها</h3>';
+		self::render_dashboard_management_link( $endpoint, $link_label );
+		echo '</div>';
 
 		if ( empty( $orders ) ) {
 			echo '<p class="mtal-dashboard-empty">هنوز رزروی برای نمایش وجود ندارد.</p>';
@@ -1407,9 +1452,9 @@ final class MTAL_My_Account_Panel {
 			echo '</div>';
 			self::render_dashboard_suite_shortcuts( $suite_ids );
 			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر اقامتگاه">';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها و تقویم</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
+			self::render_dashboard_management_link( 'mtal-bookings', 'مدیریت رزروها' );
+			self::render_dashboard_management_link( 'mtal-suites', 'مدیریت سوئیت‌ها و تقویم' );
+			self::render_dashboard_management_link( 'mtal-suite-review-management', 'مدیریت نظرات' );
 			echo '</nav>';
 			self::render_dashboard_recent_bookings( $manager_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
 			self::render_dashboard_pending_reviews( $suite_ids );
@@ -1422,9 +1467,9 @@ final class MTAL_My_Account_Panel {
 			self::render_dashboard_analytics();
 			self::render_dashboard_suite_shortcuts( null );
 			echo '<nav class="mtal-dashboard-quick-links" aria-label="دسترسی سریع مدیر سایت">';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-bookings' ) ) . '">مدیریت رزروها</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suites' ) ) . '">مدیریت سوئیت‌ها</a>';
-			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'mtal-suite-review-management' ) ) . '">مدیریت نظرات</a>';
+			self::render_dashboard_management_link( 'mtal-bookings', 'مدیریت رزروها' );
+			self::render_dashboard_management_link( 'mtal-suites', 'مدیریت سوئیت‌ها' );
+			self::render_dashboard_management_link( 'mtal-suite-review-management', 'مدیریت نظرات' );
 			echo '<a href="' . esc_url( wc_get_account_endpoint_url( 'orders' ) ) . '">سفارش‌های ووکامرس</a>';
 			echo '</nav>';
 			self::render_dashboard_recent_bookings( $admin_orders, 'mtal-bookings', 'رفتن به مدیریت رزروها', '' );
@@ -1619,10 +1664,17 @@ final class MTAL_My_Account_Panel {
 		$upload_url = admin_url( 'admin-post.php' );
 
 		echo '<div class="mtal-account-toolbar" aria-label="ابزارهای حساب کاربری">';
-		$toolbar_role_label = current_user_can( 'manage_options' )
-			? 'مدیر کل سایت'
-			: ( self::is_accommodation_manager() ? 'مدیر اقامتگاه' : 'میهمان' );
-		echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+		$is_toolbar_admin   = current_user_can( 'manage_options' );
+		$is_toolbar_manager = self::is_accommodation_manager();
+		$toolbar_role_label = $is_toolbar_admin ? 'مدیر کل سایت' : ( $is_toolbar_manager ? 'مدیر اقامتگاه' : 'میهمان' );
+		if ( $is_toolbar_admin || $is_toolbar_manager ) {
+			echo '<div class="mtal-account-toolbar__identity">';
+			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+			echo '<span class="mtal-account-toolbar__username" title="نام نمایشی حساب">نام نمایشی: <bdi>' . esc_html( $user->display_name ) . '</bdi></span>';
+			echo '</div>';
+		} else {
+			echo '<span class="mtal-account-toolbar__role-badge">' . esc_html( $toolbar_role_label ) . '</span>';
+		}
 		echo '<button class="mtal-account-avatar" type="button" data-mtal-avatar-open aria-label="مشاهده یا تغییر تصویر پروفایل">';
 		echo '<img src="' . esc_url( $avatar_url ) . '" alt="' . esc_attr( 'تصویر پروفایل ' . $user->display_name ) . '" loading="lazy">';
 		echo '</button>';

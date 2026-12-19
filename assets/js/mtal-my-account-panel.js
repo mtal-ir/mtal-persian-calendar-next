@@ -13,6 +13,9 @@
 		var drawerOpenButton = shell.querySelector('[data-mtal-drawer-open]');
 		var closeButtons = shell.querySelectorAll('[data-mtal-drawer-close]');
 		var menuLinks = shell.querySelectorAll('.mtal-account-menu__link');
+		var accessModal = shell.querySelector('[data-mtal-access-modal]');
+		var accessCloseButtons = accessModal ? accessModal.querySelectorAll('[data-mtal-access-close]') : [];
+		var lastAccessTrigger = null;
 		var avatarOpen = shell.querySelector('[data-mtal-avatar-open]');
 		var avatarModal = shell.querySelector('[data-mtal-avatar-modal]');
 		var avatarCloseButtons = shell.querySelectorAll('[data-mtal-avatar-close]');
@@ -76,6 +79,31 @@
 			}
 		}
 
+		function openAccessModal(trigger) {
+			if (!accessModal) return;
+			lastAccessTrigger = trigger || document.activeElement;
+			accessModal.hidden = false;
+			accessModal.setAttribute('aria-hidden', 'false');
+			document.documentElement.classList.add('mtal-account-access-active');
+			var confirmButton = accessModal.querySelector('.mtal-account-access-modal__confirm');
+			if (confirmButton) confirmButton.focus();
+		}
+
+		function closeAccessModal() {
+			if (!accessModal || accessModal.hidden) return;
+			accessModal.hidden = true;
+			accessModal.setAttribute('aria-hidden', 'true');
+			document.documentElement.classList.remove('mtal-account-access-active');
+			if (lastAccessTrigger && typeof lastAccessTrigger.focus === 'function') {
+				lastAccessTrigger.focus();
+			}
+			lastAccessTrigger = null;
+		}
+
+		accessCloseButtons.forEach(function (button) {
+			button.addEventListener('click', closeAccessModal);
+		});
+
 		if (drawerOpenButton) {
 			drawerOpenButton.addEventListener('click', function () {
 				if (!isDesktop()) {
@@ -123,14 +151,31 @@
 		});
 
 		menuLinks.forEach(function (link) {
-			link.addEventListener('click', function () {
+			link.addEventListener('click', function (event) {
+				if (link.hasAttribute('data-mtal-access-denied')) {
+					event.preventDefault();
+					openAccessModal(link);
+					return;
+				}
 				if (!isDesktop()) {
 					closeDrawer(false);
 				}
 			});
 		});
 
+		var dashboardLockedLinks = shell.querySelectorAll('.mtal-dashboard-quick-links [data-mtal-access-denied]');
+		dashboardLockedLinks.forEach(function (link) {
+			link.addEventListener('click', function (event) {
+				event.preventDefault();
+				openAccessModal(link);
+			});
+		});
+
 		document.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape' && accessModal && !accessModal.hidden) {
+				closeAccessModal();
+				return;
+			}
 			if (event.key === 'Escape' && drawerOpen) {
 				closeDrawer(true);
 			}

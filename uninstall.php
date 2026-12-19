@@ -12,12 +12,16 @@ if ( 'yes' !== get_option( 'mtal_delete_tables_on_uninstall', 'no' ) ) {
 }
 global $wpdb;
 
-/* Remove only the four custom tables owned by MTAL Booking. */
+/* Remove only the eight custom tables owned by MTAL Booking. */
 $mtal_owned_tables = array(
 	$wpdb->prefix . 'mtal_booking_holds',
 	$wpdb->prefix . 'mtal_booking_events',
 	$wpdb->prefix . 'mtal_notifications',
 	$wpdb->prefix . 'mtal_sms_logs',
+	$wpdb->prefix . 'mtal_customers',
+	$wpdb->prefix . 'mtal_manual_bookings',
+	$wpdb->prefix . 'mtal_manual_booking_payments',
+	$wpdb->prefix . 'mtal_stay_history',
 );
 foreach ( $mtal_owned_tables as $table_name ) {
 	$wpdb->query( "DROP TABLE IF EXISTS `{$table_name}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -150,6 +154,8 @@ $mtal_options = array(
 	'mtal_notifications_db_version',
 	'mtal_booking_events_db_version',
 	'mtal_sms_logs_db_version',
+	'mtal_customer_registry_db_version',
+	'mtal_manual_booking_db_version',
 	'mtal_customer_reviews_rewrite_version',
 	'mtal_suite_review_management_rewrite_version',
 	'mtal_my_account_suites_rewrite_version',
