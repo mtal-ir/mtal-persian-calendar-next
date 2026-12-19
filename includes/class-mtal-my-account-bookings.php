@@ -1464,6 +1464,16 @@ final class MTAL_My_Account_Bookings {
 			'mtal_booking_not_cancellable' => 'این رزرو در وضعیت فعلی قابل لغو نیست یا قبلاً لغو شده است.',
 			'mtal_booking_transition_busy' => 'رزرو هم‌زمان در حال تغییر است؛ لطفاً دوباره تلاش کنید.',
 			'mtal_booking_forbidden' => 'شما به مدیریت این سوئیت دسترسی ندارید.',
+			'manual_payment_saved' => 'پرداخت کامل حضوری ثبت شد و سفارش در وضعیت تکمیل‌شده قرار گرفت.',
+			'mtal_manual_payment_already_paid' => 'این سفارش قبلاً پرداخت شده است؛ پرداخت حضوری دیگری ثبت نشد.',
+			'mtal_manual_payment_reconciliation_required' => 'ثبت پرداخت قبلی کامل نشده و سفارش برای بررسی دستی متوقف شده است؛ دوباره پرداخت را ثبت نکنید.',
+			'mtal_manual_payment_not_approved' => 'تسویه حضوری فقط پس از تأیید اولیه مدیر امکان‌پذیر است.',
+			'mtal_manual_payment_expired' => 'مهلت ۳۰ دقیقه‌ای این درخواست به پایان رسیده و پرداخت حضوری ثبت نشد.',
+			'mtal_manual_payment_amount_mismatch' => 'مبلغ سفارش با مبلغ توافق‌شده یکسان نیست؛ تسویه حضوری انجام نشد.',
+			'mtal_manual_payment_completion_failed' => 'ووکامرس پرداخت را نهایی نکرد؛ وضعیت سفارش باید بررسی شود.',
+			'mtal_manual_payment_forbidden' => 'شما به مدیریت این سوئیت دسترسی ندارید.',
+			'mtal_manual_payment_invalid_method' => 'روش پرداخت حضوری انتخاب‌شده معتبر نیست.',
+			'mtal_manual_payment_order_invalid' => 'سفارش رزرو دستی معتبر پیدا نشد.',
 		);
 		if ( isset( $notice_messages[ $notice ] ) ) {
 			echo '<p class="mtal-account-bookings-notice" role="status">' . esc_html( $notice_messages[ $notice ] ) . '</p>';
