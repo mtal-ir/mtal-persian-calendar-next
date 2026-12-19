@@ -9395,3 +9395,51 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - این معماری در این مرحله صرفاً پیشنهاد مبتنی بر ممیزی کد است؛ هیچ implementation شروع نشده و هیچ تست جدیدی PASS نیست.
 - تصمیم baseline snapshot برای سفارش‌های Woo قدیمی و جزئیات اتصال سفارش guest پس از Nias verification در طرح نهایی باید صریحاً تأیید شوند.
 - گام بعد: بازبینی کاربر روی معماری و تأیید صریح طرح اجرایی؛ سپس implementation فقط روی همین شاخه feature و بدون merge/release/deploy/production.
+
+
+## ممیزی مرحله صفر معماری رزرو دستی WooCommerce — 2026-12-19
+
+### محدوده و وضعیت Git
+- ممیزی فقط روی شاخه `feature/manual-bookings-history` انجام شد.
+- HEAD تأییدشده هنگام ممیزی: `4ab869a1199aaf58b659ebf1ada19a5b78fa651d`.
+- شاخه روی GitHub موجود و قابل‌نوشتن است؛ مخزن عمومی و شاخه محافظت‌نشده است. این موضوع مجوز تغییر main یا ادغام محسوب نمی‌شود.
+- PR #13 همچنان Draft و باز است؛ هیچ تغییری در PR، main، Release یا Deploy انجام نشد.
+- GitHub Actions برای HEAD فوق، workflow با نام `Plugin syntax checks` را با نتیجه success گزارش کرد. این فقط تأیید lint/syntax تعریف‌شده در workflow است؛ آزمون Runtime، سازگاری کامل HPOS یا آزمون پرداخت/پیامک محسوب نمی‌شود.
+- هیچ فایل PHP/JS، تنظیم سایت، سفارش، داده staging یا Production در این مرحله تغییر نکرد.
+
+### یافته‌های کد موجود
+1. رزرو اینترنتی در `includes/class-mtal-booking-workflow.php` با `wc_create_order()` سفارش WooCommerce می‌سازد، از `WC_Order_Item_Fee` برای مبلغ استفاده می‌کند و متاهای رزرو و `_mtal_customer_id` را ثبت می‌کند.
+2. نگهداری تاریخ‌ها در جدول `mtal_booking_holds` با کلید یکتای سوئیت/تاریخ، تراکنش و قفل MySQL انجام می‌شود. `claim_dates()` فعلاً private است؛ باید یک API کنترل‌شده مشترک برای جریان رزرو مدیر ارائه شود، نه اینکه منطق Hold دوباره نوشته شود.
+3. `MTAL_Booking_Workflow` قفل انتقال سفارش، انقضای ۳۰ دقیقه‌ای، تأیید پرداخت، آزادسازی Hold و رسیدگی به پرداخت دیرهنگام را دارد. سفارش Guest جدید باید از همین قواعد مشترک استفاده کند.
+4. رزرو دستی قدیمی همچنان در `mtal_manual_bookings` و پرداخت/استرداد آن در `mtal_manual_booking_payments` ذخیره می‌شود. سوابق تاریخی در `mtal_stay_history` مستقل هستند. این دو مسیر باید برای خواندن و نمایش داده‌های قبلی حفظ شوند؛ رکوردهای قدیمی نباید به سفارش WooCommerce تبدیل یا حذف شوند.
+5. `MTAL_Customer_Registry` شماره را نرمال می‌کند و اتصال پروفایل به کاربر را فقط بر اساس شماره تأییدشده از Identity Provider انجام می‌دهد. hook فعلی `wp_login` پروفایل را متصل می‌کند، اما سفارش‌های Guest همان پروفایل را به `customer_id` حساب منتقل نمی‌کند و audit trail مستقل اتصال نیز ندارد.
+6. مسیر رزرو اینترنتی پس از احراز هویت Nias، `_mtal_customer_id` را روی سفارش ثبت می‌کند. مسیر جدید رزرو مدیر باید در حالت بدون حساب، سفارش Guest با `customer_id=0` بسازد و شناسه Registry را نگه دارد.
+7. `MTAL_Booking_Recipient_Resolver` فعلی برای مشتری به شناسه کاربر و شماره تأییدشده Nias متکی است؛ شماره ثبت‌شده توسط مدیر را برای پیامک رزرو Guest پشتیبانی نمی‌کند. لازم است Worker بتواند گیرنده Guest را با شناسه Registry و در زمان ارسال resolve کند، بدون ذخیره شماره خام در Outbox یا payload.
+8. Event Dispatcher و Notification Storage از قبل وجود دارند؛ payload اعلان با AES-256-GCM رمزگذاری می‌شود، کلیدهای یکتا و claim اتمیک وجود دارند و پیامک با نتیجه نامشخص خودکار retry نمی‌شود.
+9. Worker فعلی Eventها را حتی در زمان خاموش بودن Master پردازش و صف اعلان را ایجاد می‌کند؛ Master عمدتاً مرحله ارسال را متوقف می‌کند. این رفتار با سیاست Snapshot جدید سازگار نیست و باید gating در زمان ایجاد/پردازش Event و زمان ارسال بر اساس Snapshot هر سفارش پیاده شود.
+10. Lifecycle موجود برای رزروهای WooCommerce به پرداخت موفق یا تکمیل دستی متصل است. رزرو دستی جدید باید فقط پس از پرداخت موفق وارد Lifecycle اقامت شود؛ تأیید مدیر نباید پرداخت یا آغاز اقامت تلقی شود.
+11. فهرست مشتری و مدیریت رزرو WooCommerce از `wc_get_orders()` و متدهای شیء سفارش استفاده می‌کنند؛ تغییرات جدید باید از WooCommerce CRUD عبور کنند و هیچ نوشتن مستقیم در جداول سفارش/HPOS نداشته باشند.
+12. `uninstall.php` در صورت فعال بودن گزینه حذف، جدول‌های MTAL را حذف می‌کند. جدول‌ها و auditهای جدید احتمالی باید در inventory حذف افزونه و سیاست محافظت از داده‌ها لحاظ شوند؛ این موضوع هیچ مجوزی برای اجرای uninstall یا حذف داده فعلی ایجاد نمی‌کند.
+
+### فایل‌ها و اجزای محتمل برای پیاده‌سازی
+- `includes/class-mtal-booking-workflow.php`: API مشترک ایجاد سفارش، Hold، deadline، تصمیم مدیر، پرداخت و انتقال وضعیت.
+- `includes/class-mtal-manual-booking-repository.php`: حفظ خواندن/ویرایش رکوردهای Legacy و سابقه تاریخی؛ جلوگیری از ایجاد رکورد رزرو جدید در مخزن Legacy پس از فعال‌شدن مسیر جدید.
+- `includes/class-mtal-customer-registry.php`: اتصال Guest orderهای همان پروفایل پس از Nias verification، idempotency و ثبت audit trail.
+- `includes/class-mtal-booking-recipient-resolver.php` و `includes/class-mtal-booking-notification-worker.php`: پشتیبانی از گیرنده Registry برای Guest و اعمال Snapshot در fan-out و ارسال.
+- `includes/class-mtal-notification.php`، `includes/class-mtal-notification-storage.php` و `includes/class-mtal-booking-event-dispatcher.php`: گسترش کنترل Snapshot/لغو و حفظ وضعیت sent/uncertain؛ تغییر schema فقط در صورت نیاز اثبات‌شده.
+- `includes/class-mtal-booking-notification-settings.php` و `includes/class-mtal-booking-lifecycle.php`: استخراج تنظیمات مؤثر و Snapshot نسخه‌دار؛ جداسازی تنظیمات Master، Audience و Lifecycle.
+- `includes/class-mtal-booking-admin.php`، `includes/class-mtal-my-account-bookings.php` و `includes/class-mtal-customer-account-bookings.php`: نمایش منشأ رزرو و نمایش سفارش‌های Guest پس از اتصال.
+- `assets/js/mtal-customer-lookup.js`، `assets/js/mtal-manual-bookings-calendar.js` و `assets/css/mtal-admin-bookings.css`: رابط ثبت رزرو مدیر، فقط در حد نیاز طراحی نهایی.
+- `mtal-persian-calendar.php` و `uninstall.php`: بارگذاری/راه‌اندازی و inventory schema در صورت افزودن کلاس یا جدول.
+- `docs/FINAL_TEST_SCENARIO.md`: تفکیک آزمون رزرو دستی جدید از Legacy و افزودن آزمون‌های Snapshot، Guest recipient، اتصال حساب و HPOS.
+
+### تناقض‌های مستندات که باید اصلاح شوند
+- سناریوهای قدیمی ADM-029، ADM-034، ACC-021 و INT-002 هنوز رزرو دستی را بدون سفارش WooCommerce تعریف می‌کنند. این انتظار فقط برای داده‌های Legacy معتبر است؛ مسیر جدید باید سفارش WooCommerce بسازد.
+- بخش آزمون‌های MANUAL جدید باید مرجع آزمون مسیر جدید باشد؛ سناریوهای Legacy باید صریحاً فقط حفظ و مشاهده رکوردهای قبلی را بسنجند.
+
+### محدودیت‌های باقی‌مانده مرحله صفر
+- این ممیزی code review از GitHub است؛ هیچ Runtime test روی f.mtal.ir در این مرحله اجرا نشده است.
+- سازگاری HPOS از روی کد و CI به‌تنهایی تأیید نهایی نمی‌شود.
+- Dry Run واقعی Baseline، Migration واقعی، ارسال پیامک واقعی و پرداخت واقعی انجام نشده‌اند.
+- Baseline باید ابتدا Dry Run داشته باشد؛ اجرای واقعی آن نیازمند مجوز جداگانه کاربر است.
+- مرحله صفر بدون تغییر کد پایان یافت؛ شروع تغییرات پیاده‌سازی فقط در مرحله‌های بعدی و روی همین شاخه مجاز است.
