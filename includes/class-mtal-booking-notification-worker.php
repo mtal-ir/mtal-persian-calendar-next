@@ -42,6 +42,11 @@ final class MTAL_Booking_Notification_Worker {
 		if ( ! class_exists( 'MTAL_Booking_Event_Dispatcher' ) || ! class_exists( 'MTAL_Notification_Storage' ) ) {
 			return;
 		}
+		// Pause event fan-out and delivery until key configuration and the
+		// versioned ciphertext migration have both completed successfully.
+		if ( ! MTAL_Notification_Storage::is_security_ready() ) {
+			return;
+		}
 
 		MTAL_Booking_Event_Dispatcher::recover_stale_events();
 		MTAL_Notification_Storage::recover_stale();
