@@ -281,8 +281,8 @@ final class MTAL_Booking_Workflow {
 			return new WP_Error( 'mtal_manual_booking_invalid_stay', 'تاریخ ورود، خروج یا تعداد مسافران معتبر نیست.' );
 		}
 
-		$check_in = sprintf( '%04d/%02d/%02d', $start['year'], $start['month'], $start['day'] );
-		$check_out = sprintf( '%04d/%02d/%02d', $end['year'], $end['month'], $end['day'] );
+		$check_in = (string) $start['slash'];
+		$check_out = (string) $end['slash'];
 		$dates = array();
 		for ( $jdn = $start['jdn']; $jdn < $end['jdn']; $jdn++ ) {
 			$day = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
@@ -343,7 +343,7 @@ final class MTAL_Booking_Workflow {
 
 			$cron_args = array( $order_id );
 			$scheduled = wp_schedule_single_event( $expires, self::CRON_HOOK, $cron_args );
-			if ( false === $scheduled && ! wp_next_scheduled( self::CRON_HOOK, $cron_args ) ) {
+			if ( ( false === $scheduled || is_wp_error( $scheduled ) ) && ! wp_next_scheduled( self::CRON_HOOK, $cron_args ) ) {
 				$order->update_status( 'cancelled', 'زمان‌بندی انقضای رزرو انجام نشد؛ نگهداری تاریخ‌ها آزاد شد.' );
 				self::release_order_holds( $order_id );
 				return new WP_Error( 'mtal_manual_booking_expiry_schedule_failed', 'زمان‌بندی انقضای رزرو انجام نشد؛ سفارش لغو و تاریخ‌ها آزاد شدند.' );

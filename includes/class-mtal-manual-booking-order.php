@@ -101,6 +101,8 @@ final class MTAL_Manual_Booking_Order {
 			return new WP_Error( 'mtal_manual_booking_order_create_failed', 'ووکامرس سفارش رزرو را ایجاد نکرد.' );
 		}
 
+		$booking_created_at = time();
+
 		try {
 			$item = new WC_Order_Item_Fee();
 			$suite_name = get_the_title( $suite_id );
@@ -127,7 +129,8 @@ final class MTAL_Manual_Booking_Order {
 			$order->update_meta_data( '_mtal_booking_check_out', $check_out );
 			$order->update_meta_data( '_mtal_booking_guests', $guests );
 			$order->update_meta_data( '_mtal_booking_total', $total );
-			$order->update_meta_data( '_mtal_booking_expires_at', time() + ( MTAL_Booking_Workflow::HOLD_MINUTES * MINUTE_IN_SECONDS ) );
+			$order->update_meta_data( '_mtal_booking_created_at', $booking_created_at );
+			$order->update_meta_data( '_mtal_booking_expires_at', $booking_created_at + ( MTAL_Booking_Workflow::HOLD_MINUTES * MINUTE_IN_SECONDS ) );
 			$order->update_meta_data( '_mtal_booking_manual_payment_method_id', self::PAYMENT_METHOD_ID );
 			$order->update_meta_data( '_mtal_booking_manual_payment_method_title', self::PAYMENT_METHOD_TITLE );
 			$order->update_meta_data( '_mtal_booking_approval_state', 'awaiting_manager' );
