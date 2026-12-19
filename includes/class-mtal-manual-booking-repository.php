@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class MTAL_Manual_Booking_Repository {
 
 	const ACCOUNT_ENDPOINT = 'mtal-manual-bookings';
-	const ACCOUNT_REWRITE_VERSION = '1';
+	const ACCOUNT_REWRITE_VERSION = '2';
 	const DB_VERSION = '4';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
@@ -44,6 +44,16 @@ final class MTAL_Manual_Booking_Repository {
 
 	public static function register_account_endpoint() {
 		add_rewrite_endpoint( self::ACCOUNT_ENDPOINT, EP_ROOT | EP_PAGES );
+	}
+
+	/**
+	 * Register the account endpoint before WordPress generates rewrite rules
+	 * when the plugin is activated.
+	 */
+	public static function activate() {
+		self::register_account_endpoint();
+		flush_rewrite_rules();
+		update_option( 'mtal_manual_bookings_account_rewrite_version', self::ACCOUNT_REWRITE_VERSION, false );
 	}
 
 	public static function maybe_flush_account_rewrite_rules() {
