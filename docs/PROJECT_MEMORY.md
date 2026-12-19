@@ -9446,3 +9446,4 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 
 - ثبت ممیزی مرحله صفر در همین شاخه مستند شد. Commit دفترچه اصلی: `75392d3ce3206d909e3ea4b944d830f631e2b8f0`.
 - سناریوهای ADM-029، ADM-030، ADM-034، ACC-021 و INT-002 در `docs/FINAL_TEST_SCENARIO.md` اصلاح شدند تا آزمون Legacy از جریان رزرو دستی جدید WooCommerce تفکیک شود. Commit سناریوی آزمون: `5034f4bbc232726f2a96d33234b9de43aea8fbdc`.
+- ردیف ADM-031 نیز به‌عنوان آزمون حفظ استردادهای Legacy اصلاح شد؛ commit تکمیلی سناریوی آزمون: `024d9c134e62a91031b4d38575b199f2e4fd2e42`.
