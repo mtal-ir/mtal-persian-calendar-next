@@ -9573,3 +9573,6 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - CI برای commit کد `e99b9636bb532952f5fb2aea0c4f375e2c169fa6` موفق شد (Plugin syntax checks). CI برای commit مستندات نهایی `2953bcace7f0bf7f26c067b2c7520a0e8bb918ad` نیز موفق شد. این‌ها فقط syntax checks هستند؛ تست runtime، migration واقعی DB، concurrency و staging هنوز انجام نشده‌اند.
 - Commitهای اصلی پیاده‌سازی این مرحله: قرارداد provider `3a0db13`، ثبت provider در Registry `5bc685e` و اصلاح audit `db759e6`؛ Snapshot رمزگذاری‌شده `22119d8` و enqueue `370c301`؛ Resolver مهمان `906fc71`؛ Worker مقصد Snapshot `ff5dddd`؛ revocation پایدار `a28745c` و enqueue guard `4aefabb`؛ قفل و guard Worker `3563759`؛ Uninstall table cleanup `53f9a97`.
 - محدودیت فعلی: هیچ پیامک واقعی ارسال نشده است. ارسال همچنان opt-in و خاموش می‌ماند؛ هیچ تنظیم staging، داده رزرو یا Production تغییر نکرده است.
+
+- اصلاحات دفاعی تکمیلی: بررسی notification_key پیش از کنترل revocation انجام می‌شود تا retry یک رویداد قبلاً enqueue‌شده پس از ابطال، همان رکورد موجود را برگرداند و آن را احیا نکند. اگر جدول revocation قابل خواندن نباشد، بررسی مقصد fail-closed است. آزمون‌های MANUAL-102 و MANUAL-103 اضافه شدند.
+- CI روی commitهای کد تا `e99b9636` موفق بود؛ تغییرات بعدی `c815970e` و `782d87ae` نیازمند تأیید CI جداگانه هستند. هیچ runtime/staging test یا ارسال واقعی انجام نشده است.
