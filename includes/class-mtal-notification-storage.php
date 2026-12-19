@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Notification_Storage {
 
-	const DB_VERSION = '4';
+	const DB_VERSION = '5';
 	const DB_VERSION_OPTION = 'mtal_notifications_db_version';
 
 	public static function table_name() {
@@ -70,20 +70,90 @@ final class MTAL_Notification_Storage {
 			KEY revoked_at (revoked_at)
 		) {$charset_collate};";
 		dbDelta( $revocations_sql );
+
 		$has_ciphertext = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'sms_destination_ciphertext' ) );
 		$has_fingerprint = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'sms_destination_fingerprint' ) );
+		$has_payload = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table_name} LIKE %s", 'payload' ) );
 		$has_revocation_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $revocations_table ) ) );
-		if ( ! $has_ciphertext || ! $has_fingerprint || $has_revocation_table !== $revocations_table ) {
+		if ( ! $has_ciphertext || ! $has_fingerprint || ! $has_payload || $has_revocation_table !== $revocations_table ) {
 			return;
 		}
-		// Legacy SMS rows cannot be safely assigned a current destination.
-		// Hold them for review instead of resolving a potentially changed number.
-		$wpdb->query(
+
+		// Preserve every historical revocation fingerprint: the configured key
+		// must exactly match the legacy derived key before migration can proceed.
+		if ( ! self::legacy_fingerprint_key_is_preserved() || ! self::get_active_encryption_key() ) {
+			return;
+		}
+
+		// Legacy SMS rows without a destination snapshot cannot be safely sent.
+		$quarantined = $wpdb->query(
 			"UPDATE {$table_name}
 			SET status = 'needs_review', last_error = 'Legacy SMS notification has no encrypted destination snapshot.'
 			WHERE channel = 'sms' AND status IN ('queued','failed','processing')
 			AND (sms_destination_ciphertext IS NULL OR sms_destination_ciphertext = '')"
 		);
+		if ( false === $quarantined ) {
+			return;
+		}
+
+		// Convert legacy ciphertext in bounded batches. Each row is updated only
+		// after successful authenticated decryption and encryption; retries skip
+		// rows already carrying the gcm2 envelope.
+		$last_id = 0;
+		while ( true ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT id, channel, payload, sms_destination_ciphertext FROM {$table_name}
+					WHERE id > %d AND (payload LIKE 'gcm:%%' OR sms_destination_ciphertext LIKE 'gcm1:%%')
+					ORDER BY id ASC LIMIT 100",
+					$last_id
+				)
+			);
+			if ( ! is_array( $rows ) ) {
+				return;
+			}
+			if ( empty( $rows ) ) {
+				break;
+			}
+			foreach ( $rows as $row ) {
+				$last_id = absint( $row->id );
+				$updates = array();
+				if ( 0 === strpos( (string) $row->payload, 'gcm:' ) ) {
+					$plain_payload = self::decrypt_legacy_payload( $row->payload );
+					if ( is_wp_error( $plain_payload ) ) {
+						return;
+					}
+					$encrypted_payload = self::encrypt_payload( $plain_payload );
+					if ( is_wp_error( $encrypted_payload ) ) {
+						return;
+					}
+					$updates['payload'] = $encrypted_payload;
+				}
+				if ( 0 === strpos( (string) $row->sms_destination_ciphertext, 'gcm1:' ) ) {
+					$plain_destination = self::decrypt_legacy_sms_destination( $row->sms_destination_ciphertext );
+					if ( is_wp_error( $plain_destination ) ) {
+						return;
+					}
+					$encrypted_destination = self::encrypt_sms_destination( $plain_destination );
+					if ( is_wp_error( $encrypted_destination ) ) {
+						return;
+					}
+					$updates['sms_destination_ciphertext'] = $encrypted_destination;
+				}
+				if ( ! empty( $updates ) ) {
+					$updated = $wpdb->update( $table_name, $updates, array( 'id' => $last_id ) );
+					if ( false === $updated ) {
+						return;
+					}
+				}
+			}
+		}
+
+		// No legacy envelopes may remain when the version marker is advanced.
+		$legacy_left = $wpdb->get_var( "SELECT id FROM {$table_name} WHERE payload LIKE 'gcm:%%' OR sms_destination_ciphertext LIKE 'gcm1:%%' LIMIT 1" );
+		if ( ! empty( $wpdb->last_error ) || $legacy_left ) {
+			return;
+		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 	}
 
@@ -119,109 +189,151 @@ final class MTAL_Notification_Storage {
 	 * @param string $plaintext JSON payload.
 	 * @return string|WP_Error
 	 */
-	public static function encrypt_payload( $plaintext ) {
-		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'random_bytes' ) ) {
-			return new WP_Error( 'notification_encryption_unavailable', 'رمزگذاری محتوای اعلان در این سرور در دسترس نیست.' );
+	/** Read and validate the configured versioned encryption keyring. */
+	private static function get_encryption_keyring() {
+		if ( ! defined( 'MTAL_NOTIFICATION_ENCRYPTION_KEYS' ) || ! is_array( MTAL_NOTIFICATION_ENCRYPTION_KEYS ) ) {
+			return array();
 		}
-		try {
-			$iv = random_bytes( 12 );
-		} catch ( Exception $exception ) {
-			return new WP_Error( 'notification_encryption_failed', 'ساخت کلید تصادفی برای محتوای اعلان انجام نشد.' );
+		$keys = array();
+		foreach ( MTAL_NOTIFICATION_ENCRYPTION_KEYS as $key_id => $encoded_key ) {
+			$key_id = is_string( $key_id ) ? sanitize_key( $key_id ) : '';
+			if ( '' === $key_id || ! is_string( $encoded_key ) || ! preg_match( '/^[a-f0-9]{64}$/i', $encoded_key ) ) {
+				continue;
+			}
+			$keys[ $key_id ] = hex2bin( strtolower( $encoded_key ) );
 		}
-		$key = hash_hmac( 'sha256', wp_salt( 'auth' ), 'mtal-booking-notification-payload', true );
-		$tag = '';
-		$ciphertext = openssl_encrypt( (string) $plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
-		if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
-			return new WP_Error( 'notification_encryption_failed', 'رمزگذاری محتوای اعلان انجام نشد.' );
-		}
-		return 'gcm:' . base64_encode( $iv . $tag . $ciphertext );
+		return $keys;
 	}
 
-	/**
-	 * Decrypt a stored notification payload.
-	 *
-	 * @param string $encrypted Encrypted payload envelope.
-	 * @return string|WP_Error
-	 */
-	public static function decrypt_payload( $encrypted ) {
-		if ( 0 !== strpos( (string) $encrypted, 'gcm:' ) || ! function_exists( 'openssl_decrypt' ) ) {
-			return new WP_Error( 'notification_payload_unreadable', 'قالب رمزگذاری محتوای اعلان معتبر یا قابل پشتیبانی نیست.' );
+	private static function get_active_encryption_key() {
+		if ( ! defined( 'MTAL_NOTIFICATION_ACTIVE_KEY_ID' ) ) {
+			return false;
 		}
-		$raw = base64_decode( substr( (string) $encrypted, 4 ), true );
-		if ( false === $raw || strlen( $raw ) < 29 ) {
-			return new WP_Error( 'notification_payload_corrupt', 'محتوای رمزگذاری‌شده اعلان ناقص است.' );
-		}
-		$iv = substr( $raw, 0, 12 );
-		$tag = substr( $raw, 12, 16 );
-		$ciphertext = substr( $raw, 28 );
-		$key = hash_hmac( 'sha256', wp_salt( 'auth' ), 'mtal-booking-notification-payload', true );
-		$plaintext = openssl_decrypt( $ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '' );
-		return false === $plaintext
-			? new WP_Error( 'notification_payload_decryption_failed', 'رمزگشایی محتوای اعلان انجام نشد.' )
-			: $plaintext;
+		$key_id = sanitize_key( MTAL_NOTIFICATION_ACTIVE_KEY_ID );
+		$keyring = self::get_encryption_keyring();
+		return isset( $keyring[ $key_id ] ) && 32 === strlen( $keyring[ $key_id ] )
+			? array( $key_id, $keyring[ $key_id ] )
+			: false;
 	}
 
-	/**
-	 * Encrypt a normalized SMS destination with a key dedicated to this field.
-	 *
-	 * @param string $mobile Normalized Iranian mobile.
-	 * @return string|WP_Error
-	 */
-	public static function encrypt_sms_destination( $mobile ) {
-		$mobile = is_string( $mobile ) ? trim( $mobile ) : '';
-		if ( ! preg_match( '/^09[0-9]{9}$/', $mobile ) ) {
-			return new WP_Error( 'notification_destination_invalid', 'مقصد پیامک معتبر نیست.' );
-		}
-		if ( ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'random_bytes' ) ) {
-			return new WP_Error( 'notification_destination_encryption_unavailable', 'رمزگذاری مقصد پیامک در این سرور در دسترس نیست.' );
-		}
-		try {
-			$iv = random_bytes( 12 );
-		} catch ( Exception $exception ) {
-			return new WP_Error( 'notification_destination_encryption_failed', 'ساخت مقدار تصادفی برای رمزگذاری مقصد انجام نشد.' );
+	private static function legacy_fingerprint_key_is_preserved() {
+		if ( ! defined( 'MTAL_SMS_FINGERPRINT_KEY' ) || ! is_string( MTAL_SMS_FINGERPRINT_KEY )
+			|| ! preg_match( '/^[a-f0-9]{64}$/i', MTAL_SMS_FINGERPRINT_KEY ) ) {
+			return false;
 		}
 		$salt = wp_salt( 'auth' );
 		if ( ! is_string( $salt ) || '' === $salt ) {
-			return new WP_Error( 'notification_destination_encryption_unavailable', 'کلید رمزگذاری مقصد پیامک در دسترس نیست.' );
+			return false;
+		}
+		$legacy = hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-fingerprint-key-v1', true );
+		return hash_equals( bin2hex( $legacy ), strtolower( MTAL_SMS_FINGERPRINT_KEY ) );
+	}
+
+	private static function decrypt_legacy_payload( $encrypted ) {
+		if ( 0 !== strpos( (string) $encrypted, 'gcm:' ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return new WP_Error( 'notification_legacy_payload_unreadable', 'محتوای قدیمی اعلان قابل رمزگشایی نیست.' );
+		}
+		$salt = wp_salt( 'auth' );
+		$raw = base64_decode( substr( (string) $encrypted, 4 ), true );
+		if ( ! is_string( $salt ) || '' === $salt || false === $raw || strlen( $raw ) < 29 ) {
+			return new WP_Error( 'notification_legacy_payload_corrupt', 'محتوای قدیمی اعلان ناقص است.' );
+		}
+		$key = hash_hmac( 'sha256', $salt, 'mtal-booking-notification-payload', true );
+		$plain = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), '' );
+		return false === $plain ? new WP_Error( 'notification_legacy_payload_decryption_failed', 'رمزگشایی محتوای قدیمی اعلان انجام نشد.' ) : $plain;
+	}
+
+	private static function decrypt_legacy_sms_destination( $encrypted ) {
+		if ( 0 !== strpos( (string) $encrypted, 'gcm1:' ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return new WP_Error( 'notification_legacy_destination_unreadable', 'Snapshot قدیمی مقصد پیامک قابل رمزگشایی نیست.' );
+		}
+		$salt = wp_salt( 'auth' );
+		$raw = base64_decode( substr( (string) $encrypted, 5 ), true );
+		if ( ! is_string( $salt ) || '' === $salt || false === $raw || strlen( $raw ) < 29 ) {
+			return new WP_Error( 'notification_legacy_destination_corrupt', 'Snapshot قدیمی مقصد پیامک ناقص است.' );
 		}
 		$key = hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-encryption-v1', true );
-		$tag = '';
-		$ciphertext = openssl_encrypt( $mobile, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
-		if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
-			return new WP_Error( 'notification_destination_encryption_failed', 'رمزگذاری مقصد پیامک انجام نشد.' );
+		$plain = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), '' );
+		return is_string( $plain ) && preg_match( '/^09[0-9]{9}$/', $plain )
+			? $plain
+			: new WP_Error( 'notification_legacy_destination_decryption_failed', 'رمزگشایی یا اعتبارسنجی Snapshot قدیمی مقصد پیامک انجام نشد.' );
+	}
+
+	private static function encrypt_envelope( $plaintext, $purpose ) {
+		$active = self::get_active_encryption_key();
+		if ( ! $active || ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'random_bytes' ) ) {
+			return new WP_Error( 'notification_encryption_unavailable', 'کلید نسخه‌دار رمزگذاری اعلان در دسترس نیست.' );
 		}
-		return 'gcm1:' . base64_encode( $iv . $tag . $ciphertext );
+		try {
+			$iv = random_bytes( 12 );
+		} catch ( Exception $exception ) {
+			return new WP_Error( 'notification_encryption_failed', 'ساخت مقدار تصادفی برای رمزگذاری انجام نشد.' );
+		}
+		list( $key_id, $key ) = $active;
+		$tag = '';
+		$ciphertext = openssl_encrypt( (string) $plaintext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $purpose, 16 );
+		if ( false === $ciphertext || 16 !== strlen( $tag ) ) {
+			return new WP_Error( 'notification_encryption_failed', 'رمزگذاری اعلان انجام نشد.' );
+		}
+		return 'gcm2:' . $key_id . ':' . base64_encode( $iv . $tag . $ciphertext );
+	}
+
+	private static function decrypt_envelope( $encrypted, $purpose ) {
+		if ( ! is_string( $encrypted ) || ! preg_match( '/^gcm2:([a-z0-9_-]+):(.+)$/', $encrypted, $matches ) || ! function_exists( 'openssl_decrypt' ) ) {
+			return new WP_Error( 'notification_ciphertext_unreadable', 'قالب رمزگذاری اعلان معتبر یا قابل پشتیبانی نیست.' );
+		}
+		$keyring = self::get_encryption_keyring();
+		$key_id = $matches[1];
+		if ( ! isset( $keyring[ $key_id ] ) ) {
+			return new WP_Error( 'notification_encryption_key_missing', 'کلید نسخهٔ لازم برای رمزگشایی اعلان موجود نیست.' );
+		}
+		$raw = base64_decode( $matches[2], true );
+		if ( false === $raw || strlen( $raw ) < 29 ) {
+			return new WP_Error( 'notification_ciphertext_corrupt', 'محتوای رمزگذاری‌شده اعلان ناقص است.' );
+		}
+		$plain = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $keyring[ $key_id ], OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), $purpose );
+		return false === $plain ? new WP_Error( 'notification_decryption_failed', 'رمزگشایی اعلان انجام نشد.' ) : $plain;
+	}
+
+	/** Encrypt notification template variables at rest using the active key ID. */
+	public static function encrypt_payload( $plaintext ) {
+		return self::encrypt_envelope( $plaintext, 'mtal-notification-payload-v2' );
+	}
+
+	/** Decrypt a stored notification payload using its envelope key ID. */
+	public static function decrypt_payload( $encrypted ) {
+		return self::decrypt_envelope( $encrypted, 'mtal-notification-payload-v2' );
+	}
+
+	/** Encrypt a normalized SMS destination with the active versioned key. */
+	public static function encrypt_sms_destination( $mobile ) {
+		$mobile = is_string( $mobile ) ? trim( $mobile ) : '';
+		if ( ! preg_match( '/^09[0-9]{9}$/' , $mobile ) ) {
+			return new WP_Error( 'notification_destination_invalid', 'مقصد پیامک معتبر نیست.' );
+		}
+		return self::encrypt_envelope( $mobile, 'mtal-sms-destination-v2' );
 	}
 
 	/** Decrypt an SMS destination only for in-memory delivery. */
 	public static function decrypt_sms_destination( $encrypted ) {
-		if ( 0 !== strpos( (string) $encrypted, 'gcm1:' ) || ! function_exists( 'openssl_decrypt' ) ) {
-			return new WP_Error( 'notification_destination_unreadable', 'Snapshot مقصد پیامک معتبر یا قابل پشتیبانی نیست.' );
+		$mobile = self::decrypt_envelope( $encrypted, 'mtal-sms-destination-v2' );
+		if ( is_wp_error( $mobile ) ) {
+			return $mobile;
 		}
-		$raw = base64_decode( substr( (string) $encrypted, 5 ), true );
-		if ( false === $raw || strlen( $raw ) < 29 ) {
-			return new WP_Error( 'notification_destination_corrupt', 'Snapshot رمزگذاری‌شده مقصد پیامک ناقص است.' );
-		}
-		$salt = wp_salt( 'auth' );
-		if ( ! is_string( $salt ) || '' === $salt ) {
-			return new WP_Error( 'notification_destination_decryption_unavailable', 'کلید رمزگشایی مقصد پیامک در دسترس نیست.' );
-		}
-		$key = hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-encryption-v1', true );
-		$plaintext = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), '' );
-		if ( ! is_string( $plaintext ) || ! preg_match( '/^09[0-9]{9}$/', $plaintext ) ) {
-			return new WP_Error( 'notification_destination_decryption_failed', 'رمزگشایی یا اعتبارسنجی مقصد پیامک انجام نشد.' );
-		}
-		return $plaintext;
+		return preg_match( '/^09[0-9]{9}$/' , $mobile )
+			? $mobile
+			: new WP_Error( 'notification_destination_decryption_failed', 'اعتبارسنجی مقصد پیامک انجام نشد.' );
 	}
 
-	/** Return a keyed fingerprint for revocation matching; never the phone itself. */
+	/** Return a keyed fingerprint stable across auth-salt and encryption-key rotations. */
 	public static function fingerprint_sms_destination( $mobile ) {
 		$mobile = is_string( $mobile ) ? trim( $mobile ) : '';
-		$salt = wp_salt( 'auth' );
-		if ( ! preg_match( '/^09[0-9]{9}$/', $mobile ) || ! is_string( $salt ) || '' === $salt ) {
-			return new WP_Error( 'notification_destination_fingerprint_invalid', 'ساخت شناسه امن مقصد پیامک ممکن نیست.' );
+		if ( ! preg_match( '/^09[0-9]{9}$/' , $mobile ) || ! defined( 'MTAL_SMS_FINGERPRINT_KEY' )
+			|| ! is_string( MTAL_SMS_FINGERPRINT_KEY ) || ! preg_match( '/^[a-f0-9]{64}$/i', MTAL_SMS_FINGERPRINT_KEY ) ) {
+			return new WP_Error( 'notification_destination_fingerprint_invalid', 'کلید پایدار شناسه مقصد پیامک در دسترس نیست.' );
 		}
-		return hash_hmac( 'sha256', $mobile, hash_hmac( 'sha256', $salt, 'mtal-booking-sms-destination-fingerprint-key-v1', true ) );
+		$key = hex2bin( strtolower( MTAL_SMS_FINGERPRINT_KEY ) );
+		return hash_hmac( 'sha256', $mobile, $key );
 	}
 
 	/** Acquire a destination-scoped lock shared by delivery and revocation. */
