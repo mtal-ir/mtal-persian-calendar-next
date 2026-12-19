@@ -21,6 +21,7 @@ final class MTAL_Booking_Workflow {
 		add_action( 'elementor_pro/forms/new_record', array( __CLASS__, 'handle_elementor_submission' ), 20, 2 );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_order_metabox' ) );
 		add_action( 'admin_post_mtal_booking_decision', array( __CLASS__, 'handle_admin_decision' ) );
+		add_action( 'admin_post_mtal_booking_manual_payment', array( __CLASS__, 'handle_manual_payment_submission' ) );
 		add_action( 'admin_post_mtal_my_account_booking_decision', array( __CLASS__, 'handle_my_account_booking_decision' ) );
 		add_action( 'admin_post_mtal_my_account_booking_cancel', array( __CLASS__, 'handle_my_account_booking_cancellation' ) );
 		add_action( 'wp_ajax_mtal_booking_active_request', array( __CLASS__, 'ajax_active_booking_request' ) );
@@ -661,6 +662,12 @@ final class MTAL_Booking_Workflow {
 		}
 		self::render_booking_details_panel( $order );
 		$status = $order->get_status();
+		if ( MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+			&& 'pending' === $status
+			&& 'approved' === $order->get_meta( '_mtal_booking_approval_state' ) ) {
+			self::render_manual_payment_form( $order );
+			return;
+		}
 		if ( 'mtal-pending' !== $status ) {
 			echo '<p>وضعیت فعلی: ' . esc_html( wc_get_order_status_name( $status ) ) . '</p>';
 			return;
@@ -708,11 +715,20 @@ final class MTAL_Booking_Workflow {
 	}
 
 	public static function render_hpos_order_actions( $order ) {
-		if ( ! $order || ! is_a( $order, 'WC_Order' ) || ! $order->get_meta( '_mtal_booking_suite_id' ) || 'mtal-pending' !== $order->get_status() ) {
+		if ( ! $order || ! is_a( $order, 'WC_Order' ) || ! $order->get_meta( '_mtal_booking_suite_id' ) ) {
 			return;
 		}
 		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
 		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return;
+		}
+		if ( MTAL_Manual_Booking_Order::SOURCE_MANUAL === $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+			&& 'pending' === $order->get_status()
+			&& 'approved' === $order->get_meta( '_mtal_booking_approval_state' ) ) {
+			self::render_manual_payment_form( $order );
+			return;
+		}
+		if ( 'mtal-pending' !== $order->get_status() ) {
 			return;
 		}
 		$order_id = $order->get_id();
@@ -721,6 +737,64 @@ final class MTAL_Booking_Workflow {
 		echo '<p><strong>درخواست رزرو MTAL</strong></p>';
 		echo '<p><a class="button button-primary" href="' . esc_url( add_query_arg( array( 'decision' => 'approve', '_wpnonce' => $nonce ), $base ) ) . '">تأیید و ارسال لینک پرداخت</a> ';
 		echo '<a class="button" href="' . esc_url( add_query_arg( array( 'decision' => 'reject', '_wpnonce' => $nonce ), $base ) ) . '">رد و آزادسازی تاریخ‌ها</a></p>';
+	}
+
+	/**
+	 * Render the final full-payment action for an approved manual booking.
+	 *
+	 * @param WC_Order $order Booking order.
+	 * @return void
+	 */
+	public static function render_manual_payment_form( $order ) {
+		if ( ! $order instanceof WC_Order
+			|| MTAL_Manual_Booking_Order::SOURCE_MANUAL !== $order->get_meta( MTAL_Manual_Booking_Order::SOURCE_META_KEY )
+			|| 'pending' !== $order->get_status()
+			|| 'approved' !== $order->get_meta( '_mtal_booking_approval_state' )
+			|| $order->is_paid()
+			|| $order->get_meta( '_mtal_booking_cancelled_at' )
+			|| absint( $order->get_meta( '_mtal_booking_expires_at' ) ) <= time() ) {
+			return;
+		}
+		$suite_id = absint( $order->get_meta( '_mtal_booking_suite_id' ) );
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return;
+		}
+		$action_url = admin_url( 'admin-post.php' );
+		echo '<div class="mtal-manual-payment-finalization"><h3>تأیید نهایی و ثبت تسویه حضوری</h3>';
+		echo '<p>این عملیات فقط پس از دریافت کامل مبلغ رزرو از مسافر انجام شود. با ثبت موفق، سفارش paid و completed می‌شود و لینک پرداخت آنلاین غیرفعال خواهد شد.</p>';
+		echo '<form method="post" action="' . esc_url( $action_url ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_booking_manual_payment">';
+		echo '<input type="hidden" name="order_id" value="' . esc_attr( $order->get_id() ) . '">';
+		wp_nonce_field( 'mtal_booking_manual_payment_' . $order->get_id() );
+		echo '<label for="mtal-manual-payment-method-' . esc_attr( $order->get_id() ) . '">روش دریافت وجه کامل</label> ';
+		echo '<select required name="payment_method" id="mtal-manual-payment-method-' . esc_attr( $order->get_id() ) . '">';
+		echo '<option value="">انتخاب روش پرداخت</option><option value="cash">نقدی</option><option value="pos">کارت‌خوان</option><option value="bank_transfer">واریز بانکی تأییدشده</option>';
+		echo '</select> ';
+		echo '<button type="submit" class="button button-primary" onclick="return confirm(\'تأیید می‌کنید کل مبلغ این رزرو را دریافت کرده‌اید؟ این عملیات لینک پرداخت آنلاین را غیرفعال می‌کند.\')">تأیید نهایی پس از دریافت کامل وجه</button>';
+		echo '</form></div>';
+	}
+
+	/**
+	 * Handle the manager's final manual-payment action.
+	 */
+	public static function handle_manual_payment_submission() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
+		$payment_method = isset( $_POST['payment_method'] ) ? sanitize_key( wp_unslash( $_POST['payment_method'] ) ) : '';
+		if ( ! $order_id ) {
+			wp_die( 'سفارش معتبر نیست.', '', array( 'response' => 400 ) );
+		}
+		check_admin_referer( 'mtal_booking_manual_payment_' . $order_id );
+		$result = self::finalize_manual_payment( $order_id, $payment_method );
+		$redirect = wp_get_referer();
+		if ( ! $redirect && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			$redirect = wc_get_account_endpoint_url( 'mtal-bookings' );
+		}
+		if ( ! $redirect ) {
+			$redirect = admin_url( 'admin.php?page=mtal-booking-management' );
+		}
+		$notice = is_wp_error( $result ) ? $result->get_error_code() : 'manual_payment_saved';
+		wp_safe_redirect( add_query_arg( 'mtal_booking_notice', $notice, $redirect ) );
+		exit;
 	}
 
 	public static function add_delta_payment_status( $statuses, $order ) {
