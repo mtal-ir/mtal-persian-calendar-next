@@ -110,13 +110,13 @@ final class MTAL_Notification_Security_Diagnostic {
 				$queries = array(
 					'total_notifications' => "SELECT COUNT(*) FROM {$notifications_table}",
 					'legacy_payload_gcm' => "SELECT COUNT(*) FROM {$notifications_table} WHERE payload LIKE 'gcm:%'",
-					'malformed_legacy_payload_envelopes' => "SELECT COUNT(*) FROM {$notifications_table} WHERE payload LIKE 'gcm:%' AND (payload NOT REGEXP '^gcm:[A-Za-z0-9+/]+={0,2}
+					'malformed_legacy_payload_envelopes' => "SELECT COUNT(*) FROM {$notifications_table} WHERE payload LIKE 'gcm:%' AND (payload NOT REGEXP '^gcm:[A-Za-z0-9+/]+={0,2}$' OR FROM_BASE64(SUBSTRING(payload, 5)) IS NULL OR OCTET_LENGTH(FROM_BASE64(SUBSTRING(payload, 5))) < 29)",
 					'versioned_payload_gcm2' => "SELECT COUNT(*) FROM {$notifications_table} WHERE payload LIKE 'gcm2:%'",
 					'malformed_versioned_payload_envelopes' => "SELECT COUNT(*) FROM {$notifications_table} WHERE payload LIKE 'gcm2:%' AND (payload NOT REGEXP '^gcm2:[a-z0-9_-]+:[A-Za-z0-9+/]+={0,2}$' OR FROM_BASE64(SUBSTRING_INDEX(payload, ':', -1)) IS NULL OR OCTET_LENGTH(FROM_BASE64(SUBSTRING_INDEX(payload, ':', -1))) < 29)",
 					'malformed_or_unrecognized_payload' => "SELECT COUNT(*) FROM {$notifications_table} WHERE payload IS NULL OR payload = '' OR (payload NOT LIKE 'gcm:%' AND payload NOT LIKE 'gcm2:%')",
 					'sms_notifications' => "SELECT COUNT(*) FROM {$notifications_table} WHERE channel = 'sms'",
 					'legacy_sms_destinations_gcm1' => "SELECT COUNT(*) FROM {$notifications_table} WHERE sms_destination_ciphertext LIKE 'gcm1:%'",
-					'malformed_legacy_sms_destination_envelopes' => "SELECT COUNT(*) FROM {$notifications_table} WHERE sms_destination_ciphertext LIKE 'gcm1:%' AND (sms_destination_ciphertext NOT REGEXP '^gcm1:[A-Za-z0-9+/]+={0,2}
+					'malformed_legacy_sms_destination_envelopes' => "SELECT COUNT(*) FROM {$notifications_table} WHERE sms_destination_ciphertext LIKE 'gcm1:%' AND (sms_destination_ciphertext NOT REGEXP '^gcm1:[A-Za-z0-9+/]+={0,2}$' OR FROM_BASE64(SUBSTRING(sms_destination_ciphertext, 6)) IS NULL OR OCTET_LENGTH(FROM_BASE64(SUBSTRING(sms_destination_ciphertext, 6))) < 29)",
 					'versioned_sms_destinations_gcm2' => "SELECT COUNT(*) FROM {$notifications_table} WHERE sms_destination_ciphertext LIKE 'gcm2:%'",
 					'malformed_versioned_sms_destination_envelopes' => "SELECT COUNT(*) FROM {$notifications_table} WHERE sms_destination_ciphertext LIKE 'gcm2:%' AND (sms_destination_ciphertext NOT REGEXP '^gcm2:[a-z0-9_-]+:[A-Za-z0-9+/]+={0,2}$' OR FROM_BASE64(SUBSTRING_INDEX(sms_destination_ciphertext, ':', -1)) IS NULL OR OCTET_LENGTH(FROM_BASE64(SUBSTRING_INDEX(sms_destination_ciphertext, ':', -1))) < 29)",
 					'missing_active_sms_destination_snapshots' => "SELECT COUNT(*) FROM {$notifications_table} WHERE channel = 'sms' AND status IN ('queued','failed','processing') AND (sms_destination_ciphertext IS NULL OR sms_destination_ciphertext = '')",
