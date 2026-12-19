@@ -9503,3 +9503,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - این commit فقط کد و مستندات شاخه feature را تغییر می‌دهد. هیچ staging/Production، سفارش، داده مشتری، پیامک یا پرداخت واقعی تغییر نکرده است؛ merge/release/deploy نیز انجام نشده است.
 
 - اصلاح UX پس از ایجاد سفارش دستی جدید: redirect موفق به صفحه جزئیات همان Woo order در فهرست مشترک مدیریت رزروها انجام می‌شود؛ در صورت ورود از endpoint پنل مدیر، redirect به endpoint رزروهای مدیر انجام می‌شود. صفحه مخزن Legacy همچنان فقط برای سوابق و عملیات داده‌های قدیمی است.
+
+
+## اتصال Guest Order به حساب پس از Nias verification — 2026-12-19
+
+- ممیزی نشان داد Registry از قبل شماره تأییدشده را از adapter Nias می‌خواند و پروفایل را به user متصل می‌کند، اما سفارش‌های Guest با همان `_mtal_customer_id` به حساب WooCommerce منتقل نمی‌شدند.
+- `link_current_verified_user()` اکنون شماره را فقط از `MTAL_Integration::get_verified_mobile()` می‌گیرد و پارامتر شماره دلخواه حذف شده است. اتصال تحت MySQL named lock برای شماره نرمال‌شده serialize می‌شود.
+- پیش از تغییر Registry، وجود پروفایل متصل به user دیگر، شماره متفاوت برای پروفایل قبلی user، یا هر سفارش MTAL همان Registry که به user دیگری تعلق دارد بررسی می‌شود. تعارض موجب توقف کامل اتصال خودکار و ارجاع به بررسی دستی است.
+- پس از اتصال Registry، فقط MTAL orderهای دارای `_mtal_customer_id` مطابق و `customer_id=0` به حساب verified user متصل می‌شوند. سفارش‌های دیگر دست‌نخورده می‌مانند.
+- انتقال از `WC_Order::set_customer_id()` و `save()` استفاده می‌کند و متای `_mtal_customer_link_audit` و Order Note شامل Registry ID، مالک قبلی/جدید، منبع Nias و timestamp ثبت می‌کند. مبلغ، پرداخت، وضعیت، تاریخ‌ها، نفرات و billing/guest details تغییر نمی‌کنند.
+- اجرای مجدد idempotent است؛ خطای میانی با تلاش بعدی قابل تکمیل است. بررسی verified linking علاوه بر `wp_login` هنگام بازدید صفحات My Account نیز انجام می‌شود.
+- سناریوهای MANUAL-070 تا MANUAL-078 افزوده شدند؛ همه Runtime NOT STARTED هستند. هیچ staging/Production data، پیامک یا پرداخت واقعی تغییر نکرده است.

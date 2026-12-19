@@ -18,6 +18,9 @@ final class MTAL_Customer_Registry {
 	public static function init() {
 		add_action( 'wp_ajax_mtal_customer_lookup', array( __CLASS__, 'ajax_lookup' ) );
 		add_action( 'wp_login', array( __CLASS__, 'handle_user_login' ), 99, 2 );
+		// Recheck on authenticated account visits as well: some identity plugins
+		// complete mobile verification after the original login request.
+		add_action( 'wp', array( __CLASS__, 'handle_account_access' ), 20 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
 	}
 
@@ -167,99 +170,274 @@ final class MTAL_Customer_Registry {
 	}
 
 	/**
-	 * Link a customer only after the configured identity provider confirms
-	 * that this exact mobile belongs to the currently authenticated user.
+	 * Link the current user's canonical Registry profile only after the active
+	 * identity provider independently confirms the user's mobile number.
+	 *
+	 * Guest MTAL orders for this exact profile are then attached through WooCommerce
+	 * CRUD. Conflicts stop the entire linking operation for manual review.
 	 *
 	 * @return object|WP_Error|false
 	 */
-	public static function link_current_verified_user( $user_id, $verified_phone = null ) {
+	public static function link_current_verified_user( $user_id ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
 		if ( ! $user_id || ! class_exists( 'MTAL_Integration' ) ) {
 			return false;
 		}
-		if ( null === $verified_phone ) {
-			$verified_phone = MTAL_Integration::get_verified_mobile( $user_id );
-			if ( is_wp_error( $verified_phone ) ) {
-				return $verified_phone;
-			}
+
+		$verified_phone = MTAL_Integration::get_verified_mobile( $user_id );
+		if ( is_wp_error( $verified_phone ) ) {
+			return $verified_phone;
 		}
 		$phone = self::normalize_phone( $verified_phone );
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
 		}
 
-		$existing_user_record = self::get_by_user_id( $user_id );
-		if ( $existing_user_record && $phone !== (string) $existing_user_record->phone ) {
-			return new WP_Error(
-				'mtal_customer_phone_change_requires_review',
-				'شماره تأییدشده حساب تغییر کرده است؛ اتصال سوابق قبلی به شماره جدید نیازمند بررسی و تأیید جداگانه است.'
-			);
+		$lock_name = 'mtal_customer_' . substr( md5( $wpdb->prefix . '|' . $phone ), 0, 40 );
+		$acquired = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $lock_name ) );
+		if ( '1' !== (string) $acquired ) {
+			return new WP_Error( 'mtal_customer_link_busy', 'اتصال پروفایل مشتری هم‌زمان در حال انجام است؛ دوباره تلاش کنید.' );
 		}
 
-		$customer = self::get_by_phone( $phone );
-		if ( is_wp_error( $customer ) ) {
-			return $customer;
-		}
-		if ( $customer && ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) {
-			return new WP_Error( 'mtal_customer_already_linked', 'این شماره قبلاً به حساب کاربری دیگری متصل شده است.' );
-		}
+		try {
+			$existing_user_record = self::get_by_user_id( $user_id );
+			if ( $existing_user_record && $phone !== (string) $existing_user_record->phone ) {
+				return new WP_Error(
+					'mtal_customer_phone_change_requires_review',
+					'شماره تأییدشده حساب تغییر کرده است؛ اتصال سوابق قبلی به شماره جدید نیازمند بررسی و تأیید جداگانه است.'
+				);
+			}
 
-		$user = get_userdata( $user_id );
-		if ( ! $user ) {
-			return new WP_Error( 'mtal_customer_user_missing', 'حساب کاربری برای اتصال پیدا نشد.' );
-		}
-		$first_name = sanitize_text_field( (string) get_user_meta( $user_id, 'first_name', true ) );
-		$last_name = sanitize_text_field( (string) get_user_meta( $user_id, 'last_name', true ) );
-		$now = current_time( 'mysql', true );
+			$customer = self::get_by_phone( $phone );
+			if ( is_wp_error( $customer ) ) {
+				return $customer;
+			}
+			if ( $customer && ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) {
+				return new WP_Error( 'mtal_customer_already_linked', 'این شماره قبلاً به حساب کاربری دیگری متصل شده است.' );
+			}
 
-		if ( ! $customer ) {
-			$wpdb->insert(
-				self::table_name(),
-				array(
-					'phone' => $phone,
-					'wp_user_id' => $user_id,
-					'first_name' => $first_name,
-					'last_name' => $last_name,
-					'email' => sanitize_email( $user->user_email ),
-					'phone_verified_at' => $now,
-					'created_via' => 'verified_account',
-					'created_by' => 0,
-					'created_at' => $now,
-					'updated_at' => $now,
-				)
-			);
-			if ( false === $wpdb->insert_id || ! $wpdb->insert_id ) {
-				$customer = self::get_by_phone( $phone );
-				if ( ! $customer ) {
-					return new WP_Error( 'mtal_customer_link_failed', 'ایجاد پروفایل مشتری انجام نشد.' );
+			$user = get_userdata( $user_id );
+			if ( ! $user ) {
+				return new WP_Error( 'mtal_customer_user_missing', 'حساب کاربری برای اتصال پیدا نشد.' );
+			}
+
+			$registry_orders = $customer ? self::get_registry_booking_orders( absint( $customer->id ) ) : array();
+			foreach ( $registry_orders as $order ) {
+				$owner_id = absint( $order->get_customer_id() );
+				if ( $owner_id && $owner_id !== $user_id ) {
+					return new WP_Error(
+						'mtal_customer_order_owner_conflict',
+						'حداقل یک سفارش این پروفایل قبلاً به حساب دیگری متصل شده است؛ برای جلوگیری از جابه‌جایی مالکیت، اتصال خودکار متوقف شد و بررسی دستی لازم است.'
+					);
+				}
+			}
+
+			$first_name = sanitize_text_field( (string) get_user_meta( $user_id, 'first_name', true ) );
+			$last_name = sanitize_text_field( (string) get_user_meta( $user_id, 'last_name', true ) );
+			$now = current_time( 'mysql', true );
+
+			if ( ! $customer ) {
+				$inserted = $wpdb->insert(
+					self::table_name(),
+					array(
+						'phone' => $phone,
+						'wp_user_id' => $user_id,
+						'first_name' => $first_name,
+						'last_name' => $last_name,
+						'email' => sanitize_email( $user->user_email ),
+						'phone_verified_at' => $now,
+						'created_via' => 'verified_account',
+						'created_by' => 0,
+						'created_at' => $now,
+						'updated_at' => $now,
+					)
+				);
+				if ( false === $inserted ) {
+					$customer = self::get_by_phone( $phone );
+					if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
+						return new WP_Error( 'mtal_customer_link_failed', 'ایجاد پروفایل متصل‌شده انجام نشد؛ احتمال تعارض هم‌زمان وجود دارد.' );
+					}
+				} else {
+					$customer = self::get_by_phone( $phone );
 				}
 			} else {
+				$updates = array(
+					'wp_user_id' => $user_id,
+					'phone_verified_at' => $now,
+					'updated_at' => $now,
+				);
+				if ( '' === (string) $customer->first_name && '' !== $first_name ) {
+					$updates['first_name'] = $first_name;
+				}
+				if ( '' === (string) $customer->last_name && '' !== $last_name ) {
+					$updates['last_name'] = $last_name;
+				}
+				if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
+					$updates['email'] = sanitize_email( $user->user_email );
+				}
+				$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ) ) );
+				if ( false === $updated ) {
+					return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد.' );
+				}
 				$customer = self::get_by_phone( $phone );
 			}
-		} else {
-			$updates = array(
-				'wp_user_id' => $user_id,
-				'phone_verified_at' => $now,
-				'updated_at' => $now,
-			);
-			if ( '' === (string) $customer->first_name && '' !== $first_name ) {
-				$updates['first_name'] = $first_name;
+
+			if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
+				return new WP_Error( 'mtal_customer_link_failed', 'تأیید نهایی اتصال پروفایل مشتری انجام نشد.' );
 			}
-			if ( '' === (string) $customer->last_name && '' !== $last_name ) {
-				$updates['last_name'] = $last_name;
+
+			self::sync_missing_user_profile_fields( $user_id, $customer );
+			$linked = self::link_guest_booking_orders( $customer, $user_id, $registry_orders );
+			if ( is_wp_error( $linked ) ) {
+				return $linked;
 			}
-			if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
-				$updates['email'] = sanitize_email( $user->user_email );
-			}
-			$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ) ) );
-			if ( false === $updated ) {
-				return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد.' );
-			}
-			$customer = self::get_by_phone( $phone );
+
+			return self::get_by_id( absint( $customer->id ) );
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
 		}
-		self::sync_missing_user_profile_fields( $user_id, $customer );
-		return $customer;
+	}
+
+	/**
+	 * Find only MTAL booking orders belonging to one Registry profile.
+	 * WooCommerce CRUD/query APIs keep this compatible with HPOS.
+	 *
+	 * @return WC_Order[]
+	 */
+	private static function get_registry_booking_orders( $customer_id ) {
+		if ( ! function_exists( 'wc_get_orders' ) ) {
+			return array();
+		}
+		$orders = wc_get_orders(
+			array(
+				'type'       => 'shop_order',
+				'status'     => 'any',
+				'limit'      => -1,
+				'return'     => 'objects',
+				'meta_query' => array(
+					'relation' => 'AND',
+					array(
+						'key'     => self::CUSTOMER_META_KEY,
+						'value'   => absint( $customer_id ),
+						'compare' => '=',
+					),
+					array(
+						'key'     => '_mtal_booking_suite_id',
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+		if ( ! is_array( $orders ) ) {
+			return array();
+		}
+		$matched = array();
+		foreach ( $orders as $order ) {
+			if ( $order instanceof WC_Order
+				&& absint( $order->get_meta( self::CUSTOMER_META_KEY ) ) === absint( $customer_id )
+				&& absint( $order->get_meta( '_mtal_booking_suite_id' ) ) > 0
+			) {
+				$matched[] = $order;
+			}
+		}
+		return $matched;
+	}
+
+	/**
+	 * Attach Guest MTAL orders to a verified account without changing booking,
+	 * guest, pricing or payment data. Per-order metadata and notes form an
+	 * append-only audit record; retrying skips orders already owned by the user.
+	 *
+	 * @param object    $customer       Canonical Registry profile.
+	 * @param int       $user_id        Verified WordPress user ID.
+	 * @param WC_Order[] $registry_orders Matching MTAL orders.
+	 * @return true|WP_Error
+	 */
+	private static function link_guest_booking_orders( $customer, $user_id, $registry_orders ) {
+		global $wpdb;
+		$customer_id = absint( $customer->id );
+		$user_id = absint( $user_id );
+
+		foreach ( $registry_orders as $order ) {
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+			$order_id = absint( $order->get_id() );
+			$owner_id = absint( $order->get_customer_id() );
+			if ( $owner_id === $user_id ) {
+				continue;
+			}
+			if ( $owner_id ) {
+				return new WP_Error( 'mtal_customer_order_owner_conflict', 'مالک یکی از سفارش‌های این پروفایل با حساب تأییدشده متفاوت است؛ اتصال خودکار متوقف شد.' );
+			}
+
+			$order_lock = 'mtal_order_' . substr( md5( $wpdb->prefix . '|' . $order_id ), 0, 40 );
+			$locked = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $order_lock ) );
+			if ( '1' !== (string) $locked ) {
+				return new WP_Error( 'mtal_customer_order_link_busy', 'یکی از سفارش‌های مشتری هم‌زمان در حال تغییر است؛ اتصال سوابق در ورود بعدی دوباره بررسی می‌شود.' );
+			}
+
+			try {
+				$fresh_order = wc_get_order( $order_id );
+				if ( ! $fresh_order || absint( $fresh_order->get_meta( self::CUSTOMER_META_KEY ) ) !== $customer_id || ! absint( $fresh_order->get_meta( '_mtal_booking_suite_id' ) ) ) {
+					continue;
+				}
+				$fresh_owner = absint( $fresh_order->get_customer_id() );
+				if ( $fresh_owner === $user_id ) {
+					continue;
+				}
+				if ( $fresh_owner ) {
+					return new WP_Error( 'mtal_customer_order_owner_conflict', 'مالک سفارش در فاصله بررسی تغییر کرده است؛ اتصال خودکار متوقف شد.' );
+				}
+
+				$linked_at = time();
+				$fresh_order->set_customer_id( $user_id );
+				$fresh_order->update_meta_data(
+					'_mtal_customer_link_audit',
+					array(
+						'registry_id'    => $customer_id,
+						'from_user_id'   => 0,
+						'to_user_id'     => $user_id,
+						'identity_source'=> 'nias_verified',
+						'linked_at'      => $linked_at,
+						'linked_at_utc'  => current_time( 'mysql', true ),
+					)
+				);
+				$fresh_order->update_meta_data( '_mtal_customer_linked_user_id', $user_id );
+				$fresh_order->update_meta_data( '_mtal_customer_linked_at', $linked_at );
+				$fresh_order->add_order_note(
+					sprintf(
+						'سفارش مهمان پس از احراز شماره توسط سرویس هویت به حساب کاربری #%d متصل شد. شناسه پروفایل مشتری: #%d. مبلغ، پرداخت، تاریخ اقامت و اطلاعات مهمان تغییر نکردند.',
+						$user_id,
+						$customer_id
+					)
+				);
+				$saved_id = $fresh_order->save();
+				if ( ! $saved_id ) {
+					return new WP_Error( 'mtal_customer_order_link_failed', 'اتصال یکی از سفارش‌های مهمان ذخیره نشد؛ عملیات در ورود بعدی قابل تکرار است.' );
+				}
+			} finally {
+				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $order_lock ) );
+			}
+		}
+		return true;
+	}
+
+	public static function handle_user_login( $user_login, $user ) {
+		if ( $user instanceof WP_User ) {
+			self::link_current_verified_user( $user->ID );
+		}
+	}
+
+	/**
+	 * Retry verified linking on account visits in case the identity provider
+	 * completed mobile verification after the original login event.
+	 */
+	public static function handle_account_access() {
+		if ( is_user_logged_in() && function_exists( 'is_account_page' ) && is_account_page() ) {
+			self::link_current_verified_user( get_current_user_id() );
+		}
 	}
 
 	/**
