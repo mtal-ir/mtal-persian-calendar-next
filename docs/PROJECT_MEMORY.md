@@ -9568,3 +9568,8 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Worker و revocation از قفل یکسان بر اساس fingerprint استفاده می‌کنند. جدول `mtal_sms_destination_revocations` ابطال را پایدار نگه می‌دارد؛ enqueueهای آینده به مقصد لغوشده رد می‌شوند. فقط رویداد صریح `mtal_sms_destination_reauthorized` می‌تواند مقصد را برای اعلان‌های آینده مجاز کند؛ اعلان‌های cancelled قبلی برنمی‌گردند.
 - رکوردهای SMS قدیمی فاقد Snapshot هنگام ارتقا به `needs_review` منتقل می‌شوند و در query ارسال قرار نمی‌گیرند. وضعیت sent/uncertain حفظ می‌شود. جدول revocation به Uninstall اضافه شد و فقط تحت گزینه حذف جدول‌ها پاک می‌شود.
 - پنل لاگ SMS نوع گیرنده Guest و وضعیت needs_review را می‌شناسد. آزمون‌های MANUAL-086 تا MANUAL-101 هنوز NOT STARTED هستند. CI syntax check تا commit `e99b9636bb532952f5fb2aea0c4f375e2c169fa6` باید جداگانه بررسی شود؛ هیچ runtime test یا ارسال واقعی انجام نشده است.
+
+
+- CI برای commit کد `e99b9636bb532952f5fb2aea0c4f375e2c169fa6` موفق شد (Plugin syntax checks). CI برای commit مستندات نهایی `2953bcace7f0bf7f26c067b2c7520a0e8bb918ad` نیز موفق شد. این‌ها فقط syntax checks هستند؛ تست runtime، migration واقعی DB، concurrency و staging هنوز انجام نشده‌اند.
+- Commitهای اصلی پیاده‌سازی این مرحله: قرارداد provider `3a0db13`، ثبت provider در Registry `5bc685e` و اصلاح audit `db759e6`؛ Snapshot رمزگذاری‌شده `22119d8` و enqueue `370c301`؛ Resolver مهمان `906fc71`؛ Worker مقصد Snapshot `ff5dddd`؛ revocation پایدار `a28745c` و enqueue guard `4aefabb`؛ قفل و guard Worker `3563759`؛ Uninstall table cleanup `53f9a97`.
+- محدودیت فعلی: هیچ پیامک واقعی ارسال نشده است. ارسال همچنان opt-in و خاموش می‌ماند؛ هیچ تنظیم staging، داده رزرو یا Production تغییر نکرده است.
