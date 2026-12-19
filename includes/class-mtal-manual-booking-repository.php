@@ -575,7 +575,7 @@ JS
 		if ( isset( $_GET['edit_history'] ) ) {
 			self::render_history_edit_form( absint( $_GET['edit_history'] ), $suite_options );
 		}
-		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
+		echo '<p>رزروهای دستی جدید به‌صورت سفارش ووکامرس با مهلت ۳۰ دقیقه‌ای ثبت می‌شوند و پس از تأیید مدیر قابل پرداخت خواهند بود. رکوردهای دستی قدیمی و سوابق تاریخی قبلی در مخزن مستقل خود حفظ می‌شوند.</p>';
 		echo '<div class="mtal-manual-bookings-grid">';
 
 		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--manual">';
@@ -597,7 +597,7 @@ JS
 		echo '<div class="notice notice-info inline" data-mtal-price-preview aria-live="polite"><p><strong>برآورد موتور قیمت‌گذاری:</strong> <span data-mtal-price-value>پس از انتخاب سوئیت، تاریخ ورود و خروج نمایش داده می‌شود.</span></p><p>این مبلغ فقط برای اطلاع مدیر است؛ مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.</p></div>';
 		echo '<p><label>مبلغ توافق‌شده (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
-		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت و تأیید رزرو دستی</button>';
+		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت درخواست رزرو دستی</button>';
 		echo '</form></section>';
 
 		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--history">';
@@ -1183,23 +1183,37 @@ JS
 	}
 
 	/**
-	 * Create an immediately confirmed manual booking, independently of Woo.
+	 * Create a new manager-entered booking through the WooCommerce workflow.
+	 * Existing Legacy rows remain readable/editable and are never migrated.
 	 *
-	 * @return int|WP_Error New booking ID.
+	 * @return int|WP_Error New WooCommerce order ID.
 	 */
 	public static function create_booking( $args ) {
-		global $wpdb;
-		if ( ! is_user_logged_in() || ! is_array( $args ) ) {
+		if ( ! is_user_logged_in() || ! is_array( $args ) || ! class_exists( 'MTAL_Booking_Workflow' ) ) {
 			return new WP_Error( 'mtal_manual_booking_forbidden', 'برای ثبت رزرو دستی باید وارد حساب مدیر شوید.' );
 		}
+
 		$suite_id = isset( $args['suite_id'] ) ? absint( $args['suite_id'] ) : 0;
 		if ( ! $suite_id || ! self::manager_can_access_suite( $suite_id ) || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $suite_id ) ) {
 			return new WP_Error( 'mtal_manual_booking_suite_forbidden', 'اجازه ثبت رزرو برای این سوئیت را ندارید.' );
 		}
+
 		$agreed_total = isset( $args['agreed_total'] ) ? self::normalize_amount( $args['agreed_total'] ) : 0;
 		if ( $agreed_total < 1 ) {
 			return new WP_Error( 'mtal_manual_booking_total_invalid', 'مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.' );
 		}
+
+		$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
+		$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
+		if ( ! $check_in || ! $check_out || is_wp_error( $check_in ) || is_wp_error( $check_out ) || empty( $check_in['jdn'] ) || empty( $check_out['jdn'] ) || $check_out['jdn'] <= $check_in['jdn'] ) {
+			return new WP_Error( 'mtal_manual_booking_dates_invalid', 'تاریخ ورود و خروج معتبر نیستند.' );
+		}
+
+		$guests = isset( $args['guests'] ) ? absint( $args['guests'] ) : 0;
+		if ( $guests < 1 || $guests > 65535 ) {
+			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
+		}
+
 		$phone = MTAL_Customer_Registry::normalize_phone( $args['phone'] ?? '' );
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
@@ -1213,61 +1227,20 @@ JS
 		if ( is_wp_error( $customer ) ) {
 			return $customer;
 		}
-		$guests = isset( $args['guests'] ) ? absint( $args['guests'] ) : 0;
-		if ( $guests < 1 || $guests > 65535 ) {
-			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
-		}
 
-		$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
-		if ( is_wp_error( $lock ) ) {
-			return $lock;
-		}
-		try {
-			$quote = MTAL_Booking_Pricing::calculate_stay_price(
-				$suite_id,
-				$args['check_in'] ?? '',
-				$args['check_out'] ?? '',
-				$guests,
-				0,
-				3,
-				true,
-				0,
-				true,
-				0,
-				true
-			);
-			if ( is_wp_error( $quote ) ) {
-				return $quote;
-			}
-			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
-			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
-			$now = current_time( 'mysql', true );
-			$inserted = $wpdb->insert(
-				self::table_name(),
-				array(
-					'customer_id' => absint( $customer->id ),
-					'suite_id' => $suite_id,
-					'check_in' => self::canonical_jalali_date( $check_in ),
-					'check_out' => self::canonical_jalali_date( $check_out ),
-					'guests' => $guests,
-					'quoted_total' => absint( $quote['totalPrice'] ),
-					'agreed_total' => $agreed_total,
-					'financial_status' => $agreed_total > 0 ? 'unpaid' : 'settled',
-					'status' => 'confirmed',
-					'notes' => sanitize_textarea_field( $args['notes'] ?? '' ),
-					'created_by' => get_current_user_id(),
-					'created_at' => $now,
-					'updated_at' => $now,
-				),
-				array( '%d','%d','%s','%s','%d','%d','%d','%s','%s','%s','%d','%s','%s' )
-			);
-			if ( false === $inserted || ! $wpdb->insert_id ) {
-				return new WP_Error( 'mtal_manual_booking_save_failed', 'رزرو دستی ذخیره نشد.' );
-			}
-			return absint( $wpdb->insert_id );
-		} finally {
-			MTAL_Calendar_Lock::release_suite( $lock );
-		}
+		$parts_in = MTAL_Persian_Calendar::booking_jdn_to_jalali( $check_in['jdn'] );
+		$parts_out = MTAL_Persian_Calendar::booking_jdn_to_jalali( $check_out['jdn'] );
+		$order = MTAL_Booking_Workflow::create_manual_booking_order( array(
+			'suite_id' => $suite_id,
+			'customer_registry_id' => absint( $customer->id ),
+			'check_in' => sprintf( '%04d/%02d/%02d', $parts_in[0], $parts_in[1], $parts_in[2] ),
+			'check_out' => sprintf( '%04d/%02d/%02d', $parts_out[0], $parts_out[1], $parts_out[2] ),
+			'guests' => $guests,
+			'total' => $agreed_total,
+			'notes' => isset( $args['notes'] ) ? sanitize_textarea_field( $args['notes'] ) : '',
+		) );
+
+		return is_wp_error( $order ) ? $order : absint( $order->get_id() );
 	}
 
 	/**

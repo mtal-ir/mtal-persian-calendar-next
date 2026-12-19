@@ -254,6 +254,117 @@ final class MTAL_Booking_Workflow {
 		return true;
 	}
 
+
+	/**
+	 * Create a manager-entered WooCommerce booking and claim its calendar nights.
+	 *
+	 * Availability is checked under the same canonical suite lock used by online
+	 * submissions and Legacy booking writes. The agreed amount is never recalculated.
+	 *
+	 * @param array $data Booking data.
+	 * @return WC_Order|WP_Error
+	 */
+	public static function create_manual_booking_order( $data ) {
+		if ( ! is_array( $data ) || ! class_exists( 'MTAL_Manual_Booking_Order' ) || ! class_exists( 'MTAL_Booking_Pricing' ) || ! class_exists( 'MTAL_Persian_Calendar' ) ) {
+			return new WP_Error( 'mtal_manual_booking_dependencies_missing', 'پیش‌نیازهای ثبت رزرو دستی آماده نیستند.' );
+		}
+
+		$suite_id = isset( $data['suite_id'] ) ? absint( $data['suite_id'] ) : 0;
+		if ( ! $suite_id || ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+			return new WP_Error( 'mtal_manual_booking_forbidden', 'برای ثبت رزرو در این سوئیت مجوز کافی ندارید.' );
+		}
+
+		$start = MTAL_Persian_Calendar::normalize_booking_date( $data['check_in'] ?? '' );
+		$end   = MTAL_Persian_Calendar::normalize_booking_date( $data['check_out'] ?? '' );
+		$guests = isset( $data['guests'] ) ? absint( $data['guests'] ) : 0;
+		if ( ! $start || ! $end || is_wp_error( $start ) || is_wp_error( $end ) || empty( $start['jdn'] ) || empty( $end['jdn'] ) || $end['jdn'] <= $start['jdn'] || $guests < 1 || $guests > 65535 ) {
+			return new WP_Error( 'mtal_manual_booking_invalid_stay', 'تاریخ ورود، خروج یا تعداد مسافران معتبر نیست.' );
+		}
+
+		$check_in = sprintf( '%04d/%02d/%02d', $start['year'], $start['month'], $start['day'] );
+		$check_out = sprintf( '%04d/%02d/%02d', $end['year'], $end['month'], $end['day'] );
+		$dates = array();
+		for ( $jdn = $start['jdn']; $jdn < $end['jdn']; $jdn++ ) {
+			$day = MTAL_Persian_Calendar::booking_jdn_to_jalali( $jdn );
+			$dates[] = sprintf( '%04d/%02d/%02d', $day[0], $day[1], $day[2] );
+		}
+
+		$suite_lock = self::acquire_submission_lock( $suite_id );
+		if ( ! $suite_lock ) {
+			return new WP_Error( 'mtal_manual_booking_calendar_busy', 'تقویم این سوئیت هم‌زمان در حال تغییر است؛ چند لحظه بعد دوباره تلاش کنید.' );
+		}
+
+		$order = false;
+		try {
+			// This canonical engine checks calendar rules, existing Woo holds,
+			// confirmed Legacy manual bookings and supported booking horizons.
+			// Its calculated price is deliberately ignored: the manager-agreed
+			// amount remains authoritative for this manual booking.
+			$availability = MTAL_Booking_Pricing::calculate_stay_price(
+				$suite_id,
+				$check_in,
+				$check_out,
+				$guests,
+				0,
+				3,
+				true,
+				0,
+				true,
+				0,
+				true
+			);
+			if ( is_wp_error( $availability ) ) {
+				return $availability;
+			}
+
+			$order_data = $data;
+			$order_data['suite_id'] = $suite_id;
+			$order_data['check_in'] = $check_in;
+			$order_data['check_out'] = $check_out;
+			$order_data['guests'] = $guests;
+			$order = MTAL_Manual_Booking_Order::create_order( $order_data );
+			if ( is_wp_error( $order ) || ! $order instanceof WC_Order ) {
+				return is_wp_error( $order ) ? $order : new WP_Error( 'mtal_manual_booking_order_create_failed', 'سفارش رزرو دستی ایجاد نشد.' );
+			}
+
+			$order_id = $order->get_id();
+			$expires = absint( $order->get_meta( '_mtal_booking_expires_at' ) );
+			if ( ! $expires || $expires <= time() ) {
+				$order->update_status( 'cancelled', 'مهلت معتبر برای نگهداری تاریخ‌ها ایجاد نشد؛ سفارش لغو شد.' );
+				return new WP_Error( 'mtal_manual_booking_expiry_invalid', 'مهلت ۳۰ دقیقه‌ای رزرو به‌درستی ایجاد نشد؛ سفارش لغو شد.' );
+			}
+
+			$claimed = self::claim_dates( $suite_id, $dates, $order_id, $expires );
+			if ( is_wp_error( $claimed ) ) {
+				$order->update_status( 'cancelled', $claimed->get_error_message() );
+				self::release_order_holds( $order_id );
+				return $claimed;
+			}
+
+			$cron_args = array( $order_id );
+			$scheduled = wp_schedule_single_event( $expires, self::CRON_HOOK, $cron_args );
+			if ( false === $scheduled && ! wp_next_scheduled( self::CRON_HOOK, $cron_args ) ) {
+				$order->update_status( 'cancelled', 'زمان‌بندی انقضای رزرو انجام نشد؛ نگهداری تاریخ‌ها آزاد شد.' );
+				self::release_order_holds( $order_id );
+				return new WP_Error( 'mtal_manual_booking_expiry_schedule_failed', 'زمان‌بندی انقضای رزرو انجام نشد؛ سفارش لغو و تاریخ‌ها آزاد شدند.' );
+			}
+
+			if ( class_exists( 'MTAL_Booking_Event_Dispatcher' ) ) {
+				MTAL_Booking_Event_Dispatcher::dispatch( 'mtal_booking_created', $order_id, array( 'source' => 'manual_booking' ) );
+			}
+
+			return $order;
+		} catch ( Exception $exception ) {
+			if ( $order instanceof WC_Order ) {
+				$order->update_status( 'cancelled', 'خطای داخلی هنگام ثبت رزرو دستی؛ تاریخ‌ها آزاد شدند.' );
+				self::release_order_holds( $order->get_id() );
+			}
+			return new WP_Error( 'mtal_manual_booking_creation_failed', 'ثبت رزرو دستی کامل نشد؛ سفارش احتمالی لغو و تاریخ‌ها آزاد شدند.' );
+		} finally {
+			self::release_submission_lock( $suite_lock );
+		}
+	}
+
 	private static function extract_fields( $record ) {
 		$raw = $record->get( 'fields' );
 		$out = array();

@@ -132,6 +132,11 @@ final class MTAL_Manual_Booking_Order {
 			$order->update_meta_data( '_mtal_booking_manual_payment_method_title', self::PAYMENT_METHOD_TITLE );
 			$order->update_meta_data( '_mtal_booking_approval_state', 'awaiting_manager' );
 			$order->update_meta_data( '_mtal_booking_price_source', 'manager_agreed' );
+			$manager_notes = isset( $data['notes'] ) ? sanitize_textarea_field( $data['notes'] ) : '';
+			if ( '' !== $manager_notes ) {
+				$order->update_meta_data( '_mtal_booking_manager_notes', $manager_notes );
+				$order->add_order_note( 'یادداشت مدیر هنگام ثبت رزرو: ' . $manager_notes );
+			}
 			$order->set_status( 'mtal-pending' );
 			$order->add_order_note( 'درخواست رزرو دستی جدید توسط مدیر ثبت شد. شماره تلفن صرفاً از پروفایل مشتری دریافت شده و به‌تنهایی احراز هویت حساب محسوب نمی‌شود.' );
 			$order->save();
