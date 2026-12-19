@@ -9598,3 +9598,11 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - مقدار fingerprint باید از کلید مشتق‌شده legacy در همان نصب تولید شود و دقیقاً همان مقدار در constant قرار گیرد. تولید مقدار باید در محیط امن سرور/CLI انجام شود؛ مقدار نباید در گفتگو، ticket یا log قرار گیرد. auth salt فعلی تا پایان migration نباید تغییر کند، چون هم decrypt داده‌های قدیمی و هم اثبات حفظ fingerprintهای revocation به همان salt وابسته‌اند. پس از تکمیل migration، fingerprint مستقل دیگر به auth salt جاری وابسته نیست.
 - کلید رمزگذاری جدید باید تصادفی و 32 بایتی باشد. در rotation، کلیدهای قدیمی در آرایه keyring باقی می‌مانند تا همه ciphertextهای وابسته به آن‌ها دیگر وجود نداشته باشند؛ فقط active key ID برای رمزگذاری جدید تغییر می‌کند.
 - GitHub Actions، workflow «Plugin syntax checks» برای commit کد `87682b98d60baf5df90015814e17bcc2988219d8` با نتیجه `success` و برای commit مستندات `72b75a2648c79b3f6318e8476e0bb8bfc3385a87` نیز با نتیجه `success` اجرا شده است. این workflow فقط PHP/JavaScript syntax checks را پوشش می‌دهد و هیچ‌یک از MANUAL-104..112 یا migration/runtime/HPOS/concurrency را PASS نمی‌کند.
+
+
+### آخرین وضعیت Git و آزمون خودکار (2026-12-19)
+
+- HEAD فعلی شاخه `feature/manual-bookings-history`: `26afffa7beeb5104f6b32c5c40dafa80d1761378`؛ PR #13 همچنان Open و Draft است، مقصد `final-test` و هنوز merge نشده است.
+- GitHub Actions workflow `Plugin syntax checks` روی همین HEAD در Push (run `50511904036`) و Pull Request (run `50511908425`) با نتیجه `success` تمام شده است. هر دو شامل PHP syntax و JavaScript syntax هستند.
+- این نتیجه فقط syntax است. تست‌های migration روی DB واقعی، نبود/چرخش کلید، encryption/decryption، race هم‌زمانی، Guest/HPOS و Dry Run هنوز اجرا نشده‌اند و MANUAL-104..112 همچنان NOT STARTED هستند.
+- هیچ Staging/Production، wp-config، کلید واقعی، SMS، پرداخت، داده رزرو یا جدول عملیاتی تغییر نکرده است. Merge، Release و Deploy نیز انجام نشده‌اند.
