@@ -9606,3 +9606,14 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - GitHub Actions workflow `Plugin syntax checks` روی همین HEAD در Push (run `50511904036`) و Pull Request (run `50511908425`) با نتیجه `success` تمام شده است. هر دو شامل PHP syntax و JavaScript syntax هستند.
 - این نتیجه فقط syntax است. تست‌های migration روی DB واقعی، نبود/چرخش کلید، encryption/decryption، race هم‌زمانی، Guest/HPOS و Dry Run هنوز اجرا نشده‌اند و MANUAL-104..112 همچنان NOT STARTED هستند.
 - هیچ Staging/Production، wp-config، کلید واقعی، SMS، پرداخت، داده رزرو یا جدول عملیاتی تغییر نکرده است. Merge، Release و Deploy نیز انجام نشده‌اند.
+
+ 
+## الحاقیه — پیش‌بررسی مهاجرت رمزگذاری اعلان‌ها (2026-12-19)
+
+- مهاجرت رمزگذاری اعلان‌ها ارتباطی با انتقال رزروها ندارد؛ هدف آن آماده‌سازی زیرساخت اعلان/SMS برای نگهداری امن داده‌های رمزگذاری‌شده و چرخش کنترل‌شده کلیدها در آینده است.
+- اجرای خودکار مهاجرت هنگام درخواست عادی WordPress متوقف شد. ایجاد/به‌روزرسانی ساختار جدول‌ها از مسیر activation باقی است، اما تبدیل ciphertext فقط از مسیر کنترل‌شده و پس از preflight و بررسی گزارش باید انجام شود.
+- ابزار فقط‌خواندنی WP-CLI اضافه شد: `wp mtal notifications security-check`.
+- گزارش فقط وضعیت تنظیمات کلیدها، تطابق fingerprint key با derivation قدیمی، نسخه DB، وجود جدول‌ها/ستون‌ها، شمار رکوردها بر اساس نوع envelope، snapshotهای ناقص فعال، شناسه کلیدهای ناشناخته و وضعیت جدول revocation را گزارش می‌کند.
+- ابزار هیچ مقدار کلید، شماره تلفن، plaintext، ciphertext یا fingerprint واقعی را چاپ نمی‌کند و هیچ رکورد/گزینه/فایلی را تغییر نمی‌دهد.
+- گزارش PASS مهاجرت را اجرا یا مجاز نمی‌کند؛ فقط می‌گوید preflight از نظر بررسی‌های تعریف‌شده برای بررسی انسانی آماده است.
+- اجرای WP-CLI روی سایت، بررسی واقعی CLI، syntax CI و هر نوع migration هنوز انجام نشده‌اند؛ تا زمان آزمون عملی وضعیت‌ها NOT STARTED باقی می‌مانند.
