@@ -879,6 +879,7 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-github-updater.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-my-account-panel.php';
 register_activation_hook( __FILE__, array( 'MTAL_Customer_Registry', 'create_table' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Manual_Booking_Repository', 'create_tables' ) );
+register_activation_hook( __FILE__, array( 'MTAL_Manual_Booking_Repository', 'activate' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Suite_Registry', 'activate' ) );
 register_activation_hook( __FILE__, array( 'MTAL_Notification_Storage', 'create_table' ) );
 register_activation_hook( __FILE__, array( 'MTAL_My_Account_Bookings', 'activate' ) );
