@@ -1343,3 +1343,7 @@ Commit:
 | MANUAL-096 | شناسه عمومی Provider هویت | Registry و audit اتصال سفارش شناسه provider فعال را ثبت کنند؛ هیچ مقدار hardcode شده `nias_verified` باقی نماند | NOT STARTED |
 | MANUAL-097 | شماره دستی مدیر و احراز هویت | شماره واردشده توسط مدیر فقط مقصد SMS باشد؛ احراز هویت یا انتقال مالکیت حساب از آن استنتاج نشود | NOT STARTED |
 | MANUAL-098 | Dry Run و Emergency kill switch | Dry Run شماره خام را نمایش ندهد؛ kill switch حتی با Snapshot معتبر ارسال را متوقف کند | NOT STARTED |
+
+| MANUAL-099 | ابطال پایدار مقصد و تلاش برای enqueue آینده | fingerprint در جدول revocation ثبت شود؛ enqueueهای آینده به همان شماره رد شوند؛ هیچ شماره جایگزین خودکار نشود | NOT STARTED |
+| MANUAL-100 | مجوزدهی دوباره مقصد | فقط اقدام صریح reauthorized، مقصد را برای اعلان‌های آینده مجاز کند؛ رکوردهای قبلاً cancelled دوباره فعال نشوند | NOT STARTED |
+| MANUAL-101 | Uninstall جدول revocation | جدول `mtal_sms_destination_revocations` فقط همراه گزینه مجاز حذف جدول‌ها پاک شود؛ در حالت پیش‌فرض حفظ شود | NOT STARTED |
