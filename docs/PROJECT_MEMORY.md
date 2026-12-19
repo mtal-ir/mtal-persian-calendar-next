@@ -9591,3 +9591,10 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - Commitهای پیاده‌سازی این بخش: `c6dcc43a5743951a7820aa124631f482e80e4f81` (رمزگذاری نسخه‌دار و migration)، `3059233ecc5f04ee160d4014fc22cd0a95b07436` (قفل enqueue)، `4a8c51e86758a70d7d5c4b2333d91500e70e45b6` (security readiness) و `87682b98d60baf5df90015814e17bcc2988219d8` (توقف worker تا آمادگی).
 - وضعیت آزمون: هنوز PHP/JS CI، migration واقعی، تست کلیدها، concurrency، HPOS و runtime اجرا/تأیید نشده‌اند. موارد MANUAL-104 تا MANUAL-112 در سناریوی مادر اضافه می‌شوند و همگی فعلاً NOT STARTED هستند.
 - پیکربندی secret فقط در `wp-config.php` یا environment سرور انجام می‌شود؛ هیچ secret واقعی در Git، دیتابیس، گزارش CI یا گفتگو ذخیره نمی‌شود. تا زمان آماده‌سازی پیکربندی در محیط مقصد، SMS باید خاموش بماند.
+
+### پیکربندی کلیدها و CI این مرحله
+
+- شکل تنظیمات مورد انتظار در `wp-config.php` (با مقادیر واقعی فقط روی سرور): `MTAL_SMS_FINGERPRINT_KEY` یک رشته hex 64 کاراکتری؛ `MTAL_NOTIFICATION_ENCRYPTION_KEYS` یک آرایه از `key-id => hex-32-byte-key`؛ و `MTAL_NOTIFICATION_ACTIVE_KEY_ID` شناسه یکی از کلیدهای آرایه.
+- مقدار fingerprint باید از کلید مشتق‌شده legacy در همان نصب تولید شود و دقیقاً همان مقدار در constant قرار گیرد. تولید مقدار باید در محیط امن سرور/CLI انجام شود؛ مقدار نباید در گفتگو، ticket یا log قرار گیرد. auth salt فعلی تا پایان migration نباید تغییر کند، چون هم decrypt داده‌های قدیمی و هم اثبات حفظ fingerprintهای revocation به همان salt وابسته‌اند. پس از تکمیل migration، fingerprint مستقل دیگر به auth salt جاری وابسته نیست.
+- کلید رمزگذاری جدید باید تصادفی و 32 بایتی باشد. در rotation، کلیدهای قدیمی در آرایه keyring باقی می‌مانند تا همه ciphertextهای وابسته به آن‌ها دیگر وجود نداشته باشند؛ فقط active key ID برای رمزگذاری جدید تغییر می‌کند.
+- GitHub Actions، workflow «Plugin syntax checks» برای commit کد `87682b98d60baf5df90015814e17bcc2988219d8` با نتیجه `success` و برای commit مستندات `72b75a2648c79b3f6318e8476e0bb8bfc3385a87` نیز با نتیجه `success` اجرا شده است. این workflow فقط PHP/JavaScript syntax checks را پوشش می‌دهد و هیچ‌یک از MANUAL-104..112 یا migration/runtime/HPOS/concurrency را PASS نمی‌کند.
