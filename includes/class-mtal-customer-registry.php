@@ -469,12 +469,6 @@ final class MTAL_Customer_Registry {
 		}
 	}
 
-	public static function handle_user_login( $user_login, $user ) {
-		if ( $user instanceof WP_User ) {
-			self::link_current_verified_user( $user->ID );
-		}
-	}
-
 	public static function ajax_lookup() {
 		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) ) {
 			wp_send_json_error( array( 'message' => 'اجازه جست‌وجوی اطلاعات مشتری را ندارید.' ), 403 );
