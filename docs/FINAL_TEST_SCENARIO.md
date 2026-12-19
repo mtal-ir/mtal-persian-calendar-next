@@ -1347,3 +1347,6 @@ Commit:
 | MANUAL-099 | ابطال پایدار مقصد و تلاش برای enqueue آینده | fingerprint در جدول revocation ثبت شود؛ enqueueهای آینده به همان شماره رد شوند؛ هیچ شماره جایگزین خودکار نشود | NOT STARTED |
 | MANUAL-100 | مجوزدهی دوباره مقصد | فقط اقدام صریح reauthorized، مقصد را برای اعلان‌های آینده مجاز کند؛ رکوردهای قبلاً cancelled دوباره فعال نشوند | NOT STARTED |
 | MANUAL-101 | Uninstall جدول revocation | جدول `mtal_sms_destination_revocations` فقط همراه گزینه مجاز حذف جدول‌ها پاک شود؛ در حالت پیش‌فرض حفظ شود | NOT STARTED |
+
+| MANUAL-102 | retry همان notification_key پس از ابطال مقصد | رکورد موجود cancelled با همان شناسه بازگردد؛ event retry به‌علت revocation بی‌نهایت fail نشود و اعلان قبلی احیا نشود | NOT STARTED |
+| MANUAL-103 | جدول revocation در دسترس نیست | خواندن وضعیت revocation با خطای DB باید ارسال و enqueue را fail-closed کند | NOT STARTED |
