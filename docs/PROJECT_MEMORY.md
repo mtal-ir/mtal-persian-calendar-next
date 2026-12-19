@@ -9575,4 +9575,4 @@ nias_sms_send_pattern($phone, $pattern, array $params = [], array $args = [])
 - محدودیت فعلی: هیچ پیامک واقعی ارسال نشده است. ارسال همچنان opt-in و خاموش می‌ماند؛ هیچ تنظیم staging، داده رزرو یا Production تغییر نکرده است.
 
 - اصلاحات دفاعی تکمیلی: بررسی notification_key پیش از کنترل revocation انجام می‌شود تا retry یک رویداد قبلاً enqueue‌شده پس از ابطال، همان رکورد موجود را برگرداند و آن را احیا نکند. اگر جدول revocation قابل خواندن نباشد، بررسی مقصد fail-closed است. آزمون‌های MANUAL-102 و MANUAL-103 اضافه شدند.
-- CI روی commitهای کد تا `e99b9636` موفق بود؛ تغییرات بعدی `c815970e` و `782d87ae` نیازمند تأیید CI جداگانه هستند. هیچ runtime/staging test یا ارسال واقعی انجام نشده است.
+- CI روی commit کد نهایی `782d87ae932aafb73bc9ed92cb13140fa262cfb3` هم در رویداد Push و هم Pull Request موفق شد؛ CI روی commit دفترچه‌ها `cf74b26aef32035d5db3344a69072554eee86cda` نیز موفق است. این بررسی‌ها فقط syntax check هستند؛ هیچ runtime/staging test یا ارسال واقعی انجام نشده است.
