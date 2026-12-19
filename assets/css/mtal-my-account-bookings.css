@@ -2109,3 +2109,24 @@
     background: #991b1b !important;
     border-color: #991b1b !important;
 }
+
+
+/* Force the destructive color in every non-hover state against theme button rules. */
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger,
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:visited,
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:focus,
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:active {
+    background: #b91c1c !important;
+    background-color: #b91c1c !important;
+    background-image: none !important;
+    border-color: #b91c1c !important;
+    color: #fff !important;
+    box-shadow: none !important;
+}
+body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form--history-delete button.mtal-account-booking-row__external-button--danger:hover {
+    background: #991b1b !important;
+    background-color: #991b1b !important;
+    background-image: none !important;
+    border-color: #991b1b !important;
+    color: #fff !important;
+}
