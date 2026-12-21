@@ -213,6 +213,7 @@ final class MTAL_Customer_Registry {
 			}
 			return $phone_sync;
 		}
+		self::record_audit_event( 'manager_phone_sync', $customer ? $customer->id : 0, $user_id, 'success', array( 'meta_key' => MTAL_Integration::get_identity_phone_meta_key( $user_id ) ) );
 
 		$linked_customer = self::get_by_user_id( $user_id );
 		if ( $linked_customer && ( ! $customer || absint( $linked_customer->id ) !== absint( $customer->id ) ) ) {
