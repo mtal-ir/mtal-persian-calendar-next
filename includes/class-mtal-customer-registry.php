@@ -235,9 +235,10 @@ final class MTAL_Customer_Registry {
 				$profile_data['email'] = sanitize_email( $user->user_email );
 			}
 			if ( empty( $customer->wp_user_id ) ) {
-				$updated = $wpdb->update( $table, $profile_data, array( 'id' => absint( $customer->id ) ) );
-				if ( false === $updated ) {
-					self::record_audit_event( 'manager_customer_link', $customer->id, $user_id, 'failed', array( 'reason' => 'registry_update_failed' ) );
+				$updated = $wpdb->update( $table, $profile_data, array( 'id' => absint( $customer->id ), 'wp_user_id' => null ) );
+				$latest_customer = self::get_by_phone( $phone );
+				if ( false === $updated || ( 0 === $updated && ( ! $latest_customer || absint( $latest_customer->wp_user_id ) !== $user_id ) ) ) {
+					self::record_audit_event( 'manager_customer_link', $customer->id, $user_id, 'failed', array( 'reason' => 'registry_update_conflict_or_failure' ) );
 					return new WP_Error( 'mtal_customer_link_failed', 'اتصال حساب مشتری به دفترچه مرکزی انجام نشد؛ حساب معتبر ایجادشده حفظ شده است. دوباره تلاش کنید.' );
 				}
 			} elseif ( absint( $customer->wp_user_id ) !== $user_id ) {
@@ -550,11 +551,12 @@ final class MTAL_Customer_Registry {
 			if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
 				$updates['email'] = sanitize_email( $user->user_email );
 			}
-			$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ) ) );
-			if ( false === $updated ) {
-				return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد.' );
+			$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ), 'wp_user_id' => null ) );
+			$latest_customer = self::get_by_phone( $phone );
+			if ( false === $updated || ( 0 === $updated && ( ! $latest_customer || absint( $latest_customer->wp_user_id ) !== $user_id ) ) ) {
+				return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد یا هم‌زمان به حساب دیگری متصل شده است.' );
 			}
-			$customer = self::get_by_phone( $phone );
+			$customer = $latest_customer;
 		}
 		if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
 			return new WP_Error( 'mtal_customer_already_linked', 'اتصال شماره در یک عملیات هم‌زمان به حساب دیگری انجام شده است.' );
