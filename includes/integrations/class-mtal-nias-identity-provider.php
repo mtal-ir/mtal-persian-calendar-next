@@ -18,6 +18,45 @@ final class MTAL_Nias_Identity_Provider implements MTAL_Identity_Provider_Interf
 		return function_exists( 'nias_user_mobile' ) && function_exists( 'nias_normalize_mobile' );
 	}
 
+
+	/**
+	 * Write the MTAL-managed mobile to the configured identity meta key.
+	 *
+	 * A manager-entered number is not marked as verified by this operation.
+	 *
+	 * @param int    $user_id WordPress user ID.
+	 * @param string $mobile Normalized mobile number.
+	 * @return true|WP_Error
+	 */
+	public function sync_mobile( $user_id, $mobile ) {
+		$user_id = absint( $user_id );
+		$mobile  = is_scalar( $mobile ) ? trim( (string) $mobile ) : '';
+
+		if ( ! $user_id || ! get_userdata( $user_id ) || ! preg_match( '/^09[0-9]{9}$/', $mobile ) ) {
+			return new WP_Error( 'mtal_identity_sync_invalid', 'اطلاعات اتصال شماره به حساب معتبر نیست.' );
+		}
+
+		$meta_key = class_exists( 'MTAL_Integration' )
+			? MTAL_Integration::get_identity_phone_meta_key( $user_id )
+			: 'phone';
+		$existing = get_user_meta( $user_id, $meta_key, true );
+		if ( '' !== (string) $existing ) {
+			$existing_normalized = class_exists( 'MTAL_Customer_Registry' )
+				? MTAL_Customer_Registry::normalize_phone( $existing )
+				: $existing;
+			if ( is_wp_error( $existing_normalized ) || $mobile !== $existing_normalized ) {
+				return new WP_Error( 'mtal_identity_sync_conflict', 'این حساب از قبل شماره اصلی دیگری دارد؛ تغییر شماره باید از مسیر کنترل‌شده انجام شود.' );
+			}
+		}
+
+		update_user_meta( $user_id, $meta_key, $mobile );
+		if ( $mobile !== (string) get_user_meta( $user_id, $meta_key, true ) ) {
+			return new WP_Error( 'mtal_identity_sync_failed', 'همگام‌سازی شماره در حساب کاربری انجام نشد.' );
+		}
+
+		return true;
+	}
+
 	/**
 	 * Read and normalize the verified mobile number stored by Nias Login.
 	 *
