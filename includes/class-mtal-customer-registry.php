@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '2';
+	const DB_VERSION = '3';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 
 	public static function init() {
@@ -64,6 +64,7 @@ final class MTAL_Customer_Registry {
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_type varchar(64) NOT NULL,
 			actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			actor_role varchar(64) NOT NULL DEFAULT '',
 			customer_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			target_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			outcome varchar(24) NOT NULL DEFAULT 'success',
@@ -427,18 +428,23 @@ final class MTAL_Customer_Registry {
 		$table = self::audit_table_name();
 		$details = is_array( $details ) ? $details : array();
 		$details_json = wp_json_encode( $details );
+		$actor_user_id = get_current_user_id();
+		$actor = $actor_user_id ? get_userdata( $actor_user_id ) : false;
+		$actor_roles = $actor instanceof WP_User ? array_map( 'sanitize_key', (array) $actor->roles ) : array();
+		$actor_role = substr( implode( ',', $actor_roles ), 0, 64 );
 		$inserted = $wpdb->insert(
 			$table,
 			array(
 				'event_type' => sanitize_key( $event_type ),
-				'actor_user_id' => get_current_user_id(),
+				'actor_user_id' => $actor_user_id,
+				'actor_role' => $actor_role,
 				'customer_id' => absint( $customer_id ),
 				'target_user_id' => absint( $target_user_id ),
 				'outcome' => sanitize_key( $outcome ),
 				'details_json' => is_string( $details_json ) ? $details_json : '{}',
 				'created_at' => current_time( 'mysql', true ),
 			),
-			array( '%s','%d','%d','%d','%s','%s','%s' )
+			array( '%s','%d','%s','%d','%d','%d','%s','%s','%s' )
 		);
 		return false !== $inserted;
 	}
@@ -473,12 +479,12 @@ final class MTAL_Customer_Registry {
 		global $wpdb;
 		$rows = $wpdb->get_results( 'SELECT * FROM ' . self::audit_table_name() . ' ORDER BY id DESC LIMIT 100' );
 		echo '<div class="wrap"><h1>گزارش رویدادهای هویت مشتری</h1><p>این گزارش شامل شناسه‌ها و نتیجه عملیات است؛ شماره تلفن، رمز و کد تأیید در آن ذخیره نمی‌شود.</p>';
-		echo '<table class="widefat striped"><thead><tr><th>زمان (UTC)</th><th>رویداد</th><th>عامل</th><th>پروفایل</th><th>حساب هدف</th><th>نتیجه</th><th>جزئیات</th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><th>زمان (UTC)</th><th>رویداد</th><th>عامل</th><th>نقش عامل</th><th>پروفایل</th><th>حساب هدف</th><th>نتیجه</th><th>جزئیات</th></tr></thead><tbody>';
 		if ( empty( $rows ) ) {
-			echo '<tr><td colspan="7">هنوز رویدادی ثبت نشده است.</td></tr>';
+			echo '<tr><td colspan="8">هنوز رویدادی ثبت نشده است.</td></tr>';
 		} else {
 			foreach ( $rows as $row ) {
-				echo '<tr><td>' . esc_html( $row->created_at ) . '</td><td>' . esc_html( $row->event_type ) . '</td><td>' . esc_html( absint( $row->actor_user_id ) ) . '</td><td>' . esc_html( absint( $row->customer_id ) ) . '</td><td>' . esc_html( absint( $row->target_user_id ) ) . '</td><td>' . esc_html( $row->outcome ) . '</td><td><code>' . esc_html( $row->details_json ) . '</code></td></tr>';
+				echo '<tr><td>' . esc_html( $row->created_at ) . '</td><td>' . esc_html( $row->event_type ) . '</td><td>' . esc_html( absint( $row->actor_user_id ) ) . '</td><td>' . esc_html( $row->actor_role ) . '</td><td>' . esc_html( absint( $row->customer_id ) ) . '</td><td>' . esc_html( absint( $row->target_user_id ) ) . '</td><td>' . esc_html( $row->outcome ) . '</td><td><code>' . esc_html( $row->details_json ) . '</code></td></tr>';
 			}
 		}
 		echo '</tbody></table></div>';
