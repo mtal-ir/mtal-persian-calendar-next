@@ -497,7 +497,6 @@ final class MTAL_Customer_Registry {
 	 * @return object|WP_Error|false
 	 */
 	public static function link_current_verified_user( $user_id, $verified_phone = null ) {
-		global $wpdb;
 		$user_id = absint( $user_id );
 		if ( ! $user_id || ! class_exists( 'MTAL_Integration' ) ) {
 			return false;
@@ -513,6 +512,25 @@ final class MTAL_Customer_Registry {
 			return $phone;
 		}
 
+		global $wpdb;
+		$lock_name = 'mtal_customer_' . substr( md5( $phone ), 0, 32 );
+		$locked = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
+		if ( 1 !== $locked ) {
+			return new WP_Error( 'mtal_customer_lock_unavailable', 'اتصال شماره در حال انجام است؛ ورود را چند لحظه بعد دوباره امتحان کنید.' );
+		}
+		try {
+			return self::link_current_verified_user_locked( $user_id, $phone );
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		}
+	}
+
+	/**
+	 * Complete provider-verified linking while holding the same phone lock used
+	 * by manager-created customer records.
+	 */
+	private static function link_current_verified_user_locked( $user_id, $phone ) {
+		global $wpdb;
 		$existing_user_record = self::get_by_user_id( $user_id );
 		if ( $existing_user_record && $phone !== (string) $existing_user_record->phone ) {
 			self::record_audit_event( 'verified_phone_change_blocked', $existing_user_record->id, $user_id, 'blocked', array( 'reason' => 'controlled_phone_change_required' ) );
