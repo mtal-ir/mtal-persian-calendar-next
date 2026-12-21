@@ -12,13 +12,14 @@ if ( 'yes' !== get_option( 'mtal_delete_tables_on_uninstall', 'no' ) ) {
 }
 global $wpdb;
 
-/* Remove only the eight custom tables owned by MTAL Booking. */
+/* Remove only the nine custom tables owned by MTAL Booking. */
 $mtal_owned_tables = array(
 	$wpdb->prefix . 'mtal_booking_holds',
 	$wpdb->prefix . 'mtal_booking_events',
 	$wpdb->prefix . 'mtal_notifications',
 	$wpdb->prefix . 'mtal_sms_logs',
 	$wpdb->prefix . 'mtal_customers',
+	$wpdb->prefix . 'mtal_customer_audit',
 	$wpdb->prefix . 'mtal_manual_bookings',
 	$wpdb->prefix . 'mtal_manual_booking_payments',
 	$wpdb->prefix . 'mtal_stay_history',
