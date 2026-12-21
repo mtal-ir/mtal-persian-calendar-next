@@ -1350,12 +1350,14 @@ final class MTAL_My_Account_Bookings {
 				self::render_field( 'مبلغ', MTAL_Persian_Calendar::format_price_persian( $amount ) );
 				self::render_field( 'وضعیت', self::render_status_badge( 'manual' === $source ? $record->status : 'history', $status_label ) );
 				self::render_field( 'منبع / نوع ثبت', esc_html( $source_label . ' — ' . $type_label ) );
-				if ( 'history' === $source && ! empty( $record->notes ) ) {
-					self::render_field( 'یادداشت', nl2br( esc_html( (string) $record->notes ) ), 'mtal-account-booking__field--history-note' );
+				if ( ! empty( $record->notes ) ) {
+					self::render_field( 'یادداشت', nl2br( esc_html( (string) $record->notes ) ), 'mtal-account-booking__field--' . esc_attr( $source ) . '-note' );
 				}
 				echo '</div><div class="mtal-account-booking-row__actions mtal-account-booking-row__external-actions">';
 
 				if ( 'manual' === $source && 'confirmed' === $record->status ) {
+					$edit_url = add_query_arg( 'edit_manual', $record_id, $edit_endpoint_url );
+					echo '<a class="mtal-account-booking-row__external-button" href="' . esc_url( $edit_url ) . '">ویرایش</a>';
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="mtal-account-booking-row__external-form">';
 					echo '<input type="hidden" name="action" value="mtal_cancel_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $record_id ) . '">';
 					echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
