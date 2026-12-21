@@ -638,8 +638,6 @@ final class MTAL_Customer_Registry {
 				'check_in' => (string) $booking->check_in,
 				'check_out' => (string) $booking->check_out,
 				'guests' => absint( $booking->guests ),
-				'agreed_total' => absint( $booking->agreed_total ),
-				'financial_status' => sanitize_key( $booking->financial_status ),
 			);
 		}
 		if ( function_exists( 'wc_get_orders' ) ) {
@@ -659,13 +657,11 @@ final class MTAL_Customer_Registry {
 					continue;
 				}
 				$history_summary['online_orders'][] = array(
-					'id' => absint( $order->get_id() ),
 					'number' => (string) $order->get_order_number(),
 					'check_in' => (string) $order->get_meta( '_mtal_booking_check_in' ),
 					'check_out' => (string) $order->get_meta( '_mtal_booking_check_out' ),
 					'guests' => absint( $order->get_meta( '_mtal_booking_guests' ) ),
 					'status' => sanitize_key( $order->get_status() ),
-					'total' => (float) $order->get_total(),
 				);
 			}
 		}
@@ -675,8 +671,6 @@ final class MTAL_Customer_Registry {
 				'check_in' => (string) $stay->check_in,
 				'check_out' => (string) $stay->check_out,
 				'guests' => absint( $stay->guests ),
-				'historical_total' => absint( $stay->historical_total ),
-				'source' => sanitize_key( $stay->source ),
 			);
 		}
 		wp_send_json_success(
