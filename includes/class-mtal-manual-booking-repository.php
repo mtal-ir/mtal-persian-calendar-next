@@ -1522,6 +1522,8 @@ JS
 		}
 		$check_in_value = self::canonical_jalali_date( $check_in );
 		$check_out_value = self::canonical_jalali_date( $check_out );
+		$previous_customer = MTAL_Customer_Registry::get_by_phone( $record->phone );
+		$previous_user_id = is_object( $previous_customer ) ? absint( $previous_customer->wp_user_id ) : 0;
 		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
 			$phone,
 			$args['first_name'] ?? '',
@@ -1562,6 +1564,7 @@ JS
 				'history_id' => absint( $history_id ),
 				'suite_id' => $suite_id,
 				'previous_customer_id' => absint( $record->customer_id ),
+				'previous_user_id' => $previous_user_id,
 				'new_customer_id' => absint( $customer->id ),
 				'reason' => $phone !== $record_phone ? $owner_change_reason : '',
 			)
