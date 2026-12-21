@@ -12,13 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 
 	public static function init() {
 		add_action( 'wp_ajax_mtal_customer_lookup', array( __CLASS__, 'ajax_lookup' ) );
 		add_action( 'wp_login', array( __CLASS__, 'handle_user_login' ), 99, 2 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
+		add_action( 'admin_menu', array( __CLASS__, 'register_audit_page' ), 80 );
 	}
 
 	public static function table_name() {
@@ -56,6 +57,24 @@ final class MTAL_Customer_Registry {
 			KEY created_via (created_via)
 		) {$charset_collate};";
 		dbDelta( $sql );
+
+		$audit_table = self::audit_table_name();
+		$audit_sql = "CREATE TABLE {$audit_table} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_type varchar(64) NOT NULL,
+			actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			customer_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			target_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			outcome varchar(24) NOT NULL DEFAULT 'success',
+			details_json longtext NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_type (event_type),
+			KEY actor_user_id (actor_user_id),
+			KEY customer_id (customer_id),
+			KEY created_at (created_at)
+		) {$charset_collate};";
+		dbDelta( $audit_sql );
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 	}
 
@@ -110,8 +129,8 @@ final class MTAL_Customer_Registry {
 	}
 
 	/**
-	 * Create or retrieve a customer from a staff-entered number.
-	 * Existing non-empty profile values are never overwritten by a lookup.
+	 * Create or retrieve a customer through the shared manager identity flow.
+	 * A staff-entered phone is canonical MTAL data, not OTP verification.
 	 *
 	 * @return object|WP_Error
 	 */
@@ -121,26 +140,139 @@ final class MTAL_Customer_Registry {
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
 		}
+
+		$lock_name = 'mtal_customer_' . substr( md5( $phone ), 0, 32 );
+		$locked = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
+		if ( 1 !== $locked ) {
+			return new WP_Error( 'mtal_customer_lock_unavailable', 'در حال حاضر عملیات این شماره در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.' );
+		}
+
+		try {
+			return self::get_or_create_from_manager_locked(
+				$phone,
+				sanitize_text_field( (string) $first_name ),
+				sanitize_text_field( (string) $last_name ),
+				absint( $created_by )
+			);
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		}
+	}
+
+	/**
+	 * Perform the serialized identity resolution and account synchronization.
+	 *
+	 * @return object|WP_Error
+	 */
+	private static function get_or_create_from_manager_locked( $phone, $first_name, $last_name, $created_by ) {
+		global $wpdb;
 		$table = self::table_name();
 		$now = current_time( 'mysql', true );
-		$first_name = sanitize_text_field( (string) $first_name );
-		$last_name = sanitize_text_field( (string) $last_name );
-		$wpdb->query(
-			$wpdb->prepare(
-				"INSERT IGNORE INTO {$table} (phone, first_name, last_name, created_via, created_by, created_at, updated_at)
-				VALUES (%s, %s, %s, 'manager', %d, %s, %s)",
-				$phone,
-				$first_name,
-				$last_name,
-				absint( $created_by ),
-				$now,
-				$now
-			)
-		);
 		$customer = self::get_by_phone( $phone );
-		if ( ! $customer ) {
-			return new WP_Error( 'mtal_customer_save_failed', 'پروفایل مشتری ذخیره یا بازیابی نشد.' );
+		if ( is_wp_error( $customer ) ) {
+			return $customer;
 		}
+
+		$user_id = $customer && ! empty( $customer->wp_user_id )
+			? absint( $customer->wp_user_id )
+			: self::find_user_by_registry_phone( $phone );
+
+		if ( $customer && ! empty( $customer->wp_user_id ) && ! get_userdata( $user_id ) ) {
+			self::record_audit_event( 'manager_identity_conflict', $customer->id, $user_id, 'blocked', array( 'reason' => 'linked_user_missing' ) );
+			return new WP_Error( 'mtal_customer_linked_user_missing', 'پروفایل مشتری به حسابی متصل است که دیگر در دسترس نیست؛ بررسی مدیرکل لازم است.' );
+		}
+
+		if ( ! $user_id ) {
+			$meta_key = class_exists( 'MTAL_Integration' )
+				? MTAL_Integration::get_identity_phone_meta_key()
+				: 'phone';
+			$accounts_with_phone = self::find_users_by_meta_phone( $meta_key, $phone );
+			if ( ! empty( $accounts_with_phone ) ) {
+				self::record_audit_event( 'manager_identity_conflict', $customer ? $customer->id : 0, $accounts_with_phone[0], 'blocked', array( 'reason' => 'phone_meta_owned_by_unlinked_account' ) );
+				return new WP_Error( 'mtal_customer_phone_account_conflict', 'این شماره در حساب کاربری دیگری وجود دارد اما اتصال آن در دفترچه MTAL مشخص نیست؛ برای جلوگیری از ساخت حساب تکراری، بررسی مدیرکل لازم است.' );
+			}
+			$user_id = self::create_manager_customer_account( $phone, $first_name, $last_name );
+			if ( is_wp_error( $user_id ) ) {
+				self::record_audit_event( 'manager_identity_create_failed', $customer ? $customer->id : 0, 0, 'failed', array( 'reason' => $user_id->get_error_code() ) );
+				return $user_id;
+			}
+		}
+
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			return new WP_Error( 'mtal_customer_user_missing', 'حساب مشتری برای اتصال پیدا نشد.' );
+		}
+
+		$phone_sync = class_exists( 'MTAL_Integration' )
+			? MTAL_Integration::sync_mobile( $user_id, $phone )
+			: new WP_Error( 'mtal_identity_integration_missing', 'لایه اتصال شماره تلفن MTAL در دسترس نیست.' );
+		if ( is_wp_error( $phone_sync ) ) {
+			self::record_audit_event( 'manager_phone_sync', $customer ? $customer->id : 0, $user_id, 'failed', array( 'reason' => $phone_sync->get_error_code() ) );
+			if ( get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) === $phone ) {
+				self::cleanup_new_manager_account( $user_id, $phone );
+			}
+			return $phone_sync;
+		}
+
+		$linked_customer = self::get_by_user_id( $user_id );
+		if ( $linked_customer && ( ! $customer || absint( $linked_customer->id ) !== absint( $customer->id ) ) ) {
+			self::record_audit_event( 'manager_identity_conflict', $customer ? $customer->id : 0, $user_id, 'blocked', array( 'reason' => 'user_already_linked_to_other_customer' ) );
+			return new WP_Error( 'mtal_customer_user_already_linked', 'این حساب کاربری قبلاً به پروفایل مشتری دیگری متصل شده است؛ عملیات متوقف شد.' );
+		}
+
+		$profile_data = array(
+			'wp_user_id' => $user_id,
+			'updated_at' => $now,
+		);
+		if ( $customer ) {
+			if ( '' === (string) $customer->first_name && '' !== $first_name ) {
+				$profile_data['first_name'] = $first_name;
+			}
+			if ( '' === (string) $customer->last_name && '' !== $last_name ) {
+				$profile_data['last_name'] = $last_name;
+			}
+			if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
+				$profile_data['email'] = sanitize_email( $user->user_email );
+			}
+			if ( empty( $customer->wp_user_id ) ) {
+				$updated = $wpdb->update( $table, $profile_data, array( 'id' => absint( $customer->id ) ) );
+				if ( false === $updated ) {
+					self::record_audit_event( 'manager_customer_link', $customer->id, $user_id, 'failed', array( 'reason' => 'registry_update_failed' ) );
+					return new WP_Error( 'mtal_customer_link_failed', 'اتصال حساب مشتری به دفترچه مرکزی انجام نشد؛ حساب معتبر ایجادشده حفظ شده است. دوباره تلاش کنید.' );
+				}
+			} elseif ( absint( $customer->wp_user_id ) !== $user_id ) {
+				return new WP_Error( 'mtal_customer_phone_conflict', 'این شماره به حساب دیگری متصل است؛ عملیات متوقف شد.' );
+			}
+		} else {
+			$inserted = $wpdb->insert(
+				$table,
+				array(
+					'phone' => $phone,
+					'wp_user_id' => $user_id,
+					'first_name' => $first_name,
+					'last_name' => $last_name,
+					'email' => is_email( $user->user_email ) ? sanitize_email( $user->user_email ) : '',
+					'created_via' => 'manager',
+					'created_by' => $created_by,
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%s','%d','%s','%s','%s','%s','%d','%s','%s' )
+			);
+			if ( false === $inserted ) {
+				$customer = self::get_by_phone( $phone );
+				if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
+					self::record_audit_event( 'manager_customer_create_failed', 0, $user_id, 'failed', array( 'reason' => 'registry_insert_failed' ) );
+					return new WP_Error( 'mtal_customer_save_failed', 'حساب مشتری ایجاد شد، اما ثبت پروفایل مرکزی کامل نشد؛ حساب حفظ شده و تلاش مجدد امن است.' );
+				}
+			}
+		}
+
+		$customer = self::get_by_phone( $phone );
+		if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
+			return new WP_Error( 'mtal_customer_link_incomplete', 'اتصال پروفایل مشتری کامل نشد؛ حساب حفظ شده و برای تکمیل دوباره تلاش کنید.' );
+		}
+
 		$updates = array();
 		if ( '' === (string) $customer->first_name && '' !== $first_name ) {
 			$updates['first_name'] = $first_name;
@@ -153,7 +285,180 @@ final class MTAL_Customer_Registry {
 			$wpdb->update( $table, $updates, array( 'id' => absint( $customer->id ) ) );
 			$customer = self::get_by_phone( $phone );
 		}
+
+		self::record_audit_event( 'manager_identity_resolved', $customer->id, $user_id, 'success', array( 'created_account' => (bool) get_user_meta( $user_id, '_mtal_customer_registry_created', true ) ) );
 		return $customer;
+	}
+
+	/**
+	 * Find an account previously created by this idempotent MTAL workflow.
+	 */
+	private static function find_user_by_registry_phone( $phone ) {
+		$users = get_users( array(
+			'meta_key' => '_mtal_customer_registry_phone',
+			'meta_value' => $phone,
+			'number' => 2,
+			'fields' => 'ID',
+			'count_total' => false,
+		) );
+		if ( count( $users ) > 1 ) {
+			return 0;
+		}
+		return ! empty( $users[0] ) ? absint( $users[0] ) : 0;
+	}
+
+	/**
+	 * Find accounts carrying the configured provider phone meta.
+	 *
+	 * @return int[]
+	 */
+	private static function find_users_by_meta_phone( $meta_key, $phone ) {
+		$users = get_users( array(
+			'meta_key' => $meta_key,
+			'meta_value' => $phone,
+			'number' => 3,
+			'fields' => 'ID',
+			'count_total' => false,
+		) );
+		return array_map( 'absint', (array) $users );
+	}
+
+	/**
+	 * Create a WordPress account with a stable non-phone username.
+	 *
+	 * @return int|WP_Error
+	 */
+	private static function create_manager_customer_account( $phone, $first_name, $last_name ) {
+		$login = 'mtal_' . substr( hash( 'sha256', $phone ), 0, 20 );
+		$existing_id = username_exists( $login );
+		if ( $existing_id ) {
+			$marker = get_user_meta( $existing_id, '_mtal_customer_registry_phone', true );
+			return $marker === $phone
+				? absint( $existing_id )
+				: new WP_Error( 'mtal_customer_username_conflict', 'شناسه داخلی حساب مشتری با حساب دیگری تداخل دارد؛ بررسی مدیرکل لازم است.' );
+		}
+
+		$role = get_role( 'customer' ) ? 'customer' : 'subscriber';
+		$user_id = wp_insert_user( array(
+			'user_login' => $login,
+			'user_pass' => wp_generate_password( 40, true, true ),
+			'user_email' => '',
+			'display_name' => trim( $first_name . ' ' . $last_name ) ?: 'مشتری',
+			'first_name' => $first_name,
+			'last_name' => $last_name,
+			'role' => $role,
+		) );
+		if ( is_wp_error( $user_id ) || ! $user_id ) {
+			return is_wp_error( $user_id ) ? $user_id : new WP_Error( 'mtal_customer_account_create_failed', 'ساخت حساب مشتری انجام نشد.' );
+		}
+
+		update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
+		update_user_meta( $user_id, '_mtal_customer_registry_created', 1 );
+		if ( $phone !== (string) get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) ) {
+			self::cleanup_new_manager_account( $user_id, $phone );
+			return new WP_Error( 'mtal_customer_account_marker_failed', 'ثبت شناسه داخلی حساب مشتری انجام نشد.' );
+		}
+		return absint( $user_id );
+	}
+
+	/**
+	 * Remove only an account created by this workflow when it has no dependent
+	 * posts, orders or MTAL profile relation.
+	 */
+	private static function cleanup_new_manager_account( $user_id, $phone ) {
+		$user_id = absint( $user_id );
+		if ( ! $user_id || get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) !== $phone || self::get_by_user_id( $user_id ) ) {
+			return false;
+		}
+		$posts = get_posts( array(
+			'author' => $user_id,
+			'post_type' => 'any',
+			'post_status' => 'any',
+			'numberposts' => 1,
+			'fields' => 'ids',
+			'suppress_filters' => true,
+		) );
+		if ( ! empty( $posts ) ) {
+			return false;
+		}
+		if ( function_exists( 'wc_get_orders' ) ) {
+			$orders = wc_get_orders( array( 'customer_id' => $user_id, 'limit' => 1, 'return' => 'ids' ) );
+			if ( ! empty( $orders ) ) {
+				return false;
+			}
+		}
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+		if ( function_exists( 'wp_delete_user' ) ) {
+			wp_delete_user( $user_id );
+		}
+		return ! get_userdata( $user_id );
+	}
+
+	/**
+	 * Persist a security/audit event without storing phone numbers or secrets.
+	 */
+	public static function record_audit_event( $event_type, $customer_id = 0, $target_user_id = 0, $outcome = 'success', $details = array() ) {
+		global $wpdb;
+		$table = self::audit_table_name();
+		$details = is_array( $details ) ? $details : array();
+		$details_json = wp_json_encode( $details );
+		$inserted = $wpdb->insert(
+			$table,
+			array(
+				'event_type' => sanitize_key( $event_type ),
+				'actor_user_id' => get_current_user_id(),
+				'customer_id' => absint( $customer_id ),
+				'target_user_id' => absint( $target_user_id ),
+				'outcome' => sanitize_key( $outcome ),
+				'details_json' => is_string( $details_json ) ? $details_json : '{}',
+				'created_at' => current_time( 'mysql', true ),
+			),
+			array( '%s','%d','%d','%d','%s','%s','%s' )
+		);
+		return false !== $inserted;
+	}
+
+	public static function audit_table_name() {
+		global $wpdb;
+		return $wpdb->prefix . 'mtal_customer_audit';
+	}
+
+	/**
+	 * Administrator-only audit viewer. Accommodation managers cannot view or
+	 * modify this log through MTAL.
+	 */
+	public static function register_audit_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		add_submenu_page(
+			'mtal-booking',
+			'گزارش رویدادهای هویت مشتری',
+			'گزارش هویت مشتری',
+			'manage_options',
+			'mtal-customer-audit',
+			array( __CLASS__, 'render_audit_page' )
+		);
+	}
+
+	public static function render_audit_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه مشاهده گزارش هویت مشتری را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		global $wpdb;
+		$rows = $wpdb->get_results( 'SELECT * FROM ' . self::audit_table_name() . ' ORDER BY id DESC LIMIT 100' );
+		echo '<div class="wrap"><h1>گزارش رویدادهای هویت مشتری</h1><p>این گزارش شامل شناسه‌ها و نتیجه عملیات است؛ شماره تلفن، رمز و کد تأیید در آن ذخیره نمی‌شود.</p>';
+		echo '<table class="widefat striped"><thead><tr><th>زمان (UTC)</th><th>رویداد</th><th>عامل</th><th>پروفایل</th><th>حساب هدف</th><th>نتیجه</th><th>جزئیات</th></tr></thead><tbody>';
+		if ( empty( $rows ) ) {
+			echo '<tr><td colspan="7">هنوز رویدادی ثبت نشده است.</td></tr>';
+		} else {
+			foreach ( $rows as $row ) {
+				echo '<tr><td>' . esc_html( $row->created_at ) . '</td><td>' . esc_html( $row->event_type ) . '</td><td>' . esc_html( absint( $row->actor_user_id ) ) . '</td><td>' . esc_html( absint( $row->customer_id ) ) . '</td><td>' . esc_html( absint( $row->target_user_id ) ) . '</td><td>' . esc_html( $row->outcome ) . '</td><td><code>' . esc_html( $row->details_json ) . '</code></td></tr>';
+			}
+		}
+		echo '</tbody></table></div>';
 	}
 
 	/**
@@ -193,6 +498,9 @@ final class MTAL_Customer_Registry {
 		}
 		if ( $customer && ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) {
 			return new WP_Error( 'mtal_customer_already_linked', 'این شماره قبلاً به حساب کاربری دیگری متصل شده است.' );
+		}
+		if ( $customer && ! empty( $customer->wp_user_id ) && ! get_userdata( absint( $customer->wp_user_id ) ) ) {
+			return new WP_Error( 'mtal_customer_linked_user_missing', 'پروفایل مشتری به حسابی متصل است که دیگر در دسترس نیست.' );
 		}
 
 		$user = get_userdata( $user_id );
@@ -248,6 +556,10 @@ final class MTAL_Customer_Registry {
 			}
 			$customer = self::get_by_phone( $phone );
 		}
+		if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
+			return new WP_Error( 'mtal_customer_already_linked', 'اتصال شماره در یک عملیات هم‌زمان به حساب دیگری انجام شده است.' );
+		}
+		self::record_audit_event( 'verified_identity_linked', $customer->id, $user_id, 'success', array( 'source' => 'identity_provider' ) );
 		self::sync_missing_user_profile_fields( $user_id, $customer );
 		return $customer;
 	}
@@ -312,7 +624,6 @@ final class MTAL_Customer_Registry {
 			wp_send_json_success(
 				array(
 					'found' => false,
-					'phone' => $phone,
 					'message' => 'برای این شماره هنوز پروفایل مشتری ثبت نشده است.',
 				)
 			);
@@ -372,14 +683,9 @@ final class MTAL_Customer_Registry {
 			array(
 				'found' => true,
 				'customer' => array(
-					'id' => absint( $customer->id ),
-					'phone' => (string) $customer->phone,
 					'first_name' => (string) $customer->first_name,
 					'last_name' => (string) $customer->last_name,
-					'email' => (string) $customer->email,
 					'account_linked' => ! empty( $customer->wp_user_id ),
-					'phone_verified' => ! empty( $customer->phone_verified_at ),
-					'created_via' => (string) $customer->created_via,
 					'history' => $history_summary,
 				),
 			)
