@@ -656,7 +656,7 @@ final class MTAL_Customer_Registry {
 	public static function audit_user_deletion( $user_id, $reassign = null, $user = null ) {
 		$customer = self::get_by_user_id( absint( $user_id ) );
 		if ( $customer ) {
-			self::record_audit_event( 'customer_account_deleted', $customer->id, $user_id, 'success', array( 'reassigned_to' => absint( $reassign ) ) );
+			self::record_audit_event( 'customer_account_deleted', $customer->id, $user_id, 'success', array( 'reason' => 'wordpress_user_deletion', 'reassigned_to' => absint( $reassign ) ) );
 		}
 	}
 
