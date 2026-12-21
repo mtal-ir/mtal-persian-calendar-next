@@ -65,7 +65,7 @@ final class MTAL_Integration {
 	 */
 	public static function get_identity_phone_meta_key( $user_id = 0 ) {
 		$key = apply_filters( 'mtal_identity_phone_meta_key', 'phone', absint( $user_id ) );
-		if ( ! is_string( $key ) || ! preg_match( '/^[A-Za-z0-9_\\-]+$/', $key ) ) {
+		if ( ! is_string( $key ) || ! preg_match( '/^[A-Za-z0-9_-]+$/', $key ) ) {
 			return 'phone';
 		}
 		return $key;
