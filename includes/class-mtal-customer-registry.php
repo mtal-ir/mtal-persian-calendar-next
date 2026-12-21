@@ -204,6 +204,11 @@ final class MTAL_Customer_Registry {
 		if ( ! $user ) {
 			return new WP_Error( 'mtal_customer_user_missing', 'حساب مشتری برای اتصال پیدا نشد.' );
 		}
+		$linked_customer = self::get_by_user_id( $user_id );
+		if ( $linked_customer && ( ! $customer || absint( $linked_customer->id ) !== absint( $customer->id ) ) ) {
+			self::record_audit_event( 'manager_identity_conflict', $customer ? $customer->id : 0, $user_id, 'blocked', array( 'reason' => 'user_already_linked_to_other_customer' ) );
+			return new WP_Error( 'mtal_customer_user_already_linked', 'این حساب کاربری قبلاً به پروفایل مشتری دیگری متصل شده است؛ عملیات متوقف شد.' );
+		}
 
 		$phone_sync = class_exists( 'MTAL_Integration' )
 			? MTAL_Integration::sync_mobile( $user_id, $phone )
