@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout]
   push:
-    branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, fix/mobile-calendar-modal-layout, fix/customer-identity-security-2026-12-21]
+    branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, fix/mobile-calendar-modal-layout, fix/customer-identity-security-2026-12-21, fix/customer-lookup-privacy-2026-12-21]
 
 jobs:
   lint:
