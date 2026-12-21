@@ -137,6 +137,14 @@ final class MTAL_Customer_Registry {
 	 */
 	public static function get_or_create_from_manager( $raw_phone, $first_name = '', $last_name = '', $created_by = 0 ) {
 		global $wpdb;
+		if (
+			! is_user_logged_in()
+			|| ! class_exists( 'MTAL_Booking_Admin' )
+			|| ! MTAL_Booking_Admin::current_user_can_manage_bookings()
+			|| absint( $created_by ) !== get_current_user_id()
+		) {
+			return new WP_Error( 'mtal_customer_manager_forbidden', 'اجازه ایجاد یا اتصال هویت مشتری را ندارید.' );
+		}
 		$phone = self::normalize_phone( $raw_phone );
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
