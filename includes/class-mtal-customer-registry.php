@@ -18,6 +18,7 @@ final class MTAL_Customer_Registry {
 	public static function init() {
 		add_action( 'wp_ajax_mtal_customer_lookup', array( __CLASS__, 'ajax_lookup' ) );
 		add_action( 'wp_login', array( __CLASS__, 'handle_user_login' ), 99, 2 );
+		add_action( 'delete_user', array( __CLASS__, 'audit_user_deletion' ), 10, 3 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_audit_page' ), 80 );
 	}
@@ -495,6 +496,7 @@ final class MTAL_Customer_Registry {
 
 		$existing_user_record = self::get_by_user_id( $user_id );
 		if ( $existing_user_record && $phone !== (string) $existing_user_record->phone ) {
+			self::record_audit_event( 'verified_phone_change_blocked', $existing_user_record->id, $user_id, 'blocked', array( 'reason' => 'controlled_phone_change_required' ) );
 			return new WP_Error(
 				'mtal_customer_phone_change_requires_review',
 				'شماره تأییدشده حساب تغییر کرده است؛ اتصال سوابق قبلی به شماره جدید نیازمند بررسی و تأیید جداگانه است.'
@@ -506,6 +508,7 @@ final class MTAL_Customer_Registry {
 			return $customer;
 		}
 		if ( $customer && ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) {
+			self::record_audit_event( 'verified_phone_conflict', $customer->id, $user_id, 'blocked', array( 'reason' => 'phone_linked_to_different_user' ) );
 			return new WP_Error( 'mtal_customer_already_linked', 'این شماره قبلاً به حساب کاربری دیگری متصل شده است.' );
 		}
 		if ( $customer && ! empty( $customer->wp_user_id ) && ! get_userdata( absint( $customer->wp_user_id ) ) ) {
@@ -606,6 +609,17 @@ final class MTAL_Customer_Registry {
 	public static function handle_user_login( $user_login, $user ) {
 		if ( $user instanceof WP_User ) {
 			self::link_current_verified_user( $user->ID );
+		}
+	}
+
+	/**
+	 * Preserve the MTAL customer relation and audit WordPress account deletion.
+	 * Historical/manual records remain attached to the existing registry row.
+	 */
+	public static function audit_user_deletion( $user_id, $reassign = null, $user = null ) {
+		$customer = self::get_by_user_id( absint( $user_id ) );
+		if ( $customer ) {
+			self::record_audit_event( 'customer_account_deleted', $customer->id, $user_id, 'success', array( 'reassigned_to' => absint( $reassign ) ) );
 		}
 	}
 
