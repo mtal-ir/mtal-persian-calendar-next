@@ -215,8 +215,8 @@ final class MTAL_Customer_Registry {
 			: new WP_Error( 'mtal_identity_integration_missing', 'لایه اتصال شماره تلفن MTAL در دسترس نیست.' );
 		if ( is_wp_error( $phone_sync ) ) {
 			self::record_audit_event( 'manager_phone_sync', $customer ? $customer->id : 0, $user_id, 'failed', array( 'reason' => $phone_sync->get_error_code() ) );
-			if ( $created_account ) {
-				self::cleanup_new_manager_account( $user_id, $phone );
+			if ( $created_account && ! self::cleanup_new_manager_account( $user_id, $phone ) ) {
+				self::record_audit_event( 'manager_account_cleanup_failed', $customer ? $customer->id : 0, $user_id, 'failed', array( 'reason' => 'phone_sync_failed' ) );
 			}
 			return $phone_sync;
 		}
@@ -361,7 +361,9 @@ final class MTAL_Customer_Registry {
 		update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
 		update_user_meta( $user_id, '_mtal_customer_registry_created', 1 );
 		if ( $phone !== (string) get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) ) {
-			self::cleanup_new_manager_account( $user_id, $phone, true );
+			if ( ! self::cleanup_new_manager_account( $user_id, $phone, true ) ) {
+				self::record_audit_event( 'manager_account_cleanup_failed', 0, $user_id, 'failed', array( 'reason' => 'account_marker_write_failed' ) );
+			}
 			return new WP_Error( 'mtal_customer_account_marker_failed', 'ثبت شناسه داخلی حساب مشتری انجام نشد؛ در صورت باقی‌ماندن حساب ناقص، بررسی مدیرکل لازم است.' );
 		}
 		return absint( $user_id );
