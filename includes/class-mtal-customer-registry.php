@@ -295,7 +295,7 @@ final class MTAL_Customer_Registry {
 			$customer = self::get_by_phone( $phone );
 		}
 
-		self::record_audit_event( 'manager_identity_resolved', $customer->id, $user_id, 'success', array( 'created_account' => (bool) get_user_meta( $user_id, '_mtal_customer_registry_created', true ) ) );
+		self::record_audit_event( 'manager_identity_resolved', $customer->id, $user_id, 'success', array( 'created_account' => $created_account ) );
 		return $customer;
 	}
 
