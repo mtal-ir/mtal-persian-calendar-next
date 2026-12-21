@@ -561,7 +561,7 @@ final class MTAL_Customer_Registry {
 		$now = current_time( 'mysql', true );
 
 		if ( ! $customer ) {
-			$wpdb->insert(
+			$inserted = $wpdb->insert(
 				self::table_name(),
 				array(
 					'phone' => $phone,
@@ -576,9 +576,10 @@ final class MTAL_Customer_Registry {
 					'updated_at' => $now,
 				)
 			);
-			if ( false === $wpdb->insert_id || ! $wpdb->insert_id ) {
+			if ( false === $inserted || ! $wpdb->insert_id ) {
 				$customer = self::get_by_phone( $phone );
 				if ( ! $customer ) {
+					self::record_audit_event( 'verified_identity_link_failed', 0, $user_id, 'failed', array( 'reason' => 'registry_insert_failed' ) );
 					return new WP_Error( 'mtal_customer_link_failed', 'ایجاد پروفایل مشتری انجام نشد.' );
 				}
 			} else {
@@ -607,6 +608,7 @@ final class MTAL_Customer_Registry {
 			$customer = $latest_customer;
 		}
 		if ( ! $customer || absint( $customer->wp_user_id ) !== $user_id ) {
+			self::record_audit_event( 'verified_phone_conflict', is_object( $customer ) ? $customer->id : 0, $user_id, 'blocked', array( 'reason' => 'concurrent_registry_link_conflict' ) );
 			return new WP_Error( 'mtal_customer_already_linked', 'اتصال شماره در یک عملیات هم‌زمان به حساب دیگری انجام شده است.' );
 		}
 		self::record_audit_event( 'verified_identity_linked', $customer->id, $user_id, 'success', array( 'source' => 'identity_provider' ) );
