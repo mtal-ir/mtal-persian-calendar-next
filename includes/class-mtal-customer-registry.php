@@ -444,7 +444,7 @@ final class MTAL_Customer_Registry {
 				'details_json' => is_string( $details_json ) ? $details_json : '{}',
 				'created_at' => current_time( 'mysql', true ),
 			),
-			array( '%s','%d','%s','%d','%d','%d','%s','%s','%s' )
+			array( '%s','%d','%s','%d','%d','%s','%s','%s' )
 		);
 		return false !== $inserted;
 	}
