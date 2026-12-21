@@ -18,58 +18,33 @@ final class MTAL_Accommodation_Manager_Role {
 	}
 
 	/**
-	 * Mirror WooCommerce Shop Manager capabilities without granting site-admin
-	 * capabilities such as manage_options.
+	 * Grant only the WooCommerce order capabilities required by MTAL's
+	 * server-side suite-scoped booking screens. Never inherit Shop Manager's
+	 * site-wide product, settings, report or user-management capabilities.
 	 */
 	public static function register_role() {
-		$shop_manager = get_role( 'shop_manager' );
-		$role         = get_role( self::ROLE );
-
+		$role = get_role( self::ROLE );
 		if ( ! $role ) {
 			$role = add_role( self::ROLE, 'مدیر اقامتگاه', array( 'read' => true ) );
 		}
-
 		if ( ! $role ) {
 			return;
 		}
 
-		if ( $shop_manager ) {
-			foreach ( $shop_manager->capabilities as $capability => $grant ) {
-				if ( $grant ) {
-					$role->add_cap( $capability );
-				}
+		$allowed = array(
+			'read',
+			'edit_shop_orders',
+			'edit_others_shop_orders',
+			'read_private_shop_orders',
+		);
+		foreach ( array_keys( (array) $role->capabilities ) as $capability ) {
+			if ( ! in_array( $capability, $allowed, true ) ) {
+				$role->remove_cap( $capability );
 			}
 		}
-
-		// MTAL suite records use WordPress post meta capabilities internally.
-		$suite_caps = array(
-			'read',
-			'upload_files',
-			'edit_posts',
-			'edit_others_posts',
-			'edit_published_posts',
-			'edit_private_posts',
-			'publish_posts',
-			'read_private_posts',
-			'delete_posts',
-			'delete_others_posts',
-			'delete_published_posts',
-			'delete_private_posts',
-		);
-
-		foreach ( $suite_caps as $capability ) {
+		foreach ( $allowed as $capability ) {
 			$role->add_cap( $capability );
 		}
-
-		// Explicitly keep site-wide administration privileges out of this role.
-		$role->remove_cap( 'manage_options' );
-		$role->remove_cap( 'activate_plugins' );
-		$role->remove_cap( 'install_plugins' );
-		$role->remove_cap( 'update_plugins' );
-		$role->remove_cap( 'delete_plugins' );
-		$role->remove_cap( 'switch_themes' );
-		$role->remove_cap( 'edit_theme_options' );
-		$role->remove_cap( 'update_themes' );
 	}
 
 	public static function is_role_user() {
