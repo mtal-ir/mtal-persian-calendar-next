@@ -310,6 +310,7 @@ final class MTAL_Customer_Registry {
 			$customer = self::get_by_phone( $phone );
 		}
 
+		self::sync_missing_user_profile_fields( $user_id, $customer );
 		self::record_audit_event( 'manager_identity_resolved', $customer->id, $user_id, 'success', array( 'created_account' => $created_account ) );
 		return $customer;
 	}
@@ -617,8 +618,8 @@ final class MTAL_Customer_Registry {
 	}
 
 	/**
-	 * After verified identity linking, fill only empty account fields from the
-	 * canonical customer profile. Existing user-entered values are preserved.
+	 * After identity linking, fill only empty account fields from the canonical
+	 * customer profile. Existing user-entered values are preserved.
 	 */
 	private static function sync_missing_user_profile_fields( $user_id, $customer ) {
 		$user_id = absint( $user_id );
