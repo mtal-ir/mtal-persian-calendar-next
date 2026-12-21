@@ -40,17 +40,18 @@ final class MTAL_Nias_Identity_Provider implements MTAL_Identity_Provider_Interf
 			? MTAL_Integration::get_identity_phone_meta_key( $user_id )
 			: 'phone';
 		$existing = get_user_meta( $user_id, $meta_key, true );
-		if ( '' !== (string) $existing ) {
+		if ( ! empty( $existing ) ) {
 			$existing_normalized = class_exists( 'MTAL_Customer_Registry' )
 				? MTAL_Customer_Registry::normalize_phone( $existing )
 				: $existing;
-			if ( is_wp_error( $existing_normalized ) || $mobile !== $existing_normalized ) {
+			if ( is_wp_error( $existing_normalized ) || ! is_string( $existing_normalized ) || $mobile !== $existing_normalized ) {
 				return new WP_Error( 'mtal_identity_sync_conflict', 'این حساب از قبل شماره اصلی دیگری دارد؛ تغییر شماره باید از مسیر کنترل‌شده انجام شود.' );
 			}
 		}
 
 		update_user_meta( $user_id, $meta_key, $mobile );
-		if ( $mobile !== (string) get_user_meta( $user_id, $meta_key, true ) ) {
+		$stored = get_user_meta( $user_id, $meta_key, true );
+		if ( ! is_string( $stored ) || $mobile !== $stored ) {
 			return new WP_Error( 'mtal_identity_sync_failed', 'همگام‌سازی شماره در حساب کاربری انجام نشد.' );
 		}
 
