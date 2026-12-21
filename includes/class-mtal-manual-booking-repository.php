@@ -725,7 +725,7 @@ JS
 		}
 		check_admin_referer( 'mtal_create_stay_history' );
 		$args = array();
-		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes' ) as $key ) {
+		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes','owner_change_reason' ) as $key ) {
 			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		}
 		$result = self::create_history_record( $args );
@@ -1436,7 +1436,9 @@ JS
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
 		$phone_readonly = current_user_can( 'manage_options' ) ? '' : ' readonly';
 		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text" name="phone" type="tel" inputmode="tel" value="' . esc_attr( $record->phone ) . '"' . $phone_readonly . ' required></label></p>';
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<p><label>دلیل تغییر مالکیت (در صورت تغییر شماره)<br><textarea class="large-text" name="owner_change_reason" rows="2"></textarea></label></p>';
+		} else {
 			echo '<p><small>تغییر شماره و انتقال مالکیت سابقه فقط از مسیر کنترل‌شده مدیرکل امکان‌پذیر است.</small></p>';
 		}
 		echo '<p><label>نام<br><input class="regular-text" name="first_name" type="text" value="' . esc_attr( $record->customer_first_name ) . '"></label></p>';
@@ -1480,6 +1482,10 @@ JS
 		if ( ! current_user_can( 'manage_options' ) && $phone !== $record_phone ) {
 			MTAL_Customer_Registry::record_audit_event( 'history_owner_change_blocked', $record->customer_id, 0, 'blocked', array( 'history_id' => absint( $history_id ), 'reason' => 'manager_cannot_transfer_ownership' ) );
 			return new WP_Error( 'mtal_history_owner_change_forbidden', 'مدیر اقامتگاه مجاز به تغییر شماره یا انتقال مالکیت سابقه نیست. برای اصلاح این مورد با مدیرکل هماهنگ کنید.' );
+		}
+		$owner_change_reason = sanitize_textarea_field( $args['owner_change_reason'] ?? '' );
+		if ( current_user_can( 'manage_options' ) && $phone !== $record_phone && strlen( $owner_change_reason ) < 8 ) {
+			return new WP_Error( 'mtal_history_owner_change_reason_required', 'برای تغییر مالکیت سابقه، دلیل روشن و حداقل ۸ نویسه وارد کنید.' );
 		}
 		$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
 		$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
@@ -1556,6 +1562,7 @@ JS
 				'suite_id' => $suite_id,
 				'previous_customer_id' => absint( $record->customer_id ),
 				'new_customer_id' => absint( $customer->id ),
+				'reason' => $phone !== $record_phone ? $owner_change_reason : '',
 			)
 		);
 		return true;
