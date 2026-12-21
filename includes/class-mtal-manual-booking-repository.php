@@ -1467,6 +1467,14 @@ JS
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
 		}
+		$record_phone = MTAL_Customer_Registry::normalize_phone( $record->phone );
+		if ( is_wp_error( $record_phone ) ) {
+			return new WP_Error( 'mtal_history_existing_phone_invalid', 'شماره ثبت‌شده این سابقه معتبر نیست؛ بررسی مدیرکل لازم است.' );
+		}
+		if ( ! current_user_can( 'manage_options' ) && $phone !== $record_phone ) {
+			MTAL_Customer_Registry::record_audit_event( 'history_owner_change_blocked', $record->customer_id, 0, 'blocked', array( 'history_id' => absint( $history_id ), 'reason' => 'manager_cannot_transfer_ownership' ) );
+			return new WP_Error( 'mtal_history_owner_change_forbidden', 'مدیر اقامتگاه مجاز به تغییر شماره یا انتقال مالکیت سابقه نیست. برای اصلاح این مورد با مدیرکل هماهنگ کنید.' );
+		}
 		$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
 		$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
 		if ( ! $check_in || ! $check_out || $check_out['jdn'] <= $check_in['jdn'] ) {
@@ -1531,6 +1539,9 @@ JS
 		);
 		if ( false === $updated ) {
 			return new WP_Error( 'mtal_history_update_failed', 'ذخیره تغییرات سابقه تاریخی انجام نشد.' );
+		}
+		if ( $phone !== $record_phone ) {
+			MTAL_Customer_Registry::record_audit_event( 'history_owner_transferred', $customer->id, $customer->wp_user_id, 'success', array( 'history_id' => absint( $history_id ), 'previous_customer_id' => absint( $record->customer_id ), 'new_customer_id' => absint( $customer->id ) ) );
 		}
 		return true;
 	}
@@ -1684,8 +1695,8 @@ JS
 	}
 
 	/**
-	 * Return manual and historical stays only for the currently authenticated,
-	 * Nias-verified customer profile linked to this exact WordPress user.
+	 * Return manual and historical stays only for the currently authenticated
+	 * customer profile linked to this exact WordPress user after provider verification.
 	 *
 	 * @param int $user_id WordPress user ID.
 	 * @return array
@@ -1703,6 +1714,9 @@ JS
 		}
 		$customer = MTAL_Customer_Registry::get_by_user_id( $user_id );
 		if ( ! is_object( $customer ) || absint( $customer->wp_user_id ) !== $user_id || empty( $customer->phone_verified_at ) ) {
+			return $empty;
+		}
+		if ( ! get_userdata( $user_id ) ) {
 			return $empty;
 		}
 		$customer_id = absint( $customer->id );
