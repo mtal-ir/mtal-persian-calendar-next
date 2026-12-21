@@ -176,6 +176,7 @@ final class MTAL_Customer_Registry {
 		$user_id = $customer && ! empty( $customer->wp_user_id )
 			? absint( $customer->wp_user_id )
 			: self::find_user_by_registry_phone( $phone );
+		$created_account = false;
 
 		if ( $customer && ! empty( $customer->wp_user_id ) && ! get_userdata( $user_id ) ) {
 			self::record_audit_event( 'manager_identity_conflict', $customer->id, $user_id, 'blocked', array( 'reason' => 'linked_user_missing' ) );
@@ -196,6 +197,7 @@ final class MTAL_Customer_Registry {
 				self::record_audit_event( 'manager_identity_create_failed', $customer ? $customer->id : 0, 0, 'failed', array( 'reason' => $user_id->get_error_code() ) );
 				return $user_id;
 			}
+			$created_account = true;
 		}
 
 		$user = get_userdata( $user_id );
@@ -208,7 +210,7 @@ final class MTAL_Customer_Registry {
 			: new WP_Error( 'mtal_identity_integration_missing', 'لایه اتصال شماره تلفن MTAL در دسترس نیست.' );
 		if ( is_wp_error( $phone_sync ) ) {
 			self::record_audit_event( 'manager_phone_sync', $customer ? $customer->id : 0, $user_id, 'failed', array( 'reason' => $phone_sync->get_error_code() ) );
-			if ( get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) === $phone ) {
+			if ( $created_account ) {
 				self::cleanup_new_manager_account( $user_id, $phone );
 			}
 			return $phone_sync;
