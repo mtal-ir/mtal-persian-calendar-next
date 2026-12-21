@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - fix/customer-identity-security-2026-12-21
+      - fix/customer-lookup-privacy-2026-12-21
 
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
       - name: Upload development artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mtal-booking-0.7.3-dev
-          path: mtal-persian-calendar-next-0.7.3-dev.zip
+          name: mtal-booking-0.7.4-dev
+          path: mtal-persian-calendar-next-0.7.4-dev.zip
           if-no-files-found: error
           retention-days: 14
