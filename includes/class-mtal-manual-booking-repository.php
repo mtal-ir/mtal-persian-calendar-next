@@ -1700,7 +1700,7 @@ JS
 		$table = 'manual' === $source ? self::table_name() : self::history_table_name();
 		$customer_table = MTAL_Customer_Registry::table_name();
 		$fields = 'manual' === $source
-			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.created_at, c.phone, c.first_name, c.last_name'
+			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.notes, b.created_at, c.phone, c.first_name, c.last_name'
 			: 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.historical_total AS total_amount, b.source, b.notes, b.created_at, c.phone, c.first_name, c.last_name';
 		$placeholders = implode( ',', array_fill( 0, count( $suite_ids ), '%d' ) );
 		$where = array( 'b.suite_id IN (' . $placeholders . ')' );
@@ -1728,8 +1728,9 @@ JS
 	}
 
 	/**
-	 * Return manual and historical stays only for the currently authenticated
-	 * customer profile linked to this exact WordPress user after provider verification.
+	 * Return manual and historical stays only for the customer profile linked to
+	 * the currently authenticated WordPress user; manager-created profiles are
+	 * valid canonical records without provider verification metadata.
 	 *
 	 * @param int $user_id WordPress user ID.
 	 * @return array
@@ -1746,7 +1747,7 @@ JS
 			return $empty;
 		}
 		$customer = MTAL_Customer_Registry::get_by_user_id( $user_id );
-		if ( ! is_object( $customer ) || absint( $customer->wp_user_id ) !== $user_id || empty( $customer->phone_verified_at ) ) {
+		if ( ! is_object( $customer ) || absint( $customer->wp_user_id ) !== $user_id || ( empty( $customer->phone_verified_at ) && 'manager' !== (string) $customer->created_via ) ) {
 			return $empty;
 		}
 		if ( ! get_userdata( $user_id ) ) {
