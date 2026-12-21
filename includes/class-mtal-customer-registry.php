@@ -680,30 +680,25 @@ final class MTAL_Customer_Registry {
 		if ( is_wp_error( $phone ) ) {
 			wp_send_json_error( array( 'message' => $phone->get_error_message() ), 400 );
 		}
+
+		$not_found_response = array(
+			'found' => false,
+			'message' => 'در سوئیت‌های تحت مدیریت شما سابقه‌ای برای این شماره پیدا نشد؛ اطلاعات موردنیاز را وارد کنید.',
+		);
 		$customer = self::get_by_phone( $phone );
 		if ( is_wp_error( $customer ) ) {
 			wp_send_json_error( array( 'message' => $customer->get_error_message() ), 400 );
 		}
 		if ( ! $customer ) {
-			wp_send_json_success(
-				array(
-					'found' => false,
-					'message' => 'برای این شماره هنوز پروفایل مشتری ثبت نشده است.',
-				)
-			);
+			wp_send_json_success( $not_found_response );
 		}
+
 		$history = class_exists( 'MTAL_Manual_Booking_Repository' )
 			? MTAL_Manual_Booking_Repository::get_customer_history( absint( $customer->id ), $suite_id )
 			: array( 'manual_bookings' => array(), 'historical_records' => array() );
 		$history_summary = array( 'manual_bookings' => array(), 'historical_records' => array(), 'online_orders' => array() );
-		foreach ( (array) ( $history['manual_bookings'] ?? array() ) as $booking ) {
-			$history_summary['manual_bookings'][] = array(
-				'id' => absint( $booking->id ),
-				'check_in' => (string) $booking->check_in,
-				'check_out' => (string) $booking->check_out,
-				'guests' => absint( $booking->guests ),
-			);
-		}
+
+		$online_orders = array();
 		if ( function_exists( 'wc_get_orders' ) ) {
 			$online_orders = wc_get_orders( array(
 				'limit' => 20,
@@ -716,18 +711,68 @@ final class MTAL_Customer_Registry {
 					array( 'key' => '_mtal_booking_suite_id', 'value' => $suite_id, 'compare' => '=' ),
 				),
 			) );
-			foreach ( (array) $online_orders as $order ) {
-				if ( ! $order instanceof WC_Order ) {
-					continue;
-				}
-				$history_summary['online_orders'][] = array(
-					'number' => (string) $order->get_order_number(),
-					'check_in' => (string) $order->get_meta( '_mtal_booking_check_in' ),
-					'check_out' => (string) $order->get_meta( '_mtal_booking_check_out' ),
-					'guests' => absint( $order->get_meta( '_mtal_booking_guests' ) ),
-					'status' => sanitize_key( $order->get_status() ),
+		}
+
+		/*
+		 * A manager may resolve a customer's identity only after that customer
+		 * has a booking or historical stay in at least one suite assigned to
+		 * the current manager. Keep the selected-suite history summary scoped
+		 * to the selected suite; this broader check only authorizes identity
+		 * disclosure within the manager's own portfolio.
+		 */
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$assigned_suite_ids = array_values( array_unique( array_filter( array_map( 'absint', MTAL_Suite_Registry::get_assigned_suite_ids() ) ) ) );
+			$has_portfolio_record = false;
+			if ( ! empty( $assigned_suite_ids ) && class_exists( 'MTAL_Manual_Booking_Repository' ) ) {
+				global $wpdb;
+				$placeholders = implode( ',', array_fill( 0, count( $assigned_suite_ids ), '%d' ) );
+				$manual_sql = $wpdb->prepare(
+					'SELECT id FROM ' . MTAL_Manual_Booking_Repository::table_name() . ' WHERE customer_id = %d AND suite_id IN (' . $placeholders . ') LIMIT 1',
+					array_merge( array( absint( $customer->id ) ), $assigned_suite_ids )
 				);
+				$history_sql = $wpdb->prepare(
+					'SELECT id FROM ' . MTAL_Manual_Booking_Repository::history_table_name() . ' WHERE customer_id = %d AND suite_id IN (' . $placeholders . ') LIMIT 1',
+					array_merge( array( absint( $customer->id ) ), $assigned_suite_ids )
+				);
+				$has_portfolio_record = (bool) $wpdb->get_var( $manual_sql ) || (bool) $wpdb->get_var( $history_sql );
 			}
+			if ( ! $has_portfolio_record && function_exists( 'wc_get_orders' ) && ! empty( $assigned_suite_ids ) ) {
+				$portfolio_orders = wc_get_orders( array(
+					'limit' => 1,
+					'status' => 'any',
+					'return' => 'ids',
+					'meta_query' => array(
+						'relation' => 'AND',
+						array( 'key' => '_mtal_customer_id', 'value' => absint( $customer->id ), 'compare' => '=' ),
+						array( 'key' => '_mtal_booking_suite_id', 'value' => $assigned_suite_ids, 'compare' => 'IN' ),
+					),
+				) );
+				$has_portfolio_record = ! empty( $portfolio_orders );
+			}
+			if ( ! $has_portfolio_record ) {
+				wp_send_json_success( $not_found_response );
+			}
+		}
+
+		foreach ( (array) ( $history['manual_bookings'] ?? array() ) as $booking ) {
+			$history_summary['manual_bookings'][] = array(
+				'id' => absint( $booking->id ),
+				'check_in' => (string) $booking->check_in,
+				'check_out' => (string) $booking->check_out,
+				'guests' => absint( $booking->guests ),
+			);
+		}
+		foreach ( (array) $online_orders as $order ) {
+			if ( ! $order instanceof WC_Order ) {
+				continue;
+			}
+			$history_summary['online_orders'][] = array(
+				'number' => (string) $order->get_order_number(),
+				'check_in' => (string) $order->get_meta( '_mtal_booking_check_in' ),
+				'check_out' => (string) $order->get_meta( '_mtal_booking_check_out' ),
+				'guests' => absint( $order->get_meta( '_mtal_booking_guests' ) ),
+				'status' => sanitize_key( $order->get_status() ),
+			);
 		}
 		foreach ( (array) ( $history['historical_records'] ?? array() ) as $stay ) {
 			$history_summary['historical_records'][] = array(
