@@ -1747,6 +1747,8 @@ JS
 			return $empty;
 		}
 		$customer = MTAL_Customer_Registry::get_by_user_id( $user_id );
+		// A manager-created profile is canonical once linked to this exact authenticated user;
+		// provider verification metadata is not required for staff-entered customer identity.
 		if ( ! is_object( $customer ) || absint( $customer->wp_user_id ) !== $user_id || ( empty( $customer->phone_verified_at ) && 'manager' !== (string) $customer->created_via ) ) {
 			return $empty;
 		}
