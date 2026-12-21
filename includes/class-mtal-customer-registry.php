@@ -3,8 +3,8 @@
  * Canonical MTAL customer identity registry.
  *
  * A normalized mobile number is the shared lookup key across online bookings,
- * manager-entered bookings and historical records. A phone number entered by
- * staff is not proof of ownership and never links a WordPress account.
+ * manager-entered bookings and historical records. A staff-entered number is
+ * canonical MTAL data, but it does not assert OTP verification.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -341,10 +341,7 @@ final class MTAL_Customer_Registry {
 		$login = 'mtal_' . substr( hash( 'sha256', $phone ), 0, 20 );
 		$existing_id = username_exists( $login );
 		if ( $existing_id ) {
-			$marker = get_user_meta( $existing_id, '_mtal_customer_registry_phone', true );
-			return $marker === $phone
-				? absint( $existing_id )
-				: new WP_Error( 'mtal_customer_username_conflict', 'شناسه داخلی حساب مشتری با حساب دیگری تداخل دارد؛ بررسی مدیرکل لازم است.' );
+			return new WP_Error( 'mtal_customer_username_conflict', 'شناسه داخلی حساب مشتری از قبل وجود دارد اما اتصال آن در دفترچه مرکزی پیدا نشد؛ برای جلوگیری از تغییر مالکیت، بررسی مدیرکل لازم است.' );
 		}
 
 		$role = get_role( 'customer' ) ? 'customer' : 'subscriber';
@@ -364,8 +361,8 @@ final class MTAL_Customer_Registry {
 		update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
 		update_user_meta( $user_id, '_mtal_customer_registry_created', 1 );
 		if ( $phone !== (string) get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) ) {
-			self::cleanup_new_manager_account( $user_id, $phone );
-			return new WP_Error( 'mtal_customer_account_marker_failed', 'ثبت شناسه داخلی حساب مشتری انجام نشد.' );
+			self::cleanup_new_manager_account( $user_id, $phone, true );
+			return new WP_Error( 'mtal_customer_account_marker_failed', 'ثبت شناسه داخلی حساب مشتری انجام نشد؛ در صورت باقی‌ماندن حساب ناقص، بررسی مدیرکل لازم است.' );
 		}
 		return absint( $user_id );
 	}
@@ -374,9 +371,10 @@ final class MTAL_Customer_Registry {
 	 * Remove only an account created by this workflow when it has no dependent
 	 * posts, orders or MTAL profile relation.
 	 */
-	private static function cleanup_new_manager_account( $user_id, $phone ) {
+	private static function cleanup_new_manager_account( $user_id, $phone, $allow_unmarked = false ) {
 		$user_id = absint( $user_id );
-		if ( ! $user_id || get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) !== $phone || self::get_by_user_id( $user_id ) ) {
+		$marker_matches = get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) === $phone;
+		if ( ! $user_id || ( ! $marker_matches && ! $allow_unmarked ) || self::get_by_user_id( $user_id ) ) {
 			return false;
 		}
 		$posts = get_posts( array(
