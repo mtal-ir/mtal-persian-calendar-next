@@ -20,7 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="$(sed -n 's/^ *\\* Version: //p' mtal-persian-calendar.php | head -n 1 | tr -d '\\r')"
+          VERSION="$(awk '/Version:/ {print $NF; exit}' mtal-persian-calendar.php)"
           mkdir -p package/mtal-persian-calendar-next
           git archive --format=tar "$GITHUB_SHA" | tar -xf - -C package/mtal-persian-calendar-next
           rm -rf package/mtal-persian-calendar-next/.github
