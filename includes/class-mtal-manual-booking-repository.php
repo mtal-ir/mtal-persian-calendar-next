@@ -1434,7 +1434,11 @@ JS
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
 		wp_nonce_field( 'mtal_update_stay_history_' . absint( $record->id ) );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
-		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text" name="phone" type="tel" inputmode="tel" value="' . esc_attr( $record->phone ) . '" required></label></p>';
+		$phone_readonly = current_user_can( 'manage_options' ) ? '' : ' readonly';
+		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text" name="phone" type="tel" inputmode="tel" value="' . esc_attr( $record->phone ) . '"' . $phone_readonly . ' required></label></p>';
+		if ( ! current_user_can( 'manage_options' ) ) {
+			echo '<p><small>تغییر شماره و انتقال مالکیت سابقه فقط از مسیر کنترل‌شده مدیرکل امکان‌پذیر است.</small></p>';
+		}
 		echo '<p><label>نام<br><input class="regular-text" name="first_name" type="text" value="' . esc_attr( $record->customer_first_name ) . '"></label></p>';
 		echo '<p><label>نام خانوادگی<br><input class="regular-text" name="last_name" type="text" value="' . esc_attr( $record->customer_last_name ) . '"></label></p>';
 		echo '<div class="mtal-manual-date-picker" data-mtal-date-picker="history-edit" data-initial-check-in="' . esc_attr( $record->check_in ) . '" data-initial-check-out="' . esc_attr( $record->check_out ) . '">';
