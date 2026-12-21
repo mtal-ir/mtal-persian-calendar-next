@@ -26,14 +26,4 @@ interface MTAL_Identity_Provider_Interface {
 	 * @return string|WP_Error Normalized mobile number or a controlled error.
 	 */
 	public function get_verified_mobile( $user_id );
-
-	/**
-	 * Synchronize MTAL's canonical phone to the configured account meta key.
-	 * This operation does not assert OTP verification.
-	 *
-	 * @param int    $user_id WordPress user ID.
-	 * @param string $mobile Normalized mobile number.
-	 * @return true|WP_Error
-	 */
-	public function sync_mobile( $user_id, $mobile );
 }
