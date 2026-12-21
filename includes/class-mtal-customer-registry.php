@@ -600,15 +600,7 @@ final class MTAL_Customer_Registry {
 			if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
 				$updates['email'] = sanitize_email( $user->user_email );
 			}
-			$expected_user_id = ! empty( $customer->wp_user_id ) ? $user_id : null;
-			$updated = $wpdb->update(
-				self::table_name(),
-				$updates,
-				array(
-					'id' => absint( $customer->id ),
-					'wp_user_id' => $expected_user_id,
-				)
-			);
+			$updated = $wpdb->update( self::table_name(), $updates, array( 'id' => absint( $customer->id ), 'wp_user_id' => null ) );
 			$latest_customer = self::get_by_phone( $phone );
 			if ( false === $updated || ( 0 === $updated && ( ! $latest_customer || absint( $latest_customer->wp_user_id ) !== $user_id ) ) ) {
 				return new WP_Error( 'mtal_customer_link_failed', 'اتصال پروفایل مشتری به حساب تأییدشده انجام نشد یا هم‌زمان به حساب دیگری متصل شده است.' );
