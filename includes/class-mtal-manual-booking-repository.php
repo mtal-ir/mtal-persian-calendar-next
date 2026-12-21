@@ -742,6 +742,7 @@ JS
 		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes' ) as $key ) {
 			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		}
+		$args['owner_change_reason'] = isset( $_POST['owner_change_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['owner_change_reason'] ) ) : '';
 		$result = self::update_history_record( $history_id, $args );
 		$url = self::get_manual_booking_return_url();
 		$url = is_wp_error( $result ) ? add_query_arg( 'error', $result->get_error_message(), $url ) : add_query_arg( 'history_notice', 'updated', $url );
