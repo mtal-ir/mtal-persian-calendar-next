@@ -77,8 +77,8 @@ final class MTAL_Customer_Registry {
 		) {$charset_collate};";
 		dbDelta( $audit_sql );
 
-		$customer_table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
-		$audit_table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $audit_table ) );
+		$customer_table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+		$audit_table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $audit_table ) ) );
 		if ( $table === $customer_table_exists && $audit_table === $audit_table_exists ) {
 			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 		}
