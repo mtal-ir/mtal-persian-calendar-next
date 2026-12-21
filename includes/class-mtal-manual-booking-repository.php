@@ -1274,7 +1274,9 @@ JS
 			if ( false === $inserted || ! $wpdb->insert_id ) {
 				return new WP_Error( 'mtal_manual_booking_save_failed', 'رزرو دستی ذخیره نشد.' );
 			}
-			return absint( $wpdb->insert_id );
+			$booking_id = absint( $wpdb->insert_id );
+			MTAL_Customer_Registry::record_audit_event( 'manual_booking_created', $customer->id, $customer->wp_user_id, 'success', array( 'booking_id' => $booking_id, 'suite_id' => $suite_id ) );
+			return $booking_id;
 		} finally {
 			MTAL_Calendar_Lock::release_suite( $lock );
 		}
@@ -1540,9 +1542,18 @@ JS
 		if ( false === $updated ) {
 			return new WP_Error( 'mtal_history_update_failed', 'ذخیره تغییرات سابقه تاریخی انجام نشد.' );
 		}
-		if ( $phone !== $record_phone ) {
-			MTAL_Customer_Registry::record_audit_event( 'history_owner_transferred', $customer->id, $customer->wp_user_id, 'success', array( 'history_id' => absint( $history_id ), 'previous_customer_id' => absint( $record->customer_id ), 'new_customer_id' => absint( $customer->id ) ) );
-		}
+		MTAL_Customer_Registry::record_audit_event(
+			$phone !== $record_phone ? 'history_owner_transferred' : 'historical_record_updated',
+			$customer->id,
+			$customer->wp_user_id,
+			'success',
+			array(
+				'history_id' => absint( $history_id ),
+				'suite_id' => $suite_id,
+				'previous_customer_id' => absint( $record->customer_id ),
+				'new_customer_id' => absint( $customer->id ),
+			)
+		);
 		return true;
 	}
 
@@ -1556,6 +1567,8 @@ JS
 		if ( false === $deleted || 0 === $deleted ) {
 			return new WP_Error( 'mtal_history_delete_failed', 'حذف سابقه تاریخی انجام نشد.' );
 		}
+		$customer = class_exists( 'MTAL_Customer_Registry' ) ? MTAL_Customer_Registry::get_by_phone( $record->phone ) : false;
+		MTAL_Customer_Registry::record_audit_event( 'historical_record_deleted', $record->customer_id, is_object( $customer ) ? $customer->wp_user_id : 0, 'success', array( 'history_id' => absint( $history_id ), 'suite_id' => absint( $record->suite_id ) ) );
 		return true;
 	}
 
@@ -1638,7 +1651,9 @@ JS
 		if ( ! $wpdb->insert_id ) {
 			return new WP_Error( 'mtal_history_save_failed', 'ثبت سابقه تاریخی انجام نشد.' );
 		}
-		return absint( $wpdb->insert_id );
+		$history_id = absint( $wpdb->insert_id );
+		MTAL_Customer_Registry::record_audit_event( 'historical_record_created', $customer->id, $customer->wp_user_id, 'success', array( 'history_id' => $history_id, 'suite_id' => $suite_id ) );
+		return $history_id;
 	}
 
 	/**
