@@ -600,15 +600,14 @@ final class MTAL_Customer_Registry {
 			if ( '' === (string) $customer->email && is_email( $user->user_email ) ) {
 				$updates['email'] = sanitize_email( $user->user_email );
 			}
+			$expected_user_id = ! empty( $customer->wp_user_id ) ? $user_id : null;
 			$updated = $wpdb->update(
 				self::table_name(),
 				$updates,
 				array(
 					'id' => absint( $customer->id ),
-					'wp_user_id' => array( null, $user_id ),
-				),
-				null,
-				array( '%d', '%d' )
+					'wp_user_id' => $expected_user_id,
+				)
 			);
 			$latest_customer = self::get_by_phone( $phone );
 			if ( false === $updated || ( 0 === $updated && ( ! $latest_customer || absint( $latest_customer->wp_user_id ) !== $user_id ) ) ) {
