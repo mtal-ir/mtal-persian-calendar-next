@@ -186,7 +186,7 @@ final class MTAL_Customer_Registry {
 		}
 
 		$mapping = $wpdb->get_row( $wpdb->prepare(
-			"SELECT c.*, a.id AS account_mapping_id, a.status AS account_mapping_status
+			"SELECT c.*, a.wp_user_id AS wp_user_id, a.id AS account_mapping_id, a.status AS account_mapping_status
 			FROM {$accounts_table} a
 			INNER JOIN {$customer_table} c ON c.id = a.customer_id
 			WHERE a.wp_user_id = %d AND a.status = 'active'
