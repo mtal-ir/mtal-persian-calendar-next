@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '3';
+	const DB_VERSION = '4';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 
 	public static function init() {
@@ -26,6 +26,17 @@ final class MTAL_Customer_Registry {
 	public static function table_name() {
 		global $wpdb;
 		return $wpdb->prefix . 'mtal_customers';
+	}
+
+	public static function accounts_table_name() {
+		global $wpdb;
+		return $wpdb->prefix . 'mtal_customer_accounts';
+	}
+
+	private static function table_exists( $table ) {
+		global $wpdb;
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+		return $table === $found;
 	}
 
 	public static function maybe_upgrade() {
@@ -42,7 +53,7 @@ final class MTAL_Customer_Registry {
 		$charset_collate = $wpdb->get_charset_collate();
 		$sql = "CREATE TABLE {$table} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-			phone varchar(20) NOT NULL,
+			phone varchar(20) NULL DEFAULT NULL,
 			wp_user_id bigint(20) unsigned NULL DEFAULT NULL,
 			first_name varchar(100) NOT NULL DEFAULT '',
 			last_name varchar(100) NOT NULL DEFAULT '',
@@ -78,9 +89,31 @@ final class MTAL_Customer_Registry {
 		) {$charset_collate};";
 		dbDelta( $audit_sql );
 
-		$customer_table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
-		$audit_table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $audit_table ) ) );
-		if ( $table === $customer_table_exists && $audit_table === $audit_table_exists ) {
+		$accounts_table = self::accounts_table_name();
+		$accounts_sql = "CREATE TABLE {$accounts_table} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			customer_id bigint(20) unsigned NOT NULL,
+			wp_user_id bigint(20) unsigned NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			active_customer_id bigint(20) unsigned NULL DEFAULT NULL,
+			active_wp_user_id bigint(20) unsigned NULL DEFAULT NULL,
+			linked_at datetime NOT NULL,
+			unlinked_at datetime NULL DEFAULT NULL,
+			linked_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			unlinked_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			reason varchar(191) NULL DEFAULT NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY wp_user_id (wp_user_id),
+			UNIQUE KEY active_customer_id (active_customer_id),
+			UNIQUE KEY active_wp_user_id (active_wp_user_id),
+			KEY customer_id (customer_id),
+			KEY status (status)
+		) {$charset_collate};";
+		dbDelta( $accounts_sql );
+
+		if ( self::table_exists( $table ) && self::table_exists( $audit_table ) && self::table_exists( $accounts_table ) ) {
 			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 		}
 	}
@@ -125,14 +158,56 @@ final class MTAL_Customer_Registry {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE phone = %s LIMIT 1", $phone ) );
 	}
 
+	public static function get_customer( $customer_id ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		if ( ! $customer_id ) {
+			return false;
+		}
+		$table = self::table_name();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d LIMIT 1", $customer_id ) );
+	}
+
+	/**
+	 * Resolve only an active account mapping. Until legacy mappings are
+	 * migrated, rows without any mapping history retain a read-only fallback
+	 * to the legacy customer.wp_user_id mirror.
+	 */
 	public static function get_by_user_id( $user_id ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
 		if ( ! $user_id ) {
 			return false;
 		}
-		$table = self::table_name();
-		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
+		$customer_table = self::table_name();
+		$accounts_table = self::accounts_table_name();
+		if ( ! self::table_exists( $accounts_table ) ) {
+			return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$customer_table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
+		}
+
+		$mapping = $wpdb->get_row( $wpdb->prepare(
+			"SELECT c.*, a.id AS account_mapping_id, a.status AS account_mapping_status
+			FROM {$accounts_table} a
+			INNER JOIN {$customer_table} c ON c.id = a.customer_id
+			WHERE a.wp_user_id = %d AND a.status = 'active'
+			AND a.active_customer_id = a.customer_id AND a.active_wp_user_id = a.wp_user_id
+			LIMIT 1",
+			$user_id
+		) );
+		if ( $mapping ) {
+			return $mapping;
+		}
+
+		$has_history = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$accounts_table} WHERE wp_user_id = %d",
+			$user_id
+		) );
+		if ( $has_history ) {
+			return false;
+		}
+
+		// Compatibility read-through only; this does not create or activate a mapping.
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$customer_table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
 	}
 
 	/**
