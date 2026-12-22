@@ -19,6 +19,7 @@ final class MTAL_Customer_Registry {
 		add_action( 'wp_ajax_mtal_customer_lookup', array( __CLASS__, 'ajax_lookup' ) );
 		add_action( 'wp_login', array( __CLASS__, 'handle_user_login' ), 99, 2 );
 		add_action( 'delete_user', array( __CLASS__, 'audit_user_deletion' ), 10, 3 );
+		add_action( 'deleted_user', array( __CLASS__, 'handle_user_deleted' ), 10, 3 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_audit_page' ), 80 );
 	}
@@ -352,6 +353,9 @@ final class MTAL_Customer_Registry {
 		$customer_table = self::table_name();
 		$accounts_table = self::accounts_table_name();
 		if ( ! self::table_exists( $accounts_table ) ) {
+			if ( ! get_userdata( $user_id ) ) {
+				return false;
+			}
 			return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$customer_table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
 		}
 
@@ -376,7 +380,11 @@ final class MTAL_Customer_Registry {
 			return false;
 		}
 
-		// Compatibility read-through only; this does not create or activate a mapping.
+		// Compatibility read-through only for an existing WordPress account.
+		// A deleted legacy account must never resolve as an active customer.
+		if ( ! get_userdata( $user_id ) ) {
+			return false;
+		}
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$customer_table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
 	}
 
@@ -915,8 +923,76 @@ final class MTAL_Customer_Registry {
 	public static function audit_user_deletion( $user_id, $reassign = null, $user = null ) {
 		$customer = self::get_by_user_id( absint( $user_id ) );
 		if ( $customer ) {
-			self::record_audit_event( 'customer_account_deleted', $customer->id, $user_id, 'success', array( 'reason' => 'wordpress_user_deletion', 'reassigned_to' => absint( $reassign ) ) );
+			self::record_audit_event( 'customer_account_deletion_requested', $customer->id, $user_id, 'pending', array( 'reason' => 'wordpress_user_deletion', 'reassigned_to' => absint( $reassign ) ) );
 		}
+	}
+
+	/**
+	 * Mark an account mapping historical only after WordPress has deleted the user.
+	 * Legacy-only rows are deliberately not migrated or rewritten here.
+	 */
+	public static function handle_user_deleted( $user_id, $reassign = null, $user = null ) {
+		global $wpdb;
+		$user_id = absint( $user_id );
+		if ( ! $user_id || ! self::table_exists( self::accounts_table_name() ) ) {
+			return;
+		}
+
+		$accounts_table = self::accounts_table_name();
+		$mapping = $wpdb->get_row( $wpdb->prepare(
+			"SELECT * FROM {$accounts_table} WHERE wp_user_id = %d LIMIT 1",
+			$user_id
+		) );
+		if ( ! $mapping || 'active' !== $mapping->status
+			|| absint( $mapping->active_customer_id ) !== absint( $mapping->customer_id )
+			|| absint( $mapping->active_wp_user_id ) !== $user_id ) {
+			return;
+		}
+
+		$now = current_time( 'mysql', true );
+		$updated = $wpdb->update(
+			$accounts_table,
+			array(
+				'status' => 'deleted',
+				'active_customer_id' => null,
+				'active_wp_user_id' => null,
+				'unlinked_at' => $now,
+				'updated_at' => $now,
+				'reason' => 'wordpress_user_deleted',
+			),
+			array(
+				'id' => absint( $mapping->id ),
+				'status' => 'active',
+				'active_customer_id' => absint( $mapping->customer_id ),
+				'active_wp_user_id' => $user_id,
+			),
+			array( '%s', '%d', '%d', '%s', '%s', '%s' ),
+			array( '%d', '%s', '%d', '%d' )
+		);
+		if ( false === $updated || 1 !== (int) $updated ) {
+			self::record_audit_event( 'customer_account_delete_mapping_failed', $mapping->customer_id, $user_id, 'failed', array( 'reason' => 'mapping_update_failed' ) );
+			return;
+		}
+
+		$mirror_updated = $wpdb->update(
+			self::table_name(),
+			array( 'wp_user_id' => null, 'updated_at' => $now ),
+			array( 'id' => absint( $mapping->customer_id ), 'wp_user_id' => $user_id ),
+			array( null, '%s' ),
+			array( '%d', '%d' )
+		);
+		$outcome = false === $mirror_updated ? 'partial' : 'success';
+		self::record_audit_event(
+			'customer_account_deleted',
+			$mapping->customer_id,
+			$user_id,
+			$outcome,
+			array(
+				'reason' => 'wordpress_user_deleted',
+				'reassigned_to' => absint( $reassign ),
+				'legacy_mirror_cleared' => false !== $mirror_updated,
+			)
+		);
 	}
 
 	public static function ajax_lookup() {
