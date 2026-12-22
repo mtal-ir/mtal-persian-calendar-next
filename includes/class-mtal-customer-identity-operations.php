@@ -118,14 +118,23 @@ final class MTAL_Customer_Identity_Operations {
 	}
 
 	public static function new_operation_id() {
-		return function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : strtolower( sprintf(
-			'%08x-%04x-4%03x-%04x-%012x',
-			mt_rand( 0, 0xffffffff ),
-			mt_rand( 0, 0xffff ),
-			mt_rand( 0, 0x0fff ),
-			mt_rand( 0, 0x3fff ) | 0x8000,
-			mt_rand( 0, 0xffffffffffff )
-		) );
+		return wp_generate_uuid4();
+	}
+
+	/**
+	 * Hash a canonical request without storing its potentially sensitive values.
+	 */
+	public static function create_request_hash( $operation_type, $canonical_request ) {
+		$payload = wp_json_encode(
+			array(
+				'type' => sanitize_key( $operation_type ),
+				'request' => $canonical_request,
+			)
+		);
+		if ( ! is_string( $payload ) ) {
+			return new WP_Error( 'mtal_identity_request_hash_failed', 'ساخت اثرانگشت درخواست عملیات انجام نشد.' );
+		}
+		return hash_hmac( 'sha256', $payload, wp_salt( 'auth' ) );
 	}
 
 	/**
@@ -174,9 +183,6 @@ final class MTAL_Customer_Identity_Operations {
 	}
 
 	/**
-	 * Update a known operation state. Result data must contain IDs/status only.
-	 */
-	/**
 	 * Count a bounded retry for an operation that is not already terminal.
 	 * The default policy permits at most three recorded attempts.
 	 */
@@ -201,6 +207,9 @@ final class MTAL_Customer_Identity_Operations {
 		return 1 === (int) $updated;
 	}
 
+	/**
+	 * Update a known operation state. Only allow-listed identifiers/statuses are persisted.
+	 */
 	public static function update_operation( $operation_id, $status, $result = array(), $error_code = '' ) {
 		global $wpdb;
 		$allowed = array( 'started', 'succeeded', 'failed', 'recovery_required' );
@@ -209,7 +218,15 @@ final class MTAL_Customer_Identity_Operations {
 			return new WP_Error( 'mtal_identity_operation_status_invalid', 'وضعیت عملیات معتبر نیست.' );
 		}
 		$result = is_array( $result ) ? $result : array();
-		$result_json = wp_json_encode( $result );
+		$allowed_result_keys = array( 'customer_id', 'wp_user_id', 'mapping_id', 'old_wp_user_id', 'new_wp_user_id', 'status', 'outcome', 'recovery_code' );
+		$safe_result = array();
+		foreach ( $result as $key => $value ) {
+			$key = sanitize_key( $key );
+			if ( in_array( $key, $allowed_result_keys, true ) && ( is_scalar( $value ) || null === $value ) ) {
+				$safe_result[ $key ] = is_string( $value ) ? sanitize_text_field( $value ) : $value;
+			}
+		}
+		$result_json = wp_json_encode( $safe_result );
 		if ( ! is_string( $result_json ) ) {
 			return new WP_Error( 'mtal_identity_operation_result_invalid', 'نتیجه عملیات قابل ثبت نیست.' );
 		}
@@ -220,8 +237,10 @@ final class MTAL_Customer_Identity_Operations {
 			'error_code' => sanitize_key( $error_code ),
 			'updated_at' => $now,
 		);
-		if ( 'started' !== $status ) {
+		if ( in_array( $status, array( 'succeeded', 'failed' ), true ) ) {
 			$data['completed_at'] = $now;
+		} else {
+			$data['completed_at'] = null;
 		}
 		$updated = $wpdb->update(
 			self::table_name(),
