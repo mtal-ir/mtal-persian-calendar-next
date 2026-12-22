@@ -1132,7 +1132,7 @@ final class MTAL_Customer_Registry {
 						&& absint( $mapping->active_customer_id ) === $customer_id
 						&& absint( $mapping->active_wp_user_id ) === $user_id
 					);
-					if ( $mapping_is_exact_active && $wp_user_exists && 1 === count( $customer_mappings ) ) {
+					if ( $mapping_is_exact_active && $wp_user_exists ) {
 						$category = 'already_mapped';
 						$reason = 'matching_active_mapping_already_exists';
 					} else {
