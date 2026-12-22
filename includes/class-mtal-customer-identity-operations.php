@@ -1,0 +1,212 @@
+<?php
+/**
+ * Shared transaction, lock and idempotency primitives for customer identity.
+ *
+ * This class deliberately stores operation metadata only; request payloads,
+ * phone numbers, passwords and OTP values must never be persisted here.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class MTAL_Customer_Identity_Operations {
+
+	const TABLE_SUFFIX = 'mtal_customer_identity_operations';
+	const LOCK_TIMEOUT = 10;
+
+	public static function table_name() {
+		global $wpdb;
+		return $wpdb->prefix . self::TABLE_SUFFIX;
+	}
+
+	public static function create_table() {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		$table = self::table_name();
+		$charset_collate = $wpdb->get_charset_collate();
+		$sql = "CREATE TABLE {$table} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			operation_id char(36) NOT NULL,
+			operation_type varchar(64) NOT NULL,
+			status varchar(24) NOT NULL DEFAULT 'started',
+			request_hash char(64) NOT NULL,
+			actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			customer_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			wp_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			result_json longtext NULL,
+			error_code varchar(100) NOT NULL DEFAULT '',
+			attempts smallint(5) unsigned NOT NULL DEFAULT 1,
+			started_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			completed_at datetime NULL DEFAULT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY operation_id (operation_id),
+			KEY operation_type_status (operation_type, status),
+			KEY customer_id (customer_id),
+			KEY wp_user_id (wp_user_id),
+			KEY updated_at (updated_at)
+		) {$charset_collate};";
+		dbDelta( $sql );
+		return self::table_exists( $table );
+	}
+
+	private static function table_exists( $table ) {
+		global $wpdb;
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+		return $table === $found;
+	}
+
+	/**
+	 * Acquire identity locks in one globally fixed order: phone, customer, WP user.
+	 *
+	 * @param array $resources Associative values: phone, customer_id, wp_user_id.
+	 * @return array|WP_Error Lock names to pass to release_locks().
+	 */
+	public static function acquire_locks( $resources, $timeout = self::LOCK_TIMEOUT ) {
+		global $wpdb;
+		$resources = is_array( $resources ) ? $resources : array();
+		$ordered = array(
+			'phone'       => isset( $resources['phone'] ) ? trim( (string) $resources['phone'] ) : '',
+			'customer_id' => isset( $resources['customer_id'] ) ? absint( $resources['customer_id'] ) : 0,
+			'wp_user_id'  => isset( $resources['wp_user_id'] ) ? absint( $resources['wp_user_id'] ) : 0,
+		);
+		$locks = array();
+		foreach ( $ordered as $type => $value ) {
+			if ( '' === (string) $value || 0 === $value ) {
+				continue;
+			}
+			$name = 'mtal_id_' . substr( hash( 'sha256', $type . ':' . (string) $value ), 0, 40 );
+			$acquired = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, max( 0, absint( $timeout ) ) )
+			);
+			if ( 1 !== $acquired ) {
+				self::release_locks( $locks );
+				return new WP_Error( 'mtal_identity_lock_unavailable', 'عملیات هویت دیگری در حال اجراست؛ کمی بعد دوباره تلاش کنید.' );
+			}
+			$locks[] = $name;
+		}
+		return $locks;
+	}
+
+	/**
+	 * Release locks in reverse acquisition order, including after failed work.
+	 */
+	public static function release_locks( $locks ) {
+		global $wpdb;
+		foreach ( array_reverse( (array) $locks ) as $name ) {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', (string) $name ) );
+		}
+	}
+
+	public static function begin_transaction() {
+		global $wpdb;
+		return false === $wpdb->query( 'START TRANSACTION' )
+			? new WP_Error( 'mtal_identity_transaction_start_failed', 'شروع تراکنش هویت انجام نشد.' )
+			: true;
+	}
+
+	public static function commit_transaction() {
+		global $wpdb;
+		return false === $wpdb->query( 'COMMIT' )
+			? new WP_Error( 'mtal_identity_transaction_commit_uncertain', 'نتیجه Commit تراکنش قطعی نیست و باید وضعیت عملیات بررسی شود.' )
+			: true;
+	}
+
+	public static function rollback_transaction() {
+		global $wpdb;
+		return false !== $wpdb->query( 'ROLLBACK' );
+	}
+
+	public static function new_operation_id() {
+		return function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : strtolower( sprintf(
+			'%08x-%04x-4%03x-%04x-%012x',
+			mt_rand( 0, 0xffffffff ),
+			mt_rand( 0, 0xffff ),
+			mt_rand( 0, 0x0fff ),
+			mt_rand( 0, 0x3fff ) | 0x8000,
+			mt_rand( 0, 0xffffffffffff )
+		) );
+	}
+
+	/**
+	 * Create an operation or return its existing state for a safe retry.
+	 *
+	 * @return array|WP_Error { created: bool, operation: object }
+	 */
+	public static function begin_operation( $operation_id, $operation_type, $request_hash, $actor_user_id = 0, $customer_id = 0, $wp_user_id = 0 ) {
+		global $wpdb;
+		$table = self::table_name();
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		$operation_type = sanitize_key( $operation_type );
+		$request_hash = strtolower( trim( (string) $request_hash ) );
+		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id )
+			|| '' === $operation_type || ! preg_match( '/^[a-f0-9]{64}$/', $request_hash ) ) {
+			return new WP_Error( 'mtal_identity_operation_invalid', 'شناسه یا مشخصات عملیات معتبر نیست.' );
+		}
+		$now = current_time( 'mysql', true );
+		$inserted = $wpdb->insert(
+			$table,
+			array(
+				'operation_id' => $operation_id,
+				'operation_type' => $operation_type,
+				'status' => 'started',
+				'request_hash' => $request_hash,
+				'actor_user_id' => absint( $actor_user_id ),
+				'customer_id' => absint( $customer_id ),
+				'wp_user_id' => absint( $wp_user_id ),
+				'started_at' => $now,
+				'updated_at' => $now,
+			),
+			array( '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
+		);
+		if ( false !== $inserted ) {
+			$operation = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $wpdb->insert_id ) );
+			return $operation ? array( 'created' => true, 'operation' => $operation ) : new WP_Error( 'mtal_identity_operation_readback_failed', 'ثبت عملیات انجام شد اما بازیابی آن ناموفق بود؛ بررسی لازم است.' );
+		}
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE operation_id = %s LIMIT 1", $operation_id ) );
+		if ( ! $existing ) {
+			return new WP_Error( 'mtal_identity_operation_insert_failed', 'ثبت شناسه عملیات انجام نشد.' );
+		}
+		if ( $existing->operation_type !== $operation_type || ! hash_equals( (string) $existing->request_hash, $request_hash ) ) {
+			return new WP_Error( 'mtal_identity_operation_reuse_conflict', 'شناسه عملیات قبلاً برای درخواست متفاوتی استفاده شده است.' );
+		}
+		return array( 'created' => false, 'operation' => $existing );
+	}
+
+	/**
+	 * Update a known operation state. Result data must contain IDs/status only.
+	 */
+	public static function update_operation( $operation_id, $status, $result = array(), $error_code = '' ) {
+		global $wpdb;
+		$allowed = array( 'started', 'succeeded', 'failed', 'recovery_required' );
+		$status = sanitize_key( $status );
+		if ( ! in_array( $status, $allowed, true ) ) {
+			return new WP_Error( 'mtal_identity_operation_status_invalid', 'وضعیت عملیات معتبر نیست.' );
+		}
+		$result = is_array( $result ) ? $result : array();
+		$result_json = wp_json_encode( $result );
+		if ( ! is_string( $result_json ) ) {
+			return new WP_Error( 'mtal_identity_operation_result_invalid', 'نتیجه عملیات قابل ثبت نیست.' );
+		}
+		$now = current_time( 'mysql', true );
+		$data = array(
+			'status' => $status,
+			'result_json' => $result_json,
+			'error_code' => sanitize_key( $error_code ),
+			'updated_at' => $now,
+			'attempts' => 1,
+		);
+		if ( 'started' !== $status ) {
+			$data['completed_at'] = $now;
+		}
+		$updated = $wpdb->update(
+			self::table_name(),
+			$data,
+			array( 'operation_id' => sanitize_text_field( (string) $operation_id ) )
+		);
+		if ( false === $updated ) {
+			return new WP_Error( 'mtal_identity_operation_update_failed', 'به‌روزرسانی وضعیت عملیات انجام نشد.' );
+		}
+		return true;
+	}
+}
