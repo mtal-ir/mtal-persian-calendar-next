@@ -39,6 +39,90 @@ final class MTAL_Customer_Registry {
 		return $table === $found;
 	}
 
+	/**
+	 * Create or verify the active account mapping while retaining the legacy
+	 * customer.wp_user_id mirror for callers that still consume that property.
+	 *
+	 * @return bool|WP_Error
+	 */
+	private static function ensure_active_account_mapping( $customer_id, $user_id, $actor = 0, $reason = 'identity_verified' ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		$user_id = absint( $user_id );
+		if ( ! $customer_id || ! $user_id || ! self::table_exists( self::accounts_table_name() ) ) {
+			return new WP_Error( 'mtal_customer_mapping_unavailable', 'جدول یا شناسه‌های نگاشت حساب مشتری در دسترس نیست.' );
+		}
+
+		$customer = self::get_customer( $customer_id );
+		if ( ! $customer ) {
+			return new WP_Error( 'mtal_customer_mapping_customer_missing', 'پرونده مشتری برای اتصال حساب پیدا نشد.' );
+		}
+		if ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) {
+			return new WP_Error( 'mtal_customer_mapping_mirror_conflict', 'پرونده مشتری در حال حاضر به حساب دیگری اشاره می‌کند.' );
+		}
+
+		$accounts_table = self::accounts_table_name();
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$accounts_table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
+		if ( $existing ) {
+			if ( 'active' !== $existing->status || absint( $existing->customer_id ) !== $customer_id
+				|| absint( $existing->active_customer_id ) !== $customer_id
+				|| absint( $existing->active_wp_user_id ) !== $user_id ) {
+				return new WP_Error( 'mtal_customer_mapping_history_conflict', 'این حساب دارای نگاشت تاریخی یا متعلق به پرونده دیگری است؛ فعال‌سازی خودکار مجاز نیست.' );
+			}
+		} else {
+			$active_customer = $wpdb->get_row( $wpdb->prepare(
+				"SELECT * FROM {$accounts_table} WHERE active_customer_id = %d LIMIT 1",
+				$customer_id
+			) );
+			if ( $active_customer && absint( $active_customer->active_wp_user_id ) !== $user_id ) {
+				return new WP_Error( 'mtal_customer_mapping_account_conflict', 'این پرونده مشتری از قبل حساب فعال دیگری دارد.' );
+			}
+
+			$now = current_time( 'mysql', true );
+			$inserted = $wpdb->insert(
+				$accounts_table,
+				array(
+					'customer_id' => $customer_id,
+					'wp_user_id' => $user_id,
+					'status' => 'active',
+					'active_customer_id' => $customer_id,
+					'active_wp_user_id' => $user_id,
+					'linked_at' => $now,
+					'unlinked_at' => null,
+					'linked_by' => absint( $actor ),
+					'unlinked_by' => 0,
+					'reason' => sanitize_text_field( (string) $reason ),
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
+			);
+			if ( false === $inserted ) {
+				$retry = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$accounts_table} WHERE wp_user_id = %d LIMIT 1", $user_id ) );
+				if ( ! $retry || 'active' !== $retry->status || absint( $retry->customer_id ) !== $customer_id
+					|| absint( $retry->active_customer_id ) !== $customer_id || absint( $retry->active_wp_user_id ) !== $user_id ) {
+					return new WP_Error( 'mtal_customer_mapping_insert_failed', 'ثبت نگاشت فعال حساب انجام نشد؛ اتصال قبلی حفظ شده و نیازمند تلاش مجدد است.' );
+				}
+			}
+		}
+
+		$updated = $wpdb->update(
+			self::table_name(),
+			array( 'wp_user_id' => $user_id, 'updated_at' => current_time( 'mysql', true ) ),
+			array( 'id' => $customer_id, 'wp_user_id' => null ),
+			array( '%d', '%s' ),
+			array( '%d', null )
+		);
+		if ( false === $updated ) {
+			return new WP_Error( 'mtal_customer_mapping_mirror_failed', 'نگاشت فعال ثبت شد اما همگام‌سازی فیلد سازگاری کامل نشد؛ تلاش مجدد لازم است.' );
+		}
+		$latest = self::get_customer( $customer_id );
+		if ( ! $latest || absint( $latest->wp_user_id ) !== $user_id ) {
+			return new WP_Error( 'mtal_customer_mapping_mirror_incomplete', 'نگاشت فعال ثبت شد اما فیلد سازگاری حساب تأیید نشد.' );
+		}
+		return true;
+	}
+
 	public static function maybe_upgrade() {
 		if ( self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' ) ) {
 			return;
@@ -471,6 +555,11 @@ final class MTAL_Customer_Registry {
 			$customer = self::get_by_phone( $phone );
 		}
 
+		$mapping_result = self::ensure_active_account_mapping( $customer->id, $user_id, $created_by, 'manager_customer_resolution' );
+		if ( is_wp_error( $mapping_result ) ) {
+			self::record_audit_event( 'manager_account_mapping_failed', $customer->id, $user_id, 'failed', array( 'reason' => $mapping_result->get_error_code() ) );
+			return $mapping_result;
+		}
 		self::sync_missing_user_profile_fields( $user_id, $customer );
 		self::record_audit_event( 'manager_identity_resolved', $customer->id, $user_id, 'success', array( 'created_account' => $created_account ) );
 		return $customer;
@@ -773,6 +862,12 @@ final class MTAL_Customer_Registry {
 			self::record_audit_event( 'verified_phone_conflict', is_object( $customer ) ? $customer->id : 0, $user_id, 'blocked', array( 'reason' => 'concurrent_registry_link_conflict' ) );
 			return new WP_Error( 'mtal_customer_already_linked', 'اتصال شماره در یک عملیات هم‌زمان به حساب دیگری انجام شده است.' );
 		}
+		$mapping_result = self::ensure_active_account_mapping( $customer->id, $user_id, 0, 'identity_provider_verified' );
+		if ( is_wp_error( $mapping_result ) ) {
+			self::record_audit_event( 'verified_account_mapping_failed', $customer->id, $user_id, 'failed', array( 'reason' => $mapping_result->get_error_code() ) );
+			return $mapping_result;
+		}
+		$customer = self::get_customer( $customer->id );
 		self::record_audit_event( 'verified_identity_linked', $customer->id, $user_id, 'success', array( 'source' => 'identity_provider' ) );
 		self::sync_missing_user_profile_fields( $user_id, $customer );
 		return $customer;
