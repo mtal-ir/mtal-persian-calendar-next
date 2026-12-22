@@ -925,7 +925,7 @@ final class MTAL_Customer_Registry {
 	/**
 	 * Persist a security/audit event without storing phone numbers or secrets.
 	 */
-	public static function record_audit_event( $event_type, $customer_id = 0, $target_user_id = 0, $outcome = 'success', $details = array() ) {
+	public static function record_audit_event( $event_type, $customer_id = 0, $target_user_id = 0, $outcome = 'success', $details = array(), $operation_id = '' ) {
 		global $wpdb;
 		$table = self::audit_table_name();
 		$details = is_array( $details ) ? $details : array();
@@ -944,9 +944,10 @@ final class MTAL_Customer_Registry {
 				'target_user_id' => absint( $target_user_id ),
 				'outcome' => sanitize_key( $outcome ),
 				'details_json' => is_string( $details_json ) ? $details_json : '{}',
+				'operation_id' => preg_match( '/^[a-f0-9-]{36}$/i', (string) $operation_id ) ? strtolower( (string) $operation_id ) : null,
 				'created_at' => current_time( 'mysql', true ),
 			),
-			array( '%s','%d','%s','%d','%d','%s','%s','%s' )
+			array( '%s','%d','%s','%d','%d','%s','%s','%s','%s' )
 		);
 		return false !== $inserted;
 	}
