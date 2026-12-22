@@ -222,8 +222,13 @@ final class MTAL_Customer_Identity_Operations {
 		$safe_result = array();
 		foreach ( $result as $key => $value ) {
 			$key = sanitize_key( $key );
-			if ( in_array( $key, $allowed_result_keys, true ) && ( is_scalar( $value ) || null === $value ) ) {
-				$safe_result[ $key ] = is_string( $value ) ? sanitize_text_field( $value ) : $value;
+			if ( ! in_array( $key, $allowed_result_keys, true ) || ( ! is_scalar( $value ) && null !== $value ) ) {
+				continue;
+			}
+			if ( in_array( $key, array( 'customer_id', 'wp_user_id', 'mapping_id', 'old_wp_user_id', 'new_wp_user_id' ), true ) ) {
+				$safe_result[ $key ] = absint( $value );
+			} else {
+				$safe_result[ $key ] = substr( sanitize_key( (string) $value ), 0, 64 );
 			}
 		}
 		$result_json = wp_json_encode( $safe_result );
