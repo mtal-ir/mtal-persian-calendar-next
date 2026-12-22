@@ -3,9 +3,9 @@ name: Plugin syntax checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout]
+    branches: [main, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout, feature/customer-identity-registry-implementation]
   push:
-    branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, fix/mobile-calendar-modal-layout, fix/customer-identity-security-2026-12-21, fix/customer-lookup-privacy-2026-12-21]
+    branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, fix/mobile-calendar-modal-layout, fix/customer-identity-security-2026-12-21, fix/customer-lookup-privacy-2026-12-21, feature/customer-identity-registry-implementation]
 
 jobs:
   lint:
