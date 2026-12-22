@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '4';
+	const DB_VERSION = '5';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
 
@@ -167,14 +167,18 @@ final class MTAL_Customer_Registry {
 			target_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			outcome varchar(24) NOT NULL DEFAULT 'success',
 			details_json longtext NULL,
+			operation_id char(36) NULL DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY event_type (event_type),
 			KEY actor_user_id (actor_user_id),
 			KEY customer_id (customer_id),
+			KEY operation_id (operation_id),
 			KEY created_at (created_at)
 		) {$charset_collate};";
 		dbDelta( $audit_sql );
+
+		$operations_table_ready = class_exists( 'MTAL_Customer_Identity_Operations' ) && MTAL_Customer_Identity_Operations::create_table();
 
 		$accounts_table = self::accounts_table_name();
 		$accounts_sql = "CREATE TABLE {$accounts_table} (
@@ -200,7 +204,7 @@ final class MTAL_Customer_Registry {
 		) {$charset_collate};";
 		dbDelta( $accounts_sql );
 
-		if ( self::table_exists( $table ) && self::table_exists( $audit_table ) && self::table_exists( $accounts_table ) ) {
+		if ( self::table_exists( $table ) && self::table_exists( $audit_table ) && self::table_exists( $accounts_table ) && $operations_table_ready ) {
 			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
 		}
 	}
