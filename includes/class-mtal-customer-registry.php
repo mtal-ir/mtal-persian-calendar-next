@@ -402,6 +402,11 @@ final class MTAL_Customer_Registry {
 			$active = self::get_active_account( $customer_id );
 			if ( $active ) {
 				if ( absint( $active->wp_user_id ) === $wp_user_id ) {
+					$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $customer_id ), array( '%d', '%s' ), array( '%d' ) );
+					$latest = self::get_customer( $customer_id );
+					if ( false === $mirror || ! $latest || absint( $latest->wp_user_id ) !== $wp_user_id ) {
+						return new WP_Error( 'mtal_customer_link_partial', 'نگاشت فعال است اما mirror قدیمی هنوز همگام نیست؛ بازیابی لازم است.' );
+					}
 					return true;
 				}
 				return new WP_Error( 'mtal_customer_already_linked', 'این پرونده از قبل حساب فعال دیگری دارد؛ از عملیات جایگزینی استفاده کنید.' );
