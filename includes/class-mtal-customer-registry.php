@@ -14,6 +14,7 @@ final class MTAL_Customer_Registry {
 
 	const DB_VERSION = '4';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
+	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
 
 	public static function init() {
 		add_action( 'wp_ajax_mtal_customer_lookup', array( __CLASS__, 'ajax_lookup' ) );
@@ -22,6 +23,8 @@ final class MTAL_Customer_Registry {
 		add_action( 'deleted_user', array( __CLASS__, 'handle_user_deleted' ), 10, 3 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_audit_page' ), 80 );
+		add_action( 'admin_menu', array( __CLASS__, 'register_legacy_migration_page' ), 81 );
+		add_action( 'admin_post_mtal_customer_save_legacy_admin_exemption', array( __CLASS__, 'save_legacy_admin_exemption' ) );
 	}
 
 	public static function table_name() {
@@ -966,6 +969,99 @@ final class MTAL_Customer_Registry {
 			'mtal-customer-audit',
 			array( __CLASS__, 'render_audit_page' )
 		);
+	}
+
+	/**
+	 * Register the explicit legacy administrator exemption used by the
+	 * forthcoming read-only legacy-account migration preview.
+	 */
+	public static function register_legacy_migration_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		add_submenu_page(
+			'mtal-booking',
+			'تنظیم استثنای مهاجرت حساب‌های قدیمی',
+			'مهاجرت حساب‌های قدیمی',
+			'manage_options',
+			'mtal-customer-migration-preview',
+			array( __CLASS__, 'render_legacy_migration_page' )
+		);
+	}
+
+	/**
+	 * Save the one explicitly identified pre-existing site administrator.
+	 * This setting does not create, migrate, unlink, or otherwise modify users.
+	 */
+	public static function save_legacy_admin_exemption() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه تغییر این تنظیم را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_customer_save_legacy_admin_exemption', 'mtal_customer_legacy_admin_nonce' );
+
+		$user_id = isset( $_POST['legacy_admin_user_id'] ) ? absint( wp_unslash( $_POST['legacy_admin_user_id'] ) ) : 0;
+		$user = $user_id ? get_userdata( $user_id ) : false;
+		if ( ! $user || ! user_can( $user, 'manage_options' ) ) {
+			wp_die( esc_html__( 'شناسه واردشده به یک حساب موجود با دسترسی مدیرکل تعلق ندارد. هیچ تغییری ذخیره نشد.', 'mtal-persian-calendar' ), '', array( 'response' => 400 ) );
+		}
+
+		update_option( self::LEGACY_ADMIN_EXEMPT_USER_OPTION, $user_id, false );
+		if ( self::table_exists( self::audit_table_name() ) ) {
+			self::record_audit_event(
+				'legacy_admin_exemption_configured',
+				0,
+				$user_id,
+				'success',
+				array( 'setting' => 'legacy_admin_exemption' )
+			);
+		}
+
+		$redirect = add_query_arg(
+			array( 'page' => 'mtal-customer-migration-preview', 'mtal_legacy_admin_saved' => '1' ),
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Display and configure the explicit administrator exception. The
+	 * migration preview itself is intentionally not executed by this page yet.
+	 */
+	public static function render_legacy_migration_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		$exempt_user_id = absint( get_option( self::LEGACY_ADMIN_EXEMPT_USER_OPTION, 0 ) );
+		$exempt_user = $exempt_user_id ? get_userdata( $exempt_user_id ) : false;
+		if ( isset( $_GET['mtal_legacy_admin_saved'] ) && '1' === (string) wp_unslash( $_GET['mtal_legacy_admin_saved'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>شناسه حساب استثنا ذخیره شد. هیچ حساب یا پرونده مشتری مهاجرت یا ویرایش نشده است.</p></div>';
+		}
+
+		echo '<div class="wrap"><h1>تنظیم استثنای مهاجرت حساب‌های قدیمی</h1>';
+		echo '<p>در مهاجرت آینده، فقط حساب مدیرکل مشخص‌شده در این بخش از فهرست حساب‌های قدیمی کنار گذاشته می‌شود. نقش مدیرکل به‌تنهایی مبنای استثنا نیست.</p>';
+		echo '<div class="notice notice-warning inline"><p><strong>شناسه را با دقت انتخاب کنید:</strong> باید دقیقاً حساب مدیرکل موجود پیش از نصب موتور هویت MTAL باشد. این سیستم از روی نام، ایمیل یا نقش، حساب را حدس نمی‌زند.</p></div>';
+
+		if ( $exempt_user_id && $exempt_user && user_can( $exempt_user, 'manage_options' ) ) {
+			echo '<p>شناسه استثنای فعلی: <strong>' . esc_html( $exempt_user_id ) . '</strong> (حساب موجود و دارای دسترسی مدیرکل)</p>';
+		} elseif ( $exempt_user_id ) {
+			echo '<div class="notice notice-error inline"><p>شناسه ذخیره‌شده دیگر به یک حساب مدیرکل معتبر اشاره نمی‌کند؛ پیش‌نمایش مهاجرت تا اصلاح این تنظیم باید متوقف بماند.</p></div>';
+		} else {
+			echo '<p>هنوز حساب استثنا تعیین نشده است. تا زمان تعیین و اعتبارسنجی آن، پیش‌نمایش مهاجرت قابل اتکا نخواهد بود.</p>';
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_customer_save_legacy_admin_exemption">';
+		wp_nonce_field( 'mtal_customer_save_legacy_admin_exemption', 'mtal_customer_legacy_admin_nonce' );
+		echo '<table class="form-table" role="presentation"><tbody><tr><th scope="row"><label for="mtal-legacy-admin-user-id">شناسه حساب مدیرکل استثنا</label></th><td>';
+		echo '<input id="mtal-legacy-admin-user-id" name="legacy_admin_user_id" type="number" min="1" step="1" class="regular-text" value="' . esc_attr( $exempt_user_id ? $exempt_user_id : '' ) . '" required>';
+		echo '<p class="description">شناسه عددی حساب WordPress (user ID). حساب باید در حال حاضر موجود و دارای دسترسی manage_options باشد.</p>';
+		echo '</td></tr></tbody></table>';
+		submit_button( 'ذخیره شناسه استثنا' );
+		echo '</form>';
+		echo '<hr><p><strong>وضعیت این گام:</strong> فقط تنظیم شناسه استثنا انجام می‌شود. گزارش Dry-run در گام بعدی اضافه خواهد شد و تا آن زمان هیچ مهاجرتی اجرا نمی‌شود.</p>';
+		echo '</div>';
 	}
 
 	public static function render_audit_page() {
