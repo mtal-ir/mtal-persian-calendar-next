@@ -169,6 +169,92 @@ final class MTAL_Customer_Registry {
 	}
 
 	/**
+	 * Create a central customer identity without requiring a phone or WP account.
+	 * This initial administrative API does not create or link a WordPress user.
+	 *
+	 * @return object|WP_Error
+	 */
+	public static function create_customer( $profile, $actor ) {
+		global $wpdb;
+		$actor = absint( $actor );
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) || ! $actor || $actor !== get_current_user_id() ) {
+			return new WP_Error( 'mtal_customer_create_forbidden', 'فقط مدیرکل می‌تواند هویت مرکزی مشتری ایجاد کند.' );
+		}
+		if ( ! is_array( $profile ) ) {
+			return new WP_Error( 'mtal_customer_profile_invalid', 'اطلاعات پرونده مشتری معتبر نیست.' );
+		}
+
+		$raw_phone = isset( $profile['phone'] ) ? $profile['phone'] : '';
+		if ( ! is_scalar( $raw_phone ) ) {
+			return new WP_Error( 'mtal_customer_phone_invalid', 'شماره موبایل معتبر نیست.' );
+		}
+		$phone = '' === trim( (string) $raw_phone ) ? null : self::normalize_phone( $raw_phone );
+		if ( is_wp_error( $phone ) ) {
+			return $phone;
+		}
+
+		$first_name = isset( $profile['first_name'] ) ? sanitize_text_field( (string) $profile['first_name'] ) : '';
+		$last_name = isset( $profile['last_name'] ) ? sanitize_text_field( (string) $profile['last_name'] ) : '';
+		$email = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
+		if ( '' !== $email && ! is_email( $email ) ) {
+			return new WP_Error( 'mtal_customer_email_invalid', 'نشانی ایمیل معتبر نیست.' );
+		}
+
+		$lock_name = $phone ? 'mtal_customer_' . substr( md5( $phone ), 0, 32 ) : '';
+		if ( $lock_name ) {
+			$locked = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
+			if ( 1 !== $locked ) {
+				return new WP_Error( 'mtal_customer_lock_unavailable', 'در حال حاضر عملیات این شماره در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.' );
+			}
+		}
+
+		try {
+			if ( null !== $phone ) {
+				$existing = self::get_by_phone( $phone );
+				if ( is_wp_error( $existing ) ) {
+					return $existing;
+				}
+				if ( $existing ) {
+					return new WP_Error( 'mtal_customer_phone_exists', 'این شماره قبلاً به یک پرونده مشتری متصل شده است.' );
+				}
+			}
+
+			$now = current_time( 'mysql', true );
+			$inserted = $wpdb->insert(
+				self::table_name(),
+				array(
+					'phone' => $phone,
+					'wp_user_id' => null,
+					'first_name' => $first_name,
+					'last_name' => $last_name,
+					'email' => $email,
+					'phone_verified_at' => null,
+					'created_via' => 'admin_registry',
+					'created_by' => $actor,
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
+			);
+			if ( false === $inserted || ! $wpdb->insert_id ) {
+				return new WP_Error( 'mtal_customer_create_failed', 'ایجاد پرونده مشتری انجام نشد؛ هیچ حساب WordPress ساخته نشده است.' );
+			}
+
+			$customer = self::get_customer( $wpdb->insert_id );
+			if ( ! $customer ) {
+				self::record_audit_event( 'customer_create_incomplete', $wpdb->insert_id, 0, 'failed', array( 'reason' => 'inserted_row_not_readable' ) );
+				return new WP_Error( 'mtal_customer_create_incomplete', 'پرونده درج شد اما بازیابی آن کامل نشد؛ پیش از تلاش مجدد شناسه ایجادشده بررسی شود.' );
+			}
+			self::record_audit_event( 'customer_created', $customer->id, 0, 'success', array( 'source' => 'admin_registry', 'has_phone' => null !== $phone ) );
+			return $customer;
+		} finally {
+			if ( $lock_name ) {
+				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			}
+		}
+	}
+
+	/**
 	 * Resolve only an active account mapping. Until legacy mappings are
 	 * migrated, rows without any mapping history retain a read-only fallback
 	 * to the legacy customer.wp_user_id mirror.
