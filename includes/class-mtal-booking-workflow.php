@@ -303,11 +303,29 @@ final class MTAL_Booking_Workflow {
 			}
 			return;
 		}
-		// Register the verified account in MTAL's shared customer identity layer.
-		// Identity-link conflicts must never interrupt the established WooCommerce booking flow.
-		$customer_identity = class_exists( 'MTAL_Customer_Registry' )
-			? MTAL_Customer_Registry::link_current_verified_user( get_current_user_id(), $verified_phone )
-			: false;
+		// A booking must have a successfully resolved central customer and active
+		// account mapping before WooCommerce is allowed to create an order.
+		if ( ! class_exists( 'MTAL_Customer_Registry' ) ) {
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( 'سامانه هویت مشتری در دسترس نیست؛ درخواست رزرو ثبت نشد. لطفاً بعداً دوباره تلاش کنید.' );
+			}
+			return;
+		}
+		$customer_identity = MTAL_Customer_Registry::link_current_verified_user( get_current_user_id(), $verified_phone );
+		if ( is_wp_error( $customer_identity ) || ! is_object( $customer_identity ) || empty( $customer_identity->id ) ) {
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( is_wp_error( $customer_identity ) ? $customer_identity->get_error_message() : 'اتصال هویت مشتری کامل نشد؛ درخواست رزرو ثبت نشد.' );
+			}
+			return;
+		}
+		$active_identity = MTAL_Customer_Registry::get_by_user_id( get_current_user_id() );
+		if ( ! $active_identity || empty( $active_identity->account_mapping_id ) || absint( $active_identity->id ) !== absint( $customer_identity->id ) ) {
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( 'نگاشت فعال حساب به پرونده مشتری تأیید نشد؛ درخواست رزرو ثبت نشد.' );
+			}
+			return;
+		}
+		$customer_identity_id = absint( $customer_identity->id );
 
 		$fields = self::extract_fields( $record );
 		$suite_reference_id = isset( $fields['mtal_post_id'] ) ? absint( $fields['mtal_post_id'] ) : 0;
@@ -428,18 +446,37 @@ final class MTAL_Booking_Workflow {
 			$order->set_billing_email( sanitize_email( $email ) );
 		}
 		$order->set_currency( get_woocommerce_currency() );
-		$order->calculate_totals( false );
-		if ( is_object( $customer_identity ) && ! is_wp_error( $customer_identity ) && ! empty( $customer_identity->id ) ) {
-			$order->update_meta_data( '_mtal_customer_id', absint( $customer_identity->id ) );
-		}
+		// Set the customer ownership metadata before calculate_totals(), which
+		// persists the order in WooCommerce's order data store.
+		$order->update_meta_data( '_mtal_customer_id', $customer_identity_id );
 		$order->update_meta_data( '_mtal_booking_suite_id', $suite_id );
 		$order->update_meta_data( '_mtal_booking_check_in', $range[0] );
 		$order->update_meta_data( '_mtal_booking_check_out', $range[1] );
 		$order->update_meta_data( '_mtal_booking_guests', $guests );
 		$order->update_meta_data( '_mtal_booking_expires_at', $expires );
 		$order->update_meta_data( '_mtal_booking_total', (int) $price['totalPrice'] );
-		MTAL_Booking_Pricing_Snapshot::save_to_order( $order, $pricing_snapshot );
+		if ( ! MTAL_Booking_Pricing_Snapshot::save_to_order( $order, $pricing_snapshot ) ) {
+			$order->update_status( 'cancelled', 'ذخیره Snapshot قیمت انجام نشد؛ درخواست رزرو پذیرفته نشد.' );
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( 'ذخیره اطلاعات قیمت رزرو انجام نشد؛ درخواست ثبت نشد.' );
+			}
+			return;
+		}
+		$order->calculate_totals( false );
 		$order->save();
+
+		// Read the saved order back through WooCommerce before claiming any dates.
+		$saved_order = wc_get_order( $order->get_id() );
+		$saved_customer_id = $saved_order ? absint( $saved_order->get_meta( '_mtal_customer_id', true ) ) : 0;
+		if ( ! $order->get_id() || $saved_customer_id !== $customer_identity_id ) {
+			if ( $saved_order ) {
+				$saved_order->update_status( 'cancelled', 'ذخیره یا تأیید شناسه مرکزی مشتری ناموفق بود؛ درخواست رزرو پذیرفته نشد.' );
+			}
+			if ( is_object( $handler ) && method_exists( $handler, 'add_error_message' ) ) {
+				$handler->add_error_message( 'مالکیت مرکزی مشتری در سفارش ذخیره و تأیید نشد؛ هیچ تاریخی رزرو نشد. لطفاً با پشتیبانی تماس بگیرید.' );
+			}
+			return;
+		}
 
 		$claimed = self::claim_dates( $suite_id, $dates, $order->get_id(), $expires );
 		if ( is_wp_error( $claimed ) ) {
