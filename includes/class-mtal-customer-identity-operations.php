@@ -176,6 +176,31 @@ final class MTAL_Customer_Identity_Operations {
 	/**
 	 * Update a known operation state. Result data must contain IDs/status only.
 	 */
+	/**
+	 * Count a bounded retry for an operation that is not already terminal.
+	 * The default policy permits at most three recorded attempts.
+	 */
+	public static function increment_retry_attempt( $operation_id, $maximum_attempts = 3 ) {
+		global $wpdb;
+		$maximum_attempts = min( 3, max( 1, absint( $maximum_attempts ) ) );
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE " . self::table_name() . "
+				SET attempts = attempts + 1, updated_at = %s
+				WHERE operation_id = %s
+				AND status IN ('started', 'recovery_required')
+				AND attempts < %d",
+				current_time( 'mysql', true ),
+				 sanitize_text_field( (string) $operation_id ),
+				$maximum_attempts
+			)
+		);
+		if ( false === $updated ) {
+			return new WP_Error( 'mtal_identity_retry_update_failed', 'ثبت تلاش مجدد عملیات انجام نشد.' );
+		}
+		return 1 === (int) $updated;
+	}
+
 	public static function update_operation( $operation_id, $status, $result = array(), $error_code = '' ) {
 		global $wpdb;
 		$allowed = array( 'started', 'succeeded', 'failed', 'recovery_required' );
@@ -194,7 +219,6 @@ final class MTAL_Customer_Identity_Operations {
 			'result_json' => $result_json,
 			'error_code' => sanitize_key( $error_code ),
 			'updated_at' => $now,
-			'attempts' => 1,
 		);
 		if ( 'started' !== $status ) {
 			$data['completed_at'] = $now;
