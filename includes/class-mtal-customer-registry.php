@@ -464,29 +464,43 @@ final class MTAL_Customer_Registry {
 		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! self::table_exists( self::accounts_table_name() ) ) {
 			return new WP_Error( 'mtal_customer_unlink_invalid', 'شناسه‌ها و دلیل قطع اتصال الزامی است.' );
 		}
-		$table = self::accounts_table_name();
-		$mapping = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$table} WHERE customer_id = %d AND wp_user_id = %d AND status = 'active'
-			AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1",
-			$customer_id, $wp_user_id, $customer_id, $wp_user_id
-		) );
-		if ( ! $mapping ) {
-			return new WP_Error( 'mtal_customer_unlink_not_active', 'نگاشت فعال متناظر برای قطع اتصال پیدا نشد.' );
+		$lock = 'mtal_link_' . $customer_id;
+		if ( 1 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock ) ) ) {
+			return new WP_Error( 'mtal_customer_unlink_locked', 'عملیات دیگری روی این پرونده در حال انجام است.' );
 		}
-		$now = current_time( 'mysql', true );
-		$updated = $wpdb->update(
-			$table,
-			array( 'status' => 'unlinked', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'unlinked_by' => $actor, 'reason' => $reason, 'updated_at' => $now ),
-			array( 'id' => absint( $mapping->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id )
-		);
-		if ( false === $updated || 1 !== (int) $updated ) {
-			return new WP_Error( 'mtal_customer_unlink_failed', 'قطع اتصال حساب انجام نشد.' );
+		try {
+			$table = self::accounts_table_name();
+			$mapping = $wpdb->get_row( $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE customer_id = %d AND wp_user_id = %d AND status = 'active'
+				AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1",
+				$customer_id, $wp_user_id, $customer_id, $wp_user_id
+			) );
+			if ( ! $mapping ) {
+				return new WP_Error( 'mtal_customer_unlink_not_active', 'نگاشت فعال متناظر برای قطع اتصال پیدا نشد.' );
+			}
+			$now = current_time( 'mysql', true );
+			$updated = $wpdb->update(
+				$table,
+				array( 'status' => 'unlinked', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'unlinked_by' => $actor, 'reason' => $reason, 'updated_at' => $now ),
+				array( 'id' => absint( $mapping->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id )
+			);
+			if ( false === $updated || 1 !== (int) $updated ) {
+				return new WP_Error( 'mtal_customer_unlink_failed', 'قطع اتصال حساب انجام نشد.' );
+			}
+			$mirror_update = $wpdb->update( self::table_name(), array( 'wp_user_id' => null, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $wp_user_id ), array( null, '%s' ), array( '%d', '%d' ) );
+			$latest = self::get_customer( $customer_id );
+			$mirror_ok = $latest && empty( $latest->wp_user_id );
+			self::record_audit_event(
+				'customer_account_unlinked',
+				$customer_id,
+				$wp_user_id,
+				$mirror_ok ? 'success' : 'partial',
+				array( 'reason' => $reason, 'mirror_update_result' => false === $mirror_update ? 'error' : ( 0 === (int) $mirror_update ? 'unchanged' : 'updated' ) )
+			);
+			return $mirror_ok ? true : new WP_Error( 'mtal_customer_unlink_partial', 'نگاشت قطع شد اما mirror قدیمی پاک نشد؛ نیازمند بازیابی است.' );
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 		}
-		$wpdb->update( self::table_name(), array( 'wp_user_id' => null, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $wp_user_id ) );
-		$latest = self::get_customer( $customer_id );
-		$mirror_ok = $latest && empty( $latest->wp_user_id );
-		self::record_audit_event( 'customer_account_unlinked', $customer_id, $wp_user_id, $mirror_ok ? 'success' : 'partial', array( 'reason' => $reason ) );
-		return $mirror_ok ? true : new WP_Error( 'mtal_customer_unlink_partial', 'نگاشت قطع شد اما mirror قدیمی پاک نشد؛ نیازمند بازیابی است.' );
 	}
 
 	/**
