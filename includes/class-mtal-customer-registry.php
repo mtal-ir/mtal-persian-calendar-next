@@ -1093,7 +1093,10 @@ final class MTAL_Customer_Registry {
 			$category = '';
 			$reason = '';
 
-			if ( $user_id === $exempt_user_id ) {
+			if ( ! $user_id ) {
+				$category = 'conflicts';
+				$reason = 'legacy_wp_user_id_is_zero_or_invalid';
+			} elseif ( $user_id === $exempt_user_id ) {
 				$category = 'skipped';
 				$reason = 'explicit_legacy_admin_exemption';
 			} elseif ( isset( $legacy_user_counts[ $user_id ] ) && 1 < $legacy_user_counts[ $user_id ] ) {
