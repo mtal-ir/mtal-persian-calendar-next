@@ -22,8 +22,7 @@ final class MTAL_Customer_Registry {
 		add_action( 'delete_user', array( __CLASS__, 'audit_user_deletion' ), 10, 3 );
 		add_action( 'deleted_user', array( __CLASS__, 'handle_user_deleted' ), 10, 3 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 1 );
-		add_action( 'admin_menu', array( __CLASS__, 'register_audit_page' ), 80 );
-		add_action( 'admin_menu', array( __CLASS__, 'register_legacy_migration_page' ), 81 );
+		// Identity administration is registered centrally by MTAL_Customer_Identity_Admin.
 		add_action( 'admin_post_mtal_customer_save_legacy_admin_exemption', array( __CLASS__, 'save_legacy_admin_exemption' ) );
 	}
 
@@ -1017,7 +1016,7 @@ final class MTAL_Customer_Registry {
 		}
 
 		$redirect = add_query_arg(
-			array( 'page' => 'mtal-customer-migration-preview', 'mtal_legacy_admin_saved' => '1' ),
+			array( 'page' => 'mtal-customer-identity', 'tab' => 'migration', 'mtal_legacy_admin_saved' => '1' ),
 			admin_url( 'admin.php' )
 		);
 		wp_safe_redirect( $redirect );
@@ -1214,7 +1213,7 @@ final class MTAL_Customer_Registry {
 		echo '</form>';
 
 		echo '<hr><h2>پیش‌نمایش فقط‌خواندنی</h2><p>اجرای پیش‌نمایش فقط SELECT انجام می‌دهد؛ هیچ تنظیم، پرونده، حساب، نگاشت یا رویداد ممیزی ذخیره یا تغییر نمی‌کند. نتیجه فقط در همین درخواست نمایش داده می‌شود.</p>';
-		echo '<form method="post" action="' . esc_url( add_query_arg( 'page', 'mtal-customer-migration-preview', admin_url( 'admin.php' ) ) ) . '">';
+		echo '<form method="post" action="' . esc_url( add_query_arg( array( 'page' => 'mtal-customer-identity', 'tab' => 'migration' ), admin_url( 'admin.php' ) ) ) . '">';
 		wp_nonce_field( 'mtal_customer_run_legacy_dry_run', 'mtal_customer_legacy_dry_run_nonce' );
 		echo '<input type="hidden" name="mtal_run_legacy_dry_run" value="1">';
 		submit_button( 'اجرای پیش‌نمایش فقط‌خواندنی', 'secondary', 'submit', false, ( $exempt_user_id && $exempt_user && user_can( $exempt_user, 'manage_options' ) ) ? array() : array( 'disabled' => 'disabled' ) );
