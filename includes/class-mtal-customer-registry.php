@@ -1025,8 +1025,147 @@ final class MTAL_Customer_Registry {
 	}
 
 	/**
-	 * Display and configure the explicit administrator exception. The
-	 * migration preview itself is intentionally not executed by this page yet.
+	 * Build a read-only classification of legacy customer account links.
+	 *
+	 * This method performs SELECT queries only. It deliberately does not write
+	 * audit events, options, transients, users, customers, or account mappings.
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function get_legacy_migration_dry_run() {
+		global $wpdb;
+
+		$customers_table = self::table_name();
+		$accounts_table = self::accounts_table_name();
+		if ( ! self::table_exists( $customers_table ) || ! self::table_exists( $accounts_table ) ) {
+			return new WP_Error( 'mtal_migration_tables_missing', 'جدول پرونده مشتری یا جدول نگاشت حساب در دسترس نیست؛ پیش‌نمایش متوقف شد.' );
+		}
+
+		$exempt_user_id = absint( get_option( self::LEGACY_ADMIN_EXEMPT_USER_OPTION, 0 ) );
+		$exempt_user = $exempt_user_id ? get_userdata( $exempt_user_id ) : false;
+		if ( ! $exempt_user_id || ! $exempt_user || ! user_can( $exempt_user, 'manage_options' ) ) {
+			return new WP_Error( 'mtal_migration_exemption_invalid', 'شناسه استثنای مدیرکل تعیین نشده یا دیگر معتبر نیست؛ پیش‌نمایش اجرا نشد.' );
+		}
+
+		$legacy_rows = $wpdb->get_results(
+			"SELECT id, wp_user_id FROM {$customers_table} WHERE wp_user_id IS NOT NULL ORDER BY id ASC"
+		);
+		if ( ! is_array( $legacy_rows ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_migration_customer_read_failed', 'خواندن پرونده‌های قدیمی ناموفق بود؛ پیش‌نمایش متوقف شد.' );
+		}
+
+		$mapping_rows = $wpdb->get_results(
+			"SELECT customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} ORDER BY id ASC"
+		);
+		if ( ! is_array( $mapping_rows ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_migration_mapping_read_failed', 'خواندن نگاشت‌های حساب ناموفق بود؛ پیش‌نمایش متوقف شد.' );
+		}
+
+		$legacy_user_counts = array();
+		foreach ( $legacy_rows as $legacy_row ) {
+			$user_id = absint( $legacy_row->wp_user_id );
+			$legacy_user_counts[ $user_id ] = isset( $legacy_user_counts[ $user_id ] ) ? $legacy_user_counts[ $user_id ] + 1 : 1;
+		}
+
+		$mappings_by_user = array();
+		$mappings_by_customer = array();
+		foreach ( $mapping_rows as $mapping ) {
+			$user_id = absint( $mapping->wp_user_id );
+			$customer_id = absint( $mapping->customer_id );
+			$mappings_by_user[ $user_id ] = $mapping;
+			$mappings_by_customer[ $customer_id ][] = $mapping;
+		}
+
+		$user_cache = array();
+		$report = array(
+			'total' => count( $legacy_rows ),
+			'eligible' => 0,
+			'orphaned' => 0,
+			'conflicts' => 0,
+			'skipped' => 0,
+			'already_mapped' => 0,
+			'rows' => array(),
+		);
+
+		foreach ( $legacy_rows as $legacy_row ) {
+			$customer_id = absint( $legacy_row->id );
+			$user_id = absint( $legacy_row->wp_user_id );
+			$category = '';
+			$reason = '';
+
+			if ( $user_id === $exempt_user_id ) {
+				$category = 'skipped';
+				$reason = 'explicit_legacy_admin_exemption';
+			} elseif ( isset( $legacy_user_counts[ $user_id ] ) && 1 < $legacy_user_counts[ $user_id ] ) {
+				$category = 'conflicts';
+				$reason = 'duplicate_legacy_customer_for_wp_user';
+			} else {
+				if ( ! array_key_exists( $user_id, $user_cache ) ) {
+					$user_cache[ $user_id ] = get_userdata( $user_id );
+				}
+				$wp_user_exists = (bool) $user_cache[ $user_id ];
+				$mapping = isset( $mappings_by_user[ $user_id ] ) ? $mappings_by_user[ $user_id ] : false;
+				$customer_mappings = isset( $mappings_by_customer[ $customer_id ] ) ? $mappings_by_customer[ $customer_id ] : array();
+				$customer_has_other_active_mapping = false;
+				$customer_has_any_mapping = ! empty( $customer_mappings );
+
+				foreach ( $customer_mappings as $customer_mapping ) {
+					if (
+						'active' === (string) $customer_mapping->status
+						&& (
+							absint( $customer_mapping->active_customer_id ) !== $customer_id
+							|| absint( $customer_mapping->active_wp_user_id ) !== absint( $customer_mapping->wp_user_id )
+							|| absint( $customer_mapping->wp_user_id ) !== $user_id
+						)
+					) {
+						$customer_has_other_active_mapping = true;
+					}
+				}
+
+				if ( $customer_has_other_active_mapping ) {
+					$category = 'conflicts';
+					$reason = 'customer_has_inconsistent_or_different_active_mapping';
+				} elseif ( $mapping ) {
+					$mapping_is_exact_active = (
+						'active' === (string) $mapping->status
+						&& absint( $mapping->customer_id ) === $customer_id
+						&& absint( $mapping->active_customer_id ) === $customer_id
+						&& absint( $mapping->active_wp_user_id ) === $user_id
+					);
+					if ( $mapping_is_exact_active && $wp_user_exists && 1 === count( $customer_mappings ) ) {
+						$category = 'already_mapped';
+						$reason = 'matching_active_mapping_already_exists';
+					} else {
+						$category = 'conflicts';
+						$reason = 'wp_user_mapping_is_historical_or_inconsistent_or_belongs_to_another_customer';
+					}
+				} elseif ( $customer_has_any_mapping ) {
+					$category = 'conflicts';
+					$reason = 'customer_has_existing_mapping_for_another_wp_user';
+				} elseif ( ! $wp_user_exists ) {
+					$category = 'orphaned';
+					$reason = 'wordpress_user_missing_candidate_requires_review';
+				} else {
+					$category = 'eligible';
+					$reason = 'wordpress_user_exists_and_no_mapping_conflict';
+				}
+			}
+
+			$report[ $category ]++;
+			$report['rows'][] = array(
+				'customer_id' => $customer_id,
+				'wp_user_id' => $user_id,
+				'category' => $category,
+				'reason' => $reason,
+			);
+		}
+
+		return $report;
+	}
+
+	/**
+	 * Display the explicit administrator exception and an on-demand read-only
+	 * migration preview. No result is persisted between requests.
 	 */
 	public static function render_legacy_migration_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -1035,20 +1174,30 @@ final class MTAL_Customer_Registry {
 
 		$exempt_user_id = absint( get_option( self::LEGACY_ADMIN_EXEMPT_USER_OPTION, 0 ) );
 		$exempt_user = $exempt_user_id ? get_userdata( $exempt_user_id ) : false;
+		$report = null;
+		$report_error = null;
+		if ( isset( $_POST['mtal_run_legacy_dry_run'] ) && '1' === (string) wp_unslash( $_POST['mtal_run_legacy_dry_run'] ) ) {
+			check_admin_referer( 'mtal_customer_run_legacy_dry_run', 'mtal_customer_legacy_dry_run_nonce' );
+			$report = self::get_legacy_migration_dry_run();
+			if ( is_wp_error( $report ) ) {
+				$report_error = $report->get_error_message();
+				$report = null;
+			}
+		}
 		if ( isset( $_GET['mtal_legacy_admin_saved'] ) && '1' === (string) wp_unslash( $_GET['mtal_legacy_admin_saved'] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>شناسه حساب استثنا ذخیره شد. هیچ حساب یا پرونده مشتری مهاجرت یا ویرایش نشده است.</p></div>';
 		}
 
-		echo '<div class="wrap"><h1>تنظیم استثنای مهاجرت حساب‌های قدیمی</h1>';
-		echo '<p>در مهاجرت آینده، فقط حساب مدیرکل مشخص‌شده در این بخش از فهرست حساب‌های قدیمی کنار گذاشته می‌شود. نقش مدیرکل به‌تنهایی مبنای استثنا نیست.</p>';
-		echo '<div class="notice notice-warning inline"><p><strong>شناسه را با دقت انتخاب کنید:</strong> باید دقیقاً حساب مدیرکل موجود پیش از نصب موتور هویت MTAL باشد. این سیستم از روی نام، ایمیل یا نقش، حساب را حدس نمی‌زند.</p></div>';
+		echo '<div class="wrap"><h1>مهاجرت حساب‌های قدیمی</h1>';
+		echo '<p>این بخش فقط حساب‌های قدیمی متصل به پرونده مشتری را بررسی می‌کند. نقش مدیرکل به‌تنهایی مبنای استثنا نیست.</p>';
+		echo '<div class="notice notice-warning inline"><p><strong>شناسه استثنا:</strong> باید دقیقاً حساب مدیرکل موجود پیش از نصب موتور هویت MTAL باشد. سیستم از روی نام، ایمیل یا نقش حدس نمی‌زند.</p></div>';
 
 		if ( $exempt_user_id && $exempt_user && user_can( $exempt_user, 'manage_options' ) ) {
 			echo '<p>شناسه استثنای فعلی: <strong>' . esc_html( $exempt_user_id ) . '</strong> (حساب موجود و دارای دسترسی مدیرکل)</p>';
 		} elseif ( $exempt_user_id ) {
-			echo '<div class="notice notice-error inline"><p>شناسه ذخیره‌شده دیگر به یک حساب مدیرکل معتبر اشاره نمی‌کند؛ پیش‌نمایش مهاجرت تا اصلاح این تنظیم باید متوقف بماند.</p></div>';
+			echo '<div class="notice notice-error inline"><p>شناسه ذخیره‌شده دیگر به یک حساب مدیرکل معتبر اشاره نمی‌کند؛ پیش‌نمایش مهاجرت متوقف خواهد شد.</p></div>';
 		} else {
-			echo '<p>هنوز حساب استثنا تعیین نشده است. تا زمان تعیین و اعتبارسنجی آن، پیش‌نمایش مهاجرت قابل اتکا نخواهد بود.</p>';
+			echo '<p>هنوز حساب استثنا تعیین نشده است. پیش‌نمایش تا تعیین و اعتبارسنجی آن اجرا نمی‌شود.</p>';
 		}
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
@@ -1060,7 +1209,39 @@ final class MTAL_Customer_Registry {
 		echo '</td></tr></tbody></table>';
 		submit_button( 'ذخیره شناسه استثنا' );
 		echo '</form>';
-		echo '<hr><p><strong>وضعیت این گام:</strong> فقط تنظیم شناسه استثنا انجام می‌شود. گزارش Dry-run در گام بعدی اضافه خواهد شد و تا آن زمان هیچ مهاجرتی اجرا نمی‌شود.</p>';
+
+		echo '<hr><h2>پیش‌نمایش فقط‌خواندنی</h2><p>اجرای پیش‌نمایش فقط SELECT انجام می‌دهد؛ هیچ تنظیم، پرونده، حساب، نگاشت یا رویداد ممیزی ذخیره یا تغییر نمی‌کند. نتیجه فقط در همین درخواست نمایش داده می‌شود.</p>';
+		echo '<form method="post" action="' . esc_url( add_query_arg( 'page', 'mtal-customer-migration-preview', admin_url( 'admin.php' ) ) ) . '">';
+		wp_nonce_field( 'mtal_customer_run_legacy_dry_run', 'mtal_customer_legacy_dry_run_nonce' );
+		echo '<input type="hidden" name="mtal_run_legacy_dry_run" value="1">';
+		submit_button( 'اجرای پیش‌نمایش فقط‌خواندنی', 'secondary', 'submit', false, ( $exempt_user_id && $exempt_user && user_can( $exempt_user, 'manage_options' ) ) ? array() : array( 'disabled' => 'disabled' ) );
+		echo '</form>';
+
+		if ( $report_error ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( $report_error ) . '</p></div>';
+		}
+		if ( is_array( $report ) ) {
+			echo '<h3>خلاصه طبقه‌بندی</h3><table class="widefat striped"><thead><tr><th>کل</th><th>واجد شرایط</th><th>پرونده یتیمِ نیازمند بررسی</th><th>تعارض</th><th>مستثنا</th><th>از قبل نگاشت‌شده</th></tr></thead><tbody><tr>';
+			foreach ( array( 'total', 'eligible', 'orphaned', 'conflicts', 'skipped', 'already_mapped' ) as $key ) {
+				echo '<td>' . esc_html( $report[ $key ] ) . '</td>';
+			}
+			echo '</tr></tbody></table>';
+			echo '<h3>جزئیات پرونده‌ها</h3><p>فقط شناسه‌ها و کد علت نمایش داده می‌شوند؛ نام، ایمیل و شماره موبایل خوانده یا نمایش داده نمی‌شود.</p>';
+			echo '<table class="widefat striped"><thead><tr><th>شناسه پرونده</th><th>شناسه حساب WordPress</th><th>طبقه‌بندی</th><th>علت</th></tr></thead><tbody>';
+			$visible_rows = array_slice( $report['rows'], 0, 200 );
+			foreach ( $visible_rows as $row ) {
+				echo '<tr><td>' . esc_html( $row['customer_id'] ) . '</td><td>' . esc_html( $row['wp_user_id'] ) . '</td><td>' . esc_html( $row['category'] ) . '</td><td><code>' . esc_html( $row['reason'] ) . '</code></td></tr>';
+			}
+			if ( empty( $visible_rows ) ) {
+				echo '<tr><td colspan="4">پرونده قدیمی متصل به حسابی برای بررسی پیدا نشد.</td></tr>';
+			}
+			echo '</tbody></table>';
+			if ( 200 < count( $report['rows'] ) ) {
+				echo '<p>برای جلوگیری از صفحه بسیار طولانی، فقط ۲۰۰ ردیف نخست نمایش داده شده است؛ شمارش خلاصه شامل همه ردیف‌هاست.</p>';
+			}
+		}
+
+		echo '<p><strong>محدوده این مرحله:</strong> این گزارش هیچ مهاجرت واقعی اجرا نمی‌کند. اجرای واقعی باید در مرحله‌ای جداگانه، پس از بررسی نتیجه و تأیید مستقل انجام شود.</p>';
 		echo '</div>';
 	}
 
