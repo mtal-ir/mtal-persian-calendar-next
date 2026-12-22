@@ -255,6 +255,17 @@ final class MTAL_Customer_Identity_Operations {
 		if ( false === $updated ) {
 			return new WP_Error( 'mtal_identity_operation_update_failed', 'به‌روزرسانی وضعیت عملیات انجام نشد.' );
 		}
+		if ( 0 === (int) $updated ) {
+			$exists = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM " . self::table_name() . " WHERE operation_id = %s LIMIT 1",
+					sanitize_text_field( (string) $operation_id )
+				)
+			);
+			if ( ! $exists ) {
+				return new WP_Error( 'mtal_identity_operation_missing', 'شناسه عملیات برای به‌روزرسانی پیدا نشد.' );
+			}
+		}
 		return true;
 	}
 }
