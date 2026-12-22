@@ -981,7 +981,9 @@ final class MTAL_Customer_Registry {
 			array( null, '%s' ),
 			array( '%d', '%d' )
 		);
-		$outcome = false === $mirror_updated ? 'partial' : 'success';
+		$latest_customer = self::get_customer( $mapping->customer_id );
+		$mirror_cleared = $latest_customer && empty( $latest_customer->wp_user_id );
+		$outcome = $mirror_cleared ? 'success' : 'partial';
 		self::record_audit_event(
 			'customer_account_deleted',
 			$mapping->customer_id,
@@ -990,7 +992,8 @@ final class MTAL_Customer_Registry {
 			array(
 				'reason' => 'wordpress_user_deleted',
 				'reassigned_to' => absint( $reassign ),
-				'legacy_mirror_cleared' => false !== $mirror_updated,
+				'legacy_mirror_cleared' => (bool) $mirror_cleared,
+				'mirror_update_result' => false === $mirror_updated ? 'error' : ( 0 === (int) $mirror_updated ? 'unchanged' : 'updated' ),
 			)
 		);
 	}
