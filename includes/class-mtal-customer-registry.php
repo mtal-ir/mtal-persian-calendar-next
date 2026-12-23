@@ -1013,17 +1013,17 @@ public static function get_by_user_id( $user_id ) {
 		}
 		$operation_marker = update_user_meta( $user_id, '_mtal_customer_identity_operation_id', $operation_id );
 		$operation_marker_readback = get_user_meta( $user_id, '_mtal_customer_identity_operation_id', true );
-		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'wp_account_created', $customer_id, $user_id );
-		if ( is_wp_error( $checkpoint ) ) {
-			return new WP_Error( 'mtal_customer_account_checkpoint_failed', 'حساب WordPress ایجاد شد؛ ثبت شناسه عملیات در Journal کامل نشد و حساب حفظ شد. اگر نشانگر حساب ذخیره شده باشد، مدیرکل می‌تواند آن را تطبیق دهد.' );
-		}
-		if ( false === $operation_marker || strtolower( (string) $operation_marker_readback ) !== strtolower( (string) $operation_id ) ) {
-			return new WP_Error( 'mtal_customer_account_marker_failed', 'حساب WordPress ایجاد و شناسه آن در Journal ثبت شد، اما نشانگر عملیات در حساب تأیید نشد؛ بازیابی مدیرکل لازم است.' );
-		}
 		$created_marker = update_user_meta( $user_id, '_mtal_customer_registry_created', 1 );
 		$phone_marker = update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'wp_account_created', $customer_id, $user_id );
+		if ( is_wp_error( $checkpoint ) ) {
+			return new WP_Error( 'mtal_customer_account_checkpoint_failed', 'حساب WordPress ایجاد شد؛ ثبت شناسه آن در Journal کامل نشد و حساب حفظ شد. نشانگر عملیات برای بازیابی احتمالی ثبت شده است.' );
+		}
+		if ( false === $operation_marker || strtolower( (string) $operation_marker_readback ) !== strtolower( (string) $operation_id ) ) {
+			return new WP_Error( 'mtal_customer_account_marker_failed', 'شناسه حساب در Journal ثبت شد اما نشانگر عملیات در حساب تأیید نشد؛ بازیابی مدیرکل لازم است.' );
+		}
 		if ( false === $created_marker || false === $phone_marker || 1 !== absint( get_user_meta( $user_id, '_mtal_customer_registry_created', true ) ) || $phone !== (string) get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) ) {
-			return new WP_Error( 'mtal_customer_account_metadata_incomplete', 'حساب WordPress ایجاد شده و در Journal ثبت است، اما نشانگرهای داخلی کامل نیستند؛ حساب حفظ و برای بازیابی مدیرکل علامت‌گذاری شد.' );
+			return new WP_Error( 'mtal_customer_account_metadata_incomplete', 'حساب WordPress ایجاد شده و شناسه آن در Journal ثبت است، اما نشانگرهای داخلی کامل نیستند؛ حساب حفظ و برای بازیابی مدیرکل علامت‌گذاری شد.' );
 		}
 		return absint( $user_id );
 	}
