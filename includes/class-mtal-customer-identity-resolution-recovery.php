@@ -88,6 +88,10 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 			if ( is_wp_error( $operation ) || ! $operation || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
 				return new WP_Error( 'mtal_identity_recovery_state_changed', 'وضعیت عملیات هنگام دریافت قفل تغییر کرده است؛ دوباره فهرست را بررسی کنید.' );
 			}
+			$updated_timestamp = strtotime( (string) $operation->updated_at . ' UTC' );
+			if ( ! $updated_timestamp || $updated_timestamp > time() - 300 ) {
+				return new WP_Error( 'mtal_identity_recovery_not_stale', 'عملیات باید دست‌کم پنج دقیقه بدون تغییر مانده باشد تا وارد فرایند تطبیق شود.' );
+			}
 			if ( absint( $operation->customer_id ) !== $customer_id || absint( $operation->wp_user_id ) !== $wp_user_id ) {
 				return new WP_Error( 'mtal_identity_recovery_checkpoint_changed', 'شناسه‌های ثبت‌شده در Journal تغییر کرده‌اند؛ تطبیق متوقف شد.' );
 			}
