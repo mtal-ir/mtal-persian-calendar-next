@@ -654,6 +654,22 @@ JS
 			if ( count( $matches ) > 1 ) {
 				return new WP_Error( 'mtal_record_reconcile_duplicate_conflict', 'بیش از یک رکورد با شناسه عملیات پیدا شد؛ هیچ تغییری اعمال نشد و بررسی فنی لازم است.' );
 			}
+			if ( empty( $matches ) ) {
+				$related_operation_id = (string) $operation->related_operation_id;
+				if ( '' === $related_operation_id ) {
+					return new WP_Error( 'mtal_record_reconcile_identity_link_missing', 'شناسه عملیات حل هویت به این درخواست متصل نیست؛ برای جلوگیری از بستن زودهنگام، بررسی دستی لازم است.' );
+				}
+				$identity_operation = MTAL_Customer_Identity_Operations::get_operation( $related_operation_id );
+				if ( is_wp_error( $identity_operation ) ) {
+					return $identity_operation;
+				}
+				if ( ! $identity_operation || 'manager_customer_resolution' !== $identity_operation->operation_type ) {
+					return new WP_Error( 'mtal_record_reconcile_identity_operation_missing', 'عملیات متناظر حل هویت پیدا نشد؛ وضعیت ثبت رکورد تغییر نکرد.' );
+				}
+				if ( ! in_array( $identity_operation->status, array( 'succeeded', 'failed' ), true ) ) {
+					return new WP_Error( 'mtal_record_reconcile_identity_pending', 'عملیات حل هویت هنوز تعیین تکلیف نشده است؛ ابتدا باید همان عملیات هویت بررسی شود.' );
+				}
+			}
 
 			$required_tables = array( $record_table, MTAL_Customer_Identity_Operations::table_name(), MTAL_Customer_Registry::audit_table_name() );
 			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $required_tables );
