@@ -1592,17 +1592,19 @@ public static function get_by_user_id( $user_id ) {
 		$operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
 		$actor = get_current_user_id();
 		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'wordpress_account_delete', array( 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id, 'actor_user_id' => absint( $actor ) ) );
-		if ( is_wp_error( $hash ) ) { return; }
+		if ( is_wp_error( $hash ) ) {
+			wp_die( esc_html__( 'ثبت امن عملیات حذف حساب مشتری ممکن نشد؛ حذف حساب متوقف شد.', 'mtal-persian-calendar' ), '', array( 'response' => 500 ) );
+		}
 		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id, 'phone' => (string) $customer->phone, 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id ) );
 		if ( is_wp_error( $locks ) ) {
 			self::record_audit_event( 'customer_account_delete_journal_failed', $customer->id, $user_id, 'failed', array( 'reason' => $locks->get_error_code() ) );
-			return;
+			wp_die( esc_html__( 'قفل امن عملیات حذف حساب مشتری در دسترس نیست؛ حذف حساب متوقف شد.', 'mtal-persian-calendar' ), '', array( 'response' => 409 ) );
 		}
 		$started = MTAL_Customer_Identity_Operations::begin_operation( $operation_id, 'wordpress_account_delete', $hash, $actor, absint( $customer->id ), $user_id );
 		if ( is_wp_error( $started ) ) {
 			MTAL_Customer_Identity_Operations::release_locks( $locks );
 			self::record_audit_event( 'customer_account_delete_journal_failed', $customer->id, $user_id, 'failed', array( 'reason' => $started->get_error_code() ) );
-			return;
+			wp_die( esc_html__( 'ثبت Journal حذف حساب مشتری ممکن نشد؛ حذف حساب متوقف شد.', 'mtal-persian-calendar' ), '', array( 'response' => 500 ) );
 		}
 		$checkpoint = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'started', array( 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id ) );
 		$audit = ! is_wp_error( $checkpoint ) && self::record_audit_event( 'customer_account_deletion_requested', $customer->id, $user_id, 'pending', array( 'reason' => 'wordpress_user_deletion' ), $operation_id );
