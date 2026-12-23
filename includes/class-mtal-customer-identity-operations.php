@@ -321,6 +321,28 @@ final class MTAL_Customer_Identity_Operations {
 		return $rows;
 	}
 
+	/** List stale account-mapping and WordPress deletion operations for administrator reconciliation. */
+	public static function get_stale_account_operations( $minimum_age_seconds = 300, $limit = 50 ) {
+		global $wpdb;
+		$minimum_age_seconds = max( 300, absint( $minimum_age_seconds ) );
+		$limit = min( 100, max( 1, absint( $limit ) ) );
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $minimum_age_seconds );
+		$sql = $wpdb->prepare(
+			"SELECT operation_id, operation_type, status, actor_user_id, customer_id, wp_user_id, result_json, error_code, attempts, started_at, updated_at
+			FROM " . self::table_name() . "
+			WHERE operation_type IN ('link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete')
+			AND status IN ('started', 'recovery_required') AND updated_at <= %s
+			ORDER BY updated_at ASC, id ASC LIMIT %d",
+			$cutoff,
+			$limit
+		);
+		$rows = $wpdb->get_results( $sql );
+		if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_identity_account_operation_list_failed', 'خواندن عملیات نیمه‌تمام نگاشت حساب ناموفق بود.' );
+		}
+		return $rows;
+	}
+
 	/**
 	 * Count a bounded retry for an operation that is not already terminal.
 	 * The default policy permits at most three recorded attempts.
