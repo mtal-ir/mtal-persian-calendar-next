@@ -29,6 +29,8 @@ final class MTAL_Manual_Booking_Repository {
 		add_action( 'wp_footer', array( __CLASS__, 'print_asset_diagnostic' ), 9999 );
 		add_action( 'init', array( __CLASS__, 'maybe_upgrade' ), 2 );
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ), 20 );
+		add_action( 'admin_menu', array( __CLASS__, 'register_recovery_page' ), 21 );
+		add_action( 'admin_post_mtal_reconcile_record_operation', array( __CLASS__, 'handle_record_operation_reconciliation' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'wp_ajax_mtal_manual_booking_calendar_snapshot', array( __CLASS__, 'ajax_calendar_snapshot' ) );
 		add_action( 'wp_ajax_mtal_manual_history_calendar_snapshot', array( __CLASS__, 'ajax_history_calendar_snapshot' ) );
@@ -530,6 +532,195 @@ JS
 			) ) );
 		}
 		return class_exists( 'MTAL_Suite_Registry' ) ? MTAL_Suite_Registry::get_assigned_suite_ids() : array();
+	}
+
+
+	/** Register the identity-operation recovery page for site administrators only. */
+	public static function register_recovery_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		add_submenu_page(
+			'mtal-booking',
+			'بازیابی عملیات رزرو و سوابق',
+			'بازیابی عملیات هویت',
+			'manage_options',
+			'mtal-identity-recovery',
+			array( __CLASS__, 'render_recovery_page' )
+		);
+	}
+
+	/** Display only stale operation metadata; no customer phone or personal details are exposed. */
+	public static function render_recovery_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'فقط مدیرکل مجاز به مشاهده این صفحه است.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		echo '<div class="wrap"><h1>بازیابی عملیات رزرو و سوابق</h1>';
+		echo '<p>این صفحه فقط عملیات ایجاد رزرو دستی و سابقه تاریخی را که بیش از پنج دقیقه در وضعیت شروع‌شده یا نیازمند بازیابی مانده‌اند نمایش می‌دهد. هیچ حساب یا مالکیت مشتری از این صفحه تغییر نمی‌کند.</p>';
+		if ( isset( $_GET['recovery_result'] ) ) {
+			$result = sanitize_key( wp_unslash( $_GET['recovery_result'] ) );
+			$messages = array(
+				'recovered' => array( 'success', 'رکورد موجود پیدا و نتیجه عملیات با Audit تطبیق داده شد.' ),
+				'missing' => array( 'warning', 'رکوردی برای این شناسه پیدا نشد؛ عملیات به‌عنوان ناموفق و بدون رکورد بسته شد. برای ثبت مجدد باید فرم جدید ایجاد شود.' ),
+			);
+			if ( isset( $messages[ $result ] ) ) {
+				echo '<div class="notice notice-' . esc_attr( $messages[ $result ][0] ) . '"><p>' . esc_html( $messages[ $result ][1] ) . '</p></div>';
+			}
+		}
+		if ( isset( $_GET['recovery_error'] ) ) {
+			echo '<div class="notice notice-error"><p>بازیابی انجام نشد. کد خطا: ' . esc_html( sanitize_key( wp_unslash( $_GET['recovery_error'] ) ) ) . '</p></div>';
+		}
+		$operations = MTAL_Customer_Identity_Operations::get_stale_record_operations( 300, 50 );
+		if ( is_wp_error( $operations ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( $operations->get_error_message() ) . '</p></div></div>';
+			return;
+		}
+		if ( empty( $operations ) ) {
+			echo '<div class="notice notice-success"><p>در حال حاضر عملیات نیمه‌تمامِ قدیمی برای بررسی وجود ندارد.</p></div></div>';
+			return;
+		}
+		echo '<table class="widefat striped"><thead><tr><th>شناسه عملیات</th><th>نوع</th><th>وضعیت</th><th>شروع</th><th>آخرین تغییر</th><th>تلاش</th><th>کد خطا</th><th>اقدام</th></tr></thead><tbody>';
+		foreach ( $operations as $operation ) {
+			$type_label = 'manual_booking_create' === $operation->operation_type ? 'رزرو دستی' : 'سابقه تاریخی';
+			$action_url = admin_url( 'admin-post.php' );
+			echo '<tr><td><code>' . esc_html( $operation->operation_id ) . '</code></td>';
+			echo '<td>' . esc_html( $type_label ) . '</td><td>' . esc_html( $operation->status ) . '</td>';
+			echo '<td>' . esc_html( $operation->started_at ) . '</td><td>' . esc_html( $operation->updated_at ) . '</td>';
+			echo '<td>' . esc_html( absint( $operation->attempts ) ) . '</td><td><code>' . esc_html( $operation->error_code ) . '</code></td><td>';
+			echo '<form method="post" action="' . esc_url( $action_url ) . '">';
+			echo '<input type="hidden" name="action" value="mtal_reconcile_record_operation">';
+			echo '<input type="hidden" name="operation_id" value="' . esc_attr( $operation->operation_id ) . '">';
+			wp_nonce_field( 'mtal_reconcile_record_operation_' . $operation->operation_id );
+			echo '<button type="submit" class="button button-primary">بررسی و تطبیق</button></form></td></tr>';
+		}
+		echo '</tbody></table><p>اگر رکورد دقیقاً یک‌بار وجود داشته باشد، Journal به‌صورت تراکنشی تکمیل می‌شود. اگر هیچ رکوردی وجود نداشته باشد، عملیات با ثبت رویداد ممیزی به وضعیت ناموفق بسته می‌شود. چند رکورد یا خطای خواندن، بدون تغییر باقی می‌ماند.</p></div>';
+	}
+
+	/** Administrator action that reconciles one stale record-creation operation. */
+	public static function handle_record_operation_reconciliation() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'فقط مدیرکل مجاز به بازیابی عملیات است.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$operation_id = isset( $_POST['operation_id'] ) ? strtolower( sanitize_text_field( wp_unslash( $_POST['operation_id'] ) ) ) : '';
+		check_admin_referer( 'mtal_reconcile_record_operation_' . $operation_id );
+		$result = self::reconcile_record_creation_operation( $operation_id );
+		$redirect = admin_url( 'admin.php?page=mtal-identity-recovery' );
+		if ( is_wp_error( $result ) ) {
+			$redirect = add_query_arg( 'recovery_error', $result->get_error_code(), $redirect );
+		} else {
+			$redirect = add_query_arg( 'recovery_result', $result['status'], $redirect );
+		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Reconcile a stale record creation operation without recreating records or changing ownership.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function reconcile_record_creation_operation( $operation_id ) {
+		global $wpdb;
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id ), 5 );
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
+		}
+		try {
+			$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+			if ( is_wp_error( $operation ) ) {
+				return $operation;
+			}
+			if ( ! $operation || ! in_array( $operation->operation_type, array( 'manual_booking_create', 'historical_record_create' ), true ) ) {
+				return new WP_Error( 'mtal_record_reconcile_operation_missing', 'عملیات ثبت رکورد پیدا نشد یا نوع آن پشتیبانی نمی‌شود.' );
+			}
+			if ( ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+				return new WP_Error( 'mtal_record_reconcile_not_pending', 'این عملیات دیگر در وضعیت قابل بازیابی نیست.' );
+			}
+			$updated_at = strtotime( (string) $operation->updated_at . ' UTC' );
+			if ( ! $updated_at || $updated_at > time() - 300 ) {
+				return new WP_Error( 'mtal_record_reconcile_too_recent', 'برای جلوگیری از تداخل با درخواست در حال اجرا، فقط عملیات قدیمی‌تر از پنج دقیقه قابل بررسی است.' );
+			}
+
+			$is_manual = 'manual_booking_create' === $operation->operation_type;
+			$record_table = $is_manual ? self::table_name() : self::history_table_name();
+			$record_key = $is_manual ? 'booking_id' : 'history_id';
+			$event_type = $is_manual ? 'manual_booking_reconciled' : 'historical_record_reconciled';
+			$matches = $wpdb->get_results(
+				$wpdb->prepare( "SELECT id, customer_id, suite_id FROM {$record_table} WHERE record_operation_id = %s LIMIT 2", $operation->operation_id )
+			);
+			if ( ! is_array( $matches ) || ! empty( $wpdb->last_error ) ) {
+				return new WP_Error( 'mtal_record_reconcile_read_failed', 'خواندن رکورد مرتبط ناموفق بود؛ وضعیت عملیات تغییر نکرد.' );
+			}
+			if ( count( $matches ) > 1 ) {
+				return new WP_Error( 'mtal_record_reconcile_duplicate_conflict', 'بیش از یک رکورد با شناسه عملیات پیدا شد؛ هیچ تغییری اعمال نشد و بررسی فنی لازم است.' );
+			}
+
+			$required_tables = array( $record_table, MTAL_Customer_Identity_Operations::table_name(), MTAL_Customer_Registry::audit_table_name() );
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $required_tables );
+			if ( is_wp_error( $transaction ) ) {
+				return $transaction;
+			}
+
+			if ( empty( $matches ) ) {
+				$audit = MTAL_Customer_Registry::record_audit_event(
+					'record_creation_reconciled_missing',
+					absint( $operation->customer_id ),
+					absint( $operation->wp_user_id ),
+					'failed',
+					array( 'operation_type' => $operation->operation_type, 'outcome' => 'no_record_found' ),
+					$operation->operation_id
+				);
+				if ( ! $audit ) {
+					MTAL_Customer_Identity_Operations::rollback_transaction();
+					return new WP_Error( 'mtal_record_reconcile_audit_failed', 'ثبت Audit بازیابی انجام نشد؛ وضعیت عملیات تغییر نکرد.' );
+				}
+				$updated = MTAL_Customer_Identity_Operations::update_operation( $operation->operation_id, 'failed', array( 'status' => 'no_record_found' ), 'reconciled_no_record' );
+				if ( is_wp_error( $updated ) ) {
+					MTAL_Customer_Identity_Operations::rollback_transaction();
+					return $updated;
+				}
+				$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+				return is_wp_error( $commit ) ? $commit : array( 'status' => 'missing' );
+			}
+
+			$record = $wpdb->get_row(
+				$wpdb->prepare( "SELECT id, customer_id, suite_id FROM {$record_table} WHERE record_operation_id = %s LIMIT 1 FOR UPDATE", $operation->operation_id )
+			);
+			if ( ! $record || ! empty( $wpdb->last_error ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_record_reconcile_lock_failed', 'قفل یا خواندن رکورد برای تطبیق انجام نشد؛ وضعیت عملیات تغییر نکرد.' );
+			}
+			$customer = MTAL_Customer_Registry::get_customer( absint( $record->customer_id ) );
+			if ( ! $customer ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_record_reconcile_customer_missing', 'رکورد وجود دارد اما پرونده مشتری متناظر پیدا نشد؛ هیچ مالکیتی تغییر نکرد.' );
+			}
+			$audit = MTAL_Customer_Registry::record_audit_event(
+				$event_type,
+				absint( $record->customer_id ),
+				absint( $customer->wp_user_id ),
+				'success',
+				array( 'record_id' => absint( $record->id ), 'suite_id' => absint( $record->suite_id ), 'operation_type' => $operation->operation_type ),
+				$operation->operation_id
+			);
+			if ( ! $audit ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_record_reconcile_audit_failed', 'ثبت Audit تطبیق انجام نشد؛ وضعیت عملیات تغییر نکرد.' );
+			}
+			$updated = MTAL_Customer_Identity_Operations::update_operation(
+				$operation->operation_id,
+				'succeeded',
+				array( $record_key => absint( $record->id ), 'customer_id' => absint( $record->customer_id ), 'wp_user_id' => absint( $customer->wp_user_id ) )
+			);
+			if ( is_wp_error( $updated ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return $updated;
+			}
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			return is_wp_error( $commit ) ? $commit : array( 'status' => 'recovered', 'record_id' => absint( $record->id ) );
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+		}
 	}
 
 	public static function render_admin_page() {
@@ -1899,6 +2090,7 @@ JS
 	}
 
 
+ 	/** Placeholder to preserve the existing public query section boundary. */
 	/**
 	 * Query staff-visible manual bookings or historical stays using the same
 	 * suite permissions and shared search filters as the WooCommerce list.
