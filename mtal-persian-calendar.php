@@ -849,6 +849,8 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-customer-registry.php';
 MTAL_Customer_Registry::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-identity-admin.php';
 MTAL_Customer_Identity_Admin::init();
+require_once MTAL_PC_PATH . 'includes/class-mtal-customer-identity-resolution-recovery.php';
+MTAL_Customer_Identity_Resolution_Recovery::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-variable-builder.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-recipient-resolver.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-notification-provider-interface.php';
