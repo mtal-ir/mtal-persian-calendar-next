@@ -11,7 +11,7 @@ final class MTAL_Manual_Booking_Repository {
 
 	const ACCOUNT_ENDPOINT = 'mtal-manual-bookings';
 	const ACCOUNT_REWRITE_VERSION = '2';
-	const DB_VERSION = '4';
+	const DB_VERSION = '5';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	private static $account_context = false;
@@ -594,6 +594,7 @@ JS
 		echo '<input type="hidden" name="action" value="mtal_create_manual_booking">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
 		echo '<input type="hidden" name="identity_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
+		echo '<input type="hidden" name="record_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
 		wp_nonce_field( 'mtal_create_manual_booking' );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
 		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text mtal-customer-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required></label></p>';
@@ -617,6 +618,7 @@ JS
 		echo '<input type="hidden" name="action" value="mtal_create_stay_history">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
 		echo '<input type="hidden" name="identity_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
+		echo '<input type="hidden" name="record_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
 		wp_nonce_field( 'mtal_create_stay_history' );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
 		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text mtal-customer-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required></label></p>';
@@ -642,6 +644,7 @@ JS
 		check_admin_referer( 'mtal_create_manual_booking' );
 		$args = array();
 		$args['identity_operation_id'] = isset( $_POST['identity_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['identity_operation_id'] ) ) : '';
+		$args['record_operation_id'] = isset( $_POST['record_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['record_operation_id'] ) ) : '';
 		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','agreed_total','notes' ) as $key ) {
 			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		}
@@ -729,6 +732,7 @@ JS
 		check_admin_referer( 'mtal_create_stay_history' );
 		$args = array();
 		$args['identity_operation_id'] = isset( $_POST['identity_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['identity_operation_id'] ) ) : '';
+		$args['record_operation_id'] = isset( $_POST['record_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['record_operation_id'] ) ) : '';
 		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes','owner_change_reason' ) as $key ) {
 			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		}
@@ -987,6 +991,7 @@ JS
 			agreed_total bigint(20) unsigned NOT NULL DEFAULT 0,
 			financial_status varchar(20) NOT NULL DEFAULT 'unpaid',
 			status varchar(20) NOT NULL DEFAULT 'confirmed',
+			record_operation_id char(36) NULL DEFAULT NULL,
 			cancelled_at datetime NULL,
 			cancelled_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			cancel_reason text NULL,
@@ -1000,7 +1005,8 @@ JS
 			KEY customer_id (customer_id),
 			KEY suite_dates (suite_id,check_in,check_out),
 			KEY financial_status (financial_status),
-			KEY status (status)
+			KEY status (status),
+			UNIQUE KEY record_operation_id (record_operation_id)
 		) {$charset};" );
 
 		dbDelta( "CREATE TABLE {$payments} (
@@ -1025,6 +1031,7 @@ JS
 			customer_first_name varchar(100) NOT NULL DEFAULT '',
 			customer_last_name varchar(100) NOT NULL DEFAULT '',
 			phone varchar(20) NOT NULL,
+			record_operation_id char(36) NULL DEFAULT NULL,
 			suite_id bigint(20) unsigned NOT NULL,
 			check_in char(10) NOT NULL,
 			check_out char(10) NOT NULL,
@@ -1039,7 +1046,8 @@ JS
 			KEY phone (phone),
 			KEY suite_id (suite_id),
 			KEY check_in (check_in),
-			KEY source (source)
+			KEY source (source),
+			UNIQUE KEY record_operation_id (record_operation_id)
 		) {$charset};" );
 
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
