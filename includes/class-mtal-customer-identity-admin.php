@@ -120,7 +120,8 @@ final class MTAL_Customer_Identity_Admin {
 			'email'      => isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '',
 		);
 
-		$result = MTAL_Customer_Registry::create_customer( $profile, get_current_user_id() );
+		$operation_id = isset( $_POST['identity_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['identity_operation_id'] ) ) : '';
+		$result = MTAL_Customer_Registry::create_customer( $profile, get_current_user_id(), $operation_id );
 		$args = array(
 			'page' => self::PAGE_SLUG,
 			'tab' => 'customers',
@@ -152,6 +153,7 @@ final class MTAL_Customer_Identity_Admin {
 		echo '<h3>ایجاد پرونده مشتری</h3>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="mtal_customer_identity_create">';
+		echo '<input type="hidden" name="identity_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
 		wp_nonce_field( 'mtal_customer_identity_create', 'mtal_customer_identity_nonce' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row"><label for="mtal-customer-first-name">نام</label></th><td><input class="regular-text" id="mtal-customer-first-name" name="first_name" type="text" maxlength="100"></td></tr>';
