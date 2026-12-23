@@ -593,6 +593,7 @@ JS
 		echo '<form class="mtal-manual-bookings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="manual">';
 		echo '<input type="hidden" name="action" value="mtal_create_manual_booking">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
+		echo '<input type="hidden" name="identity_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
 		wp_nonce_field( 'mtal_create_manual_booking' );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
 		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text mtal-customer-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required></label></p>';
@@ -615,6 +616,7 @@ JS
 		echo '<form class="mtal-manual-bookings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history">';
 		echo '<input type="hidden" name="action" value="mtal_create_stay_history">';
 		echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_management_page_url() ) . '">';
+		echo '<input type="hidden" name="identity_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
 		wp_nonce_field( 'mtal_create_stay_history' );
 		echo '<p><label>سوئیت<br><select name="suite_id" class="regular-text" required>' . $suite_options . '</select></label></p>';
 		echo '<p><label>شماره موبایل مشتری<br><input class="regular-text mtal-customer-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required></label></p>';
@@ -639,6 +641,7 @@ JS
 		}
 		check_admin_referer( 'mtal_create_manual_booking' );
 		$args = array();
+		$args['identity_operation_id'] = isset( $_POST['identity_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['identity_operation_id'] ) ) : '';
 		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','agreed_total','notes' ) as $key ) {
 			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		}
@@ -725,6 +728,7 @@ JS
 		}
 		check_admin_referer( 'mtal_create_stay_history' );
 		$args = array();
+		$args['identity_operation_id'] = isset( $_POST['identity_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['identity_operation_id'] ) ) : '';
 		foreach ( array( 'suite_id','phone','first_name','last_name','check_in','check_out','guests','historical_total','source','notes','owner_change_reason' ) as $key ) {
 			$args[ $key ] = isset( $_POST[ $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) : '';
 		}
@@ -1245,7 +1249,8 @@ JS
 			$phone,
 			$args['first_name'] ?? '',
 			$args['last_name'] ?? '',
-			get_current_user_id()
+			get_current_user_id(),
+			$args['identity_operation_id'] ?? ''
 		);
 		if ( is_wp_error( $customer ) ) {
 			return $customer;
@@ -1641,7 +1646,8 @@ JS
 			$phone,
 			$args['first_name'] ?? '',
 			$args['last_name'] ?? '',
-			get_current_user_id()
+			get_current_user_id(),
+			$args['identity_operation_id'] ?? ''
 		);
 		if ( is_wp_error( $customer ) ) {
 			return $customer;
