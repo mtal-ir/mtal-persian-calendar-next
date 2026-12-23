@@ -1377,7 +1377,7 @@ JS
 				return $customer;
 			}
 
-			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( array( self::table_name(), MTAL_Customer_Identity_Operations::table_name(), MTAL_Customer_Registry::audit_table_name() ) );
 			if ( is_wp_error( $transaction ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $transaction->get_error_code() );
 				return $transaction;
@@ -1833,7 +1833,7 @@ JS
 				return $customer;
 			}
 
-			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( array( self::history_table_name(), MTAL_Customer_Identity_Operations::table_name(), MTAL_Customer_Registry::audit_table_name() ) );
 			if ( is_wp_error( $transaction ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $transaction->get_error_code() );
 				return $transaction;
