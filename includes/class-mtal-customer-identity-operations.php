@@ -238,7 +238,7 @@ final class MTAL_Customer_Identity_Operations {
 	/** Persist a non-terminal checkpoint for manager identity resolution. */
 	public static function update_identity_resolution_progress( $operation_id, $stage, $customer_id = 0, $wp_user_id = 0 ) {
 		global $wpdb;
-		$allowed_stages = array( 'customer_identified', 'wp_account_created', 'wp_account_marked', 'phone_meta_synced', 'registry_linked', 'mapping_synced' );
+		$allowed_stages = array( 'customer_identified', 'wp_account_created', 'wp_account_verified', 'wp_account_marked', 'phone_meta_synced', 'registry_linked', 'mapping_synced' );
 		$stage = sanitize_key( $stage );
 		if ( ! in_array( $stage, $allowed_stages, true ) ) {
 			return new WP_Error( 'mtal_identity_checkpoint_invalid', 'مرحله ثبت پیشرفت عملیات معتبر نیست.' );
