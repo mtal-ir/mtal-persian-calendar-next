@@ -8,11 +8,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Identity_Resolution_Recovery {
 
+	private static $pending_delete_locks = array();
+
 	const PAGE_SLUG = 'mtal-identity-resolution-recovery';
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 95 );
 		add_action( 'admin_post_mtal_reconcile_identity_resolution', array( __CLASS__, 'handle_reconcile' ) );
+		add_action( 'admin_post_mtal_reconcile_account_operation', array( __CLASS__, 'handle_account_reconcile' ) );
 	}
 
 	public static function register_page() {
@@ -253,17 +256,191 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		}
 	}
 
+	/**
+	 * Reconcile a stale link/unlink/replace journal by verifying either the
+	 * complete intended state or the untouched pre-operation state. Mixed
+	 * states are never guessed or rewritten.
+	 */
+	private static function reconcile_account_mapping_operation( $operation_id ) {
+		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'mtal_identity_account_recovery_forbidden', 'فقط مدیرکل مجاز به بازیابی نگاشت حساب است.' );
+		}
+		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+		if ( is_wp_error( $operation ) ) { return $operation; }
+		if ( ! $operation || ! in_array( $operation->operation_type, array( 'link_account', 'unlink_account', 'replace_account' ), true )
+			|| ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+			return new WP_Error( 'mtal_identity_account_recovery_not_pending', 'عملیات در وضعیت قابل بازیابی نیست.' );
+		}
+		$updated_at = strtotime( (string) $operation->updated_at . ' UTC' );
+		if ( ! $updated_at || $updated_at > time() - 300 ) {
+			return new WP_Error( 'mtal_identity_account_recovery_not_stale', 'عملیات باید دست‌کم پنج دقیقه بدون تغییر مانده باشد.' );
+		}
+		$data = json_decode( (string) $operation->result_json, true );
+		$data = is_array( $data ) ? $data : array();
+		$customer_id = absint( $operation->customer_id );
+		$wp_user_id = absint( $operation->wp_user_id );
+		$old_user_id = absint( $data['old_wp_user_id'] ?? 0 );
+		$new_user_id = absint( $data['new_wp_user_id'] ?? 0 );
+		if ( 'replace_account' === $operation->operation_type && ( ! $old_user_id || ! $new_user_id || $new_user_id !== $wp_user_id ) ) {
+			return new WP_Error( 'mtal_identity_account_recovery_checkpoint_missing', 'شناسه حساب قبلی و جدید در Journal ثبت نشده؛ تطبیق خودکار مجاز نیست.' );
+		}
+		if ( ! $customer_id || ! $wp_user_id ) {
+			return new WP_Error( 'mtal_identity_account_recovery_subject_missing', 'شناسه پرونده یا حساب در Journal موجود نیست.' );
+		}
+		$lock_users = 'replace_account' === $operation->operation_type ? array( $old_user_id, $new_user_id ) : array( $wp_user_id );
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array(
+			'operation_id' => $operation_id,
+			'customer_id' => $customer_id,
+			'wp_user_ids' => $lock_users,
+		) );
+		if ( is_wp_error( $locks ) ) { return $locks; }
+		try {
+			$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+			if ( is_wp_error( $operation ) || ! $operation || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+				return new WP_Error( 'mtal_identity_account_recovery_state_changed', 'وضعیت عملیات تغییر کرده است؛ فهرست را دوباره بررسی کنید.' );
+			}
+			$required = array(
+				MTAL_Customer_Registry::table_name(),
+				MTAL_Customer_Registry::accounts_table_name(),
+				MTAL_Customer_Registry::audit_table_name(),
+				MTAL_Customer_Identity_Operations::table_name(),
+			);
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $required );
+			if ( is_wp_error( $transaction ) ) { return $transaction; }
+			$accounts = MTAL_Customer_Registry::accounts_table_name();
+			$customer = MTAL_Customer_Registry::get_customer( $customer_id );
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$accounts} WHERE customer_id = %d OR wp_user_id = %d", $customer_id, $wp_user_id ) );
+			if ( 'replace_account' === $operation->operation_type ) {
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$accounts} WHERE customer_id = %d OR wp_user_id IN (%d, %d)", $customer_id, $old_user_id, $new_user_id ) );
+			}
+			if ( ! $customer || ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_identity_account_recovery_read_failed', 'خواندن وضعیت جاری Registry و Mapping ناموفق بود.' );
+			}
+			$find = static function( $user_id ) use ( $rows ) {
+				foreach ( $rows as $row ) {
+					if ( absint( $row->wp_user_id ) === absint( $user_id ) ) { return $row; }
+				}
+				return null;
+			};
+			$active_for_customer = array_values( array_filter( $rows, static function( $row ) use ( $customer_id ) {
+				return 'active' === $row->status && absint( $row->active_customer_id ) === $customer_id && absint( $row->active_wp_user_id ) > 0;
+			} ) );
+			$success = false;
+			$untouched = false;
+			$event = '';
+			if ( 'link_account' === $operation->operation_type ) {
+				$target = $find( $wp_user_id );
+				$success = $target && 'active' === $target->status && absint( $target->customer_id ) === $customer_id
+					&& absint( $target->active_customer_id ) === $customer_id && absint( $target->active_wp_user_id ) === $wp_user_id
+					&& absint( $customer->wp_user_id ) === $wp_user_id && 1 === count( $active_for_customer );
+				$untouched = ( ! $target || ( 'unlinked' === $target->status && empty( $target->active_customer_id ) && empty( $target->active_wp_user_id ) ) )
+					&& empty( $customer->wp_user_id ) && 0 === count( $active_for_customer );
+				$event = $success ? 'customer_account_link_reconciled' : 'customer_account_link_aborted';
+			} elseif ( 'unlink_account' === $operation->operation_type ) {
+				$target = $find( $wp_user_id );
+				$success = $target && 'unlinked' === $target->status && empty( $target->active_customer_id ) && empty( $target->active_wp_user_id )
+					&& empty( $customer->wp_user_id ) && 0 === count( $active_for_customer );
+				$untouched = $target && 'active' === $target->status && absint( $target->active_customer_id ) === $customer_id
+					&& absint( $target->active_wp_user_id ) === $wp_user_id && absint( $customer->wp_user_id ) === $wp_user_id
+					&& 1 === count( $active_for_customer );
+				$event = $success ? 'customer_account_unlink_reconciled' : 'customer_account_unlink_aborted';
+			} else {
+				$old = $find( $old_user_id );
+				$new = $find( $new_user_id );
+				$success = $old && 'replaced' === $old->status && empty( $old->active_customer_id ) && empty( $old->active_wp_user_id )
+					&& $new && 'active' === $new->status && absint( $new->customer_id ) === $customer_id
+					&& absint( $new->active_customer_id ) === $customer_id && absint( $new->active_wp_user_id ) === $new_user_id
+					&& absint( $customer->wp_user_id ) === $new_user_id && 1 === count( $active_for_customer );
+				$untouched = $old && 'active' === $old->status && absint( $old->active_customer_id ) === $customer_id
+					&& absint( $old->active_wp_user_id ) === $old_user_id && ! $new
+					&& absint( $customer->wp_user_id ) === $old_user_id && 1 === count( $active_for_customer );
+				$event = $success ? 'customer_account_replace_reconciled' : 'customer_account_replace_aborted';
+			}
+			if ( ! $success && ! $untouched ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_identity_account_recovery_ambiguous', 'وضعیت Mapping و legacy mirror نه کامل است و نه دست‌نخورده؛ هیچ اصلاح خودکاری انجام نشد و عملیات باز ماند.' );
+			}
+			$outcome = $success ? 'success' : 'failed';
+			$audit = MTAL_Customer_Registry::record_audit_event( $event, $customer_id, $wp_user_id, $outcome, array( 'operation_type' => $operation->operation_type, 'state_verified_only' => true ), $operation_id );
+			if ( ! $audit ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_identity_account_recovery_audit_failed', 'ثبت Audit بازیابی انجام نشد؛ وضعیت عملیات باز ماند.' );
+			}
+			$journal = MTAL_Customer_Identity_Operations::update_operation( $operation_id, $success ? 'succeeded' : 'failed', array(
+				'customer_id' => $customer_id,
+				'wp_user_id' => $wp_user_id,
+				'outcome' => $success ? 'reconciled' : 'confirmed_uncommitted',
+			) );
+			if ( is_wp_error( $journal ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return $journal;
+			}
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			return is_wp_error( $commit ) ? $commit : true;
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+		}
+	}
+
+	public static function handle_account_reconcile() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'فقط مدیرکل مجاز به بازیابی نگاشت حساب است.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_reconcile_account_operation', 'mtal_account_recovery_nonce' );
+		$operation_id = isset( $_POST['operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['operation_id'] ) ) : '';
+		$result = self::reconcile_account_mapping_operation( $operation_id );
+		$args = array(
+			'page' => self::PAGE_SLUG,
+			'account_recovery_result' => is_wp_error( $result ) ? '0' : '1',
+			'account_recovery_code' => is_wp_error( $result ) ? $result->get_error_code() : 'reconciled',
+		);
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
 	public static function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		$rows = MTAL_Customer_Identity_Operations::get_stale_identity_resolution_operations( 300, 50 );
+		$account_rows = MTAL_Customer_Identity_Operations::get_stale_account_operations( 300, 50 );
 		echo '<div class="wrap"><h1>بازیابی عملیات حل هویت مشتری</h1>';
 		echo '<p>این ابزار فقط عملیات دارای شواهد قطعی را بازیابی می‌کند: نشانگرهای حساب تازه‌ساخته‌شده را تکمیل می‌کند، شماره ثبت‌شده را فقط برای همان حساب با پرونده تطبیق می‌دهد و Mapping فعال و legacy mirror را در تراکنش همگام می‌کند. حساب WordPress یا پرونده مرکزی جدیدی ایجاد یا حذف نمی‌شود؛ حساب موجود حذف نمی‌شود و مالکیت سوابق منتقل نمی‌شود. هر تعارض باعث توقف و باقی‌ماندن عملیات برای بررسی دستی است.</p>';
 		if ( isset( $_GET['recovery_result'] ) ) {
 			$success = '1' === (string) wp_unslash( $_GET['recovery_result'] );
 			$code = isset( $_GET['recovery_code'] ) ? sanitize_key( wp_unslash( $_GET['recovery_code'] ) ) : 'unknown';
 			echo '<div class="notice ' . ( $success ? 'notice-success' : 'notice-warning' ) . ' inline"><p>' . ( $success ? 'عملیات پس از تطبیق کامل وضعیت موجود و ثبت Audit نهایی شد.' : 'عملیات نهایی نشد و بدون تغییر مالکیت باز ماند. کد: ' ) . ( $success ? '' : '<code>' . esc_html( $code ) . '</code>' ) . '</p></div>';
+		}
+		if ( isset( $_GET['account_recovery_result'] ) ) {
+			$success = '1' === (string) wp_unslash( $_GET['account_recovery_result'] );
+			$code = isset( $_GET['account_recovery_code'] ) ? sanitize_key( wp_unslash( $_GET['account_recovery_code'] ) ) : 'unknown';
+			echo '<div class="notice ' . ( $success ? 'notice-success' : 'notice-warning' ) . ' inline"><p>' . ( $success ? 'وضعیت عملیات نگاشت با شواهد جاری تطبیق داده شد.' : 'عملیات نگاشت قابل نهایی‌سازی نبود و بدون تغییر باقی ماند. کد: ' ) . ( $success ? '' : '<code>' . esc_html( $code ) . '</code>' ) . '</p></div>';
+		}
+		if ( is_wp_error( $account_rows ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( $account_rows->get_error_message() ) . '</p></div>';
+		} else {
+			echo '<h2>بازیابی اتصال و نگاشت حساب‌ها</h2>';
+			echo '<p>این بخش فقط وضعیت نهایی کامل یا وضعیت کاملاً دست‌نخورده عملیات اتصال، قطع اتصال و جایگزینی را تأیید می‌کند. حالت‌های ترکیبی و مبهم بدون اصلاح خودکار باز می‌مانند. هیچ حساب WordPress حذف یا هیچ سابقه‌ای منتقل نمی‌شود.</p>';
+			echo '<table class="widefat striped"><thead><tr><th>شناسه عملیات</th><th>نوع</th><th>وضعیت</th><th>شناسه مشتری</th><th>شناسه حساب</th><th>تلاش</th><th>آخرین به‌روزرسانی UTC</th><th>اقدام</th></tr></thead><tbody>';
+			if ( empty( $account_rows ) ) {
+				echo '<tr><td colspan="8">عملیات نیمه‌تمام قدیمی برای نمایش وجود ندارد.</td></tr>';
+			} else {
+				foreach ( $account_rows as $account_row ) {
+					echo '<tr><td><code>' . esc_html( $account_row->operation_id ) . '</code></td><td><code>' . esc_html( $account_row->operation_type ) . '</code></td><td>' . esc_html( $account_row->status ) . '</td><td>' . esc_html( absint( $account_row->customer_id ) ?: '—' ) . '</td><td>' . esc_html( absint( $account_row->wp_user_id ) ?: '—' ) . '</td><td>' . esc_html( absint( $account_row->attempts ) ) . '</td><td>' . esc_html( $account_row->updated_at ) . '</td><td>';
+					if ( in_array( $account_row->operation_type, array( 'link_account', 'unlink_account', 'replace_account' ), true ) ) {
+						echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_reconcile_account_operation"><input type="hidden" name="operation_id" value="' . esc_attr( $account_row->operation_id ) . '">';
+						wp_nonce_field( 'mtal_reconcile_account_operation', 'mtal_account_recovery_nonce' );
+						submit_button( 'بررسی و نهایی‌سازی', 'secondary', 'submit', false );
+						echo '</form>';
+					} else {
+						echo '<span>بازیابی حذف حساب در این نسخه هنوز خودکار نیست؛ بررسی دستی لازم است.</span>';
+					}
+					echo '</td></tr>';
+				}
+			}
+			echo '</tbody></table>';
 		}
 		if ( is_wp_error( $rows ) ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( $rows->get_error_message() ) . '</p></div></div>';
