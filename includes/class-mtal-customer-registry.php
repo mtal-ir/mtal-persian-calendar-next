@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '5';
+	const DB_VERSION = '6';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
 
