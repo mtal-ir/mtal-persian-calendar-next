@@ -543,14 +543,8 @@ final class MTAL_Customer_Registry {
 		$operation_id = $operation_id ? strtolower( sanitize_text_field( $operation_id ) ) : MTAL_Customer_Identity_Operations::new_operation_id();
 		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'replace_account', array( 'customer_id' => $customer_id, 'old_wp_user_id' => $old_user_id, 'new_wp_user_id' => $new_user_id, 'actor_user_id' => $actor, 'reason' => $reason ) );
 		if ( is_wp_error( $hash ) ) { return $hash; }
-		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'customer_id' => $customer_id, 'wp_user_id' => $old_user_id ) );
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'customer_id' => $customer_id, 'wp_user_ids' => array( $old_user_id, $new_user_id ) ) );
 		if ( is_wp_error( $locks ) ) { return $locks; }
-		$new_locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'wp_user_id' => $new_user_id ) );
-		if ( is_wp_error( $new_locks ) ) {
-			MTAL_Customer_Identity_Operations::release_locks( $locks );
-			return $new_locks;
-		}
-		$locks = array_merge( $locks, $new_locks );
 		try {
 			$started = MTAL_Customer_Identity_Operations::begin_operation( $operation_id, 'replace_account', $hash, $actor, $customer_id, $new_user_id );
 			if ( is_wp_error( $started ) ) { return $started; }
