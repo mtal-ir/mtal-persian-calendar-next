@@ -199,19 +199,30 @@ final class MTAL_Customer_Registry {
 			return new WP_Error( 'mtal_registry_phone_table_missing' );
 		}
 
-		$sql = $wpdb->prepare(
-			' SELECT DATA_TYPE AS data_type, CHARACTER_MAXIMUM_LENGTH AS character_maximum_length, IS_NULLABLE AS is_nullable, COLUMN_DEFAULT AS column_default
-			  FROM information_schema.COLUMNS
-			  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s
-			  LIMIT 1',
-			$table,
-			'phone'
+		$quoted_table = str_replace( '`', '``', $table );
+		$column = $wpdb->get_row(
+			$wpdb->prepare( "SHOW COLUMNS FROM `{$quoted_table}` LIKE %s", 'phone' ),
+			ARRAY_A
 		);
-		$column = $wpdb->get_row( $sql, ARRAY_A );
-		if ( ! is_array( $column ) ) {
+		if ( ! is_array( $column ) || ! isset( $column['Type'], $column['Null'] ) ) {
 			return new WP_Error( 'mtal_registry_phone_column_metadata_unavailable' );
 		}
-		return $column;
+
+		$type = strtolower( trim( (string) $column['Type'] ) );
+		if ( preg_match( '/^([a-z]+)(?:\\(([0-9]+)\\))?$/', $type, $type_parts ) ) {
+			$data_type = $type_parts[1];
+			$column_length = isset( $type_parts[2] ) ? (int) $type_parts[2] : 0;
+		} else {
+			$data_type = $type;
+			$column_length = 0;
+		}
+
+		return array(
+			'data_type' => $data_type,
+			'character_maximum_length' => $column_length,
+			'is_nullable' => $column['Null'],
+			'column_default' => array_key_exists( 'Default', $column ) ? $column['Default'] : null,
+		);
 	}
 
 	/**
@@ -219,21 +230,23 @@ final class MTAL_Customer_Registry {
 	 */
 	private static function phone_unique_index_is_valid() {
 		global $wpdb;
-		$sql = $wpdb->prepare(
-			' SELECT COUNT(*) AS index_columns,
-			         SUM( CASE WHEN COLUMN_NAME = %s AND SEQ_IN_INDEX = 1 AND SUB_PART IS NULL THEN 1 ELSE 0 END ) AS phone_column_count,
-			         MAX( NON_UNIQUE ) AS non_unique
-			  FROM information_schema.STATISTICS
-			  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND INDEX_NAME = %s',
-			'phone',
-			self::table_name(),
-			'phone'
+		$table = self::table_name();
+		$quoted_table = str_replace( '`', '``', $table );
+		$indexes = $wpdb->get_results(
+			$wpdb->prepare( "SHOW INDEX FROM `{$quoted_table}` WHERE Key_name = %s", 'phone' ),
+			ARRAY_A
 		);
-		$index = $wpdb->get_row( $sql, ARRAY_A );
-		return is_array( $index )
-			&& 1 === (int) $index['index_columns']
-			&& 1 === (int) $index['phone_column_count']
-			&& 0 === (int) $index['non_unique'];
+		if ( ! is_array( $indexes ) || 1 !== count( $indexes ) ) {
+			return false;
+		}
+
+		$index = $indexes[0];
+		return isset( $index['Key_name'], $index['Column_name'], $index['Seq_in_index'], $index['Non_unique'] )
+			&& 'phone' === (string) $index['Key_name']
+			&& 'phone' === (string) $index['Column_name']
+			&& 1 === (int) $index['Seq_in_index']
+			&& null === $index['Sub_part']
+			&& 0 === (int) $index['Non_unique'];
 	}
 
 	/**
