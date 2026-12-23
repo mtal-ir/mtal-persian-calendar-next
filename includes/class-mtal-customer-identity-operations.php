@@ -235,6 +235,56 @@ final class MTAL_Customer_Identity_Operations {
 		return array( 'created' => false, 'operation' => $existing );
 	}
 
+	/** Persist a non-terminal checkpoint for manager identity resolution. */
+	public static function update_identity_resolution_progress( $operation_id, $stage, $customer_id = 0, $wp_user_id = 0 ) {
+		global $wpdb;
+		$allowed_stages = array( 'customer_identified', 'wp_account_created', 'wp_account_marked', 'phone_meta_synced', 'registry_linked', 'mapping_synced' );
+		$stage = sanitize_key( $stage );
+		if ( ! in_array( $stage, $allowed_stages, true ) ) {
+			return new WP_Error( 'mtal_identity_checkpoint_invalid', 'مرحله ثبت پیشرفت عملیات معتبر نیست.' );
+		}
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		$result = array( 'stage' => $stage );
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE " . self::table_name() . " SET customer_id = IF(%d > 0, %d, customer_id), wp_user_id = IF(%d > 0, %d, wp_user_id), result_json = %s, updated_at = %s WHERE operation_id = %s AND operation_type = 'manager_customer_resolution' AND status IN ('started', 'recovery_required')",
+				absint( $customer_id ), absint( $customer_id ), absint( $wp_user_id ), absint( $wp_user_id ), wp_json_encode( $result ), current_time( 'mysql', true ), $operation_id
+			)
+		);
+		if ( false === $updated ) {
+			return new WP_Error( 'mtal_identity_checkpoint_write_failed', 'ثبت مرحله پیشرفت عملیات در Journal انجام نشد.' );
+		}
+		if ( 1 !== (int) $updated ) {
+			$operation = self::get_operation( $operation_id );
+			if ( is_wp_error( $operation ) || ! $operation || 'manager_customer_resolution' !== $operation->operation_type || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+				return new WP_Error( 'mtal_identity_checkpoint_state_conflict', 'وضعیت عملیات اجازه ثبت مرحله جدید را نمی‌دهد.' );
+			}
+			$matches = ( absint( $customer_id ) === 0 || absint( $operation->customer_id ) === absint( $customer_id ) ) && ( absint( $wp_user_id ) === 0 || absint( $operation->wp_user_id ) === absint( $wp_user_id ) );
+			if ( ! $matches ) {
+				return new WP_Error( 'mtal_identity_checkpoint_readback_conflict', 'شناسه‌های ثبت‌شده در Journal با مرحله جاری تطبیق ندارند.' );
+			}
+		}
+		return true;
+	}
+
+	/** List stale manager identity resolutions for administrator reconciliation. */
+	public static function get_stale_identity_resolution_operations( $minimum_age_seconds = 300, $limit = 50 ) {
+		global $wpdb;
+		$minimum_age_seconds = max( 300, absint( $minimum_age_seconds ) );
+		$limit = min( 100, max( 1, absint( $limit ) ) );
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $minimum_age_seconds );
+		$sql = $wpdb->prepare(
+			"SELECT operation_id, operation_type, status, actor_user_id, customer_id, wp_user_id, error_code, attempts, started_at, updated_at, result_json FROM " . self::table_name() . " WHERE operation_type = 'manager_customer_resolution' AND status IN ('started', 'recovery_required') AND updated_at <= %s ORDER BY updated_at ASC, id ASC LIMIT %d",
+			$cutoff,
+			$limit
+		);
+		$rows = $wpdb->get_results( $sql );
+		if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_identity_resolution_list_failed', 'خواندن عملیات نیمه‌تمام حل هویت ناموفق بود.' );
+		}
+		return $rows;
+	}
+
 	/** Retrieve one operation journal row by its UUID. */
 	public static function get_operation( $operation_id ) {
 		global $wpdb;
