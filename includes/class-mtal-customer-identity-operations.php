@@ -57,7 +57,7 @@ final class MTAL_Customer_Identity_Operations {
 	}
 
 	/**
-	 * Acquire identity locks in one globally fixed order: phone, customer, WP user.
+	 * Acquire an optional operation lock first, then identity locks in fixed order: phone, customer, WP user.
 	 *
 	 * @param array $resources Associative values: phone, customer_id, wp_user_id.
 	 * @return array|WP_Error Lock names to pass to release_locks().
@@ -79,6 +79,22 @@ final class MTAL_Customer_Identity_Operations {
 			'customer_id' => isset( $resources['customer_id'] ) ? absint( $resources['customer_id'] ) : 0,
 		);
 		$locks = array();
+		if ( ! empty( $resources['operation_id'] ) ) {
+			$operation_id = strtolower( trim( (string) $resources['operation_id'] ) );
+			if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
+				self::release_locks( $locks );
+				return new WP_Error( 'mtal_identity_operation_lock_invalid', 'شناسه قفل عملیات معتبر نیست.' );
+			}
+			$name = 'mtal_id_' . substr( hash( 'sha256', 'operation_id:' . $operation_id ), 0, 40 );
+			$acquired = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, max( 0, absint( $timeout ) ) )
+			);
+			if ( 1 !== $acquired ) {
+				self::release_locks( $locks );
+				return new WP_Error( 'mtal_identity_lock_unavailable', 'این عملیات در حال بررسی یا اجراست؛ کمی بعد دوباره تلاش کنید.' );
+			}
+			$locks[] = $name;
+		}
 		foreach ( $ordered as $type => $value ) {
 			if ( '' === (string) $value || 0 === $value ) {
 				continue;
@@ -101,22 +117,6 @@ final class MTAL_Customer_Identity_Operations {
 			if ( 1 !== $acquired ) {
 				self::release_locks( $locks );
 				return new WP_Error( 'mtal_identity_lock_unavailable', 'عملیات هویت دیگری در حال اجراست؛ کمی بعد دوباره تلاش کنید.' );
-			}
-			$locks[] = $name;
-		}
-		if ( ! empty( $resources['operation_id'] ) ) {
-			$operation_id = strtolower( trim( (string) $resources['operation_id'] ) );
-			if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
-				self::release_locks( $locks );
-				return new WP_Error( 'mtal_identity_operation_lock_invalid', 'شناسه قفل عملیات معتبر نیست.' );
-			}
-			$name = 'mtal_id_' . substr( hash( 'sha256', 'operation_id:' . $operation_id ), 0, 40 );
-			$acquired = (int) $wpdb->get_var(
-				$wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, max( 0, absint( $timeout ) ) )
-			);
-			if ( 1 !== $acquired ) {
-				self::release_locks( $locks );
-				return new WP_Error( 'mtal_identity_lock_unavailable', 'این عملیات در حال بررسی یا اجراست؛ کمی بعد دوباره تلاش کنید.' );
 			}
 			$locks[] = $name;
 		}
@@ -236,7 +236,11 @@ final class MTAL_Customer_Identity_Operations {
 		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
 			return new WP_Error( 'mtal_identity_operation_invalid', 'شناسه عملیات معتبر نیست.' );
 		}
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table_name() . ' WHERE operation_id = %s LIMIT 1', $operation_id ) );
+		$operation = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table_name() . ' WHERE operation_id = %s LIMIT 1', $operation_id ) );
+		if ( ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_identity_operation_read_failed', 'خواندن وضعیت عملیات از Journal ناموفق بود.' );
+		}
+		return $operation;
 	}
 
 	/** List stale record-creation operations for administrator reconciliation. */
