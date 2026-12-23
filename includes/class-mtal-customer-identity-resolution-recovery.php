@@ -259,7 +259,7 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		}
 		$rows = MTAL_Customer_Identity_Operations::get_stale_identity_resolution_operations( 300, 50 );
 		echo '<div class="wrap"><h1>بازیابی عملیات حل هویت مشتری</h1>';
-		echo '<p>این ابزار فقط وضعیت موجود را تطبیق می‌دهد. هیچ حساب WordPress، پرونده مشتری، نگاشت یا مالکیتی ایجاد، حذف یا منتقل نمی‌شود.</p>';
+		echo '<p>این ابزار فقط عملیات دارای شواهد قطعی را بازیابی می‌کند: نشانگرهای حساب تازه‌ساخته‌شده را تکمیل می‌کند، شماره ثبت‌شده را فقط برای همان حساب با پرونده تطبیق می‌دهد و Mapping فعال و legacy mirror را در تراکنش همگام می‌کند. حساب WordPress یا پرونده مرکزی جدیدی ایجاد یا حذف نمی‌شود؛ حساب موجود حذف نمی‌شود و مالکیت سوابق منتقل نمی‌شود. هر تعارض باعث توقف و باقی‌ماندن عملیات برای بررسی دستی است.</p>';
 		if ( isset( $_GET['recovery_result'] ) ) {
 			$success = '1' === (string) wp_unslash( $_GET['recovery_result'] );
 			$code = isset( $_GET['recovery_code'] ) ? sanitize_key( wp_unslash( $_GET['recovery_code'] ) ) : 'unknown';
