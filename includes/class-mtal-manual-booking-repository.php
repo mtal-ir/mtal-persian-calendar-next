@@ -1216,8 +1216,13 @@ JS
 		if ( '' === $operation_id ) {
 			$operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
 		}
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id ) );
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
+		}
 		$hash = MTAL_Customer_Identity_Operations::create_request_hash( $operation_type, $request );
 		if ( is_wp_error( $hash ) ) {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 			return $hash;
 		}
 		$started = MTAL_Customer_Identity_Operations::begin_operation(
@@ -1229,10 +1234,12 @@ JS
 			0
 		);
 		if ( is_wp_error( $started ) ) {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 			return $started;
 		}
 		if ( ! $started['created'] ) {
 			$prior = $started['operation'];
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 			if ( 'succeeded' === $prior->status ) {
 				$result = json_decode( (string) $prior->result_json, true );
 				$record_key = 'manual_booking_create' === $operation_type ? 'booking_id' : 'history_id';
@@ -1244,7 +1251,7 @@ JS
 			}
 			return new WP_Error( 'mtal_record_operation_recovery_required', 'این درخواست قبلاً آغاز شده یا نیازمند بازیابی است؛ برای جلوگیری از ثبت تکراری، اجرای مجدد متوقف شد.' );
 		}
-		return array( 'created' => true, 'record_id' => 0, 'operation_id' => $operation_id );
+		return array( 'created' => true, 'record_id' => 0, 'operation_id' => $operation_id, 'locks' => $locks );
 	}
 
 	/**
@@ -1322,6 +1329,7 @@ JS
 			return $lock;
 		}
 		try {
+			$operation_locks = array();
 			$operation = self::begin_record_creation_operation(
 				$args['record_operation_id'] ?? '',
 				'manual_booking_create',
@@ -1345,6 +1353,7 @@ JS
 				return absint( $operation['record_id'] );
 			}
 			$record_operation_id = $operation['operation_id'];
+			$operation_locks = $operation['locks'];
 
 			$quote = MTAL_Booking_Pricing::calculate_stay_price(
 				$suite_id,
@@ -1422,6 +1431,9 @@ JS
 			}
 			return $booking_id;
 		} finally {
+			if ( ! empty( $operation_locks ) ) {
+				MTAL_Customer_Identity_Operations::release_locks( $operation_locks );
+			}
 			MTAL_Calendar_Lock::release_suite( $lock );
 		}
 	}
@@ -1790,6 +1802,7 @@ JS
 			return $lock;
 		}
 		try {
+			$operation_locks = array();
 			$operation = self::begin_record_creation_operation(
 				$args['record_operation_id'] ?? '',
 				'historical_record_create',
@@ -1814,6 +1827,7 @@ JS
 				return absint( $operation['record_id'] );
 			}
 			$record_operation_id = $operation['operation_id'];
+			$operation_locks = $operation['locks'];
 
 			$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
 			if ( $overlap_id ) {
@@ -1877,6 +1891,9 @@ JS
 			}
 			return $history_id;
 		} finally {
+			if ( ! empty( $operation_locks ) ) {
+				MTAL_Customer_Identity_Operations::release_locks( $operation_locks );
+			}
 			MTAL_Calendar_Lock::release_suite( $lock );
 		}
 	}
