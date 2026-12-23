@@ -1215,15 +1215,6 @@ JS
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
 		}
-		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
-			$phone,
-			$args['first_name'] ?? '',
-			$args['last_name'] ?? '',
-			get_current_user_id()
-		);
-		if ( is_wp_error( $customer ) ) {
-			return $customer;
-		}
 		$guests = isset( $args['guests'] ) ? absint( $args['guests'] ) : 0;
 		if ( $guests < 1 || $guests > 65535 ) {
 			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
@@ -1250,6 +1241,15 @@ JS
 			if ( is_wp_error( $quote ) ) {
 				return $quote;
 			}
+		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
+			$phone,
+			$args['first_name'] ?? '',
+			$args['last_name'] ?? '',
+			get_current_user_id()
+		);
+		if ( is_wp_error( $customer ) ) {
+			return $customer;
+		}
 			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
 			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
 			$now = current_time( 'mysql', true );
@@ -1626,15 +1626,6 @@ JS
 		if ( $overlap_id ) {
 			return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
 		}
-		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
-			$phone,
-			$args['first_name'] ?? '',
-			$args['last_name'] ?? '',
-			get_current_user_id()
-		);
-		if ( is_wp_error( $customer ) ) {
-			return $customer;
-		}
 		$guests = max( 1, absint( $args['guests'] ?? 1 ) );
 		$total_raw = trim( (string) ( $args['historical_total'] ?? '' ) );
 		if ( '' === $total_raw ) {
@@ -1645,6 +1636,15 @@ JS
 		$sources = apply_filters( 'mtal_stay_history_sources', array( 'jabameh', 'jajiga', 'otaghak', 'shab', 'in_person', 'website', 'telephone', 'other_company' ) );
 		if ( ! in_array( $source, $sources, true ) ) {
 			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
+		}
+		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
+			$phone,
+			$args['first_name'] ?? '',
+			$args['last_name'] ?? '',
+			get_current_user_id()
+		);
+		if ( is_wp_error( $customer ) ) {
+			return $customer;
 		}
 		$now = current_time( 'mysql', true );
 		$inserted = $wpdb->insert(
