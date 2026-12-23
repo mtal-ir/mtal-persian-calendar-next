@@ -1633,16 +1633,17 @@ public static function finalize_deleted_account_mapping( $customer_id, $user_id,
 		$accounts = self::accounts_table_name();
 		$mapping = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$accounts} WHERE customer_id = %d AND wp_user_id = %d LIMIT 1", $customer_id, $user_id ) );
 		$customer = self::get_customer( $customer_id );
-		if ( ! $mapping || ! $customer || ! in_array( $mapping->status, array( 'active', 'deleted' ), true )
-			|| ( 'active' === $mapping->status && ( absint( $mapping->active_customer_id ) !== $customer_id || absint( $mapping->active_wp_user_id ) !== $user_id ) )
-			|| ( 'deleted' === $mapping->status && ( ! empty( $mapping->active_customer_id ) || ! empty( $mapping->active_wp_user_id ) ) )
+		$legacy_only = ! $mapping && $customer && absint( $customer->wp_user_id ) === $user_id;
+		if ( ! $customer || ( ! $mapping && ! $legacy_only ) || ( $mapping && ! in_array( $mapping->status, array( 'active', 'deleted' ), true ) )
+			|| ( $mapping && 'active' === $mapping->status && ( absint( $mapping->active_customer_id ) !== $customer_id || absint( $mapping->active_wp_user_id ) !== $user_id ) )
+			|| ( $mapping && 'deleted' === $mapping->status && ( ! empty( $mapping->active_customer_id ) || ! empty( $mapping->active_wp_user_id ) ) )
 			|| ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) ) {
 			MTAL_Customer_Identity_Operations::rollback_transaction();
 			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_mapping_conflict' );
 			return new WP_Error( 'mtal_customer_delete_mapping_conflict', 'وضعیت Mapping یا mirror با حذف حساب سازگار نیست؛ عملیات باز ماند.' );
 		}
 		$now = current_time( 'mysql', true );
-		if ( 'active' === $mapping->status ) {
+		if ( $mapping && 'active' === $mapping->status ) {
 			$changed = $wpdb->update( $accounts, array( 'status' => 'deleted', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'updated_at' => $now, 'reason' => 'wordpress_user_deleted' ), array( 'id' => absint( $mapping->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $user_id ) );
 			if ( false === $changed || 1 !== (int) $changed ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
@@ -1664,7 +1665,7 @@ public static function finalize_deleted_account_mapping( $customer_id, $user_id,
 			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_final_state_mismatch' );
 			return new WP_Error( 'mtal_customer_delete_final_state_mismatch', 'وضعیت نهایی mirror تأیید نشد.' );
 		}
-		$audit = self::record_audit_event( 'customer_account_deleted', $customer_id, $user_id, 'success', array( 'reason' => 'wordpress_user_deleted', 'legacy_mirror_cleared' => true ), $operation_id );
+		$audit = self::record_audit_event( 'customer_account_deleted', $customer_id, $user_id, 'success', array( 'reason' => 'wordpress_user_deleted', 'legacy_mirror_cleared' => true, 'mapping_history_exists' => ! $legacy_only ), $operation_id );
 		if ( ! $audit ) {
 			MTAL_Customer_Identity_Operations::rollback_transaction();
 			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_audit_failed' );
