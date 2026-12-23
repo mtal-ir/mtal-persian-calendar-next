@@ -1402,7 +1402,7 @@ JS
 	 *
 	 * @return array|WP_Error
 	 */
-	private static function begin_record_creation_operation( $operation_id, $operation_type, $request ) {
+	private static function begin_record_creation_operation( $operation_id, $operation_type, $request, $related_identity_operation_id = '' ) {
 		$operation_id = trim( (string) $operation_id );
 		if ( '' === $operation_id ) {
 			$operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
@@ -1422,7 +1422,8 @@ JS
 			$hash,
 			get_current_user_id(),
 			0,
-			0
+			0,
+			$related_identity_operation_id
 		);
 		if ( is_wp_error( $started ) ) {
 			MTAL_Customer_Identity_Operations::release_locks( $locks );
@@ -1521,6 +1522,10 @@ JS
 		}
 		try {
 			$operation_locks = array();
+			$identity_operation_id = isset( $args['identity_operation_id'] ) ? strtolower( sanitize_text_field( $args['identity_operation_id'] ) ) : '';
+			if ( '' === $identity_operation_id ) {
+				$identity_operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
+			}
 			$operation = self::begin_record_creation_operation(
 				$args['record_operation_id'] ?? '',
 				'manual_booking_create',
@@ -1535,7 +1540,9 @@ JS
 					'agreed_total' => $agreed_total,
 					'notes' => $notes,
 					'actor_user_id' => get_current_user_id(),
-				)
+					'identity_operation_id' => $identity_operation_id,
+				),
+				$identity_operation_id
 			);
 			if ( is_wp_error( $operation ) ) {
 				return $operation;
@@ -1570,7 +1577,7 @@ JS
 				$args['first_name'] ?? '',
 				$args['last_name'] ?? '',
 				get_current_user_id(),
-				$args['identity_operation_id'] ?? ''
+$identity_operation_id
 			);
 			if ( is_wp_error( $customer ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $customer->get_error_code() );
@@ -1994,6 +2001,10 @@ JS
 		}
 		try {
 			$operation_locks = array();
+			$identity_operation_id = isset( $args['identity_operation_id'] ) ? strtolower( sanitize_text_field( $args['identity_operation_id'] ) ) : '';
+			if ( '' === $identity_operation_id ) {
+				$identity_operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
+			}
 			$operation = self::begin_record_creation_operation(
 				$args['record_operation_id'] ?? '',
 				'historical_record_create',
@@ -2009,7 +2020,9 @@ JS
 					'source' => $source,
 					'notes' => $notes,
 					'actor_user_id' => get_current_user_id(),
-				)
+					'identity_operation_id' => $identity_operation_id,
+				),
+				$identity_operation_id
 			);
 			if ( is_wp_error( $operation ) ) {
 				return $operation;
@@ -2031,7 +2044,7 @@ JS
 				$first_name,
 				$last_name,
 				get_current_user_id(),
-				$args['identity_operation_id'] ?? ''
+$identity_operation_id
 			);
 			if ( is_wp_error( $customer ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $customer->get_error_code() );
