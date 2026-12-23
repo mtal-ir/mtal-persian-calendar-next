@@ -1236,7 +1236,7 @@ JS
 			if ( 'succeeded' === $prior->status ) {
 				$result = json_decode( (string) $prior->result_json, true );
 				$record_key = 'manual_booking_create' === $operation_type ? 'booking_id' : 'history_id';
-				$record_id = is_array( $result ) && isset( $result[ $record_key ] ? absint( $result[ $record_key ] ) : 0;
+				$record_id = is_array( $result ) && isset( $result[ $record_key ] ) ? absint( $result[ $record_key ] ) : 0;
 				if ( $record_id > 0 ) {
 					return array( 'created' => false, 'record_id' => $record_id, 'operation_id' => $operation_id );
 				}
