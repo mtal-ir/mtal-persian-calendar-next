@@ -450,7 +450,7 @@ final class MTAL_Customer_Registry {
 	 *
 	 * @return object|WP_Error
 	 */
-	public static function create_customer( $profile, $actor ) {
+	public static function create_customer( $profile, $actor, $operation_id = '' ) {
 		global $wpdb;
 		$actor = absint( $actor );
 		if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) || ! $actor || $actor !== get_current_user_id() ) {
@@ -470,63 +470,183 @@ final class MTAL_Customer_Registry {
 		}
 
 		$first_name = isset( $profile['first_name'] ) ? sanitize_text_field( (string) $profile['first_name'] ) : '';
-		$last_name = isset( $profile['last_name'] ) ? sanitize_text_field( (string) $profile['last_name'] ) : '';
-		$email = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
+		$last_name  = isset( $profile['last_name'] ) ? sanitize_text_field( (string) $profile['last_name'] ) : '';
+		$email      = isset( $profile['email'] ) ? sanitize_email( (string) $profile['email'] ) : '';
 		if ( '' !== $email && ! is_email( $email ) ) {
 			return new WP_Error( 'mtal_customer_email_invalid', 'نشانی ایمیل معتبر نیست.' );
 		}
 
-		$lock_name = $phone ? 'mtal_customer_' . substr( md5( $phone ), 0, 32 ) : '';
-		if ( $lock_name ) {
-			$locked = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
-			if ( 1 !== $locked ) {
-				return new WP_Error( 'mtal_customer_lock_unavailable', 'در حال حاضر عملیات این شماره در حال انجام است؛ چند لحظه بعد دوباره تلاش کنید.' );
-			}
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
+			return new WP_Error( 'mtal_customer_operation_id_invalid', 'شناسه عملیات ایجاد پرونده معتبر نیست؛ فرم را دوباره باز کنید.' );
+		}
+
+		$request_hash = MTAL_Customer_Identity_Operations::create_request_hash(
+			'customer_registry_create',
+			array(
+				'actor_user_id' => $actor,
+				'phone'         => $phone,
+				'first_name'    => $first_name,
+				'last_name'     => $last_name,
+				'email'         => $email,
+			)
+		);
+		if ( is_wp_error( $request_hash ) ) {
+			return $request_hash;
+		}
+
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks(
+			array(
+				'operation_id' => $operation_id,
+				'phone'        => $phone,
+			)
+		);
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
 		}
 
 		try {
+			$started = MTAL_Customer_Identity_Operations::begin_operation(
+				$operation_id,
+				'customer_registry_create',
+				$request_hash,
+				$actor
+			);
+			if ( is_wp_error( $started ) ) {
+				return $started;
+			}
+
+			if ( ! $started['created'] ) {
+				$prior = $started['operation'];
+				if ( 'succeeded' === $prior->status ) {
+					$existing_customer = self::get_customer( absint( $prior->customer_id ) );
+					if ( $existing_customer && isset( $existing_customer->created_operation_id ) && hash_equals( $operation_id, (string) $existing_customer->created_operation_id ) ) {
+						return $existing_customer;
+					}
+					return new WP_Error( 'mtal_customer_create_recovery_required', 'عملیات قبلی موفق ثبت شده اما پرونده متناظر قابل تطبیق نیست؛ بررسی دستی لازم است.' );
+				}
+				if ( 'failed' === $prior->status ) {
+					return new WP_Error( 'mtal_customer_create_previous_failed', 'این درخواست قبلاً با خطا پایان یافته است؛ فرم را دوباره باز کنید و درخواست تازه‌ای ثبت کنید.' );
+				}
+				return new WP_Error( 'mtal_customer_create_recovery_required', 'این درخواست قبلاً آغاز شده اما نتیجه نهایی ندارد؛ پیش از تلاش مجدد باید بررسی شود.' );
+			}
+
 			if ( null !== $phone ) {
 				$existing = self::get_by_phone( $phone );
 				if ( is_wp_error( $existing ) ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'phone_lookup_failed' ), $existing->get_error_code() );
 					return $existing;
 				}
 				if ( $existing ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'duplicate_phone' ), 'mtal_customer_phone_exists' );
 					return new WP_Error( 'mtal_customer_phone_exists', 'این شماره قبلاً به یک پرونده مشتری متصل شده است.' );
 				}
+			}
+
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction(
+				array(
+					self::table_name(),
+					self::audit_table_name(),
+					MTAL_Customer_Identity_Operations::table_name(),
+				)
+			);
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'transaction_not_started' ), $transaction->get_error_code() );
+				return $transaction;
 			}
 
 			$now = current_time( 'mysql', true );
 			$inserted = $wpdb->insert(
 				self::table_name(),
 				array(
-					'phone' => $phone,
-					'wp_user_id' => null,
-					'first_name' => $first_name,
-					'last_name' => $last_name,
-					'email' => $email,
-					'phone_verified_at' => null,
-					'created_via' => 'admin_registry',
-					'created_by' => $actor,
-					'created_at' => $now,
-					'updated_at' => $now,
+					'phone'                => $phone,
+					'wp_user_id'           => null,
+					'first_name'           => $first_name,
+					'last_name'            => $last_name,
+					'email'                => $email,
+					'phone_verified_at'    => null,
+					'created_via'          => 'admin_registry',
+					'created_by'           => $actor,
+					'created_at'           => $now,
+					'updated_at'           => $now,
+					'created_operation_id' => $operation_id,
 				),
-				array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
+				array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
 			);
 			if ( false === $inserted || ! $wpdb->insert_id ) {
+				$rolled_back = MTAL_Customer_Identity_Operations::rollback_transaction();
+				if ( $rolled_back ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'customer_insert_failed' ), 'mtal_customer_create_failed' );
+				}
 				return new WP_Error( 'mtal_customer_create_failed', 'ایجاد پرونده مشتری انجام نشد؛ هیچ حساب WordPress ساخته نشده است.' );
 			}
 
-			$customer = self::get_customer( $wpdb->insert_id );
-			if ( ! $customer ) {
-				self::record_audit_event( 'customer_create_incomplete', $wpdb->insert_id, 0, 'failed', array( 'reason' => 'inserted_row_not_readable' ) );
-				return new WP_Error( 'mtal_customer_create_incomplete', 'پرونده درج شد اما بازیابی آن کامل نشد؛ پیش از تلاش مجدد شناسه ایجادشده بررسی شود.' );
+			$customer_id = absint( $wpdb->insert_id );
+			$customer = self::get_customer( $customer_id );
+			if ( ! $customer || ! isset( $customer->created_operation_id ) || ! hash_equals( $operation_id, (string) $customer->created_operation_id ) ) {
+				$rolled_back = MTAL_Customer_Identity_Operations::rollback_transaction();
+				if ( $rolled_back ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'customer_readback_failed' ), 'mtal_customer_create_incomplete' );
+				}
+				return new WP_Error( 'mtal_customer_create_incomplete', 'پرونده درج‌شده قابل تأیید نیست؛ نتیجه عملیات برای بررسی نگه داشته شد.' );
 			}
-			self::record_audit_event( 'customer_created', $customer->id, 0, 'success', array( 'source' => 'admin_registry', 'has_phone' => null !== $phone ) );
-			return $customer;
+
+			$journal_customer_updated = $wpdb->update(
+				MTAL_Customer_Identity_Operations::table_name(),
+				array( 'customer_id' => $customer_id, 'updated_at' => $now ),
+				array( 'operation_id' => $operation_id, 'status' => 'started' ),
+				array( '%d', '%s' ),
+				array( '%s', '%s' )
+			);
+			if ( false === $journal_customer_updated || 1 !== (int) $journal_customer_updated ) {
+				$rolled_back = MTAL_Customer_Identity_Operations::rollback_transaction();
+				if ( $rolled_back ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'journal_customer_id_failed' ), 'mtal_customer_journal_update_failed' );
+				}
+				return new WP_Error( 'mtal_customer_journal_update_failed', 'ثبت شناسه پرونده در Journal انجام نشد؛ ایجاد پرونده Commit نشد.' );
+			}
+
+			$audit_saved = self::record_audit_event(
+				'customer_created',
+				$customer_id,
+				0,
+				'success',
+				array( 'source' => 'admin_registry', 'has_phone' => null !== $phone ),
+				$operation_id
+			);
+			if ( ! $audit_saved ) {
+				$rolled_back = MTAL_Customer_Identity_Operations::rollback_transaction();
+				if ( $rolled_back ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'audit_write_failed' ), 'mtal_customer_audit_write_failed' );
+				}
+				return new WP_Error( 'mtal_customer_audit_write_failed', 'ثبت رویداد ممیزی انجام نشد؛ ایجاد پرونده Commit نشد.' );
+			}
+
+			$journal_saved = MTAL_Customer_Identity_Operations::update_operation(
+				$operation_id,
+				'succeeded',
+				array( 'customer_id' => $customer_id, 'outcome' => 'created' )
+			);
+			if ( is_wp_error( $journal_saved ) ) {
+				$rolled_back = MTAL_Customer_Identity_Operations::rollback_transaction();
+				if ( $rolled_back ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'journal_finalize_failed' ), $journal_saved->get_error_code() );
+				}
+				return new WP_Error( 'mtal_customer_journal_finalize_failed', 'نهایی‌سازی Journal انجام نشد؛ ایجاد پرونده Commit نشد.' );
+			}
+
+			$committed = MTAL_Customer_Identity_Operations::commit_transaction();
+			if ( is_wp_error( $committed ) ) {
+				return new WP_Error( 'mtal_customer_commit_uncertain', 'نتیجه Commit قطعی نیست؛ این درخواست را تکرار نکنید تا وضعیت عملیات بررسی شود.' );
+			}
+
+			$created = self::get_customer( $customer_id );
+			if ( ! $created || ! isset( $created->created_operation_id ) || ! hash_equals( $operation_id, (string) $created->created_operation_id ) ) {
+				return new WP_Error( 'mtal_customer_create_readback_uncertain', 'عملیات ثبت شد اما بازیابی نهایی پرونده ناموفق بود؛ شناسه عملیات برای بررسی حفظ شده است.' );
+			}
+			return $created;
 		} finally {
-			if ( $lock_name ) {
-				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
-			}
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
 	}
 
