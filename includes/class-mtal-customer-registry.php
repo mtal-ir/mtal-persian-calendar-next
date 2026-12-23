@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
-	const DB_VERSION = '6';
+	const DB_VERSION = '7';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
 
@@ -142,6 +142,7 @@ final class MTAL_Customer_Registry {
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			phone varchar(20) NULL DEFAULT NULL,
 			wp_user_id bigint(20) unsigned NULL DEFAULT NULL,
+			created_operation_id char(36) NULL DEFAULT NULL,
 			first_name varchar(100) NOT NULL DEFAULT '',
 			last_name varchar(100) NOT NULL DEFAULT '',
 			email varchar(191) NOT NULL DEFAULT '',
@@ -153,6 +154,7 @@ final class MTAL_Customer_Registry {
 			PRIMARY KEY  (id),
 			UNIQUE KEY phone (phone),
 			UNIQUE KEY wp_user_id (wp_user_id),
+			UNIQUE KEY created_operation_id (created_operation_id),
 			KEY created_via (created_via)
 		) {$charset_collate};";
 		dbDelta( $sql );
@@ -771,6 +773,31 @@ public static function get_by_user_id( $user_id ) {
 		if ( is_wp_error( $customer ) ) {
 			return $customer;
 		}
+		if ( ! $customer ) {
+			$inserted_customer = $wpdb->insert(
+				$table,
+				array(
+					'phone' => $phone,
+					'wp_user_id' => null,
+					'created_operation_id' => $operation_id,
+					'first_name' => $first_name,
+					'last_name' => $last_name,
+					'email' => '',
+					'created_via' => 'manager',
+					'created_by' => absint( $created_by ),
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%s', null, '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
+			);
+			$customer = self::get_by_phone( $phone );
+			if ( false === $inserted_customer && ( ! $customer || strtolower( (string) $customer->created_operation_id ) !== strtolower( (string) $operation_id ) ) ) {
+				return new WP_Error( 'mtal_customer_identity_precreate_failed', 'ایجاد پرونده مرکزی پیش از ساخت حساب کامل نشد؛ حساب WordPress جدیدی ایجاد نشد.' );
+			}
+			if ( ! $customer || strtolower( (string) $customer->created_operation_id ) !== strtolower( (string) $operation_id ) ) {
+				return new WP_Error( 'mtal_customer_identity_precreate_conflict', 'پرونده موجود به عملیات دیگری تعلق دارد؛ ساخت یا اتصال حساب متوقف شد.' );
+			}
+		}
 		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'customer_identified', $customer ? $customer->id : 0, 0 );
 		if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 
@@ -971,18 +998,19 @@ public static function get_by_user_id( $user_id ) {
 		if ( is_wp_error( $user_id ) || ! $user_id ) {
 			return is_wp_error( $user_id ) ? $user_id : new WP_Error( 'mtal_customer_account_create_failed', 'ساخت حساب مشتری انجام نشد.' );
 		}
+		$operation_marker = update_user_meta( $user_id, '_mtal_customer_identity_operation_id', $operation_id );
+		$operation_marker_readback = get_user_meta( $user_id, '_mtal_customer_identity_operation_id', true );
 		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'wp_account_created', $customer_id, $user_id );
 		if ( is_wp_error( $checkpoint ) ) {
-			return new WP_Error( 'mtal_customer_account_checkpoint_failed', 'حساب WordPress ایجاد شد اما ثبت شناسه آن در Journal انجام نشد؛ حساب حفظ شده و بررسی مدیرکل لازم است.' );
+			return new WP_Error( 'mtal_customer_account_checkpoint_failed', 'حساب WordPress ایجاد شد؛ ثبت شناسه عملیات در Journal کامل نشد و حساب حفظ شد. اگر نشانگر حساب ذخیره شده باشد، مدیرکل می‌تواند آن را تطبیق دهد.' );
 		}
-
-		update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
-		update_user_meta( $user_id, '_mtal_customer_registry_created', 1 );
-		if ( $phone !== (string) get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) ) {
-			if ( ! self::cleanup_new_manager_account( $user_id, $phone, true ) ) {
-				self::record_audit_event( 'manager_account_cleanup_failed', 0, $user_id, 'failed', array( 'reason' => 'account_marker_write_failed' ) );
-			}
-			return new WP_Error( 'mtal_customer_account_marker_failed', 'ثبت شناسه داخلی حساب مشتری انجام نشد؛ در صورت باقی‌ماندن حساب ناقص، بررسی مدیرکل لازم است.' );
+		if ( false === $operation_marker || strtolower( (string) $operation_marker_readback ) !== strtolower( (string) $operation_id ) ) {
+			return new WP_Error( 'mtal_customer_account_marker_failed', 'حساب WordPress ایجاد و شناسه آن در Journal ثبت شد، اما نشانگر عملیات در حساب تأیید نشد؛ بازیابی مدیرکل لازم است.' );
+		}
+		$created_marker = update_user_meta( $user_id, '_mtal_customer_registry_created', 1 );
+		$phone_marker = update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
+		if ( false === $created_marker || false === $phone_marker || 1 !== absint( get_user_meta( $user_id, '_mtal_customer_registry_created', true ) ) || $phone !== (string) get_user_meta( $user_id, '_mtal_customer_registry_phone', true ) ) {
+			return new WP_Error( 'mtal_customer_account_metadata_incomplete', 'حساب WordPress ایجاد شده و در Journal ثبت است، اما نشانگرهای داخلی کامل نیستند؛ حساب حفظ و برای بازیابی مدیرکل علامت‌گذاری شد.' );
 		}
 		return absint( $user_id );
 	}
