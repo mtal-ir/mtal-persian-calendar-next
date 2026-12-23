@@ -104,6 +104,22 @@ final class MTAL_Customer_Identity_Operations {
 			}
 			$locks[] = $name;
 		}
+		if ( ! empty( $resources['operation_id'] ) ) {
+			$operation_id = strtolower( trim( (string) $resources['operation_id'] ) );
+			if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
+				self::release_locks( $locks );
+				return new WP_Error( 'mtal_identity_operation_lock_invalid', 'شناسه قفل عملیات معتبر نیست.' );
+			}
+			$name = 'mtal_id_' . substr( hash( 'sha256', 'operation_id:' . $operation_id ), 0, 40 );
+			$acquired = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, max( 0, absint( $timeout ) ) )
+			);
+			if ( 1 !== $acquired ) {
+				self::release_locks( $locks );
+				return new WP_Error( 'mtal_identity_lock_unavailable', 'این عملیات در حال بررسی یا اجراست؛ کمی بعد دوباره تلاش کنید.' );
+			}
+			$locks[] = $name;
+		}
 		return $locks;
 	}
 
@@ -211,6 +227,38 @@ final class MTAL_Customer_Identity_Operations {
 			return new WP_Error( 'mtal_identity_operation_reuse_conflict', 'شناسه عملیات قبلاً برای درخواست متفاوتی استفاده شده است.' );
 		}
 		return array( 'created' => false, 'operation' => $existing );
+	}
+
+	/** Retrieve one operation journal row by its UUID. */
+	public static function get_operation( $operation_id ) {
+		global $wpdb;
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
+			return new WP_Error( 'mtal_identity_operation_invalid', 'شناسه عملیات معتبر نیست.' );
+		}
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table_name() . ' WHERE operation_id = %s LIMIT 1', $operation_id ) );
+	}
+
+	/** List stale record-creation operations for administrator reconciliation. */
+	public static function get_stale_record_operations( $minimum_age_seconds = 300, $limit = 50 ) {
+		global $wpdb;
+		$minimum_age_seconds = max( 300, absint( $minimum_age_seconds ) );
+		$limit = min( 100, max( 1, absint( $limit ) ) );
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $minimum_age_seconds );
+		$sql = $wpdb->prepare(
+			"SELECT operation_id, operation_type, status, actor_user_id, customer_id, wp_user_id, error_code, attempts, started_at, updated_at
+			FROM " . self::table_name() . "
+			WHERE operation_type IN ('manual_booking_create', 'historical_record_create')
+			AND status IN ('started', 'recovery_required') AND updated_at <= %s
+			ORDER BY updated_at ASC, id ASC LIMIT %d",
+			$cutoff,
+			$limit
+		);
+		$rows = $wpdb->get_results( $sql );
+		if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_identity_operation_list_failed', 'خواندن عملیات نیمه‌تمام ناموفق بود.' );
+		}
+		return $rows;
 	}
 
 	/**
