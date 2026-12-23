@@ -711,6 +711,18 @@ JS
 				MTAL_Customer_Identity_Operations::rollback_transaction();
 				return new WP_Error( 'mtal_record_reconcile_customer_missing', 'رکورد وجود دارد اما پرونده مشتری متناظر پیدا نشد؛ هیچ مالکیتی تغییر نکرد.' );
 			}
+			$related_identity = MTAL_Customer_Identity_Operations::get_operation( (string) $operation->related_operation_id );
+			if ( is_wp_error( $related_identity ) || ! $related_identity
+				|| 'manager_customer_resolution' !== $related_identity->operation_type
+				|| 'succeeded' !== $related_identity->status ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_record_reconcile_identity_unconfirmed', 'رکورد وجود دارد اما نتیجه Journal حل هویت تأیید نشده است؛ عملیات برای بررسی دستی باز ماند.' );
+			}
+			$identity_result = json_decode( (string) $related_identity->result_json, true );
+			if ( ! is_array( $identity_result ) || absint( $identity_result['customer_id'] ?? 0 ) !== absint( $record->customer_id ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_record_reconcile_identity_mismatch', 'شناسه مشتری در نتیجه عملیات هویت با رکورد ذخیره‌شده یکسان نیست؛ هیچ تغییری اعمال نشد.' );
+			}
 			$audit = MTAL_Customer_Registry::record_audit_event(
 				$event_type,
 				absint( $record->customer_id ),
