@@ -65,10 +65,18 @@ final class MTAL_Customer_Identity_Operations {
 	public static function acquire_locks( $resources, $timeout = self::LOCK_TIMEOUT ) {
 		global $wpdb;
 		$resources = is_array( $resources ) ? $resources : array();
+		$wp_user_ids = array();
+		if ( isset( $resources['wp_user_id'] ) ) {
+			$wp_user_ids[] = absint( $resources['wp_user_id'] );
+		}
+		if ( isset( $resources['wp_user_ids'] ) && is_array( $resources['wp_user_ids'] ) ) {
+			$wp_user_ids = array_merge( $wp_user_ids, array_map( 'absint', $resources['wp_user_ids'] ) );
+		}
+		$wp_user_ids = array_values( array_unique( array_filter( $wp_user_ids ) ) );
+		sort( $wp_user_ids, SORT_NUMERIC );
 		$ordered = array(
 			'phone'       => isset( $resources['phone'] ) ? trim( (string) $resources['phone'] ) : '',
 			'customer_id' => isset( $resources['customer_id'] ) ? absint( $resources['customer_id'] ) : 0,
-			'wp_user_id'  => isset( $resources['wp_user_id'] ) ? absint( $resources['wp_user_id'] ) : 0,
 		);
 		$locks = array();
 		foreach ( $ordered as $type => $value ) {
@@ -76,6 +84,17 @@ final class MTAL_Customer_Identity_Operations {
 				continue;
 			}
 			$name = 'mtal_id_' . substr( hash( 'sha256', $type . ':' . (string) $value ), 0, 40 );
+			$acquired = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, max( 0, absint( $timeout ) ) )
+			);
+			if ( 1 !== $acquired ) {
+				self::release_locks( $locks );
+				return new WP_Error( 'mtal_identity_lock_unavailable', 'عملیات هویت دیگری در حال اجراست؛ کمی بعد دوباره تلاش کنید.' );
+			}
+			$locks[] = $name;
+		}
+		foreach ( $wp_user_ids as $user_id ) {
+			$name = 'mtal_id_' . substr( hash( 'sha256', 'wp_user_id:' . (string) $user_id ), 0, 40 );
 			$acquired = (int) $wpdb->get_var(
 				$wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, max( 0, absint( $timeout ) ) )
 			);
