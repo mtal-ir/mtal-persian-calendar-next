@@ -277,8 +277,11 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 			foreach ( $rows as $row ) {
 				$result = json_decode( (string) $row->result_json, true );
 				$stage = is_array( $result ) && ! empty( $result['stage'] ) ? sanitize_key( $result['stage'] ) : 'checkpoint_unavailable';
-				$can_reconcile = absint( $row->customer_id ) && absint( $row->wp_user_id );
-				echo '<tr><td><code>' . esc_html( $row->operation_id ) . '</code></td><td>' . esc_html( $row->status ) . '</td><td><code>' . esc_html( $stage ) . '</code></td><td>' . esc_html( absint( $row->customer_id ) ?: '—' ) . '</td><td>' . esc_html( absint( $row->wp_user_id ) ?: '—' ) . '</td><td>' . esc_html( absint( $row->attempts ) ) . '</td><td>' . esc_html( $row->updated_at ) . '</td><td>';
+				$candidate = self::resolve_operation_subjects( $row );
+				$can_reconcile = ! is_wp_error( $candidate );
+				$display_customer_id = $can_reconcile ? absint( $candidate['customer_id'] ) : absint( $row->customer_id );
+				$display_wp_user_id = $can_reconcile ? absint( $candidate['wp_user_id'] ) : absint( $row->wp_user_id );
+				echo '<tr><td><code>' . esc_html( $row->operation_id ) . '</code></td><td>' . esc_html( $row->status ) . '</td><td><code>' . esc_html( $stage ) . '</code></td><td>' . esc_html( $display_customer_id ?: '—' ) . '</td><td>' . esc_html( $display_wp_user_id ?: '—' ) . '</td><td>' . esc_html( absint( $row->attempts ) ) . '</td><td>' . esc_html( $row->updated_at ) . '</td><td>';
 				if ( $can_reconcile ) {
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_reconcile_identity_resolution"><input type="hidden" name="operation_id" value="' . esc_attr( $row->operation_id ) . '">';
 					wp_nonce_field( 'mtal_reconcile_identity_resolution', 'mtal_identity_recovery_nonce' );
