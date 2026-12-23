@@ -706,7 +706,7 @@ public static function get_by_user_id( $user_id ) {
 				return new WP_Error( 'mtal_customer_resolution_recovery_required', 'این عملیات قبلاً آغاز شده و پیش از تلاش مجدد باید وضعیت حساب و پرونده مشتری بررسی شود.' );
 			}
 
-			$customer = self::get_or_create_from_manager_locked( $phone, $first_name, $last_name, $created_by );
+			$customer = self::get_or_create_from_manager_locked( $phone, $first_name, $last_name, $created_by, $operation_id );
 			if ( is_wp_error( $customer ) ) {
 				$journal_error = MTAL_Customer_Identity_Operations::update_operation(
 					$operation_id,
@@ -763,7 +763,7 @@ public static function get_by_user_id( $user_id ) {
 	 *
 	 * @return object|WP_Error
 	 */
-	private static function get_or_create_from_manager_locked( $phone, $first_name, $last_name, $created_by ) {
+	private static function get_or_create_from_manager_locked( $phone, $first_name, $last_name, $created_by, $operation_id = '' ) {
 		global $wpdb;
 		$table = self::table_name();
 		$now = current_time( 'mysql', true );
@@ -771,6 +771,8 @@ public static function get_by_user_id( $user_id ) {
 		if ( is_wp_error( $customer ) ) {
 			return $customer;
 		}
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'customer_identified', $customer ? $customer->id : 0, 0 );
+		if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 
 		$user_id = $customer && ! empty( $customer->wp_user_id )
 			? absint( $customer->wp_user_id )
@@ -791,7 +793,7 @@ public static function get_by_user_id( $user_id ) {
 				self::record_audit_event( 'manager_identity_conflict', $customer ? $customer->id : 0, $accounts_with_phone[0], 'blocked', array( 'reason' => 'phone_meta_owned_by_unlinked_account' ) );
 				return new WP_Error( 'mtal_customer_phone_account_conflict', 'این شماره در حساب کاربری دیگری وجود دارد اما اتصال آن در دفترچه MTAL مشخص نیست؛ برای جلوگیری از ساخت حساب تکراری، بررسی مدیرکل لازم است.' );
 			}
-			$user_id = self::create_manager_customer_account( $phone, $first_name, $last_name );
+			$user_id = self::create_manager_customer_account( $phone, $first_name, $last_name, $operation_id, $customer ? $customer->id : 0 );
 			if ( is_wp_error( $user_id ) ) {
 				self::record_audit_event( 'manager_identity_create_failed', $customer ? $customer->id : 0, 0, 'failed', array( 'reason' => $user_id->get_error_code() ) );
 				return $user_id;
@@ -803,6 +805,8 @@ public static function get_by_user_id( $user_id ) {
 		if ( ! $user ) {
 			return new WP_Error( 'mtal_customer_user_missing', 'حساب مشتری برای اتصال پیدا نشد.' );
 		}
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, $created_account ? 'wp_account_marked' : 'wp_account_verified', $customer ? $customer->id : 0, $user_id );
+		if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 		$linked_customer = self::get_by_user_id( $user_id );
 		if ( $linked_customer && ( ! $customer || absint( $linked_customer->id ) !== absint( $customer->id ) ) ) {
 			self::record_audit_event( 'manager_identity_conflict', $customer ? $customer->id : 0, $user_id, 'blocked', array( 'reason' => 'user_already_linked_to_other_customer' ) );
@@ -819,6 +823,8 @@ public static function get_by_user_id( $user_id ) {
 			}
 			return $phone_sync;
 		}
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'phone_meta_synced', $customer ? $customer->id : 0, $user_id );
+		if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 		self::record_audit_event( 'manager_phone_sync', $customer ? $customer->id : 0, $user_id, 'success', array( 'meta_key' => MTAL_Integration::get_identity_phone_meta_key( $user_id ) ) );
 
 		$linked_customer = self::get_by_user_id( $user_id );
@@ -894,11 +900,15 @@ public static function get_by_user_id( $user_id ) {
 			$customer = self::get_by_phone( $phone );
 		}
 
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'registry_linked', $customer->id, $user_id );
+		if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 		$mapping_result = self::ensure_active_account_mapping( $customer->id, $user_id, $created_by, 'manager_customer_resolution' );
 		if ( is_wp_error( $mapping_result ) ) {
 			self::record_audit_event( 'manager_account_mapping_failed', $customer->id, $user_id, 'failed', array( 'reason' => $mapping_result->get_error_code() ) );
 			return $mapping_result;
 		}
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'mapping_synced', $customer->id, $user_id );
+		if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 		self::sync_missing_user_profile_fields( $user_id, $customer );
 		return $customer;
 	}
@@ -941,7 +951,7 @@ public static function get_by_user_id( $user_id ) {
 	 *
 	 * @return int|WP_Error
 	 */
-	private static function create_manager_customer_account( $phone, $first_name, $last_name ) {
+	private static function create_manager_customer_account( $phone, $first_name, $last_name, $operation_id = '', $customer_id = 0 ) {
 		$login = 'mtal_' . substr( hash( 'sha256', $phone ), 0, 20 );
 		$existing_id = username_exists( $login );
 		if ( $existing_id ) {
@@ -960,6 +970,10 @@ public static function get_by_user_id( $user_id ) {
 		) );
 		if ( is_wp_error( $user_id ) || ! $user_id ) {
 			return is_wp_error( $user_id ) ? $user_id : new WP_Error( 'mtal_customer_account_create_failed', 'ساخت حساب مشتری انجام نشد.' );
+		}
+		$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'wp_account_created', $customer_id, $user_id );
+		if ( is_wp_error( $checkpoint ) ) {
+			return new WP_Error( 'mtal_customer_account_checkpoint_failed', 'حساب WordPress ایجاد شد اما ثبت شناسه آن در Journal انجام نشد؛ حساب حفظ شده و بررسی مدیرکل لازم است.' );
 		}
 
 		update_user_meta( $user_id, '_mtal_customer_registry_phone', $phone );
