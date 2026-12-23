@@ -12,6 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Customer_Registry {
 
+	private static $pending_account_deletions = array();
+
 	const DB_VERSION = '7';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
@@ -567,6 +569,8 @@ final class MTAL_Customer_Registry {
 				if ( 'succeeded' === $started['operation']->status ) { return true; }
 				return new WP_Error( 'mtal_customer_replace_recovery_required', 'این عملیات قبلاً آغاز شده است و پیش از اجرای مجدد باید وضعیت آن بررسی شود.' );
 			}
+			$checkpoint = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'started', array( 'customer_id' => $customer_id, 'old_wp_user_id' => $old_user_id, 'new_wp_user_id' => $new_user_id ) );
+			if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
 			if ( is_wp_error( $transaction ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
@@ -1582,84 +1586,112 @@ public static function get_by_user_id( $user_id ) {
 	 * Historical/manual records remain attached to the existing registry row.
 	 */
 	public static function audit_user_deletion( $user_id, $reassign = null, $user = null ) {
-		$customer = self::get_by_user_id( absint( $user_id ) );
-		if ( $customer ) {
-			self::record_audit_event( 'customer_account_deletion_requested', $customer->id, $user_id, 'pending', array( 'reason' => 'wordpress_user_deletion', 'reassigned_to' => absint( $reassign ) ) );
-		}
-	}
-
-	/**
-	 * Mark an account mapping historical only after WordPress has deleted the user.
-	 * Legacy-only rows are deliberately not migrated or rewritten here.
-	 */
-	public static function handle_user_deleted( $user_id, $reassign = null, $user = null ) {
-		global $wpdb;
 		$user_id = absint( $user_id );
-		if ( ! $user_id || ! self::table_exists( self::accounts_table_name() ) ) {
+		$customer = self::get_by_user_id( $user_id );
+		if ( ! $user_id || ! $customer || ! class_exists( 'MTAL_Customer_Identity_Operations' ) ) { return; }
+		$operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
+		$actor = get_current_user_id();
+		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'wordpress_account_delete', array( 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id, 'actor_user_id' => absint( $actor ) ) );
+		if ( is_wp_error( $hash ) ) { return; }
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id, 'phone' => (string) $customer->phone, 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id ) );
+		if ( is_wp_error( $locks ) ) {
+			self::record_audit_event( 'customer_account_delete_journal_failed', $customer->id, $user_id, 'failed', array( 'reason' => $locks->get_error_code() ) );
 			return;
 		}
-
-		$accounts_table = self::accounts_table_name();
-		$mapping = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$accounts_table} WHERE wp_user_id = %d LIMIT 1",
-			$user_id
-		) );
-		if ( ! $mapping || 'active' !== $mapping->status
-			|| absint( $mapping->active_customer_id ) !== absint( $mapping->customer_id )
-			|| absint( $mapping->active_wp_user_id ) !== $user_id ) {
+		$started = MTAL_Customer_Identity_Operations::begin_operation( $operation_id, 'wordpress_account_delete', $hash, $actor, absint( $customer->id ), $user_id );
+		if ( is_wp_error( $started ) ) {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+			self::record_audit_event( 'customer_account_delete_journal_failed', $customer->id, $user_id, 'failed', array( 'reason' => $started->get_error_code() ) );
 			return;
 		}
-
-		$now = current_time( 'mysql', true );
-		$updated = $wpdb->update(
-			$accounts_table,
-			array(
-				'status' => 'deleted',
-				'active_customer_id' => null,
-				'active_wp_user_id' => null,
-				'unlinked_at' => $now,
-				'updated_at' => $now,
-				'reason' => 'wordpress_user_deleted',
-			),
-			array(
-				'id' => absint( $mapping->id ),
-				'status' => 'active',
-				'active_customer_id' => absint( $mapping->customer_id ),
-				'active_wp_user_id' => $user_id,
-			),
-			array( '%s', '%d', '%d', '%s', '%s', '%s' ),
-			array( '%d', '%s', '%d', '%d' )
-		);
-		if ( false === $updated || 1 !== (int) $updated ) {
-			self::record_audit_event( 'customer_account_delete_mapping_failed', $mapping->customer_id, $user_id, 'failed', array( 'reason' => 'mapping_update_failed' ) );
-			return;
+		$checkpoint = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'started', array( 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id ) );
+		$audit = ! is_wp_error( $checkpoint ) && self::record_audit_event( 'customer_account_deletion_requested', $customer->id, $user_id, 'pending', array( 'reason' => 'wordpress_user_deletion' ), $operation_id );
+		if ( ! $audit ) {
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => absint( $customer->id ), 'wp_user_id' => $user_id ), is_wp_error( $checkpoint ) ? $checkpoint->get_error_code() : 'deletion_request_audit_failed' );
 		}
-
-		$mirror_updated = $wpdb->update(
-			self::table_name(),
-			array( 'wp_user_id' => null, 'updated_at' => $now ),
-			array( 'id' => absint( $mapping->customer_id ), 'wp_user_id' => $user_id ),
-			array( null, '%s' ),
-			array( '%d', '%d' )
-		);
-		$latest_customer = self::get_customer( $mapping->customer_id );
-		$mirror_cleared = $latest_customer && empty( $latest_customer->wp_user_id );
-		$outcome = $mirror_cleared ? 'success' : 'partial';
-		self::record_audit_event(
-			'customer_account_deleted',
-			$mapping->customer_id,
-			$user_id,
-			$outcome,
-			array(
-				'reason' => 'wordpress_user_deleted',
-				'reassigned_to' => absint( $reassign ),
-				'legacy_mirror_cleared' => (bool) $mirror_cleared,
-				'mirror_update_result' => false === $mirror_updated ? 'error' : ( 0 === (int) $mirror_updated ? 'unchanged' : 'updated' ),
-			)
-		);
+		self::$pending_account_deletions[ $user_id ] = array( 'operation_id' => $operation_id, 'customer_id' => absint( $customer->id ), 'locks' => $locks );
 	}
 
-	public static function ajax_lookup() {
+	/** Finalize MTAL mapping after WordPress has irreversibly deleted the account. */
+public static function finalize_deleted_account_mapping( $customer_id, $user_id, $operation_id ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		$user_id = absint( $user_id );
+		if ( ! $customer_id || ! $user_id || get_userdata( $user_id ) ) {
+			return new WP_Error( 'mtal_customer_delete_not_confirmed', 'حذف حساب WordPress قابل تأیید نیست؛ تغییر نگاشت متوقف شد.' );
+		}
+		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+		if ( is_wp_error( $operation ) || ! $operation || 'wordpress_account_delete' !== $operation->operation_type || absint( $operation->customer_id ) !== $customer_id || absint( $operation->wp_user_id ) !== $user_id || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+			return new WP_Error( 'mtal_customer_delete_operation_invalid', 'Journal حذف حساب با پرونده و حساب تطبیق ندارد.' );
+		}
+		$required = array( self::table_name(), self::accounts_table_name(), self::audit_table_name(), MTAL_Customer_Identity_Operations::table_name() );
+		$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $required );
+		if ( is_wp_error( $transaction ) ) {
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), $transaction->get_error_code() );
+			return $transaction;
+		}
+		$accounts = self::accounts_table_name();
+		$mapping = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$accounts} WHERE customer_id = %d AND wp_user_id = %d LIMIT 1", $customer_id, $user_id ) );
+		$customer = self::get_customer( $customer_id );
+		if ( ! $mapping || ! $customer || ! in_array( $mapping->status, array( 'active', 'deleted' ), true )
+			|| ( 'active' === $mapping->status && ( absint( $mapping->active_customer_id ) !== $customer_id || absint( $mapping->active_wp_user_id ) !== $user_id ) )
+			|| ( 'deleted' === $mapping->status && ( ! empty( $mapping->active_customer_id ) || ! empty( $mapping->active_wp_user_id ) ) )
+			|| ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $user_id ) ) {
+			MTAL_Customer_Identity_Operations::rollback_transaction();
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_mapping_conflict' );
+			return new WP_Error( 'mtal_customer_delete_mapping_conflict', 'وضعیت Mapping یا mirror با حذف حساب سازگار نیست؛ عملیات باز ماند.' );
+		}
+		$now = current_time( 'mysql', true );
+		if ( 'active' === $mapping->status ) {
+			$changed = $wpdb->update( $accounts, array( 'status' => 'deleted', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'updated_at' => $now, 'reason' => 'wordpress_user_deleted' ), array( 'id' => absint( $mapping->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $user_id ) );
+			if ( false === $changed || 1 !== (int) $changed ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_mapping_update_failed' );
+				return new WP_Error( 'mtal_customer_delete_mapping_update_failed', 'ثبت وضعیت تاریخی نگاشت حساب انجام نشد.' );
+			}
+		}
+		if ( ! empty( $customer->wp_user_id ) ) {
+			$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => null, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $user_id ) );
+			if ( false === $mirror ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_mirror_clear_failed' );
+				return new WP_Error( 'mtal_customer_delete_mirror_clear_failed', 'پاک‌کردن mirror انجام نشد؛ عملیات باز ماند.' );
+			}
+		}
+		$latest = self::get_customer( $customer_id );
+		if ( ! $latest || ! empty( $latest->wp_user_id ) ) {
+			MTAL_Customer_Identity_Operations::rollback_transaction();
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_final_state_mismatch' );
+			return new WP_Error( 'mtal_customer_delete_final_state_mismatch', 'وضعیت نهایی mirror تأیید نشد.' );
+		}
+		$audit = self::record_audit_event( 'customer_account_deleted', $customer_id, $user_id, 'success', array( 'reason' => 'wordpress_user_deleted', 'legacy_mirror_cleared' => true ), $operation_id );
+		if ( ! $audit ) {
+			MTAL_Customer_Identity_Operations::rollback_transaction();
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id ), 'deletion_audit_failed' );
+			return new WP_Error( 'mtal_customer_delete_audit_failed', 'ثبت Audit حذف انجام نشد؛ عملیات باز ماند.' );
+		}
+		$journal = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'succeeded', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id, 'outcome' => 'deleted' ) );
+		if ( is_wp_error( $journal ) ) { MTAL_Customer_Identity_Operations::rollback_transaction(); return $journal; }
+		$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+		return is_wp_error( $commit ) ? $commit : true;
+	}
+
+	public static function handle_user_deleted( $user_id, $reassign = null, $user = null ) {
+		$user_id = absint( $user_id );
+		if ( ! $user_id || empty( self::$pending_account_deletions[ $user_id ] ) ) { return; }
+		$pending = self::$pending_account_deletions[ $user_id ];
+		unset( self::$pending_account_deletions[ $user_id ] );
+		try {
+			$result = self::finalize_deleted_account_mapping( $pending['customer_id'], $user_id, $pending['operation_id'] );
+			if ( is_wp_error( $result ) ) {
+				self::record_audit_event( 'customer_account_delete_recovery_required', $pending['customer_id'], $user_id, 'partial', array( 'reason' => $result->get_error_code() ), $pending['operation_id'] );
+			}
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $pending['locks'] );
+		}
+	}
+
+public static function ajax_lookup() {
 		if ( ! is_user_logged_in() || ! class_exists( 'MTAL_Booking_Admin' ) ) {
 			wp_send_json_error( array( 'message' => 'اجازه جست‌وجوی اطلاعات مشتری را ندارید.' ), 403 );
 		}
