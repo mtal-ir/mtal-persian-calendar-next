@@ -256,6 +256,46 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		}
 	}
 
+	/** Recover deletion only after WordPress confirms the account no longer exists. */
+	private static function reconcile_deleted_account_operation( $operation_id ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'mtal_identity_delete_recovery_forbidden', 'فقط مدیرکل مجاز به بازیابی حذف حساب است.' );
+		}
+		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+		if ( is_wp_error( $operation ) ) { return $operation; }
+		if ( ! $operation || 'wordpress_account_delete' !== $operation->operation_type || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+			return new WP_Error( 'mtal_identity_delete_recovery_not_pending', 'عملیات حذف حساب در وضعیت قابل بازیابی نیست.' );
+		}
+		$updated_at = strtotime( (string) $operation->updated_at . ' UTC' );
+		if ( ! $updated_at || $updated_at > time() - 300 ) {
+			return new WP_Error( 'mtal_identity_delete_recovery_not_stale', 'عملیات باید دست‌کم پنج دقیقه بدون تغییر مانده باشد.' );
+		}
+		$customer_id = absint( $operation->customer_id );
+		$user_id = absint( $operation->wp_user_id );
+		if ( ! $customer_id || ! $user_id ) { return new WP_Error( 'mtal_identity_delete_recovery_subject_missing', 'شناسه‌های پرونده و حساب در Journal موجود نیست.' ); }
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id, 'customer_id' => $customer_id, 'wp_user_id' => $user_id ) );
+		if ( is_wp_error( $locks ) ) { return $locks; }
+		try {
+			$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+			if ( is_wp_error( $operation ) || ! $operation || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+				return new WP_Error( 'mtal_identity_delete_recovery_state_changed', 'وضعیت عملیات تغییر کرده است؛ فهرست را دوباره بررسی کنید.' );
+			}
+			if ( get_userdata( $user_id ) ) {
+				$required = array( MTAL_Customer_Registry::audit_table_name(), MTAL_Customer_Identity_Operations::table_name() );
+				$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $required );
+				if ( is_wp_error( $transaction ) ) { return $transaction; }
+				$audit = MTAL_Customer_Registry::record_audit_event( 'customer_account_deletion_not_completed', $customer_id, $user_id, 'failed', array( 'reason' => 'wordpress_account_still_exists' ), $operation_id );
+				$journal = $audit ? MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'customer_id' => $customer_id, 'wp_user_id' => $user_id, 'outcome' => 'account_still_exists' ), 'wordpress_account_still_exists' ) : new WP_Error( 'mtal_identity_delete_recovery_audit_failed', 'ثبت Audit نتیجه حذف انجام نشد.' );
+				if ( is_wp_error( $journal ) ) { MTAL_Customer_Identity_Operations::rollback_transaction(); return $journal; }
+				$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+				return is_wp_error( $commit ) ? $commit : true;
+			}
+			return MTAL_Customer_Registry::finalize_deleted_account_mapping( $customer_id, $user_id, $operation_id );
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+		}
+	}
+
 	/**
 	 * Reconcile a stale link/unlink/replace journal by verifying either the
 	 * complete intended state or the untouched pre-operation state. Mixed
@@ -268,7 +308,7 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		}
 		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
 		if ( is_wp_error( $operation ) ) { return $operation; }
-		if ( ! $operation || ! in_array( $operation->operation_type, array( 'link_account', 'unlink_account', 'replace_account' ), true )
+		if ( ! $operation || ! in_array( $operation->operation_type, array( 'link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete' ), true )
 			|| ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
 			return new WP_Error( 'mtal_identity_account_recovery_not_pending', 'عملیات در وضعیت قابل بازیابی نیست.' );
 		}
@@ -390,7 +430,8 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		}
 		check_admin_referer( 'mtal_reconcile_account_operation', 'mtal_account_recovery_nonce' );
 		$operation_id = isset( $_POST['operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['operation_id'] ) ) : '';
-		$result = self::reconcile_account_mapping_operation( $operation_id );
+		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+		$result = is_wp_error( $operation ) || ! $operation ? $operation : ( 'wordpress_account_delete' === $operation->operation_type ? self::reconcile_deleted_account_operation( $operation_id ) : self::reconcile_account_mapping_operation( $operation_id ) );
 		$args = array(
 			'page' => self::PAGE_SLUG,
 			'account_recovery_result' => is_wp_error( $result ) ? '0' : '1',
