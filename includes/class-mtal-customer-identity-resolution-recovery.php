@@ -46,31 +46,78 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 	}
 
 	/**
-	 * Finalize only when all independently persisted identity/account links agree.
-	 * This method never creates, deletes, relinks or transfers an account.
+	 * Resolve only identities explicitly attached to this operation.
+	 * @return array|WP_Error
+	 */
+	private static function resolve_operation_subjects( $operation ) {
+		global $wpdb;
+		$customer_id = absint( $operation->customer_id );
+		$wp_user_id = absint( $operation->wp_user_id );
+		$customers_table = MTAL_Customer_Registry::table_name();
+		if ( ! $customer_id ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare( "SELECT id FROM {$customers_table} WHERE created_operation_id = %s LIMIT 2", $operation->operation_id )
+			);
+			if ( ! is_array( $rows ) || ! empty( $wpdb->last_error ) ) {
+				return new WP_Error( 'mtal_identity_recovery_customer_lookup_failed', 'جست‌وجوی پرونده ایجادشده توسط این عملیات ناموفق بود.' );
+			}
+			if ( 1 !== count( $rows ) ) {
+				return new WP_Error( 'mtal_identity_recovery_customer_checkpoint_missing', 'پرونده یکتای منتسب به این عملیات پیدا نشد؛ تطبیق خودکار مجاز نیست.' );
+			}
+			$customer_id = absint( $rows[0]->id );
+		}
+		if ( ! $wp_user_id ) {
+			$candidates = get_users(
+				array(
+					'meta_key' => '_mtal_customer_identity_operation_id',
+					'meta_value' => $operation->operation_id,
+					'number' => 2,
+					'fields' => 'ID',
+					'count_total' => false,
+				)
+			);
+			if ( 1 !== count( $candidates ) ) {
+				return new WP_Error( 'mtal_identity_recovery_account_checkpoint_missing', 'حساب یکتای منتسب به این عملیات پیدا نشد؛ هیچ حسابی بر اساس شماره یا نام کاربری حدس زده نمی‌شود.' );
+			}
+			$wp_user_id = absint( $candidates[0] );
+		}
+		if ( ! $customer_id || ! $wp_user_id ) {
+			return new WP_Error( 'mtal_identity_recovery_subject_missing', 'شناسه‌های لازم برای تطبیق عملیات در دسترس نیستند.' );
+		}
+		return array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id );
+	}
+
+	/**
+	 * Reconcile a stale manager resolution without transferring account ownership.
+	 * Newly-created accounts can have their own operation marker repaired; an
+	 * existing account is never given a missing phone value automatically.
 	 *
 	 * @return true|WP_Error
 	 */
 	private static function reconcile( $operation_id ) {
 		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'mtal_identity_recovery_forbidden', 'فقط مدیرکل مجاز به بازیابی عملیات هویت است.' );
+		}
 		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i', (string) $operation_id ) ) {
 			return new WP_Error( 'mtal_identity_recovery_invalid_id', 'شناسه عملیات معتبر نیست.' );
 		}
 		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
-		if ( is_wp_error( $operation ) ) {
-			return $operation;
-		}
+		if ( is_wp_error( $operation ) ) { return $operation; }
 		if ( ! $operation || 'manager_customer_resolution' !== $operation->operation_type || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
 			return new WP_Error( 'mtal_identity_recovery_not_pending', 'عملیات در وضعیت قابل بازیابی نیست.' );
 		}
-		$customer_id = absint( $operation->customer_id );
-		$wp_user_id = absint( $operation->wp_user_id );
-		if ( ! $customer_id || ! $wp_user_id ) {
-			return new WP_Error( 'mtal_identity_recovery_checkpoint_missing', 'این عملیات پیش از ثبت شناسه‌های مشتری و حساب متوقف شده است؛ شواهد کافی برای تطبیق خودکار وجود ندارد و بررسی دستی لازم است.' );
-		}
+		$subjects = self::resolve_operation_subjects( $operation );
+		if ( is_wp_error( $subjects ) ) { return $subjects; }
+		$customer_id = absint( $subjects['customer_id'] );
+		$wp_user_id = absint( $subjects['wp_user_id'] );
 		$customer = MTAL_Customer_Registry::get_customer( $customer_id );
-		if ( ! $customer || empty( $customer->phone ) ) {
-			return new WP_Error( 'mtal_identity_recovery_customer_missing', 'پرونده مشتری یا شماره canonical آن قابل تأیید نیست؛ عملیات باز می‌ماند.' );
+		$user = get_userdata( $wp_user_id );
+		if ( ! $customer || ! $user || empty( $customer->phone ) ) {
+			return new WP_Error( 'mtal_identity_recovery_subject_invalid', 'پرونده مشتری، شماره canonical یا حساب WordPress قابل تأیید نیست.' );
+		}
+		if ( ! empty( $customer->created_operation_id ) && strtolower( (string) $customer->created_operation_id ) !== strtolower( (string) $operation_id ) && ! absint( $operation->customer_id ) ) {
+			return new WP_Error( 'mtal_identity_recovery_customer_owner_conflict', 'پرونده مرکزی به عملیات دیگری تعلق دارد؛ تطبیق خودکار متوقف شد.' );
 		}
 		$locks = MTAL_Customer_Identity_Operations::acquire_locks(
 			array(
@@ -80,112 +127,126 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 				'wp_user_id' => $wp_user_id,
 			)
 		);
-		if ( is_wp_error( $locks ) ) {
-			return $locks;
-		}
+		if ( is_wp_error( $locks ) ) { return $locks; }
 		try {
 			$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
 			if ( is_wp_error( $operation ) || ! $operation || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
-				return new WP_Error( 'mtal_identity_recovery_state_changed', 'وضعیت عملیات هنگام دریافت قفل تغییر کرده است؛ دوباره فهرست را بررسی کنید.' );
+				return new WP_Error( 'mtal_identity_recovery_state_changed', 'وضعیت عملیات تغییر کرده است؛ فهرست را دوباره بررسی کنید.' );
 			}
 			$updated_timestamp = strtotime( (string) $operation->updated_at . ' UTC' );
 			if ( ! $updated_timestamp || $updated_timestamp > time() - 300 ) {
-				return new WP_Error( 'mtal_identity_recovery_not_stale', 'عملیات باید دست‌کم پنج دقیقه بدون تغییر مانده باشد تا وارد فرایند تطبیق شود.' );
+				return new WP_Error( 'mtal_identity_recovery_not_stale', 'عملیات باید دست‌کم پنج دقیقه بدون تغییر مانده باشد.' );
 			}
-			if ( absint( $operation->customer_id ) !== $customer_id || absint( $operation->wp_user_id ) !== $wp_user_id ) {
-				return new WP_Error( 'mtal_identity_recovery_checkpoint_changed', 'شناسه‌های ثبت‌شده در Journal تغییر کرده‌اند؛ تطبیق متوقف شد.' );
+			if ( ( absint( $operation->customer_id ) && absint( $operation->customer_id ) !== $customer_id ) || ( absint( $operation->wp_user_id ) && absint( $operation->wp_user_id ) !== $wp_user_id ) ) {
+				return new WP_Error( 'mtal_identity_recovery_checkpoint_changed', 'شناسه‌های Journal با شواهد بازیابی یکسان نیستند.' );
 			}
 			$customer = MTAL_Customer_Registry::get_customer( $customer_id );
 			$user = get_userdata( $wp_user_id );
-			if ( ! $customer || ! $user || absint( $customer->wp_user_id ) !== $wp_user_id ) {
-				return new WP_Error( 'mtal_identity_recovery_registry_mismatch', 'پرونده مرکزی، حساب WordPress و legacy mirror با هم سازگار نیستند؛ عملیات باز می‌ماند.' );
+			if ( ! $customer || ! $user || ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $wp_user_id ) {
+				return new WP_Error( 'mtal_identity_recovery_registry_conflict', 'حساب یا legacy mirror به پرونده دیگری اشاره می‌کند؛ عملیات باز می‌ماند.' );
 			}
 			$canonical = MTAL_Customer_Registry::normalize_phone( $customer->phone );
+			if ( is_wp_error( $canonical ) ) { return $canonical; }
+			$operation_marker = (string) get_user_meta( $wp_user_id, '_mtal_customer_identity_operation_id', true );
+			$result_data = json_decode( (string) $operation->result_json, true );
+			$stage = is_array( $result_data ) && ! empty( $result_data['stage'] ) ? sanitize_key( $result_data['stage'] ) : '';
+			$created_flag = 1 === absint( get_user_meta( $wp_user_id, '_mtal_customer_registry_created', true ) );
+			$created_by_this_operation = strtolower( $operation_marker ) === strtolower( (string) $operation_id )
+				|| ( 'wp_account_created' === $stage && absint( $operation->wp_user_id ) === $wp_user_id && $created_flag );
+			if ( '' !== $operation_marker && strtolower( $operation_marker ) !== strtolower( (string) $operation_id ) ) {
+				return new WP_Error( 'mtal_identity_recovery_account_owner_conflict', 'نشانگر حساب به عملیات دیگری تعلق دارد؛ هیچ تغییری اعمال نشد.' );
+			}
+			if ( $created_by_this_operation ) {
+				if ( '' === $operation_marker ) {
+					update_user_meta( $wp_user_id, '_mtal_customer_identity_operation_id', $operation_id );
+					if ( strtolower( (string) get_user_meta( $wp_user_id, '_mtal_customer_identity_operation_id', true ) ) !== strtolower( (string) $operation_id ) ) {
+						return new WP_Error( 'mtal_identity_recovery_operation_marker_failed', 'ثبت نشانگر مالکیت عملیات روی حساب تازه‌ساخته‌شده انجام نشد.' );
+					}
+				}
+				if ( ! $created_flag ) {
+					update_user_meta( $wp_user_id, '_mtal_customer_registry_created', 1 );
+					if ( 1 !== absint( get_user_meta( $wp_user_id, '_mtal_customer_registry_created', true ) ) ) {
+						return new WP_Error( 'mtal_identity_recovery_created_marker_failed', 'نشانگر ایجاد حساب MTAL قابل ثبت نیست.' );
+					}
+				}
+				$internal_phone = (string) get_user_meta( $wp_user_id, '_mtal_customer_registry_phone', true );
+				if ( '' !== $internal_phone ) {
+					$normalized_internal = MTAL_Customer_Registry::normalize_phone( $internal_phone );
+					if ( is_wp_error( $normalized_internal ) || ! hash_equals( (string) $canonical, (string) $normalized_internal ) ) {
+						return new WP_Error( 'mtal_identity_recovery_internal_phone_conflict', 'شماره نشانگر داخلی حساب با پرونده مرکزی تعارض دارد.' );
+					}
+				} else {
+					update_user_meta( $wp_user_id, '_mtal_customer_registry_phone', $canonical );
+					if ( (string) get_user_meta( $wp_user_id, '_mtal_customer_registry_phone', true ) !== (string) $canonical ) {
+						return new WP_Error( 'mtal_identity_recovery_internal_phone_write_failed', 'ثبت شماره canonical روی حساب تازه‌ساخته‌شده انجام نشد.' );
+					}
+				}
+			}
 			$meta_key = class_exists( 'MTAL_Integration' ) ? MTAL_Integration::get_identity_phone_meta_key( $wp_user_id ) : '';
-			$account_phone = $meta_key ? MTAL_Customer_Registry::normalize_phone( get_user_meta( $wp_user_id, $meta_key, true ) ) : new WP_Error( 'mtal_identity_phone_meta_missing', 'کلید شماره حساب قابل تأیید نیست.' );
-			if ( is_wp_error( $canonical ) || is_wp_error( $account_phone ) || ! hash_equals( (string) $canonical, (string) $account_phone ) ) {
-				return new WP_Error( 'mtal_identity_recovery_phone_mismatch', 'شماره canonical پرونده و شماره ثبت‌شده در حساب WordPress یکسان یا قابل تأیید نیست؛ عملیات باز می‌ماند.' );
+			$account_phone_raw = $meta_key ? get_user_meta( $wp_user_id, $meta_key, true ) : '';
+			if ( '' === (string) $account_phone_raw ) {
+				if ( ! $created_by_this_operation || ! class_exists( 'MTAL_Integration' ) ) {
+					return new WP_Error( 'mtal_identity_recovery_phone_missing', 'شماره حساب موجود قابل تأیید نیست؛ همگام‌سازی خودکار برای حساب قدیمی مجاز نیست.' );
+				}
+				$sync = MTAL_Integration::sync_mobile( $wp_user_id, $canonical );
+				if ( is_wp_error( $sync ) ) { return $sync; }
+				$account_phone_raw = get_user_meta( $wp_user_id, $meta_key, true );
 			}
-			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
-			$mapping = $wpdb->get_row(
-				$wpdb->prepare(
-					"SELECT * FROM {$accounts_table} WHERE customer_id = %d AND wp_user_id = %d AND status = 'active' AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 2",
-					$customer_id,
-					$wp_user_id,
-					$customer_id,
-					$wp_user_id
-				)
-			);
-			if ( ! $mapping || ! empty( $wpdb->last_error ) ) {
-				return new WP_Error( 'mtal_identity_recovery_mapping_mismatch', 'نگاشت فعال و یکتای حساب قابل تأیید نیست؛ عملیات باز می‌ماند.' );
+			$account_phone = MTAL_Customer_Registry::normalize_phone( $account_phone_raw );
+			if ( is_wp_error( $account_phone ) || ! hash_equals( (string) $canonical, (string) $account_phone ) ) {
+				return new WP_Error( 'mtal_identity_recovery_phone_conflict', 'شماره canonical پرونده و حساب یکسان نیست؛ عملیات باز می‌ماند.' );
 			}
-			$mapping_count = (int) $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT COUNT(*) FROM {$accounts_table} WHERE (customer_id = %d AND status = 'active') OR (wp_user_id = %d AND status = 'active')",
-					$customer_id,
-					$wp_user_id
-				)
-			);
-			if ( 1 !== $mapping_count || ! empty( $wpdb->last_error ) ) {
-				return new WP_Error( 'mtal_identity_recovery_mapping_conflict', 'بیش از یک نگاشت فعال یا خطای دیتابیس مشاهده شد؛ عملیات باز می‌ماند.' );
-			}
+			$checkpoint = MTAL_Customer_Identity_Operations::update_identity_resolution_progress( $operation_id, 'phone_meta_synced', $customer_id, $wp_user_id );
+			if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
 
 			$required_tables = array(
 				MTAL_Customer_Registry::table_name(),
-				$accounts_table,
+				MTAL_Customer_Registry::accounts_table_name(),
 				MTAL_Customer_Registry::audit_table_name(),
 				MTAL_Customer_Identity_Operations::table_name(),
 			);
 			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $required_tables );
-			if ( is_wp_error( $transaction ) ) {
-				return $transaction;
+			if ( is_wp_error( $transaction ) ) { return $transaction; }
+			$mapping = MTAL_Customer_Registry::reconcile_active_account_mapping( $customer_id, $wp_user_id, get_current_user_id(), $operation_id );
+			if ( is_wp_error( $mapping ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id ), $mapping->get_error_code() );
+				return $mapping;
 			}
-			// Re-read every mutable relation after transaction start while all shared locks remain held.
 			$latest_customer = MTAL_Customer_Registry::get_customer( $customer_id );
-			$latest_user = get_userdata( $wp_user_id );
-			$latest_mapping = $wpdb->get_row(
-				$wpdb->prepare(
-					"SELECT id FROM {$accounts_table} WHERE id = %d AND customer_id = %d AND wp_user_id = %d AND status = 'active' AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1",
-					absint( $mapping->id ), $customer_id, $wp_user_id, $customer_id, $wp_user_id
-				)
-			);
 			$latest_mapping_count = (int) $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT COUNT(*) FROM {$accounts_table} WHERE (customer_id = %d AND status = 'active') OR (wp_user_id = %d AND status = 'active')",
+					"SELECT COUNT(*) FROM " . MTAL_Customer_Registry::accounts_table_name() . " WHERE (customer_id = %d AND status = 'active') OR (wp_user_id = %d AND status = 'active')",
 					$customer_id, $wp_user_id
 				)
 			);
-			$latest_phone = $latest_customer ? MTAL_Customer_Registry::normalize_phone( $latest_customer->phone ) : new WP_Error( 'mtal_identity_customer_missing', 'پرونده مشتری در دسترس نیست.' );
-			$latest_account_phone = $meta_key ? MTAL_Customer_Registry::normalize_phone( get_user_meta( $wp_user_id, $meta_key, true ) ) : new WP_Error( 'mtal_identity_phone_meta_missing', 'کلید شماره حساب قابل تأیید نیست.' );
-			if ( ! $latest_customer || ! $latest_user || absint( $latest_customer->wp_user_id ) !== $wp_user_id || ! $latest_mapping || 1 !== $latest_mapping_count || is_wp_error( $latest_phone ) || is_wp_error( $latest_account_phone ) || ! hash_equals( (string) $latest_phone, (string) $latest_account_phone ) || ! empty( $wpdb->last_error ) ) {
+			if ( ! $latest_customer || absint( $latest_customer->wp_user_id ) !== $wp_user_id || 1 !== $latest_mapping_count || ! empty( $wpdb->last_error ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
-				return new WP_Error( 'mtal_identity_recovery_final_readback_failed', 'تطبیق نهایی داخل تراکنش با وضعیت جاری سازگار نیست؛ عملیات باز می‌ماند.' );
+				return new WP_Error( 'mtal_identity_recovery_final_state_mismatch', 'پس از تطبیق، Registry و Mapping در read-back نهایی یکسان نیستند.' );
 			}
 			$audit = MTAL_Customer_Registry::record_audit_event(
-				'manager_identity_resolution_reconciled',
+				'manager_identity_resolution_recovered',
 				$customer_id,
 				$wp_user_id,
 				'success',
-				array( 'method' => 'verified_existing_state', 'mapping_id' => absint( $mapping->id ) ),
+				array( 'method' => 'operation_scoped_repair', 'created_account' => $created_by_this_operation ),
 				$operation_id
 			);
 			if ( ! $audit ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
-				return new WP_Error( 'mtal_identity_recovery_audit_failed', 'ثبت رویداد ممیزی انجام نشد؛ Journal تغییر نکرد.' );
+				return new WP_Error( 'mtal_identity_recovery_audit_failed', 'ثبت Audit انجام نشد؛ تغییرات دیتابیسی Commit نشد.' );
 			}
 			$journal = MTAL_Customer_Identity_Operations::update_operation(
 				$operation_id,
 				'succeeded',
-				array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $mapping->id ), 'outcome' => 'reconciled' )
+				array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'outcome' => 'recovered' )
 			);
 			if ( is_wp_error( $journal ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
 				return $journal;
 			}
 			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
-			if ( is_wp_error( $commit ) ) {
-				return $commit;
-			}
+			if ( is_wp_error( $commit ) ) { return $commit; }
 			return true;
 		} finally {
 			MTAL_Customer_Identity_Operations::release_locks( $locks );
