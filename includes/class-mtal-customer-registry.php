@@ -171,8 +171,12 @@ final class MTAL_Customer_Registry {
 	 * Persist the schema version only after the required schema has been verified.
 	 */
 	private static function store_db_version() {
+		$current_version = (string) get_option( self::DB_VERSION_OPTION, '' );
+		if ( '' !== $current_version && version_compare( $current_version, self::DB_VERSION, '>' ) ) {
+			return true;
+		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
-		return self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' );
+		return version_compare( (string) get_option( self::DB_VERSION_OPTION, '' ), self::DB_VERSION, '>=' );
 	}
 
 	/**
