@@ -1376,16 +1376,14 @@ public static function get_by_user_id( $user_id ) {
 			return $phone;
 		}
 
-		global $wpdb;
-		$lock_name = 'mtal_customer_' . substr( md5( $phone ), 0, 32 );
-		$locked = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
-		if ( 1 !== $locked ) {
-			return new WP_Error( 'mtal_customer_lock_unavailable', 'اتصال شماره در حال انجام است؛ ورود را چند لحظه بعد دوباره امتحان کنید.' );
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'phone' => $phone, 'wp_user_id' => $user_id ) );
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
 		}
 		try {
 			return self::link_current_verified_user_locked( $user_id, $phone );
 		} finally {
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
 	}
 
