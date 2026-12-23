@@ -1322,23 +1322,6 @@ JS
 			return $lock;
 		}
 		try {
-			$quote = MTAL_Booking_Pricing::calculate_stay_price(
-				$suite_id,
-				$check_in_value,
-				$check_out_value,
-				$guests,
-				0,
-				3,
-				true,
-				0,
-				true,
-				0,
-				true
-			);
-			if ( is_wp_error( $quote ) ) {
-				return $quote;
-			}
-
 			$operation = self::begin_record_creation_operation(
 				$args['record_operation_id'] ?? '',
 				'manual_booking_create',
@@ -1362,6 +1345,25 @@ JS
 				return absint( $operation['record_id'] );
 			}
 			$record_operation_id = $operation['operation_id'];
+
+			$quote = MTAL_Booking_Pricing::calculate_stay_price(
+				$suite_id,
+				$check_in_value,
+				$check_out_value,
+				$guests,
+				0,
+				3,
+				true,
+				0,
+				true,
+				0,
+				true
+			);
+			if ( is_wp_error( $quote ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'failed', array(), $quote->get_error_code() );
+				return $quote;
+			}
+
 
 			$customer = MTAL_Customer_Registry::get_or_create_from_manager(
 				$phone,
@@ -1788,10 +1790,6 @@ JS
 			return $lock;
 		}
 		try {
-			$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
-			if ( $overlap_id ) {
-				return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
-			}
 			$operation = self::begin_record_creation_operation(
 				$args['record_operation_id'] ?? '',
 				'historical_record_create',
@@ -1816,6 +1814,12 @@ JS
 				return absint( $operation['record_id'] );
 			}
 			$record_operation_id = $operation['operation_id'];
+
+			$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
+			if ( $overlap_id ) {
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'failed', array(), 'history_overlap' );
+				return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
+			}
 
 			$customer = MTAL_Customer_Registry::get_or_create_from_manager(
 				$phone,
