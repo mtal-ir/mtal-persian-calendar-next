@@ -140,6 +140,19 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 			if ( is_wp_error( $transaction ) ) {
 				return $transaction;
 			}
+			// Re-read every mutable relation after transaction start while all shared locks remain held.
+			$latest_customer = MTAL_Customer_Registry::get_customer( $customer_id );
+			$latest_user = get_userdata( $wp_user_id );
+			$latest_mapping = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT id FROM {$accounts_table} WHERE id = %d AND customer_id = %d AND wp_user_id = %d AND status = 'active' AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1",
+					absint( $mapping->id ), $customer_id, $wp_user_id, $customer_id, $wp_user_id
+				)
+			);
+			if ( ! $latest_customer || ! $latest_user || absint( $latest_customer->wp_user_id ) !== $wp_user_id || ! $latest_mapping || ! empty( $wpdb->last_error ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_identity_recovery_final_readback_failed', 'تطبیق نهایی داخل تراکنش با وضعیت جاری سازگار نیست؛ عملیات باز می‌ماند.' );
+			}
 			$audit = MTAL_Customer_Registry::record_audit_event(
 				'manager_identity_resolution_reconciled',
 				$customer_id,
