@@ -470,13 +470,13 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 			} else {
 				foreach ( $account_rows as $account_row ) {
 					echo '<tr><td><code>' . esc_html( $account_row->operation_id ) . '</code></td><td><code>' . esc_html( $account_row->operation_type ) . '</code></td><td>' . esc_html( $account_row->status ) . '</td><td>' . esc_html( absint( $account_row->customer_id ) ?: '—' ) . '</td><td>' . esc_html( absint( $account_row->wp_user_id ) ?: '—' ) . '</td><td>' . esc_html( absint( $account_row->attempts ) ) . '</td><td>' . esc_html( $account_row->updated_at ) . '</td><td>';
-					if ( in_array( $account_row->operation_type, array( 'link_account', 'unlink_account', 'replace_account' ), true ) ) {
+					if ( in_array( $account_row->operation_type, array( 'link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete' ), true ) ) {
 						echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_reconcile_account_operation"><input type="hidden" name="operation_id" value="' . esc_attr( $account_row->operation_id ) . '">';
 						wp_nonce_field( 'mtal_reconcile_account_operation', 'mtal_account_recovery_nonce' );
 						submit_button( 'بررسی و نهایی‌سازی', 'secondary', 'submit', false );
 						echo '</form>';
 					} else {
-						echo '<span>بازیابی حذف حساب در این نسخه هنوز خودکار نیست؛ بررسی دستی لازم است.</span>';
+						echo '<span>حذف حساب فقط پس از تأیید عدم وجود حساب و سازگاری پرونده و Mapping قابل نهایی‌سازی است.</span>';
 					}
 					echo '</td></tr>';
 				}
