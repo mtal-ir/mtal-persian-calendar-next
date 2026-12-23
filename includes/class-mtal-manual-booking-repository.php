@@ -1206,6 +1206,83 @@ JS
 	}
 
 	/**
+	 * Start or inspect an idempotent manual/history record creation operation.
+	 * The request hash is HMACed; raw customer data is never stored in the journal.
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function begin_record_creation_operation( $operation_id, $operation_type, $request ) {
+		$operation_id = trim( (string) $operation_id );
+		if ( '' === $operation_id ) {
+			$operation_id = MTAL_Customer_Identity_Operations::new_operation_id();
+		}
+		$hash = MTAL_Customer_Identity_Operations::create_request_hash( $operation_type, $request );
+		if ( is_wp_error( $hash ) ) {
+			return $hash;
+		}
+		$started = MTAL_Customer_Identity_Operations::begin_operation(
+			$operation_id,
+			$operation_type,
+			$hash,
+			get_current_user_id(),
+			0,
+			0
+		);
+		if ( is_wp_error( $started ) ) {
+			return $started;
+		}
+		if ( ! $started['created'] ) {
+			$prior = $started['operation'];
+			if ( 'succeeded' === $prior->status ) {
+				$result = json_decode( (string) $prior->result_json, true );
+				$record_key = 'manual_booking_create' === $operation_type ? 'booking_id' : 'history_id';
+				$record_id = is_array( $result ) && isset( $result[ $record_key ] ? absint( $result[ $record_key ] ) : 0;
+				if ( $record_id > 0 ) {
+					return array( 'created' => false, 'record_id' => $record_id, 'operation_id' => $operation_id );
+				}
+				return new WP_Error( 'mtal_record_operation_result_missing', 'عملیات قبلاً موفق ثبت شده اما شناسه رکورد آن قابل بازیابی نیست؛ بررسی لازم است.' );
+			}
+			return new WP_Error( 'mtal_record_operation_recovery_required', 'این درخواست قبلاً آغاز شده یا نیازمند بازیابی است؛ برای جلوگیری از ثبت تکراری، اجرای مجدد متوقف شد.' );
+		}
+		return array( 'created' => true, 'record_id' => 0, 'operation_id' => $operation_id );
+	}
+
+	/**
+	 * Complete record creation inside the caller's active transaction.
+	 * Audit and journal success are part of the same commit as the record row.
+	 *
+	 * @return bool|WP_Error
+	 */
+	private static function complete_record_creation_operation( $operation_id, $customer, $record_id, $record_key, $event_type, $details ) {
+		$audit = MTAL_Customer_Registry::record_audit_event(
+			$event_type,
+			absint( $customer->id ),
+			absint( $customer->wp_user_id ),
+			'success',
+			$details,
+			$operation_id
+		);
+		if ( ! $audit ) {
+			MTAL_Customer_Identity_Operations::rollback_transaction();
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array(), 'record_audit_write_failed' );
+			return new WP_Error( 'mtal_record_audit_failed', 'ثبت گزارش ممیزی انجام نشد؛ رکورد و وضعیت موفقیت Commit نشدند.' );
+		}
+		$result = array(
+			$record_key => absint( $record_id ),
+			'customer_id' => absint( $customer->id ),
+			'wp_user_id' => absint( $customer->wp_user_id ),
+		);
+		$journal = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'succeeded', $result );
+		if ( is_wp_error( $journal ) ) {
+			MTAL_Customer_Identity_Operations::rollback_transaction();
+			MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array(), $journal->get_error_code() );
+			return $journal;
+		}
+		$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+		return is_wp_error( $commit ) ? $commit : true;
+	}
+
+	/**
 	 * Create an immediately confirmed manual booking, independently of Woo.
 	 *
 	 * @return int|WP_Error New booking ID.
@@ -1231,6 +1308,14 @@ JS
 		if ( $guests < 1 || $guests > 65535 ) {
 			return new WP_Error( 'mtal_manual_booking_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
 		}
+		$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
+		$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
+		if ( ! $check_in || ! $check_out || $check_out['jdn'] <= $check_in['jdn'] ) {
+			return new WP_Error( 'mtal_manual_booking_dates_invalid', 'تاریخ‌های رزرو دستی معتبر نیستند.' );
+		}
+		$check_in_value = self::canonical_jalali_date( $check_in );
+		$check_out_value = self::canonical_jalali_date( $check_out );
+		$notes = sanitize_textarea_field( $args['notes'] ?? '' );
 
 		$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
 		if ( is_wp_error( $lock ) ) {
@@ -1239,8 +1324,8 @@ JS
 		try {
 			$quote = MTAL_Booking_Pricing::calculate_stay_price(
 				$suite_id,
-				$args['check_in'] ?? '',
-				$args['check_out'] ?? '',
+				$check_in_value,
+				$check_out_value,
 				$guests,
 				0,
 				3,
@@ -1253,49 +1338,92 @@ JS
 			if ( is_wp_error( $quote ) ) {
 				return $quote;
 			}
-		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
-			$phone,
-			$args['first_name'] ?? '',
-			$args['last_name'] ?? '',
-			get_current_user_id(),
-			$args['identity_operation_id'] ?? ''
-		);
-		if ( is_wp_error( $customer ) ) {
-			return $customer;
-		}
-			$check_in = MTAL_Persian_Calendar::normalize_booking_date( $args['check_in'] ?? '' );
-			$check_out = MTAL_Persian_Calendar::normalize_booking_date( $args['check_out'] ?? '' );
+
+			$operation = self::begin_record_creation_operation(
+				$args['record_operation_id'] ?? '',
+				'manual_booking_create',
+				array(
+					'suite_id' => $suite_id,
+					'phone' => $phone,
+					'first_name' => sanitize_text_field( $args['first_name'] ?? '' ),
+					'last_name' => sanitize_text_field( $args['last_name'] ?? '' ),
+					'check_in' => $check_in_value,
+					'check_out' => $check_out_value,
+					'guests' => $guests,
+					'agreed_total' => $agreed_total,
+					'notes' => $notes,
+					'actor_user_id' => get_current_user_id(),
+				)
+			);
+			if ( is_wp_error( $operation ) ) {
+				return $operation;
+			}
+			if ( ! $operation['created'] ) {
+				return absint( $operation['record_id'] );
+			}
+			$record_operation_id = $operation['operation_id'];
+
+			$customer = MTAL_Customer_Registry::get_or_create_from_manager(
+				$phone,
+				$args['first_name'] ?? '',
+				$args['last_name'] ?? '',
+				get_current_user_id(),
+				$args['identity_operation_id'] ?? ''
+			);
+			if ( is_wp_error( $customer ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $customer->get_error_code() );
+				return $customer;
+			}
+
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $transaction->get_error_code() );
+				return $transaction;
+			}
 			$now = current_time( 'mysql', true );
 			$inserted = $wpdb->insert(
 				self::table_name(),
 				array(
 					'customer_id' => absint( $customer->id ),
 					'suite_id' => $suite_id,
-					'check_in' => self::canonical_jalali_date( $check_in ),
-					'check_out' => self::canonical_jalali_date( $check_out ),
+					'check_in' => $check_in_value,
+					'check_out' => $check_out_value,
 					'guests' => $guests,
 					'quoted_total' => absint( $quote['totalPrice'] ),
 					'agreed_total' => $agreed_total,
-					'financial_status' => $agreed_total > 0 ? 'unpaid' : 'settled',
+					'financial_status' => 'unpaid',
 					'status' => 'confirmed',
-					'notes' => sanitize_textarea_field( $args['notes'] ?? '' ),
+					'record_operation_id' => $record_operation_id,
+					'notes' => $notes,
 					'created_by' => get_current_user_id(),
 					'created_at' => $now,
 					'updated_at' => $now,
 				),
-				array( '%d','%d','%s','%s','%d','%d','%d','%s','%s','%s','%d','%s','%s' )
+				array( '%d','%d','%s','%s','%d','%d','%d','%s','%s','%s','%s','%d','%s','%s' )
 			);
 			if ( false === $inserted || ! $wpdb->insert_id ) {
-				MTAL_Customer_Registry::record_audit_event( 'manual_booking_create_failed', $customer->id, $customer->wp_user_id, 'failed', array( 'suite_id' => $suite_id, 'reason' => 'booking_insert_failed' ) );
-				return new WP_Error( 'mtal_manual_booking_save_failed', 'رزرو دستی ذخیره نشد.' );
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), 'manual_booking_insert_failed' );
+				return new WP_Error( 'mtal_manual_booking_save_failed', 'رزرو دستی ذخیره نشد؛ هویت و حساب معتبر مشتری حذف نشده‌اند و عملیات برای بررسی علامت‌گذاری شد.' );
 			}
 			$booking_id = absint( $wpdb->insert_id );
-			MTAL_Customer_Registry::record_audit_event( 'manual_booking_created', $customer->id, $customer->wp_user_id, 'success', array( 'booking_id' => $booking_id, 'suite_id' => $suite_id ) );
+			$completed = self::complete_record_creation_operation(
+				$record_operation_id,
+				$customer,
+				$booking_id,
+				'booking_id',
+				'manual_booking_created',
+				array( 'booking_id' => $booking_id, 'suite_id' => $suite_id )
+			);
+			if ( is_wp_error( $completed ) ) {
+				return $completed;
+			}
 			return $booking_id;
 		} finally {
 			MTAL_Calendar_Lock::release_suite( $lock );
 		}
 	}
+
 
 	/**
 	 * Record a payment only after an explicit manager confirmation.
@@ -1635,11 +1763,10 @@ JS
 		if ( $minimum_history_jdn && $check_in['jdn'] < $minimum_history_jdn ) {
 			return new WP_Error( 'mtal_history_date_too_old', 'ثبت یا ویرایش سابقه تاریخی فقط برای ده سال شمسی اخیر امکان‌پذیر است.' );
 		}
-		$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
-		if ( $overlap_id ) {
-			return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
+		$guests = absint( $args['guests'] ?? 1 );
+		if ( $guests < 1 || $guests > 65535 ) {
+			return new WP_Error( 'mtal_history_guests_invalid', 'تعداد مسافران باید بین ۱ تا ۶۵۵۳۵ نفر باشد.' );
 		}
-		$guests = max( 1, absint( $args['guests'] ?? 1 ) );
 		$total_raw = trim( (string) ( $args['historical_total'] ?? '' ) );
 		if ( '' === $total_raw ) {
 			return new WP_Error( 'mtal_history_amount_invalid', 'مبلغ تاریخی را وارد کنید؛ مبلغ صفر نیز قابل ثبت است.' );
@@ -1650,43 +1777,106 @@ JS
 		if ( ! in_array( $source, $sources, true ) ) {
 			return new WP_Error( 'mtal_history_source_invalid', 'منبع سابقه معتبر نیست.' );
 		}
-		$customer = MTAL_Customer_Registry::get_or_create_from_manager(
-			$phone,
-			$args['first_name'] ?? '',
-			$args['last_name'] ?? '',
-			get_current_user_id(),
-			$args['identity_operation_id'] ?? ''
-		);
-		if ( is_wp_error( $customer ) ) {
-			return $customer;
+		$check_in_value = self::canonical_jalali_date( $check_in );
+		$check_out_value = self::canonical_jalali_date( $check_out );
+		$first_name = sanitize_text_field( $args['first_name'] ?? '' );
+		$last_name = sanitize_text_field( $args['last_name'] ?? '' );
+		$notes = sanitize_textarea_field( $args['notes'] ?? '' );
+
+		$lock = MTAL_Calendar_Lock::acquire_suite( $suite_id, 5 );
+		if ( is_wp_error( $lock ) ) {
+			return $lock;
 		}
-		$now = current_time( 'mysql', true );
-		$inserted = $wpdb->insert(
-			self::history_table_name(),
-			array(
-				'customer_id' => absint( $customer->id ),
-				'customer_first_name' => sanitize_text_field( ! empty( $args['first_name'] ) ? $args['first_name'] : $customer->first_name ),
-				'customer_last_name' => sanitize_text_field( ! empty( $args['last_name'] ) ? $args['last_name'] : $customer->last_name ),
-				'phone' => $phone,
-				'suite_id' => $suite_id,
-				'check_in' => self::canonical_jalali_date( $check_in ),
-				'check_out' => self::canonical_jalali_date( $check_out ),
-				'guests' => $guests,
-				'historical_total' => $total,
-				'source' => $source,
-				'notes' => sanitize_textarea_field( $args['notes'] ?? '' ),
-				'created_by' => get_current_user_id(),
-				'created_at' => $now,
-			)
-		);
-		if ( false === $inserted || ! $wpdb->insert_id ) {
-			MTAL_Customer_Registry::record_audit_event( 'historical_record_create_failed', $customer->id, $customer->wp_user_id, 'failed', array( 'suite_id' => $suite_id, 'reason' => 'history_insert_failed' ) );
-			return new WP_Error( 'mtal_history_save_failed', 'ثبت سابقه تاریخی انجام نشد.' );
+		try {
+			$overlap_id = self::find_history_overlap( $suite_id, $check_in, $check_out );
+			if ( $overlap_id ) {
+				return new WP_Error( 'mtal_history_overlap', 'این بازه با سابقه تاریخی دیگری در همین سوئیت تداخل دارد (شناسه سابقه: ' . $overlap_id . ').' );
+			}
+			$operation = self::begin_record_creation_operation(
+				$args['record_operation_id'] ?? '',
+				'historical_record_create',
+				array(
+					'suite_id' => $suite_id,
+					'phone' => $phone,
+					'first_name' => $first_name,
+					'last_name' => $last_name,
+					'check_in' => $check_in_value,
+					'check_out' => $check_out_value,
+					'guests' => $guests,
+					'historical_total' => $total,
+					'source' => $source,
+					'notes' => $notes,
+					'actor_user_id' => get_current_user_id(),
+				)
+			);
+			if ( is_wp_error( $operation ) ) {
+				return $operation;
+			}
+			if ( ! $operation['created'] ) {
+				return absint( $operation['record_id'] );
+			}
+			$record_operation_id = $operation['operation_id'];
+
+			$customer = MTAL_Customer_Registry::get_or_create_from_manager(
+				$phone,
+				$first_name,
+				$last_name,
+				get_current_user_id(),
+				$args['identity_operation_id'] ?? ''
+			);
+			if ( is_wp_error( $customer ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $customer->get_error_code() );
+				return $customer;
+			}
+
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), $transaction->get_error_code() );
+				return $transaction;
+			}
+			$now = current_time( 'mysql', true );
+			$inserted = $wpdb->insert(
+				self::history_table_name(),
+				array(
+					'customer_id' => absint( $customer->id ),
+					'customer_first_name' => '' !== $first_name ? $first_name : sanitize_text_field( $customer->first_name ),
+					'customer_last_name' => '' !== $last_name ? $last_name : sanitize_text_field( $customer->last_name ),
+					'phone' => $phone,
+					'record_operation_id' => $record_operation_id,
+					'suite_id' => $suite_id,
+					'check_in' => $check_in_value,
+					'check_out' => $check_out_value,
+					'guests' => $guests,
+					'historical_total' => $total,
+					'source' => $source,
+					'notes' => $notes,
+					'created_by' => get_current_user_id(),
+					'created_at' => $now,
+				)
+			);
+			if ( false === $inserted || ! $wpdb->insert_id ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $record_operation_id, 'recovery_required', array(), 'history_insert_failed' );
+				return new WP_Error( 'mtal_history_save_failed', 'ثبت سابقه تاریخی انجام نشد؛ هویت و حساب معتبر مشتری حذف نشده‌اند و عملیات برای بررسی علامت‌گذاری شد.' );
+			}
+			$history_id = absint( $wpdb->insert_id );
+			$completed = self::complete_record_creation_operation(
+				$record_operation_id,
+				$customer,
+				$history_id,
+				'history_id',
+				'historical_record_created',
+				array( 'history_id' => $history_id, 'suite_id' => $suite_id )
+			);
+			if ( is_wp_error( $completed ) ) {
+				return $completed;
+			}
+			return $history_id;
+		} finally {
+			MTAL_Calendar_Lock::release_suite( $lock );
 		}
-		$history_id = absint( $wpdb->insert_id );
-		MTAL_Customer_Registry::record_audit_event( 'historical_record_created', $customer->id, $customer->wp_user_id, 'success', array( 'history_id' => $history_id, 'suite_id' => $suite_id ) );
-		return $history_id;
 	}
+
 
 	/**
 	 * Query staff-visible manual bookings or historical stays using the same
