@@ -708,12 +708,15 @@ public static function get_by_user_id( $user_id ) {
 
 			$customer = self::get_or_create_from_manager_locked( $phone, $first_name, $last_name, $created_by );
 			if ( is_wp_error( $customer ) ) {
-				MTAL_Customer_Identity_Operations::update_operation(
+				$journal_error = MTAL_Customer_Identity_Operations::update_operation(
 					$operation_id,
 					'recovery_required',
 					array( 'recovery_code' => $customer->get_error_code() ),
 					$customer->get_error_code()
 				);
+				if ( is_wp_error( $journal_error ) ) {
+					return new WP_Error( 'mtal_customer_resolution_journal_failed', 'عملیات هویت با خطا متوقف شد و ثبت وضعیت بازیابی نیز کامل نشد؛ بررسی مستقیم وضعیت عملیات لازم است.' );
+				}
 				return $customer;
 			}
 
@@ -727,7 +730,7 @@ public static function get_by_user_id( $user_id ) {
 				$customer->id,
 				$customer->wp_user_id,
 				'success',
-				array( 'created_account' => ! empty( $customer->wp_user_id ) ),
+				array( 'account_linked' => ! empty( $customer->wp_user_id ) ),
 				$operation_id
 			);
 			if ( ! $audit ) {
