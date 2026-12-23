@@ -42,6 +42,19 @@ final class MTAL_Customer_Registry {
 		return $table === $found;
 	}
 
+	/** Administrator-only entry point used by identity-resolution recovery. */
+	public static function reconcile_active_account_mapping( $customer_id, $user_id, $actor, $operation_id ) {
+		$actor = absint( $actor );
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		if ( ! current_user_can( 'manage_options' ) || ! $actor || $actor !== get_current_user_id() ) {
+			return new WP_Error( 'mtal_customer_mapping_recovery_forbidden', 'فقط مدیرکل جاری مجاز به تطبیق نگاشت حساب است.' );
+		}
+		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
+			return new WP_Error( 'mtal_customer_mapping_recovery_operation_invalid', 'شناسه عملیات بازیابی معتبر نیست.' );
+		}
+		return self::ensure_active_account_mapping( $customer_id, $user_id, $actor, 'manager_identity_recovery:' . $operation_id );
+	}
+
 	/**
 	 * Create or verify the active account mapping while retaining the legacy
 	 * customer.wp_user_id mirror for callers that still consume that property.
