@@ -2090,7 +2090,6 @@ JS
 	}
 
 
- 	/** Placeholder to preserve the existing public query section boundary. */
 	/**
 	 * Query staff-visible manual bookings or historical stays using the same
 	 * suite permissions and shared search filters as the WooCommerce list.
