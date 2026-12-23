@@ -14,7 +14,7 @@ final class MTAL_Customer_Registry {
 
 	private static $pending_account_deletions = array();
 
-	const DB_VERSION = '7';
+	const DB_VERSION = '8';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
 
@@ -142,10 +142,152 @@ final class MTAL_Customer_Registry {
 	}
 
 	public static function maybe_upgrade() {
-		if ( self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' ) ) {
+		$stored_version = (string) get_option( self::DB_VERSION_OPTION, '' );
+		if ( version_compare( $stored_version, self::DB_VERSION, '>=' ) ) {
 			return;
 		}
+
+		/*
+		 * Version 8 is a deliberately narrow migration. Version 7 already has
+		 * all registry tables; only the phone column's NULL contract needs repair.
+		 */
+		if ( '7' === $stored_version ) {
+			$migration = self::migrate_phone_column_to_nullable();
+			if ( is_wp_error( $migration ) ) {
+				self::log_schema_migration_error( $migration );
+				return;
+			}
+			if ( ! self::store_db_version() ) {
+				self::log_schema_migration_error( new WP_Error( 'mtal_registry_db_version_write_failed' ) );
+			}
+			return;
+		}
+
+		// Older or uninitialized installs retain the established table-creation path.
 		self::create_table();
+	}
+
+	/**
+	 * Persist the schema version only after the required schema has been verified.
+	 */
+	private static function store_db_version() {
+		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
+		return self::DB_VERSION === (string) get_option( self::DB_VERSION_OPTION, '' );
+	}
+
+	/**
+	 * Record a non-sensitive migration failure for diagnostics.
+	 */
+	private static function log_schema_migration_error( $error ) {
+		$code = is_wp_error( $error ) ? $error->get_error_code() : 'unknown';
+		error_log( '[MTAL] Customer Registry schema migration v8 did not complete (' . sanitize_key( $code ) . ').' );
+	}
+
+	/**
+	 * Read the MTAL-owned phone column definition from database metadata.
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function get_phone_column_schema() {
+		global $wpdb;
+		$table = self::table_name();
+		if ( ! self::table_exists( $table ) ) {
+			return new WP_Error( 'mtal_registry_phone_table_missing' );
+		}
+
+		$sql = $wpdb->prepare(
+			' SELECT DATA_TYPE AS data_type, CHARACTER_MAXIMUM_LENGTH AS character_maximum_length, IS_NULLABLE AS is_nullable, COLUMN_DEFAULT AS column_default
+			  FROM information_schema.COLUMNS
+			  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s
+			  LIMIT 1',
+			$table,
+			'phone'
+		);
+		$column = $wpdb->get_row( $sql, ARRAY_A );
+		if ( ! is_array( $column ) ) {
+			return new WP_Error( 'mtal_registry_phone_column_metadata_unavailable' );
+		}
+		return $column;
+	}
+
+	/**
+	 * Confirm that the existing single-column unique phone index is preserved.
+	 */
+	private static function phone_unique_index_is_valid() {
+		global $wpdb;
+		$sql = $wpdb->prepare(
+			' SELECT COUNT(*) AS index_columns,
+			         SUM( CASE WHEN COLUMN_NAME = %s AND SEQ_IN_INDEX = 1 AND SUB_PART IS NULL THEN 1 ELSE 0 END ) AS phone_column_count,
+			         MAX( NON_UNIQUE ) AS non_unique
+			  FROM information_schema.STATISTICS
+			  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND INDEX_NAME = %s',
+			'phone',
+			self::table_name(),
+			'phone'
+		);
+		$index = $wpdb->get_row( $sql, ARRAY_A );
+		return is_array( $index )
+			&& 1 === (int) $index['index_columns']
+			&& 1 === (int) $index['phone_column_count']
+			&& 0 === (int) $index['non_unique'];
+	}
+
+	/**
+	 * Apply and verify the version-8 phone nullability migration.
+	 *
+	 * This changes only wp_mtal_customers.phone. It does not rewrite rows,
+	 * alter provider metadata, or touch WordPress/Nias user meta.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function migrate_phone_column_to_nullable() {
+		global $wpdb;
+		$table = self::table_name();
+		$lock_name = 'mtal_registry_schema_' . substr( md5( $table ), 0, 24 );
+		$lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
+		if ( '1' !== (string) $lock ) {
+			return new WP_Error( 'mtal_registry_schema_migration_lock_unavailable' );
+		}
+
+		try {
+			$schema = self::get_phone_column_schema();
+			if ( is_wp_error( $schema ) ) {
+				return $schema;
+			}
+			if ( 'varchar' !== strtolower( (string) $schema['data_type'] )
+				|| 20 !== (int) $schema['character_maximum_length'] ) {
+				return new WP_Error( 'mtal_registry_phone_column_definition_unexpected' );
+			}
+			if ( ! self::phone_unique_index_is_valid() ) {
+				return new WP_Error( 'mtal_registry_phone_unique_index_unexpected' );
+			}
+
+			$needs_alter = 'YES' !== strtoupper( (string) $schema['is_nullable'] )
+				|| null !== $schema['column_default'];
+			if ( $needs_alter ) {
+				$quoted_table = str_replace( '`', '``', $table );
+				$result = $wpdb->query( "ALTER TABLE `{$quoted_table}` MODIFY COLUMN `phone` varchar(20) NULL DEFAULT NULL" );
+				if ( false === $result ) {
+					return new WP_Error( 'mtal_registry_phone_column_alter_failed' );
+				}
+			}
+
+			$verified = self::get_phone_column_schema();
+			if ( is_wp_error( $verified ) ) {
+				return $verified;
+			}
+			if ( 'varchar' !== strtolower( (string) $verified['data_type'] )
+				|| 20 !== (int) $verified['character_maximum_length']
+				|| 'YES' !== strtoupper( (string) $verified['is_nullable'] )
+				|| null !== $verified['column_default']
+				|| ! self::phone_unique_index_is_valid() ) {
+				return new WP_Error( 'mtal_registry_phone_column_verification_failed' );
+			}
+
+			return true;
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		}
 	}
 
 	public static function create_table() {
@@ -173,6 +315,7 @@ final class MTAL_Customer_Registry {
 			KEY created_via (created_via)
 		) {$charset_collate};";
 		dbDelta( $sql );
+		$phone_schema_migration = self::migrate_phone_column_to_nullable();
 
 		$audit_table = self::audit_table_name();
 		$audit_sql = "CREATE TABLE {$audit_table} (
@@ -222,7 +365,15 @@ final class MTAL_Customer_Registry {
 		dbDelta( $accounts_sql );
 
 		if ( self::table_exists( $table ) && self::table_exists( $audit_table ) && self::table_exists( $accounts_table ) && $operations_table_ready ) {
-			update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
+			if ( is_wp_error( $phone_schema_migration ) ) {
+				self::log_schema_migration_error( $phone_schema_migration );
+				return;
+			}
+			if ( ! self::store_db_version() ) {
+				self::log_schema_migration_error( new WP_Error( 'mtal_registry_db_version_write_failed' ) );
+			}
+		} elseif ( is_wp_error( $phone_schema_migration ) ) {
+			self::log_schema_migration_error( $phone_schema_migration );
 		}
 	}
 
