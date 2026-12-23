@@ -149,7 +149,15 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 					absint( $mapping->id ), $customer_id, $wp_user_id, $customer_id, $wp_user_id
 				)
 			);
-			if ( ! $latest_customer || ! $latest_user || absint( $latest_customer->wp_user_id ) !== $wp_user_id || ! $latest_mapping || ! empty( $wpdb->last_error ) ) {
+			$latest_mapping_count = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$accounts_table} WHERE (customer_id = %d AND status = 'active') OR (wp_user_id = %d AND status = 'active')",
+					$customer_id, $wp_user_id
+				)
+			);
+			$latest_phone = $latest_customer ? MTAL_Customer_Registry::normalize_phone( $latest_customer->phone ) : new WP_Error( 'mtal_identity_customer_missing', 'پرونده مشتری در دسترس نیست.' );
+			$latest_account_phone = $meta_key ? MTAL_Customer_Registry::normalize_phone( get_user_meta( $wp_user_id, $meta_key, true ) ) : new WP_Error( 'mtal_identity_phone_meta_missing', 'کلید شماره حساب قابل تأیید نیست.' );
+			if ( ! $latest_customer || ! $latest_user || absint( $latest_customer->wp_user_id ) !== $wp_user_id || ! $latest_mapping || 1 !== $latest_mapping_count || is_wp_error( $latest_phone ) || is_wp_error( $latest_account_phone ) || ! hash_equals( (string) $latest_phone, (string) $latest_account_phone ) || ! empty( $wpdb->last_error ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
 				return new WP_Error( 'mtal_identity_recovery_final_readback_failed', 'تطبیق نهایی داخل تراکنش با وضعیت جاری سازگار نیست؛ عملیات باز می‌ماند.' );
 			}
