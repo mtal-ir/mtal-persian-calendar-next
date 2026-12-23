@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/customer-lookup-privacy-2026-12-21
+      # Keep the active identity-registry branch eligible for development ZIP builds.
       - feature/customer-identity-registry-implementation
 
 permissions:
