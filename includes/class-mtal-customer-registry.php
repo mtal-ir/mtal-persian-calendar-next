@@ -428,7 +428,7 @@ final class MTAL_Customer_Registry {
 				if ( 'succeeded' === $prior->status ) { return true; }
 				return new WP_Error( 'mtal_customer_link_recovery_required', 'این عملیات قبلاً آغاز شده است و پیش از اجرای مجدد باید وضعیت آن بررسی شود.' );
 			}
-			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( array( self::table_name(), self::accounts_table_name(), self::audit_table_name(), MTAL_Customer_Identity_Operations::table_name() ) );
 			if ( is_wp_error( $transaction ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
 				return $transaction;
@@ -504,7 +504,7 @@ final class MTAL_Customer_Registry {
 				if ( 'succeeded' === $started['operation']->status ) { return true; }
 				return new WP_Error( 'mtal_customer_unlink_recovery_required', 'این عملیات قبلاً آغاز شده است و پیش از اجرای مجدد باید وضعیت آن بررسی شود.' );
 			}
-			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( array( self::table_name(), self::accounts_table_name(), self::audit_table_name(), MTAL_Customer_Identity_Operations::table_name() ) );
 			if ( is_wp_error( $transaction ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
 				return $transaction;
@@ -571,7 +571,7 @@ final class MTAL_Customer_Registry {
 			}
 			$checkpoint = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'started', array( 'customer_id' => $customer_id, 'old_wp_user_id' => $old_user_id, 'new_wp_user_id' => $new_user_id ) );
 			if ( is_wp_error( $checkpoint ) ) { return $checkpoint; }
-			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( array( self::table_name(), self::accounts_table_name(), self::audit_table_name(), MTAL_Customer_Identity_Operations::table_name() ) );
 			if ( is_wp_error( $transaction ) ) {
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
 				return $transaction;
