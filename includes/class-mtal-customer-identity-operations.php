@@ -117,8 +117,20 @@ final class MTAL_Customer_Identity_Operations {
 		}
 	}
 
-	public static function begin_transaction() {
+	public static function begin_transaction( $required_tables = array() ) {
 		global $wpdb;
+		foreach ( (array) $required_tables as $table_name ) {
+			$table_name = (string) $table_name;
+			$engine = $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s LIMIT 1',
+					$table_name
+				)
+			);
+			if ( 'InnoDB' !== $engine ) {
+				return new WP_Error( 'mtal_identity_transaction_engine_unsupported', 'یکی از جدول‌های لازم برای تراکنش InnoDB نیست یا موتور آن قابل تأیید نیست؛ عملیات برای جلوگیری از ثبت ناقص متوقف شد.' );
+			}
+		}
 		return false === $wpdb->query( 'START TRANSACTION' )
 			? new WP_Error( 'mtal_identity_transaction_start_failed', 'شروع تراکنش هویت انجام نشد.' )
 			: true;
