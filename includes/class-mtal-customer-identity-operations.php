@@ -28,6 +28,7 @@ final class MTAL_Customer_Identity_Operations {
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			operation_id char(36) NOT NULL,
 			operation_type varchar(64) NOT NULL,
+			related_operation_id char(36) NULL DEFAULT NULL,
 			status varchar(24) NOT NULL DEFAULT 'started',
 			request_hash char(64) NOT NULL,
 			actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -42,6 +43,7 @@ final class MTAL_Customer_Identity_Operations {
 			PRIMARY KEY  (id),
 			UNIQUE KEY operation_id (operation_id),
 			KEY operation_type_status (operation_type, status),
+			KEY related_operation_id (related_operation_id),
 			KEY customer_id (customer_id),
 			KEY wp_user_id (wp_user_id),
 			KEY updated_at (updated_at)
@@ -189,14 +191,16 @@ final class MTAL_Customer_Identity_Operations {
 	 *
 	 * @return array|WP_Error { created: bool, operation: object }
 	 */
-	public static function begin_operation( $operation_id, $operation_type, $request_hash, $actor_user_id = 0, $customer_id = 0, $wp_user_id = 0 ) {
+	public static function begin_operation( $operation_id, $operation_type, $request_hash, $actor_user_id = 0, $customer_id = 0, $wp_user_id = 0, $related_operation_id = '' ) {
 		global $wpdb;
 		$table = self::table_name();
 		$operation_id = strtolower( trim( (string) $operation_id ) );
 		$operation_type = sanitize_key( $operation_type );
 		$request_hash = strtolower( trim( (string) $request_hash ) );
+		$related_operation_id = strtolower( trim( (string) $related_operation_id ) );
 		if ( ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id )
-			|| '' === $operation_type || ! preg_match( '/^[a-f0-9]{64}$/', $request_hash ) ) {
+			|| '' === $operation_type || ! preg_match( '/^[a-f0-9]{64}$/', $request_hash )
+			|| ( '' !== $related_operation_id && ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $related_operation_id ) ) ) {
 			return new WP_Error( 'mtal_identity_operation_invalid', 'شناسه یا مشخصات عملیات معتبر نیست.' );
 		}
 		$now = current_time( 'mysql', true );
@@ -205,6 +209,7 @@ final class MTAL_Customer_Identity_Operations {
 			array(
 				'operation_id' => $operation_id,
 				'operation_type' => $operation_type,
+				'related_operation_id' => '' !== $related_operation_id ? $related_operation_id : null,
 				'status' => 'started',
 				'request_hash' => $request_hash,
 				'actor_user_id' => absint( $actor_user_id ),
@@ -213,7 +218,7 @@ final class MTAL_Customer_Identity_Operations {
 				'started_at' => $now,
 				'updated_at' => $now,
 			),
-			array( '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
+			array( '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' )
 		);
 		if ( false !== $inserted ) {
 			$operation = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $wpdb->insert_id ) );
@@ -223,7 +228,8 @@ final class MTAL_Customer_Identity_Operations {
 		if ( ! $existing ) {
 			return new WP_Error( 'mtal_identity_operation_insert_failed', 'ثبت شناسه عملیات انجام نشد.' );
 		}
-		if ( $existing->operation_type !== $operation_type || ! hash_equals( (string) $existing->request_hash, $request_hash ) ) {
+		if ( $existing->operation_type !== $operation_type || ! hash_equals( (string) $existing->request_hash, $request_hash )
+			|| strtolower( (string) $existing->related_operation_id ) !== $related_operation_id ) {
 			return new WP_Error( 'mtal_identity_operation_reuse_conflict', 'شناسه عملیات قبلاً برای درخواست متفاوتی استفاده شده است.' );
 		}
 		return array( 'created' => false, 'operation' => $existing );
@@ -250,7 +256,7 @@ final class MTAL_Customer_Identity_Operations {
 		$limit = min( 100, max( 1, absint( $limit ) ) );
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $minimum_age_seconds );
 		$sql = $wpdb->prepare(
-			"SELECT operation_id, operation_type, status, actor_user_id, customer_id, wp_user_id, error_code, attempts, started_at, updated_at
+			"SELECT operation_id, operation_type, related_operation_id, status, actor_user_id, customer_id, wp_user_id, error_code, attempts, started_at, updated_at
 			FROM " . self::table_name() . "
 			WHERE operation_type IN ('manual_booking_create', 'historical_record_create')
 			AND status IN ('started', 'recovery_required') AND updated_at <= %s
