@@ -382,7 +382,7 @@ final class MTAL_Customer_Registry {
 	 *
 	 * @return bool|WP_Error
 	 */
-	public static function link_account( $customer_id, $wp_user_id, $actor = 0, $reason = '' ) {
+		public static function link_account( $customer_id, $wp_user_id, $actor = 0, $reason = '', $operation_id = '' ) {
 		global $wpdb;
 		$customer_id = absint( $customer_id );
 		$wp_user_id = absint( $wp_user_id );
@@ -391,74 +391,79 @@ final class MTAL_Customer_Registry {
 		if ( ! self::can_manage_identity_links() || ! $actor || $actor !== get_current_user_id() ) {
 			return new WP_Error( 'mtal_customer_link_forbidden', 'فقط مدیرکل مجاز به اتصال حساب مشتری است.' );
 		}
-		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! get_userdata( $wp_user_id ) ) {
+		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! get_userdata( $wp_user_id ) || ! self::table_exists( self::accounts_table_name() ) ) {
 			return new WP_Error( 'mtal_customer_link_invalid', 'شناسه مشتری، حساب موجود و دلیل اتصال الزامی است.' );
 		}
-		if ( ! self::table_exists( self::accounts_table_name() ) || ! self::get_customer( $customer_id ) ) {
-			return new WP_Error( 'mtal_customer_link_unavailable', 'پرونده مشتری یا جدول نگاشت در دسترس نیست.' );
+		$customer = self::get_customer( $customer_id );
+		if ( ! $customer ) {
+			return new WP_Error( 'mtal_customer_link_unavailable', 'پرونده مشتری در دسترس نیست.' );
 		}
-
-		$lock = 'mtal_link_' . absint( $customer_id );
-		if ( 1 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock ) ) ) {
-			return new WP_Error( 'mtal_customer_link_locked', 'عملیات اتصال دیگری در حال انجام است؛ دوباره تلاش کنید.' );
-		}
+		$operation_id = $operation_id ? strtolower( sanitize_text_field( $operation_id ) ) : MTAL_Customer_Identity_Operations::new_operation_id();
+		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'link_account', array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'actor_user_id' => $actor, 'reason' => $reason ) );
+		if ( is_wp_error( $hash ) ) { return $hash; }
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id ) );
+		if ( is_wp_error( $locks ) ) { return $locks; }
 		try {
+			$started = MTAL_Customer_Identity_Operations::begin_operation( $operation_id, 'link_account', $hash, $actor, $customer_id, $wp_user_id );
+			if ( is_wp_error( $started ) ) { return $started; }
+			if ( ! $started['created'] ) {
+				$prior = $started['operation'];
+				if ( 'succeeded' === $prior->status ) { return true; }
+				return new WP_Error( 'mtal_customer_link_recovery_required', 'این عملیات قبلاً آغاز شده است و پیش از اجرای مجدد باید وضعیت آن بررسی شود.' );
+			}
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
+				return $transaction;
+			}
 			$table = self::accounts_table_name();
 			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE wp_user_id = %d LIMIT 1", $wp_user_id ) );
 			$active = self::get_active_account( $customer_id );
-			if ( $active ) {
-				if ( absint( $active->wp_user_id ) === $wp_user_id ) {
-					$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $customer_id ), array( '%d', '%s' ), array( '%d' ) );
-					$latest = self::get_customer( $customer_id );
-					if ( false === $mirror || ! $latest || absint( $latest->wp_user_id ) !== $wp_user_id ) {
-						return new WP_Error( 'mtal_customer_link_partial', 'نگاشت فعال است اما mirror قدیمی هنوز همگام نیست؛ بازیابی لازم است.' );
-					}
-					return true;
-				}
-				return new WP_Error( 'mtal_customer_already_linked', 'این پرونده از قبل حساب فعال دیگری دارد؛ از عملیات جایگزینی استفاده کنید.' );
-			}
-			if ( $existing && ( absint( $existing->customer_id ) !== $customer_id || 'unlinked' !== $existing->status ) ) {
-				return new WP_Error( 'mtal_customer_account_history_conflict', 'این حساب سابقه اتصال ناسازگار دارد و قابل اتصال مجدد نیست.' );
-			}
-			$customer = self::get_customer( $customer_id );
-			if ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $wp_user_id ) {
-				return new WP_Error( 'mtal_customer_mirror_conflict', 'فیلد سازگاری پرونده به حساب دیگری اشاره می‌کند.' );
-			}
-			$now = current_time( 'mysql', true );
-			if ( $existing ) {
-				$changed = $wpdb->update(
-					$table,
-					array( 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id, 'linked_at' => $now, 'unlinked_at' => null, 'linked_by' => $actor, 'unlinked_by' => 0, 'reason' => $reason, 'updated_at' => $now ),
-					array( 'id' => absint( $existing->id ), 'status' => 'unlinked', 'active_customer_id' => null, 'active_wp_user_id' => null )
-				);
+			if ( $active && absint( $active->wp_user_id ) === $wp_user_id ) {
+				$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $customer_id ) );
+				$valid = false !== $mirror && self::get_customer( $customer_id ) && absint( self::get_customer( $customer_id )->wp_user_id ) === $wp_user_id;
+			} elseif ( $active || ( $existing && ( absint( $existing->customer_id ) !== $customer_id || 'unlinked' !== $existing->status ) ) || ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $wp_user_id ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'mapping_conflict' );
+				return new WP_Error( 'mtal_customer_link_conflict', 'نگاشت فعلی یا سابقه حساب با اتصال درخواستی تعارض دارد.' );
 			} else {
-				$changed = $wpdb->insert(
-					$table,
-					array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id, 'linked_at' => $now, 'unlinked_at' => null, 'linked_by' => $actor, 'unlinked_by' => 0, 'reason' => $reason, 'created_at' => $now, 'updated_at' => $now )
-				);
+				$now = current_time( 'mysql', true );
+				if ( $existing ) {
+					$changed = $wpdb->update( $table, array( 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id, 'linked_at' => $now, 'unlinked_at' => null, 'linked_by' => $actor, 'unlinked_by' => 0, 'reason' => $reason, 'updated_at' => $now ), array( 'id' => absint( $existing->id ), 'status' => 'unlinked', 'active_customer_id' => null, 'active_wp_user_id' => null ) );
+				} else {
+					$changed = $wpdb->insert( $table, array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id, 'linked_at' => $now, 'unlinked_at' => null, 'linked_by' => $actor, 'unlinked_by' => 0, 'reason' => $reason, 'created_at' => $now, 'updated_at' => $now ) );
+				}
+				$mirror = false !== $changed ? $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => $now ), array( 'id' => $customer_id ) ) : false;
+				$latest = self::get_customer( $customer_id );
+				$valid = false !== $changed && false !== $mirror && $latest && absint( $latest->wp_user_id ) === $wp_user_id;
 			}
-			if ( false === $changed ) {
-				return new WP_Error( 'mtal_customer_link_failed', 'ثبت نگاشت حساب انجام نشد.' );
+			if ( empty( $valid ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'link_write_failed' );
+				return new WP_Error( 'mtal_customer_link_failed', 'اتصال حساب و همگام‌سازی نگاشت کامل نشد؛ تغییرات داخلی برگشت داده شد.' );
 			}
-			$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => $now ), array( 'id' => $customer_id ), array( '%d', '%s' ), array( '%d' ) );
-			$latest = self::get_customer( $customer_id );
-			if ( false === $mirror || ! $latest || absint( $latest->wp_user_id ) !== $wp_user_id ) {
-				self::record_audit_event( 'customer_account_linked', $customer_id, $wp_user_id, 'partial', array( 'reason' => $reason, 'mirror_sync' => 'failed' ) );
-				return new WP_Error( 'mtal_customer_link_partial', 'نگاشت ثبت شد اما mirror قدیمی همگام نشد؛ پیش از تکرار، وضعیت را بررسی کنید.' );
+			$audit = self::record_audit_event( 'customer_account_linked', $customer_id, $wp_user_id, 'success', array( 'reason' => $reason ), $operation_id );
+			if ( ! $audit ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array(), 'audit_write_failed' );
+				return new WP_Error( 'mtal_customer_link_audit_failed', 'ثبت گزارش ممیزی انجام نشد؛ تغییرات اتصال Commit نشد.' );
 			}
-			self::record_audit_event( 'customer_account_linked', $customer_id, $wp_user_id, 'success', array( 'reason' => $reason ) );
+			$journal = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'succeeded', array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id ) );
+			if ( is_wp_error( $journal ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return $journal;
+			}
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			if ( is_wp_error( $commit ) ) {
+				return $commit;
+			}
 			return true;
 		} finally {
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
 	}
 
-	/**
-	 * End an active account link without deleting either identity or history.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public static function unlink_account( $customer_id, $wp_user_id, $actor = 0, $reason = '' ) {
+	public static function unlink_account( $customer_id, $wp_user_id, $actor = 0, $reason = '', $operation_id = '' ) {
 		global $wpdb;
 		$customer_id = absint( $customer_id );
 		$wp_user_id = absint( $wp_user_id );
@@ -470,51 +475,59 @@ final class MTAL_Customer_Registry {
 		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! self::table_exists( self::accounts_table_name() ) ) {
 			return new WP_Error( 'mtal_customer_unlink_invalid', 'شناسه‌ها و دلیل قطع اتصال الزامی است.' );
 		}
-		$lock = 'mtal_link_' . $customer_id;
-		if ( 1 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock ) ) ) {
-			return new WP_Error( 'mtal_customer_unlink_locked', 'عملیات دیگری روی این پرونده در حال انجام است.' );
-		}
+		$operation_id = $operation_id ? strtolower( sanitize_text_field( $operation_id ) ) : MTAL_Customer_Identity_Operations::new_operation_id();
+		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'unlink_account', array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'actor_user_id' => $actor, 'reason' => $reason ) );
+		if ( is_wp_error( $hash ) ) { return $hash; }
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id ) );
+		if ( is_wp_error( $locks ) ) { return $locks; }
 		try {
+			$started = MTAL_Customer_Identity_Operations::begin_operation( $operation_id, 'unlink_account', $hash, $actor, $customer_id, $wp_user_id );
+			if ( is_wp_error( $started ) ) { return $started; }
+			if ( ! $started['created'] ) {
+				if ( 'succeeded' === $started['operation']->status ) { return true; }
+				return new WP_Error( 'mtal_customer_unlink_recovery_required', 'این عملیات قبلاً آغاز شده است و پیش از اجرای مجدد باید وضعیت آن بررسی شود.' );
+			}
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
+				return $transaction;
+			}
 			$table = self::accounts_table_name();
-			$mapping = $wpdb->get_row( $wpdb->prepare(
-				"SELECT * FROM {$table} WHERE customer_id = %d AND wp_user_id = %d AND status = 'active'
-				AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1",
-				$customer_id, $wp_user_id, $customer_id, $wp_user_id
-			) );
+			$mapping = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE customer_id = %d AND wp_user_id = %d AND status = 'active' AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1", $customer_id, $wp_user_id, $customer_id, $wp_user_id ) );
 			if ( ! $mapping ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'active_mapping_missing' );
 				return new WP_Error( 'mtal_customer_unlink_not_active', 'نگاشت فعال متناظر برای قطع اتصال پیدا نشد.' );
 			}
 			$now = current_time( 'mysql', true );
-			$updated = $wpdb->update(
-				$table,
-				array( 'status' => 'unlinked', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'unlinked_by' => $actor, 'reason' => $reason, 'updated_at' => $now ),
-				array( 'id' => absint( $mapping->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id )
-			);
-			if ( false === $updated || 1 !== (int) $updated ) {
-				return new WP_Error( 'mtal_customer_unlink_failed', 'قطع اتصال حساب انجام نشد.' );
-			}
-			$mirror_update = $wpdb->update( self::table_name(), array( 'wp_user_id' => null, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $wp_user_id ), array( null, '%s' ), array( '%d', '%d' ) );
+			$updated = $wpdb->update( $table, array( 'status' => 'unlinked', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'unlinked_by' => $actor, 'reason' => $reason, 'updated_at' => $now ), array( 'id' => absint( $mapping->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $wp_user_id ) );
+			$mirror = false !== $updated ? $wpdb->update( self::table_name(), array( 'wp_user_id' => null, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $wp_user_id ) ) : false;
 			$latest = self::get_customer( $customer_id );
-			$mirror_ok = $latest && empty( $latest->wp_user_id );
-			self::record_audit_event(
-				'customer_account_unlinked',
-				$customer_id,
-				$wp_user_id,
-				$mirror_ok ? 'success' : 'partial',
-				array( 'reason' => $reason, 'mirror_update_result' => false === $mirror_update ? 'error' : ( 0 === (int) $mirror_update ? 'unchanged' : 'updated' ) )
-			);
-			return $mirror_ok ? true : new WP_Error( 'mtal_customer_unlink_partial', 'نگاشت قطع شد اما mirror قدیمی پاک نشد؛ نیازمند بازیابی است.' );
+			if ( false === $updated || 1 !== (int) $updated || false === $mirror || ! $latest || ! empty( $latest->wp_user_id ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'unlink_write_failed' );
+				return new WP_Error( 'mtal_customer_unlink_failed', 'قطع اتصال یا همگام‌سازی mirror کامل نشد؛ تغییرات برگشت داده شد.' );
+			}
+			$audit = self::record_audit_event( 'customer_account_unlinked', $customer_id, $wp_user_id, 'success', array( 'reason' => $reason ), $operation_id );
+			if ( ! $audit ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array(), 'audit_write_failed' );
+				return new WP_Error( 'mtal_customer_unlink_audit_failed', 'ثبت گزارش ممیزی انجام نشد؛ قطع اتصال Commit نشد.' );
+			}
+			$journal = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'succeeded', array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id ) );
+			if ( is_wp_error( $journal ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return $journal;
+			}
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			if ( is_wp_error( $commit ) ) { return $commit; }
+			return true;
 		} finally {
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
 	}
 
-	/**
-	 * Atomically replace an active account while retaining the old mapping.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public static function replace_account( $customer_id, $old_user_id, $new_user_id, $actor = 0, $reason = '' ) {
+	public static function replace_account( $customer_id, $old_user_id, $new_user_id, $actor = 0, $reason = '', $operation_id = '' ) {
 		global $wpdb;
 		$customer_id = absint( $customer_id );
 		$old_user_id = absint( $old_user_id );
@@ -524,70 +537,70 @@ final class MTAL_Customer_Registry {
 		if ( ! self::can_manage_identity_links() || ! $actor || $actor !== get_current_user_id() ) {
 			return new WP_Error( 'mtal_customer_replace_forbidden', 'فقط مدیرکل مجاز به جایگزینی حساب مشتری است.' );
 		}
-		if ( ! $customer_id || ! $old_user_id || ! $new_user_id || $old_user_id === $new_user_id || '' === $reason
-			|| ! get_userdata( $new_user_id ) || ! self::table_exists( self::accounts_table_name() ) ) {
+		if ( ! $customer_id || ! $old_user_id || ! $new_user_id || $old_user_id === $new_user_id || '' === $reason || ! get_userdata( $new_user_id ) || ! self::table_exists( self::accounts_table_name() ) ) {
 			return new WP_Error( 'mtal_customer_replace_invalid', 'شناسه‌ها، حساب جدید موجود و دلیل جایگزینی الزامی است.' );
 		}
-		$lock = 'mtal_link_' . $customer_id;
-		if ( 1 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock ) ) ) {
-			return new WP_Error( 'mtal_customer_replace_locked', 'عملیات دیگری روی این پرونده در حال انجام است.' );
+		$operation_id = $operation_id ? strtolower( sanitize_text_field( $operation_id ) ) : MTAL_Customer_Identity_Operations::new_operation_id();
+		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'replace_account', array( 'customer_id' => $customer_id, 'old_wp_user_id' => $old_user_id, 'new_wp_user_id' => $new_user_id, 'actor_user_id' => $actor, 'reason' => $reason ) );
+		if ( is_wp_error( $hash ) ) { return $hash; }
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'customer_id' => $customer_id, 'wp_user_id' => $old_user_id ) );
+		if ( is_wp_error( $locks ) ) { return $locks; }
+		$new_locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'wp_user_id' => $new_user_id ) );
+		if ( is_wp_error( $new_locks ) ) {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+			return $new_locks;
 		}
-		$table = self::accounts_table_name();
-		$transaction = false;
+		$locks = array_merge( $locks, $new_locks );
 		try {
+			$started = MTAL_Customer_Identity_Operations::begin_operation( $operation_id, 'replace_account', $hash, $actor, $customer_id, $new_user_id );
+			if ( is_wp_error( $started ) ) { return $started; }
+			if ( ! $started['created'] ) {
+				if ( 'succeeded' === $started['operation']->status ) { return true; }
+				return new WP_Error( 'mtal_customer_replace_recovery_required', 'این عملیات قبلاً آغاز شده است و پیش از اجرای مجدد باید وضعیت آن بررسی شود.' );
+			}
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction();
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), $transaction->get_error_code() );
+				return $transaction;
+			}
+			$table = self::accounts_table_name();
 			$old = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE customer_id = %d AND wp_user_id = %d AND status = 'active' AND active_customer_id = %d AND active_wp_user_id = %d LIMIT 1", $customer_id, $old_user_id, $customer_id, $old_user_id ) );
-			if ( ! $old ) {
-				return new WP_Error( 'mtal_customer_replace_old_missing', 'حساب فعلیِ فعال برای جایگزینی پیدا نشد.' );
-			}
 			$new_history = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE wp_user_id = %d LIMIT 1", $new_user_id ) );
-			if ( $new_history ) {
-				return new WP_Error( 'mtal_customer_replace_new_history', 'حساب جدید سابقه نگاشت دارد و برای جایگزینی مستقیم قابل استفاده نیست.' );
+			if ( ! $old || $new_history ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), ! $old ? 'old_mapping_missing' : 'new_account_history_conflict' );
+				return new WP_Error( 'mtal_customer_replace_conflict', 'نگاشت فعلی معتبر نیست یا حساب جدید سابقه اتصال دارد.' );
 			}
-			if ( $wpdb->query( 'START TRANSACTION' ) === false ) {
-				return new WP_Error( 'mtal_customer_replace_transaction', 'شروع تراکنش دیتابیس ممکن نشد.' );
-			}
-			$transaction = true;
 			$now = current_time( 'mysql', true );
 			$ended = $wpdb->update( $table, array( 'status' => 'replaced', 'active_customer_id' => null, 'active_wp_user_id' => null, 'unlinked_at' => $now, 'unlinked_by' => $actor, 'reason' => $reason, 'updated_at' => $now ), array( 'id' => absint( $old->id ), 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $old_user_id ) );
-			if ( false === $ended || 1 !== (int) $ended ) {
-				$wpdb->query( 'ROLLBACK' );
-				$transaction = false;
-				return new WP_Error( 'mtal_customer_replace_old_update', 'بستن نگاشت قبلی انجام نشد.' );
+			$inserted = false !== $ended ? $wpdb->insert( $table, array( 'customer_id' => $customer_id, 'wp_user_id' => $new_user_id, 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $new_user_id, 'linked_at' => $now, 'unlinked_at' => null, 'linked_by' => $actor, 'unlinked_by' => 0, 'reason' => $reason, 'created_at' => $now, 'updated_at' => $now ) ) : false;
+			$mirror = false !== $inserted ? $wpdb->update( self::table_name(), array( 'wp_user_id' => $new_user_id, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $old_user_id ) ) : false;
+			$latest = self::get_customer( $customer_id );
+			if ( false === $ended || 1 !== (int) $ended || false === $inserted || false === $mirror || 1 !== (int) $mirror || ! $latest || absint( $latest->wp_user_id ) !== $new_user_id ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'replace_write_failed' );
+				return new WP_Error( 'mtal_customer_replace_failed', 'جایگزینی کامل نشد؛ تغییرات داخلی برگشت داده شد.' );
 			}
-			$inserted = $wpdb->insert( $table, array( 'customer_id' => $customer_id, 'wp_user_id' => $new_user_id, 'status' => 'active', 'active_customer_id' => $customer_id, 'active_wp_user_id' => $new_user_id, 'linked_at' => $now, 'unlinked_at' => null, 'linked_by' => $actor, 'unlinked_by' => 0, 'reason' => $reason, 'created_at' => $now, 'updated_at' => $now ) );
-			if ( false === $inserted ) {
-				$wpdb->query( 'ROLLBACK' );
-				$transaction = false;
-				return new WP_Error( 'mtal_customer_replace_new_insert', 'ثبت حساب جدید انجام نشد؛ نگاشت قبلی حفظ شد.' );
+			$audit = self::record_audit_event( 'customer_account_replaced', $customer_id, $new_user_id, 'success', array( 'old_wp_user_id' => $old_user_id, 'new_wp_user_id' => $new_user_id, 'reason' => $reason ), $operation_id );
+			if ( ! $audit ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array(), 'audit_write_failed' );
+				return new WP_Error( 'mtal_customer_replace_audit_failed', 'ثبت گزارش ممیزی انجام نشد؛ جایگزینی Commit نشد.' );
 			}
-			$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $new_user_id, 'updated_at' => $now ), array( 'id' => $customer_id, 'wp_user_id' => $old_user_id ) );
-			if ( false === $mirror || 1 !== (int) $mirror ) {
-				$wpdb->query( 'ROLLBACK' );
-				$transaction = false;
-				return new WP_Error( 'mtal_customer_replace_mirror', 'همگام‌سازی حساب جدید انجام نشد؛ تراکنش برگشت داده شد.' );
+			$journal = MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'succeeded', array( 'customer_id' => $customer_id, 'old_wp_user_id' => $old_user_id, 'new_wp_user_id' => $new_user_id ) );
+			if ( is_wp_error( $journal ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return $journal;
 			}
-			if ( false === $wpdb->query( 'COMMIT' ) ) {
-				$wpdb->query( 'ROLLBACK' );
-				$transaction = false;
-				return new WP_Error( 'mtal_customer_replace_commit', 'تأیید نهایی تراکنش ناموفق بود؛ وضعیت باید بررسی شود.' );
-			}
-			$transaction = false;
-			self::record_audit_event( 'customer_account_replaced', $customer_id, $new_user_id, 'success', array( 'old_user_id' => $old_user_id, 'new_user_id' => $new_user_id, 'reason' => $reason, 'actor_user_id' => $actor ) );
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			if ( is_wp_error( $commit ) ) { return $commit; }
 			return true;
 		} finally {
-			if ( $transaction ) {
-				$wpdb->query( 'ROLLBACK' );
-			}
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
 	}
 
-	/**
-	 * Resolve only an active account mapping. Until legacy mappings are
-	 * migrated, rows without any mapping history retain a read-only fallback
-	 * to the legacy customer.wp_user_id mirror.
-	 */
-	public static function get_by_user_id( $user_id ) {
+public static function get_by_user_id( $user_id ) {
 		global $wpdb;
 		$user_id = absint( $user_id );
 		if ( ! $user_id ) {
