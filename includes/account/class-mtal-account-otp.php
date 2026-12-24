@@ -203,6 +203,9 @@ final class MTAL_Account_OTP {
 
 		try {
 			$existing = MTAL_Account_OTP_Storage::get_by_idempotency_hash( $idempotency_hash );
+			if ( is_wp_error( $existing ) ) {
+				return $existing;
+			}
 			if ( $existing ) {
 				if ( ! hash_equals( (string) $existing->flow_hash, $flow_hash ) ) {
 					return new WP_Error( 'mtal_otp_idempotency_conflict', 'شناسه تکرار درخواست قبلاً برای جریان دیگری استفاده شده است.' );
@@ -233,6 +236,10 @@ final class MTAL_Account_OTP {
 			$now_ts = time();
 			$now = gmdate( 'Y-m-d H:i:s', $now_ts );
 			$flow_state = MTAL_Account_OTP_Storage::get_flow_state( $flow_hash );
+			if ( is_wp_error( $flow_state ) ) {
+				self::rollback_transaction();
+				return $flow_state;
+			}
 			$expired_count = $flow_state ? absint( $flow_state->consecutive_expirations ) : 0;
 			$last_issued_ts = $flow_state && ! empty( $flow_state->last_issued_at ) ? strtotime( $flow_state->last_issued_at . ' UTC' ) : 0;
 			if ( $last_issued_ts && $now_ts - $last_issued_ts >= 1800 ) {
@@ -240,11 +247,21 @@ final class MTAL_Account_OTP {
 			}
 
 			$latest = MTAL_Account_OTP_Storage::get_latest_for_flow( $flow_hash );
+			if ( is_wp_error( $latest ) ) {
+				self::rollback_transaction();
+				return $latest;
+			}
 			if ( $latest && 'active' === $latest->status && strtotime( $latest->expires_at . ' UTC' ) <= $now_ts ) {
-				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'expired', 'expiration_counted' => 1, 'updated_at' => $now ) );
+				if ( ! MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'expired', 'expiration_counted' => 1, 'updated_at' => $now ) ) ) {
+					self::rollback_transaction();
+					return new WP_Error( 'mtal_otp_expiry_update_failed', 'ثبت انقضای درخواست قبلی OTP انجام نشد.' );
+				}
 				$expired_count++;
 			} elseif ( $latest && 'expired' === $latest->status && empty( $latest->expiration_counted ) ) {
-				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'expiration_counted' => 1, 'updated_at' => $now ) );
+				if ( ! MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'expiration_counted' => 1, 'updated_at' => $now ) ) ) {
+					self::rollback_transaction();
+					return new WP_Error( 'mtal_otp_expiry_update_failed', 'ثبت وضعیت انقضای درخواست قبلی OTP انجام نشد.' );
+				}
 				$expired_count++;
 			}
 
