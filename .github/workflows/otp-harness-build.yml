@@ -1,0 +1,43 @@
+name: MTAL OTP harness package
+
+on:
+  push:
+    branches:
+      - test/mtal-account-otp-harness-2026-12-24
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+      - name: PHP syntax
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: OTP policy tests
+        run: php tests/account-otp-policy.php
+      - name: Build WordPress plugin ZIP
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(awk '/Version:/ {print $NF; exit}' mtal-persian-calendar.php)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p package/mtal-persian-calendar-next
+          git archive --format=tar "$GITHUB_SHA" | tar -xf - -C package/mtal-persian-calendar-next
+          rm -rf package/mtal-persian-calendar-next/.github
+          rm -f package/mtal-persian-calendar-next/README.md
+          cd package
+          zip -qr "../mtal-persian-calendar-next-${VERSION}.zip" mtal-persian-calendar-next
+      - name: Upload development artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtal-booking-${{ steps.package.outputs.version }}
+          path: mtal-persian-calendar-next-${{ steps.package.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 14
