@@ -51,6 +51,7 @@ final class MTAL_Account_OTP_Storage {
 			challenge_id char(36) NOT NULL,
 			operation_id char(36) NOT NULL,
 			idempotency_hash char(64) NOT NULL,
+			request_hash char(64) NOT NULL,
 			purpose varchar(40) NOT NULL,
 			flow_hash char(64) NOT NULL,
 			code_hash char(64) NOT NULL,
