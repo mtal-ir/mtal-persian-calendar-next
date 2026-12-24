@@ -167,6 +167,30 @@ final class MTAL_Account_OTP {
 		$wpdb->query( 'ROLLBACK' );
 	}
 
+	private static function render_message( $channel, $code ) {
+		$channel = 'email' === $channel ? 'email' : 'sms';
+		$option = 'mtal_notification_otp_' . $channel . '_template';
+		$default = 'کد یک‌بارمصرف MTAL: {code}';
+		$template = get_option( $option, $default );
+		$template = is_string( $template ) ? sanitize_text_field( $template ) : '';
+		$template = apply_filters( 'mtal_notification_otp_' . $channel . '_template', $template, $code );
+		if ( ! is_string( $template ) || 1 !== substr_count( $template, '{code}' ) ) {
+			return new WP_Error( 'mtal_otp_template_invalid', 'قالب پیام OTP باید دقیقاً یک جایگاه {code} داشته باشد.' );
+		}
+		$message = trim( str_replace( '{code}', (string) $code, $template ) );
+		if ( '' === $message || strlen( $message ) > 4000 ) {
+			return new WP_Error( 'mtal_otp_template_invalid', 'قالب نهایی پیام OTP خالی یا بیش از اندازه مجاز است.' );
+		}
+		return $message;
+	}
+
+	private static function email_subject() {
+		$subject = get_option( 'mtal_notification_otp_email_subject', 'کد یک‌بارمصرف MTAL' );
+		$subject = is_string( $subject ) ? sanitize_text_field( $subject ) : 'کد یک‌بارمصرف MTAL';
+		$subject = apply_filters( 'mtal_notification_otp_email_subject', $subject );
+		return is_string( $subject ) && '' !== trim( $subject ) ? sanitize_text_field( $subject ) : 'کد یک‌بارمصرف MTAL';
+	}
+
 	private static function ttl_seconds() {
 		$ttl = absint( get_option( 'mtal_account_otp_ttl_seconds', 60 ) );
 		$ttl = in_array( $ttl, array( 60, 90, 120, 180 ), true ) ? $ttl : 60;
@@ -301,6 +325,15 @@ final class MTAL_Account_OTP {
 
 			$challenge_id = wp_generate_uuid4();
 			$code = (string) random_int( 100000, 999999 );
+			$messages = array();
+			foreach ( array_keys( $destinations ) as $channel ) {
+				$rendered_message = self::render_message( $channel, $code );
+				if ( is_wp_error( $rendered_message ) ) {
+					self::rollback_transaction();
+					return $rendered_message;
+				}
+				$messages[ $channel ] = $rendered_message;
+			}
 			$code_hash = hash_hmac( 'sha256', $challenge_id . '|' . $purpose . '|' . $code, wp_salt( 'auth' ) );
 			$expires_at = gmdate( 'Y-m-d H:i:s', $now_ts + self::ttl_seconds() );
 			if ( $latest && 'active' === $latest->status ) {
@@ -340,10 +373,9 @@ final class MTAL_Account_OTP {
 			}
 
 			$delivery = array();
-			$message = 'کد یک‌بارمصرف MTAL: ' . $code;
 			foreach ( $destinations as $channel => $destination ) {
-				$context = 'email' === $channel ? array( 'subject' => 'کد یک‌بارمصرف MTAL' ) : array();
-				$result = MTAL_Account_Communication::send( $channel, $destination, $message, $context );
+				$context = 'email' === $channel ? array( 'subject' => self::email_subject() ) : array();
+				$result = MTAL_Account_Communication::send( $channel, $destination, $messages[ $channel ], $context );
 				if ( is_wp_error( $result ) ) {
 					$data = $result->get_error_data();
 					$data = is_array( $data ) ? $data : array();
