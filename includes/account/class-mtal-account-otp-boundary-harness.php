@@ -36,6 +36,20 @@ final class MTAL_Account_OTP_Boundary_Harness {
 		return $hash;
 	}
 
+	private static function track_source_limit( $action, &$source_hashes, &$source_preexisting ) {
+		global $wpdb;
+		$source = self::invoke_private( 'source_hash' );
+		$hash = hash_hmac( 'sha256', $action . '|source|' . $source, wp_salt( 'auth' ) );
+		$source_hashes[] = $hash;
+		if ( ! array_key_exists( $hash, $source_preexisting ) ) {
+			$source_preexisting[ $hash ] = $wpdb->get_var( $wpdb->prepare(
+				'SELECT scope_hash FROM ' . MTAL_Account_OTP_Storage::limits_table() . ' WHERE scope_hash = %s LIMIT 1',
+				$hash
+			) );
+		}
+		return $hash;
+	}
+
 	private static function cleanup( $challenge_ids, $flow_hashes, $source_hashes, $source_preexisting ) {
 		global $wpdb;
 		$ok = true;
@@ -241,6 +255,27 @@ final class MTAL_Account_OTP_Boundary_Harness {
 			$active_policy = array();
 			$cases[] = 'Rate Limit درخواست صدور بر مبنای Subject';
 
+			// Request source/IP Rate Limit is independent from per-subject limits.
+			$base_test_ip = $_SERVER['REMOTE_ADDR'];
+			$_SERVER['REMOTE_ADDR'] = sprintf( '2001:db8::%x', random_int( 1, 65535 ) );
+			self::track_source_limit( 'request', $source_hashes, $source_preexisting );
+			$active_policy = array(
+				'request_subject' => array( 'limit' => 1000, 'window' => 900, 'block' => 300 ),
+				'request_ip'      => array( 'limit' => 2, 'window' => 900, 'block' => 300 ),
+			);
+			$ip_subject_one = $base . '-request-ip-one';
+			$ip_subject_two = $base . '-request-ip-two';
+			self::track_flow( $ip_subject_one, $flow_hashes );
+			self::track_flow( $ip_subject_two, $flow_hashes );
+			$ip_first = MTAL_Account_OTP::issue( self::issue_args( $ip_subject_one, array( 'sms' => '09120000000' ), $base . '-request-ip-one-key' ) );
+			self::assert_result( ! is_wp_error( $ip_first ), 'اولین درخواست در Rate Limit مبدأ' );
+			$challenge_ids[] = (string) $ip_first['challenge_id'];
+			$ip_second = MTAL_Account_OTP::issue( self::issue_args( $ip_subject_two, array( 'sms' => '09120000000' ), $base . '-request-ip-two-key' ) );
+			self::assert_result( is_wp_error( $ip_second ) && 'mtal_otp_rate_limited' === $ip_second->get_error_code(), 'مسدودشدن درخواست دوم از همان IP' );
+			$active_policy = array();
+			$_SERVER['REMOTE_ADDR'] = $base_test_ip;
+			$cases[] = 'Rate Limit درخواست صدور بر مبنای IP مستقل از Subject';
+
 			// Verify Rate Limit blocks the next verification without consuming the challenge.
 			$subject = $base . '-verify-rate-limit';
 			self::track_flow( $subject, $flow_hashes );
@@ -260,6 +295,34 @@ final class MTAL_Account_OTP_Boundary_Harness {
 			self::assert_result( $verify_row && 'active' === $verify_row->status && 1 === (int) $verify_row->attempts, 'عدم مصرف Challenge در اثر Rate Limit' );
 			$active_policy = array();
 			$cases[] = 'Rate Limit تأیید و حفظ Challenge در زمان مسدودیت';
+
+			// Verify source/IP Rate Limit spans distinct subjects and leaves the blocked challenge untouched.
+			$ip_verify_subject_one = $base . '-verify-ip-one';
+			$ip_verify_subject_two = $base . '-verify-ip-two';
+			self::track_flow( $ip_verify_subject_one, $flow_hashes );
+			self::track_flow( $ip_verify_subject_two, $flow_hashes );
+			$ip_verify_one = MTAL_Account_OTP::issue( self::issue_args( $ip_verify_subject_one, array( 'sms' => '09120000000' ), $base . '-verify-ip-one-key' ) );
+			self::assert_result( ! is_wp_error( $ip_verify_one ), 'صدور Challenge اول برای Rate Limit IP تأیید' );
+			$challenge_ids[] = (string) $ip_verify_one['challenge_id'];
+			$ip_verify_two = MTAL_Account_OTP::issue( self::issue_args( $ip_verify_subject_two, array( 'sms' => '09120000000' ), $base . '-verify-ip-two-key' ) );
+			self::assert_result( ! is_wp_error( $ip_verify_two ), 'صدور Challenge دوم برای Rate Limit IP تأیید' );
+			$challenge_ids[] = (string) $ip_verify_two['challenge_id'];
+			$ip_verify_two_code = MTAL_Account_OTP_Test_Sink::last_code();
+			$_SERVER['REMOTE_ADDR'] = sprintf( '2001:db8::%x', random_int( 1, 65535 ) );
+			self::track_source_limit( 'verify', $source_hashes, $source_preexisting );
+			$active_policy = array(
+				'verify_subject' => array( 'limit' => 1000, 'window' => 900, 'block' => 300 ),
+				'verify_ip'      => array( 'limit' => 2, 'window' => 900, 'block' => 300 ),
+			);
+			$ip_wrong = MTAL_Account_OTP::verify( $ip_verify_one['challenge_id'], 'login', $ip_verify_subject_one, '000000', array( 'sms' => '09120000000' ) );
+			self::assert_result( is_wp_error( $ip_wrong ) && 'mtal_otp_invalid_or_expired' === $ip_wrong->get_error_code(), 'اولین Verify از IP محدودشده' );
+			$ip_blocked = MTAL_Account_OTP::verify( $ip_verify_two['challenge_id'], 'login', $ip_verify_subject_two, $ip_verify_two_code, array( 'sms' => '09120000000' ) );
+			self::assert_result( is_wp_error( $ip_blocked ) && 'mtal_otp_rate_limited' === $ip_blocked->get_error_code(), 'مسدودشدن Verify دوم از همان IP' );
+			$ip_blocked_row = MTAL_Account_OTP_Storage::get_challenge( $ip_verify_two['challenge_id'] );
+			self::assert_result( $ip_blocked_row && 'active' === $ip_blocked_row->status && 0 === (int) $ip_blocked_row->attempts, 'عدم تغییر Challenge دوم در Rate Limit IP' );
+			$active_policy = array();
+			$_SERVER['REMOTE_ADDR'] = $base_test_ip;
+			$cases[] = 'Rate Limit تأیید بر مبنای IP مستقل از Subject';
 
 			// Runtime cooldowns: seed prior expiry count, expire only the isolated test row,
 			// and verify the server-side retry_after for each configured step.
