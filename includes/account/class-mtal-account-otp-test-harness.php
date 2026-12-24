@@ -734,7 +734,9 @@ final class MTAL_Account_OTP_Two_Process_Race_Harness {
 		// Shared hosts often launch WP-CLI through a PATH entry while PHP
 		// reports only the short command name in argv[0]. Resolve it without
 		// depending on shell_exec being enabled by the hosting provider.
-		$names = array();
+		// WP-Toolkit can expose its internal boot-fs.php as argv[0]/SCRIPT_FILENAME
+		// while the actual launcher remains the conventional `wp` command on PATH.
+		$names = array( 'wp' );
 		foreach ( $candidates as $candidate ) {
 			$name = basename( preg_replace( '#^phar://#', '', $candidate ) );
 			if ( '' !== $name && ! in_array( $name, $names, true ) ) {
