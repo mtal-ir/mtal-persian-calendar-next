@@ -343,15 +343,18 @@ final class MTAL_Account_OTP {
 				}
 				$provider_label = is_wp_error( $result ) ? $result->get_error_code() : ( isset( $result['provider'] ) ? sanitize_key( $result['provider'] ) : 'adapter' );
 				if ( ! MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_delivery_' . $channel, $delivery[ $channel ], array( 'provider' => $provider_label ) ) ) {
-					MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'revoked', 'delivery_status' => 'unknown', 'updated_at' => current_time( 'mysql', true ) ) );
-					return new WP_Error( 'mtal_otp_delivery_audit_failed', 'ثبت نتیجه ارسال در گزارش امنیتی انجام نشد؛ این کد برای جلوگیری از وضعیت مبهم باطل شد.' );
+					$revoked = MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'revoked', 'delivery_status' => 'unknown', 'updated_at' => current_time( 'mysql', true ) ) );
+					return new WP_Error( $revoked ? 'mtal_otp_delivery_audit_failed' : 'mtal_otp_delivery_audit_revoke_failed', $revoked ? 'ثبت نتیجه ارسال در گزارش امنیتی انجام نشد؛ این کد برای جلوگیری از وضعیت مبهم باطل شد.' : 'ثبت گزارش ارسال و ابطال کد هر دو با خطا روبه‌رو شدند؛ بررسی فوری وضعیت عملیات لازم است.' );
 				}
 			}
 
 			$accepted = count( array_filter( $delivery, static function ( $state ) { return 'accepted' === $state; } ) );
 			$unknown = count( array_filter( $delivery, static function ( $state ) { return 'unknown' === $state; } ) );
 			$delivery_status = $accepted === count( $delivery ) ? 'accepted' : ( $accepted > 0 ? 'partial' : ( $unknown > 0 ? 'unknown' : 'failed' ) );
-			MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'delivery_status' => $delivery_status, 'updated_at' => current_time( 'mysql', true ) ) );
+			$delivery_saved = MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'delivery_status' => $delivery_status, 'updated_at' => current_time( 'mysql', true ) ) );
+			if ( ! $delivery_saved ) {
+				return new WP_Error( 'mtal_otp_delivery_state_persist_failed', 'ثبت وضعیت ارسال OTP انجام نشد؛ نتیجه ارسال ممکن است نامشخص باشد.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
+			}
 
 			return array(
 				'challenge_id' => $challenge_id,
@@ -485,6 +488,9 @@ final class MTAL_Account_OTP {
 			}
 			$commit = self::commit_transaction();
 			return is_wp_error( $commit ) ? $commit : true;
+		} catch ( Throwable $exception ) {
+			self::rollback_transaction();
+			return new WP_Error( 'mtal_otp_revoke_internal_error', 'در ابطال درخواست OTP خطای داخلی رخ داد؛ وضعیت عملیات باید بررسی شود.' );
 		} finally {
 			self::release_flow_lock( $lock );
 		}
