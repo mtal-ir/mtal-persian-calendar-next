@@ -157,6 +157,9 @@ final class MTAL_Account_OTP {
 
 	private static function commit_transaction() {
 		global $wpdb;
+		if ( class_exists( 'MTAL_Account_OTP_Failure_Harness' ) && MTAL_Account_OTP_Failure_Harness::consume_failpoint( 'commit_before_execute' ) ) {
+			return new WP_Error( 'mtal_otp_commit_uncertain', 'نتیجه ثبت عملیات OTP قطعی نیست و باید وضعیت آن بررسی شود.' );
+		}
 		return false === $wpdb->query( 'COMMIT' )
 			? new WP_Error( 'mtal_otp_commit_uncertain', 'نتیجه ثبت عملیات OTP قطعی نیست و باید وضعیت آن بررسی شود.' )
 			: true;
