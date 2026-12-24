@@ -200,6 +200,12 @@ final class MTAL_Account_OTP_Storage {
 
 	public static function insert_challenge( $data ) {
 		global $wpdb;
+		if ( class_exists( 'MTAL_Account_OTP_Failure_Harness' ) ) {
+			MTAL_Account_OTP_Failure_Harness::capture_challenge_attempt( $data );
+			if ( MTAL_Account_OTP_Failure_Harness::consume_failpoint( 'insert_challenge' ) ) {
+				return false;
+			}
+		}
 		$result = $wpdb->insert( self::challenges_table(), $data );
 		return 1 === (int) $result;
 	}
@@ -212,6 +218,9 @@ final class MTAL_Account_OTP_Storage {
 
 	public static function record_audit( $operation_id, $event_type, $outcome, $metadata = array() ) {
 		global $wpdb;
+		if ( class_exists( 'MTAL_Account_OTP_Failure_Harness' ) && MTAL_Account_OTP_Failure_Harness::consume_failpoint( 'record_audit' ) ) {
+			return false;
+		}
 		$encoded = wp_json_encode( is_array( $metadata ) ? $metadata : array() );
 		$metadata_hash = hash_hmac( 'sha256', is_string( $encoded ) ? $encoded : '', wp_salt( 'auth' ) );
 		return 1 === (int) $wpdb->insert(
@@ -238,6 +247,9 @@ final class MTAL_Account_OTP_Storage {
 
 	public static function save_flow_state( $flow_hash, $expired_count, $last_issued_at, $cooldown_until ) {
 		global $wpdb;
+		if ( class_exists( 'MTAL_Account_OTP_Failure_Harness' ) && MTAL_Account_OTP_Failure_Harness::consume_failpoint( 'save_flow_state' ) ) {
+			return false;
+		}
 		$sql = $wpdb->prepare(
 			'INSERT INTO ' . self::flows_table() . ' (flow_hash,consecutive_expirations,last_issued_at,cooldown_until,updated_at)
 			VALUES (%s,%d,%s,NULLIF(%s,\'\'),%s)
