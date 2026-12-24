@@ -861,6 +861,9 @@ require_once MTAL_PC_PATH . 'includes/account/class-mtal-account-communication.p
 require_once MTAL_PC_PATH . 'includes/account/class-mtal-account-otp-storage.php';
 require_once MTAL_PC_PATH . 'includes/account/class-mtal-account-otp.php';
 MTAL_Account_OTP::init();
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once MTAL_PC_PATH . 'includes/account/class-mtal-account-otp-test-harness.php';
+}
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-payamito-sms-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-sms-log-storage.php';
 add_action( 'init', array( 'MTAL_SMS_Log_Storage', 'maybe_upgrade' ), 1 );
