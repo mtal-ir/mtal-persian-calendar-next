@@ -85,7 +85,7 @@ final class MTAL_Account_OTP {
 
 	private static function request_hash( $purpose, $flow_hash, $destinations ) {
 		$payload = wp_json_encode( array( 'purpose' => $purpose, 'flow_hash' => $flow_hash, 'destinations' => $destinations ) );
-		return hash_hmac( 'sha256', is_string( $payload ) ? $payload : '', wp_salt( 'auth' ) );
+		return is_string( $payload ) ? hash_hmac( 'sha256', $payload, wp_salt( 'auth' ) ) : new WP_Error( 'mtal_otp_request_fingerprint_failed', 'ساخت اثرانگشت امن درخواست OTP انجام نشد.' );
 	}
 
 	private static function source_hash() {
@@ -202,6 +202,9 @@ final class MTAL_Account_OTP {
 		$flow_hash = self::flow_hash( $purpose, $subject );
 		$idempotency_hash = self::idempotency_hash( $purpose, $idempotency_key );
 		$request_hash = self::request_hash( $purpose, $flow_hash, $destinations );
+		if ( is_wp_error( $request_hash ) ) {
+			return $request_hash;
+		}
 		$lock = self::acquire_flow_lock( $flow_hash );
 		if ( is_wp_error( $lock ) ) {
 			return $lock;
