@@ -19,6 +19,7 @@ function is_email( $value ) { return false !== filter_var( $value, FILTER_VALIDA
 function get_option( $key, $default = false ) { return $default; }
 function apply_filters( $tag, $value ) { return $value; }
 function wp_salt( $scheme = 'auth' ) { return 'mtal-account-otp-unit-test-secret'; }
+function wp_json_encode( $value ) { return json_encode( $value ); }
 
 require_once dirname( __DIR__ ) . '/includes/account/class-mtal-account-otp.php';
 
@@ -55,6 +56,13 @@ foreach ( $wait_cases as $count => $expected ) {
 mtal_assert_same( 5, MTAL_Account_OTP::MAX_ATTEMPTS, 'five attempts per challenge' );
 mtal_assert_same( 60, mtal_invoke_private( 'ttl_seconds' ), 'default OTP TTL is 60 seconds' );
 mtal_assert_same( 64, strlen( mtal_invoke_private( 'flow_hash', array( 'login', '09123456789' ) ) ), 'flow identifiers are keyed hashes' );
+$request_hash_a = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '09123456789' ) ) );
+$request_hash_b = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '09123456780' ) ) );
+mtal_assert_same( 64, strlen( $request_hash_a ), 'request fingerprint is a keyed hash' );
+if ( hash_equals( $request_hash_a, $request_hash_b ) ) {
+	fwrite( STDERR, 'FAIL: changed OTP destination must change request fingerprint' . PHP_EOL );
+	exit( 1 );
+}
 
 $destinations = mtal_invoke_private( 'normalize_destinations', array( array(
 	'sms' => '+989123456789',
