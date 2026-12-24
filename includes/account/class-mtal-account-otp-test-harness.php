@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class MTAL_Account_OTP_Test_Sink implements MTAL_Account_Communication_Provider_Interface {
 	public static $calls = 0;
 	public static $codes = array();
+	public static $delay_ms = 0;
 
 	public function is_available() {
 		return true;
@@ -26,6 +27,9 @@ final class MTAL_Account_OTP_Test_Sink implements MTAL_Account_Communication_Pro
 
 	public function send( $recipient, $message, $context = array() ) {
 		self::$calls++;
+		if ( self::$delay_ms > 0 ) {
+			usleep( min( 2000, absint( self::$delay_ms ) ) * 1000 );
+		}
 		if ( preg_match( '/(?<![0-9])([0-9]{6})(?![0-9])/', (string) $message, $matches ) ) {
 			self::$codes[] = $matches[1];
 		}
@@ -574,4 +578,430 @@ final class MTAL_Account_OTP_Failure_Harness {
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command( 'mtal otp-test-failure', 'MTAL_Account_OTP_Failure_Harness' );
+}
+
+
+/**
+ * True two-process race test for concurrent calls to MTAL_Account_OTP::issue().
+ *
+ * The parent starts two independent WP-CLI processes behind a filesystem
+ * barrier. Both workers then call issue() with the same flow and idempotency
+ * key. A short delay in the in-memory provider keeps the first request inside
+ * issue() while the second process contends for the same flow lock.
+ *
+ * The test is staging-only, uses a synthetic source IP and a fake provider,
+ * and removes only rows created for its unique flow and rate-limit scopes.
+ */
+final class MTAL_Account_OTP_Two_Process_Race_Harness {
+	private static function authorized_runtime() {
+		return defined( 'WP_CLI' ) && WP_CLI && class_exists( 'WP_CLI' )
+			&& 'f.alachiqh.ir' === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	}
+
+	private static function assert_result( $condition, $message ) {
+		if ( ! $condition ) {
+			throw new RuntimeException( $message );
+		}
+	}
+
+	private static function invoke_private( $method, $args = array() ) {
+		$reflection = new ReflectionMethod( 'MTAL_Account_OTP', $method );
+		$reflection->setAccessible( true );
+		return $reflection->invokeArgs( null, $args );
+	}
+
+	private static function synthetic_ip( $run_id ) {
+		return '2001:db8:' . substr( $run_id, 0, 4 ) . ':' . substr( $run_id, 4, 4 ) . '::1';
+	}
+
+	private static function run_directory( $run_id ) {
+		return rtrim( sys_get_temp_dir(), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'mtal-otp-race-' . $run_id;
+	}
+
+	private static function write_json( $path, $data ) {
+		$encoded = wp_json_encode( $data );
+		if ( ! is_string( $encoded ) || false === file_put_contents( $path, $encoded, LOCK_EX ) ) {
+			throw new RuntimeException( 'نوشتن نتیجه امن Worker انجام نشد.' );
+		}
+	}
+
+	private static function read_json( $path ) {
+		if ( ! is_file( $path ) || ! is_readable( $path ) ) {
+			return null;
+		}
+		$decoded = json_decode( (string) file_get_contents( $path ), true );
+		return is_array( $decoded ) ? $decoded : null;
+	}
+
+	private static function cleanup_directory( $directory ) {
+		if ( ! is_dir( $directory ) ) {
+			return true;
+		}
+		$items = scandir( $directory );
+		if ( ! is_array( $items ) ) {
+			return false;
+		}
+		$clean = true;
+		foreach ( $items as $item ) {
+			if ( '.' === $item || '..' === $item ) {
+				continue;
+			}
+			$path = $directory . DIRECTORY_SEPARATOR . $item;
+			if ( is_file( $path ) || is_link( $path ) ) {
+				$clean = @unlink( $path ) && $clean;
+			}
+		}
+		return @rmdir( $directory ) && $clean;
+	}
+
+	private static function cleanup_database( $flow_hash, $limit_hashes, $limit_preexisting ) {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			'SELECT challenge_id, operation_id FROM ' . MTAL_Account_OTP_Storage::challenges_table() . ' WHERE flow_hash = %s',
+			$flow_hash
+		), ARRAY_A );
+		if ( ! is_array( $rows ) ) {
+			return false;
+		}
+		foreach ( $rows as $row ) {
+			$wpdb->delete( MTAL_Account_OTP_Storage::audit_table(), array( 'operation_id' => (string) $row['operation_id'] ), array( '%s' ) );
+		}
+		$wpdb->delete( MTAL_Account_OTP_Storage::challenges_table(), array( 'flow_hash' => $flow_hash ), array( '%s' ) );
+		$wpdb->delete( MTAL_Account_OTP_Storage::flows_table(), array( 'flow_hash' => $flow_hash ), array( '%s' ) );
+		foreach ( $limit_hashes as $hash ) {
+			if ( empty( $limit_preexisting[ $hash ] ) ) {
+				$wpdb->delete( MTAL_Account_OTP_Storage::limits_table(), array( 'scope_hash' => $hash ), array( '%s' ) );
+			}
+		}
+		$remaining_challenges = (int) $wpdb->get_var( $wpdb->prepare(
+			'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::challenges_table() . ' WHERE flow_hash = %s',
+			$flow_hash
+		) );
+		$remaining_audit = 0;
+		foreach ( $rows as $row ) {
+			$remaining_audit += (int) $wpdb->get_var( $wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::audit_table() . ' WHERE operation_id = %s',
+			(string) $row['operation_id']
+			) );
+		}
+		$remaining_flow = (int) $wpdb->get_var( $wpdb->prepare(
+			'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::flows_table() . ' WHERE flow_hash = %s',
+			$flow_hash
+		) );
+		$remaining_limits = 0;
+		foreach ( $limit_hashes as $hash ) {
+			if ( empty( $limit_preexisting[ $hash ] ) ) {
+				$remaining_limits += (int) $wpdb->get_var( $wpdb->prepare(
+					'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::limits_table() . ' WHERE scope_hash = %s',
+					$hash
+				) );
+			}
+		}
+		return 0 === $remaining_challenges && 0 === $remaining_audit && 0 === $remaining_flow && 0 === $remaining_limits;
+	}
+
+	private static function resolve_wp_cli_executable() {
+		$candidate = isset( $_SERVER['argv'][0] ) ? (string) $_SERVER['argv'][0] : '';
+		if ( '' === $candidate ) {
+			return '';
+		}
+		$resolved = realpath( $candidate );
+		if ( $resolved && is_file( $resolved ) && is_executable( $resolved ) ) {
+			return $resolved;
+		}
+		if ( function_exists( 'shell_exec' ) ) {
+			$found = trim( (string) @shell_exec( 'command -v ' . escapeshellarg( $candidate ) . ' 2>/dev/null' ) );
+			$resolved = '' !== $found ? realpath( $found ) : false;
+			if ( $resolved && is_file( $resolved ) && is_executable( $resolved ) ) {
+				return $resolved;
+			}
+		}
+		return '';
+	}
+
+	public function run( $args, $assoc_args ) {
+		global $wpdb;
+		$confirmation = isset( $assoc_args['confirm-staging'] ) ? strtolower( (string) $assoc_args['confirm-staging'] ) : '';
+		if ( ! self::authorized_runtime() || 'f.alachiqh.ir' !== $confirmation ) {
+			WP_CLI::error( 'این فرمان فقط روی f.alachiqh.ir و با --confirm-staging=f.alachiqh.ir مجاز است.' );
+		}
+		if ( ! MTAL_Account_OTP_Storage::tables_use_innodb() ) {
+			WP_CLI::error( 'جداول OTP باید همگی InnoDB باشند؛ آزمون متوقف شد.' );
+		}
+		if ( ! function_exists( 'proc_open' ) || ! function_exists( 'proc_get_status' ) || ! function_exists( 'proc_terminate' ) ) {
+			WP_CLI::error( 'این PHP قابلیت proc_open لازم برای اجرای دو Process مستقل را ندارد؛ هیچ درخواست OTP اجرا نشد.' );
+		}
+		$wp_cli = self::resolve_wp_cli_executable();
+		if ( '' === $wp_cli || ! is_executable( $wp_cli ) ) {
+			WP_CLI::error( 'مسیر اجرایی WP-CLI از محیط فعلی قابل تشخیص نیست؛ هیچ درخواست OTP اجرا نشد.' );
+		}
+
+		$run_id = strtolower( str_replace( '-', '', wp_generate_uuid4() ) );
+		$directory = self::run_directory( $run_id );
+		if ( ! @mkdir( $directory, 0700 ) ) {
+			WP_CLI::error( 'ساخت پوشه موقت اختصاصی آزمون انجام نشد.' );
+		}
+		@chmod( $directory, 0700 );
+
+		$original_remote = isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : null;
+		$_SERVER['REMOTE_ADDR'] = self::synthetic_ip( $run_id );
+		$subject = 'otp-race-' . $run_id;
+		$flow_hash = self::invoke_private( 'flow_hash', array( 'login', $subject ) );
+		$source_hash = self::invoke_private( 'source_hash' );
+		$limit_hashes = array(
+			hash_hmac( 'sha256', 'request|subject|' . $flow_hash, wp_salt( 'auth' ) ),
+			hash_hmac( 'sha256', 'request|source|' . $source_hash, wp_salt( 'auth' ) ),
+		);
+		$limit_preexisting = array();
+		foreach ( $limit_hashes as $hash ) {
+			$limit_preexisting[ $hash ] = $wpdb->get_var( $wpdb->prepare(
+				'SELECT scope_hash FROM ' . MTAL_Account_OTP_Storage::limits_table() . ' WHERE scope_hash = %s LIMIT 1',
+				$hash
+			) );
+		}
+
+		$processes = array();
+		$exit_codes = array();
+		$failure = '';
+		$results = array();
+		$clean_db = false;
+		$clean_files = false;
+		try {
+			foreach ( array( 'worker-a', 'worker-b' ) as $role ) {
+				$stdout = $directory . DIRECTORY_SEPARATOR . $role . '.stdout';
+				$stderr = $directory . DIRECTORY_SEPARATOR . $role . '.stderr';
+				$command = array(
+					$wp_cli,
+					'--path=' . rtrim( ABSPATH, DIRECTORY_SEPARATOR ),
+					'mtal',
+					'otp-test-race-worker',
+					'--run-id=' . $run_id,
+					'--role=' . $role,
+					'--confirm-staging=f.alachiqh.ir',
+				);
+				$pipes = array();
+				$process = @proc_open( $command, array(
+					0 => array( 'pipe', 'r' ),
+					1 => array( 'file', $stdout, 'w' ),
+					2 => array( 'file', $stderr, 'w' ),
+				), $pipes, ABSPATH );
+				if ( ! is_resource( $process ) ) {
+					throw new RuntimeException( 'اجرای Process مستقل ' . $role . ' آغاز نشد.' );
+				}
+				if ( isset( $pipes[0] ) && is_resource( $pipes[0] ) ) {
+					fclose( $pipes[0] );
+				}
+				$processes[ $role ] = $process;
+			}
+
+			$ready_deadline = microtime( true ) + 15;
+			while ( microtime( true ) < $ready_deadline ) {
+				if ( is_file( $directory . DIRECTORY_SEPARATOR . 'worker-a.ready' ) && is_file( $directory . DIRECTORY_SEPARATOR . 'worker-b.ready' ) ) {
+					break;
+				}
+				foreach ( $processes as $role => $process ) {
+					$status = proc_get_status( $process );
+					if ( ! $status['running'] && ! is_file( $directory . DIRECTORY_SEPARATOR . $role . '.ready' ) ) {
+						throw new RuntimeException( 'یکی از Workerها پیش از رسیدن به نقطه شروع هم‌زمان متوقف شد: ' . $role );
+					}
+				}
+				usleep( 20000 );
+			}
+			self::assert_result(
+				is_file( $directory . DIRECTORY_SEPARATOR . 'worker-a.ready' ) && is_file( $directory . DIRECTORY_SEPARATOR . 'worker-b.ready' ),
+				'هر دو Process مستقل به سد شروع نرسیدند؛ آزمون اجرا نشد.'
+			);
+
+			if ( false === file_put_contents( $directory . DIRECTORY_SEPARATOR . 'go', 'start', LOCK_EX ) ) {
+				throw new RuntimeException( 'آزادسازی سد شروع هم‌زمان انجام نشد.' );
+			}
+			$started_deadline = microtime( true ) + 5;
+			while ( microtime( true ) < $started_deadline ) {
+				if ( is_file( $directory . DIRECTORY_SEPARATOR . 'worker-a.started' ) && is_file( $directory . DIRECTORY_SEPARATOR . 'worker-b.started' ) ) {
+					break;
+				}
+				usleep( 10000 );
+			}
+			self::assert_result(
+				is_file( $directory . DIRECTORY_SEPARATOR . 'worker-a.started' ) && is_file( $directory . DIRECTORY_SEPARATOR . 'worker-b.started' ),
+				'هر دو Process مستقل پس از سد شروع، اجرای issue() را آغاز نکردند.'
+			);
+
+			$deadline = microtime( true ) + 30;
+			$running = true;
+			while ( $running && microtime( true ) < $deadline ) {
+				$running = false;
+				foreach ( $processes as $role => $process ) {
+					if ( isset( $exit_codes[ $role ] ) ) {
+						continue;
+					}
+					$status = proc_get_status( $process );
+					if ( $status['running'] ) {
+						$running = true;
+					} else {
+						$exit_codes[ $role ] = (int) $status['exitcode'];
+					}
+				}
+				if ( $running ) {
+					usleep( 20000 );
+				}
+			}
+			if ( $running ) {
+				throw new RuntimeException( 'مهلت اجرای Workerها به پایان رسید؛ Processهای باقی‌مانده متوقف می‌شوند.' );
+			}
+			foreach ( $processes as $role => $process ) {
+				$closed = proc_close( $process );
+				if ( ! isset( $exit_codes[ $role ] ) || -1 === $exit_codes[ $role ] ) {
+					$exit_codes[ $role ] = (int) $closed;
+				}
+				unset( $processes[ $role ] );
+			}
+
+			foreach ( array( 'worker-a', 'worker-b' ) as $role ) {
+				$results[ $role ] = self::read_json( $directory . DIRECTORY_SEPARATOR . $role . '.json' );
+				self::assert_result( is_array( $results[ $role ] ) && ! empty( $results[ $role ]['ok'] ), 'نتیجه Worker معتبر یا موفق نیست: ' . $role );
+				self::assert_result( 0 === (int) $exit_codes[ $role ], 'Process مستقل با کد خروج غیرصفر پایان یافت: ' . $role );
+			}
+			self::assert_result(
+				isset( $results['worker-a']['challenge_id'], $results['worker-b']['challenge_id'] )
+				&& $results['worker-a']['challenge_id'] === $results['worker-b']['challenge_id'],
+				'دو درخواست هم‌زمان به یک Challenge واحد نرسیدند.'
+			);
+			self::assert_result(
+				(bool) $results['worker-a']['idempotent'] !== (bool) $results['worker-b']['idempotent'],
+				'باید دقیقاً یک درخواست اصلی و یک Idempotency replay ثبت شود.'
+			);
+			$provider_calls = (int) $results['worker-a']['provider_calls'] + (int) $results['worker-b']['provider_calls'];
+			self::assert_result( 1 === $provider_calls, 'مجموع فراخوانی Provider جعلی باید دقیقاً یک باشد.' );
+
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				'SELECT challenge_id, status FROM ' . MTAL_Account_OTP_Storage::challenges_table() . ' WHERE flow_hash = %s',
+				$flow_hash
+			), ARRAY_A );
+			self::assert_result( is_array( $rows ) && 1 === count( $rows ), 'برای Flow هم‌زمان باید دقیقاً یک Challenge ذخیره شده باشد.' );
+			self::assert_result( $results['worker-a']['challenge_id'] === $rows[0]['challenge_id'] && 'active' === $rows[0]['status'], 'Challenge نهایی باید همان شناسه مشترک و در وضعیت active باشد.' );
+			$issued_audits = (int) $wpdb->get_var( $wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::audit_table() . ' WHERE operation_id = %s AND event_type = %s',
+				$rows[0]['challenge_id'],
+				'otp_issued'
+			) );
+			self::assert_result( 1 === $issued_audits, 'رویداد صدور باید دقیقاً یک بار ثبت شده باشد.' );
+		} catch ( Throwable $exception ) {
+			$failure = $exception->getMessage();
+		} finally {
+			foreach ( $processes as $role => $process ) {
+				@proc_terminate( $process );
+				@proc_close( $process );
+			}
+			$clean_db = self::cleanup_database( $flow_hash, $limit_hashes, $limit_preexisting );
+			$clean_files = self::cleanup_directory( $directory );
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
+		}
+		if ( ! $clean_db ) {
+			WP_CLI::error( 'پاک‌سازی ردیف‌های اختصاصی OTP یا Rate Limit تأیید نشد؛ جداول OTP باید بررسی شوند.' );
+		}
+		if ( ! $clean_files ) {
+			WP_CLI::error( 'پاک‌سازی فایل‌های موقت آزمون کامل نشد.' );
+		}
+		if ( '' !== $failure ) {
+			WP_CLI::error( $failure . '؛ داده‌های اختصاصی آزمون پاک‌سازی شدند.' );
+		}
+		WP_CLI::log( 'PASS: دو Process مستقل پس از سد شروع مشترک، MTAL_Account_OTP::issue() را هم‌زمان اجرا کردند.' );
+		WP_CLI::log( 'PASS: هر دو درخواست به یک Challenge واحد رسیدند؛ یک درخواست اصلی و یک Idempotency replay.' );
+		WP_CLI::log( 'PASS: فقط یک Challenge فعال، یک رویداد otp_issued و یک فراخوانی Provider جعلی ثبت شد.' );
+		WP_CLI::success( 'ACC-OTP-014 آزمون واقعی دو Process پایان یافت؛ Provider واقعی فراخوانی نشد و داده‌های اختصاصی آزمون پاک‌سازی شدند.' );
+	}
+
+	public function run_worker( $args, $assoc_args ) {
+		$confirmation = isset( $assoc_args['confirm-staging'] ) ? strtolower( (string) $assoc_args['confirm-staging'] ) : '';
+		$run_id = isset( $assoc_args['run-id'] ) ? strtolower( (string) $assoc_args['run-id'] ) : '';
+		$role = isset( $assoc_args['role'] ) ? (string) $assoc_args['role'] : '';
+		if ( ! self::authorized_runtime() || 'f.alachiqh.ir' !== $confirmation || ! preg_match( '/^[a-f0-9]{32}$/', $run_id ) || ! in_array( $role, array( 'worker-a', 'worker-b' ), true ) ) {
+			WP_CLI::error( 'Worker فقط در اجرای کنترل‌شده Harness روی Staging مجاز است.' );
+		}
+		$directory = self::run_directory( $run_id );
+		$real_directory = realpath( $directory );
+		$real_temp = realpath( sys_get_temp_dir() );
+		if ( ! $real_directory || ! $real_temp || 0 !== strpos( $real_directory, rtrim( $real_temp, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'mtal-otp-race-' ) ) {
+			WP_CLI::error( 'پوشه موقت اختصاصی Worker معتبر نیست.' );
+		}
+		$ready = $directory . DIRECTORY_SEPARATOR . $role . '.ready';
+		$started = $directory . DIRECTORY_SEPARATOR . $role . '.started';
+		$result_file = $directory . DIRECTORY_SEPARATOR . $role . '.json';
+		if ( false === file_put_contents( $ready, 'ready', LOCK_EX ) ) {
+			WP_CLI::error( 'ثبت آمادگی Worker انجام نشد.' );
+		}
+		$deadline = microtime( true ) + 15;
+		while ( ! is_file( $directory . DIRECTORY_SEPARATOR . 'go' ) && microtime( true ) < $deadline ) {
+			usleep( 20000 );
+		}
+		if ( ! is_file( $directory . DIRECTORY_SEPARATOR . 'go' ) ) {
+			WP_CLI::error( 'سد شروع Harness در مهلت مقرر آزاد نشد.' );
+		}
+		file_put_contents( $started, 'started', LOCK_EX );
+
+		$original_remote = isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : null;
+		$_SERVER['REMOTE_ADDR'] = self::synthetic_ip( $run_id );
+		$provider = new MTAL_Account_OTP_Test_Sink();
+		MTAL_Account_OTP_Test_Sink::$calls = 0;
+		MTAL_Account_OTP_Test_Sink::$codes = array();
+		MTAL_Account_OTP_Test_Sink::$delay_ms = 750;
+		$filter = static function ( $original, $channel ) use ( $provider ) { return $provider; };
+		add_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX, 2 );
+		$outcome = array(
+			'ok' => false,
+			'role' => $role,
+			'challenge_id' => '',
+			'idempotent' => false,
+			'provider_calls' => 0,
+			'error_code' => '',
+		);
+		try {
+			$subject = 'otp-race-' . $run_id;
+			$result = MTAL_Account_OTP::issue( array(
+				'purpose' => 'login',
+				'subject' => $subject,
+				'destinations' => array( 'sms' => '09120000000' ),
+				'idempotency_key' => 'otp-race-key-' . $run_id,
+			) );
+			if ( is_wp_error( $result ) ) {
+				$outcome['error_code'] = $result->get_error_code();
+			} else {
+				$outcome['ok'] = true;
+				$outcome['challenge_id'] = (string) $result['challenge_id'];
+				$outcome['idempotent'] = ! empty( $result['idempotent'] );
+			}
+		} catch ( Throwable $exception ) {
+			$outcome['error_code'] = 'worker_exception';
+		} finally {
+			$outcome['provider_calls'] = (int) MTAL_Account_OTP_Test_Sink::$calls;
+			MTAL_Account_OTP_Test_Sink::$delay_ms = 0;
+			remove_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX );
+			if ( null === $original_remote ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $original_remote;
+			}
+		}
+		try {
+			self::write_json( $result_file, $outcome );
+		} catch ( Throwable $exception ) {
+			WP_CLI::error( 'ثبت نتیجه Worker انجام نشد.' );
+		}
+		if ( empty( $outcome['ok'] ) ) {
+			WP_CLI::error( 'Worker نتوانست درخواست OTP را کامل کند: ' . $outcome['error_code'] );
+		}
+		WP_CLI::success( 'Worker ' . $role . ' پایان یافت؛ نتیجه ساختاریافته ثبت شد.' );
+	}
+
+	public function __invoke( $args, $assoc_args ) { $this->run( $args, $assoc_args ); }
+}
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	WP_CLI::add_command( 'mtal otp-test-race', 'MTAL_Account_OTP_Two_Process_Race_Harness' );
+	WP_CLI::add_command( 'mtal otp-test-race-worker', array( 'MTAL_Account_OTP_Two_Process_Race_Harness', 'run_worker' ) );
 }
