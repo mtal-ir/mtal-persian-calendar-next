@@ -267,7 +267,7 @@ final class MTAL_Account_OTP_Storage {
 			$blocked = $count >= absint( $limit ) ? gmdate( 'Y-m-d H:i:s', $now_ts + absint( $block_seconds ) ) : null;
 			$sql = $wpdb->prepare(
 				'INSERT INTO ' . $table . ' (scope_hash,window_started_at,attempts,blocked_until,updated_at)
-				VALUES (%s,%s,%d,NULLIF(%s,\\'\\'),%s)
+				VALUES (%s,%s,%d,NULLIF(%s,\'\'),%s)
 				ON DUPLICATE KEY UPDATE window_started_at = VALUES(window_started_at),
 				attempts = VALUES(attempts), blocked_until = VALUES(blocked_until), updated_at = VALUES(updated_at)',
 				(string) $scope_hash, $started, $count, $blocked, $now
