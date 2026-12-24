@@ -280,8 +280,8 @@ final class MTAL_Account_OTP {
 			if ( $cooldown_until_ts > $now_ts ) {
 				$cooldown_until = gmdate( 'Y-m-d H:i:s', $cooldown_until_ts );
 				$prior_issue = $flow_state && ! empty( $flow_state->last_issued_at ) ? $flow_state->last_issued_at : ( $latest ? $latest->created_at : $now );
-				self::save_flow_state( $flow_hash, $expired_count, $prior_issue, $cooldown_until );
-				$audit_ok = MTAL_Account_OTP_Storage::record_audit( wp_generate_uuid4(), 'otp_resend_limited', 'blocked', array( 'purpose' => $purpose ) );
+				$flow_saved = self::save_flow_state( $flow_hash, $expired_count, $prior_issue, $cooldown_until );
+				$audit_ok = $flow_saved && MTAL_Account_OTP_Storage::record_audit( wp_generate_uuid4(), 'otp_resend_limited', 'blocked', array( 'purpose' => $purpose ) );
 				if ( ! $audit_ok ) {
 					self::rollback_transaction();
 					return new WP_Error( 'mtal_otp_audit_failed', 'ثبت رویداد امنیتی OTP انجام نشد؛ عملیات متوقف شد.' );
@@ -295,7 +295,10 @@ final class MTAL_Account_OTP {
 			$code_hash = hash_hmac( 'sha256', $challenge_id . '|' . $purpose . '|' . $code, wp_salt( 'auth' ) );
 			$expires_at = gmdate( 'Y-m-d H:i:s', $now_ts + self::ttl_seconds() );
 			if ( $latest && 'active' === $latest->status ) {
-				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'revoked', 'updated_at' => $now ) );
+				if ( ! MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'revoked', 'updated_at' => $now ) ) ) {
+					self::rollback_transaction();
+					return new WP_Error( 'mtal_otp_previous_revoke_failed', 'ابطال درخواست قبلی OTP انجام نشد؛ کد جدید صادر نشد.' );
+				}
 			}
 			$inserted = MTAL_Account_OTP_Storage::insert_challenge( array(
 				'challenge_id' => $challenge_id,
@@ -394,6 +397,10 @@ final class MTAL_Account_OTP {
 				return $started;
 			}
 			$challenge = MTAL_Account_OTP_Storage::get_challenge( $challenge_id );
+			if ( is_wp_error( $challenge ) ) {
+				self::rollback_transaction();
+				return $challenge;
+			}
 			if ( ! $challenge || ! hash_equals( (string) $challenge->flow_hash, $flow_hash ) || $challenge->purpose !== $purpose || 'active' !== $challenge->status ) {
 				self::rollback_transaction();
 				return new WP_Error( 'mtal_otp_invalid_or_expired', 'کد معتبر نیست یا مهلت آن پایان یافته است.' );
@@ -401,8 +408,8 @@ final class MTAL_Account_OTP {
 			$now_ts = time();
 			$now = gmdate( 'Y-m-d H:i:s', $now_ts );
 			if ( strtotime( $challenge->expires_at . ' UTC' ) <= $now_ts ) {
-				MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'expired', 'updated_at' => $now ) );
-				$audit = MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_expired', 'expired', array( 'purpose' => $purpose ) );
+				$expired = MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'expired', 'updated_at' => $now ) );
+				$audit = $expired && MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_expired', 'expired', array( 'purpose' => $purpose ) );
 				if ( ! $audit ) {
 					self::rollback_transaction();
 					return new WP_Error( 'mtal_otp_audit_failed', 'ثبت رویداد امنیتی انجام نشد؛ عملیات متوقف شد.' );
@@ -461,8 +468,15 @@ final class MTAL_Account_OTP {
 				return $started;
 			}
 			$latest = MTAL_Account_OTP_Storage::get_latest_for_flow( $flow_hash );
+			if ( is_wp_error( $latest ) ) {
+				self::rollback_transaction();
+				return $latest;
+			}
 			if ( $latest && 'active' === $latest->status ) {
-				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'revoked', 'updated_at' => current_time( 'mysql', true ) ) );
+				if ( ! MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'revoked', 'updated_at' => current_time( 'mysql', true ) ) ) ) {
+					self::rollback_transaction();
+					return new WP_Error( 'mtal_otp_revoke_failed', 'ابطال درخواست OTP انجام نشد.' );
+				}
 			}
 			$audit = MTAL_Account_OTP_Storage::record_audit( $latest ? $latest->challenge_id : wp_generate_uuid4(), 'otp_revoked', 'revoked', array( 'purpose' => $purpose, 'reason' => sanitize_key( $reason ) ) );
 			if ( ! $audit ) {
