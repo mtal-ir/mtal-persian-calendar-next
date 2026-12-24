@@ -338,6 +338,14 @@ final class MTAL_Account_OTP_Boundary_Harness {
 			$_SERVER['REMOTE_ADDR'] = $base_test_ip;
 			$cases[] = 'Rate Limit تأیید بر مبنای IP مستقل از Subject';
 
+			// Use a dedicated synthetic source and generous request limits so
+			// earlier scenarios cannot mask the cooldown result with Rate Limit.
+			$_SERVER['REMOTE_ADDR'] = sprintf( '2001:db8::%x', random_int( 1, 65535 ) );
+			self::track_source_limit( 'request', $source_hashes, $source_preexisting );
+			$active_policy = array(
+				'request_subject' => array( 'limit' => 1000, 'window' => 900, 'block' => 300 ),
+				'request_ip'      => array( 'limit' => 1000, 'window' => 900, 'block' => 300 ),
+			);
 			// Runtime cooldowns: seed prior expiry count, expire only the isolated test row,
 			// and verify the server-side retry_after for each configured step.
 			$cooldown_steps = array( 1 => 30, 2 => 60, 3 => 120, 4 => 300 );
@@ -352,7 +360,10 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				$expired_at = gmdate( 'Y-m-d H:i:s', time() - 1 );
 				self::assert_result( MTAL_Account_OTP_Storage::update_challenge( $issued['challenge_id'], array( 'expires_at' => $expired_at ) ), 'منقضی‌کردن ردیف اختصاصی Cooldown ' . $expected_wait );
 				$blocked = MTAL_Account_OTP::issue( self::issue_args( $subject, array( 'sms' => '09120000000' ), $base . '-cooldown-retry-' . $expected_wait ) );
-				self::assert_result( is_wp_error( $blocked ) && 'mtal_otp_resend_wait' === $blocked->get_error_code(), 'اعمال Cooldown ' . $expected_wait );
+				if ( ! is_wp_error( $blocked ) ) {
+					throw new RuntimeException( 'اعمال Cooldown ' . $expected_wait . '؛ درخواست به‌جای خطای WP_Error موفق شد.' );
+				}
+				self::assert_result( 'mtal_otp_resend_wait' === $blocked->get_error_code(), 'اعمال Cooldown ' . $expected_wait . '؛ خطای واقعی: ' . $blocked->get_error_code() );
 				$data = $blocked->get_error_data();
 				$retry_after = is_array( $data ) && isset( $data['retry_after'] ) ? (int) $data['retry_after'] : 0;
 				self::assert_result( $retry_after >= $expected_wait - 5 && $retry_after <= $expected_wait, 'مقدار retry_after برای Cooldown ' . $expected_wait );
@@ -360,6 +371,8 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				self::assert_result( $flow_state && (int) $flow_state->consecutive_expirations === $prior_count + 1, 'ثبت شمارنده انقضا برای Cooldown ' . $expected_wait );
 			}
 			$cases[] = 'Cooldown پلکانی Runtime: ۳۰/۶۰/۱۲۰/۳۰۰ ثانیه';
+			$active_policy = array();
+			$_SERVER['REMOTE_ADDR'] = $base_test_ip;
 
 			self::assert_result( MTAL_Account_OTP_Test_Sink::$calls > 0, 'تمام ارسال‌ها از Fake Provider انجام شده‌اند' );
 		} catch ( Throwable $exception ) {
