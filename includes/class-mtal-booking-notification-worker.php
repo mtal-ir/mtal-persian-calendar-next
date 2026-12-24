@@ -263,7 +263,7 @@ final class MTAL_Booking_Notification_Worker {
 
 			// Prefer direct text from the active provider. Pattern fallback remains
 			// available only for a future provider that explicitly supports it.
-			if ( '' !== $message_text ) {
+			if ( '' !== $message_text && $provider->supports_text() ) {
 				$result = MTAL_Account_Communication::send( 'sms', $mobile, $message_text );
 			} elseif ( '' !== trim( (string) $record->pattern_id ) ) {
 				$result = MTAL_Account_Communication::send_sms_pattern( (string) $record->pattern_id, $payload, $mobile );
