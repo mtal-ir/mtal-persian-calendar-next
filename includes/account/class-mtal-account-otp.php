@@ -250,11 +250,12 @@ final class MTAL_Account_OTP {
 
 			$wait = self::resend_wait( $expired_count );
 			$cooldown_until_ts = 0;
-			if ( $wait > 0 ) {
+			$latest_is_expired = $latest && ( 'expired' === $latest->status || ( 'active' === $latest->status && strtotime( $latest->expires_at . ' UTC' ) <= $now_ts ) );
+			if ( $wait > 0 && $latest_is_expired ) {
 				if ( $flow_state && ! empty( $flow_state->cooldown_until ) ) {
 					$cooldown_until_ts = strtotime( $flow_state->cooldown_until . ' UTC' );
 				}
-				if ( ! $cooldown_until_ts && $latest && in_array( $latest->status, array( 'active', 'expired' ), true ) ) {
+				if ( ! $cooldown_until_ts ) {
 					$expired_at = strtotime( $latest->expires_at . ' UTC' );
 					$cooldown_until_ts = $expired_at + $wait;
 				}
@@ -342,6 +343,7 @@ final class MTAL_Account_OTP {
 				'idempotent' => false,
 			);
 		} catch ( Throwable $exception ) {
+			self::rollback_transaction();
 			return new WP_Error( 'mtal_otp_internal_error', 'در اجرای عملیات OTP خطای داخلی رخ داد؛ وضعیت عملیات باید بررسی شود.' );
 		} finally {
 			self::release_flow_lock( $lock );
