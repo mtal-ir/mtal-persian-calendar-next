@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 final class MTAL_Account_Communication {
-	const EMAIL_ROUTE_OPTION = 'mtal_account_email_delivery_route';
+	const EMAIL_ROUTE_OPTION = 'mtal_notification_email_route';
 
 	/**
 	 * Resolve a configured provider without silently switching routes.
