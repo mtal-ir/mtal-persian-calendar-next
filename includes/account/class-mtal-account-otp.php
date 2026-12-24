@@ -83,6 +83,11 @@ final class MTAL_Account_OTP {
 		return hash_hmac( 'sha256', 'idempotency|' . $purpose . '|' . $key, wp_salt( 'auth' ) );
 	}
 
+	private static function request_hash( $purpose, $flow_hash, $destinations ) {
+		$payload = wp_json_encode( array( 'purpose' => $purpose, 'flow_hash' => $flow_hash, 'destinations' => $destinations ) );
+		return hash_hmac( 'sha256', is_string( $payload ) ? $payload : '', wp_salt( 'auth' ) );
+	}
+
 	private static function source_hash() {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
@@ -196,6 +201,7 @@ final class MTAL_Account_OTP {
 
 		$flow_hash = self::flow_hash( $purpose, $subject );
 		$idempotency_hash = self::idempotency_hash( $purpose, $idempotency_key );
+		$request_hash = self::request_hash( $purpose, $flow_hash, $destinations );
 		$lock = self::acquire_flow_lock( $flow_hash );
 		if ( is_wp_error( $lock ) ) {
 			return $lock;
@@ -207,7 +213,7 @@ final class MTAL_Account_OTP {
 				return $existing;
 			}
 			if ( $existing ) {
-				if ( ! hash_equals( (string) $existing->flow_hash, $flow_hash ) ) {
+				if ( ! hash_equals( (string) $existing->flow_hash, $flow_hash ) || ! hash_equals( (string) $existing->request_hash, $request_hash ) ) {
 					return new WP_Error( 'mtal_otp_idempotency_conflict', 'شناسه تکرار درخواست قبلاً برای جریان دیگری استفاده شده است.' );
 				}
 				return array(
@@ -304,6 +310,7 @@ final class MTAL_Account_OTP {
 				'challenge_id' => $challenge_id,
 				'operation_id' => $challenge_id,
 				'idempotency_hash' => $idempotency_hash,
+				'request_hash' => $request_hash,
 				'purpose' => $purpose,
 				'flow_hash' => $flow_hash,
 				'code_hash' => $code_hash,
