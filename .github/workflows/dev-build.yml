@@ -1,0 +1,41 @@
+name: Build MTAL development package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/customer-lookup-privacy-2026-12-21
+      # Keep the active identity-registry branch eligible for development ZIP builds.
+      - feature/customer-identity-registry-implementation
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build WordPress plugin ZIP
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(awk '/Version:/ {print $NF; exit}' mtal-persian-calendar.php)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p package/mtal-persian-calendar-next
+          git archive --format=tar "$GITHUB_SHA" | tar -xf - -C package/mtal-persian-calendar-next
+          rm -rf package/mtal-persian-calendar-next/.github
+          rm -f package/mtal-persian-calendar-next/README.md
+          cd package
+          zip -qr "../mtal-persian-calendar-next-${VERSION}.zip" mtal-persian-calendar-next
+
+      - name: Upload development artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtal-booking-${{ steps.package.outputs.version }}
+          path: mtal-persian-calendar-next-${{ steps.package.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 14
