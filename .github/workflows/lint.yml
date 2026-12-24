@@ -17,7 +17,9 @@ jobs:
         with:
           php-version: '7.4'
       - name: PHP syntax
-        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/account-otp-policy.php
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
