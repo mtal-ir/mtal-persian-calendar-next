@@ -9,6 +9,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Account_OTP_Boundary_Harness {
 
+	private static $diagnostic_capture_enabled = false;
+
+	public static function is_diagnostic_capture_enabled() {
+		return self::$diagnostic_capture_enabled;
+	}
+
+	public static function set_diagnostic_capture_enabled( $enabled ) {
+		self::$diagnostic_capture_enabled = (bool) $enabled;
+	}
+
 	private static function assert_result( $condition, $label ) {
 		if ( ! $condition ) {
 			throw new RuntimeException( 'آزمون ناموفق: ' . $label );
@@ -359,7 +369,12 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				self::assert_result( MTAL_Account_OTP_Storage::save_flow_state( $flow_hash, $prior_count, $now, null ), 'ثبت شمارنده انقضای قبلی برای Cooldown ' . $expected_wait );
 				$expired_at = gmdate( 'Y-m-d H:i:s', time() - 1 );
 				self::assert_result( MTAL_Account_OTP_Storage::update_challenge( $issued['challenge_id'], array( 'expires_at' => $expired_at ) ), 'منقضی‌کردن ردیف اختصاصی Cooldown ' . $expected_wait );
-				$blocked = MTAL_Account_OTP::issue( self::issue_args( $subject, array( 'sms' => '09120000000' ), $base . '-cooldown-retry-' . $expected_wait ) );
+				self::set_diagnostic_capture_enabled( true );
+				try {
+					$blocked = MTAL_Account_OTP::issue( self::issue_args( $subject, array( 'sms' => '09120000000' ), $base . '-cooldown-retry-' . $expected_wait ) );
+				} finally {
+					self::set_diagnostic_capture_enabled( false );
+				}
 				if ( ! is_wp_error( $blocked ) ) {
 					throw new RuntimeException( 'اعمال Cooldown ' . $expected_wait . '؛ درخواست به‌جای خطای WP_Error موفق شد.' );
 				}
