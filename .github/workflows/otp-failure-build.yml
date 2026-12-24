@@ -1,4 +1,5 @@
 name: MTAL OTP failure-injection harness build
+# Rebuild after hardening failure-path cleanup.
 
 on:
   workflow_dispatch:
