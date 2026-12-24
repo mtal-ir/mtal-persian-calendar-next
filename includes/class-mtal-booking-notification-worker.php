@@ -197,8 +197,8 @@ final class MTAL_Booking_Notification_Worker {
 	}
 
 	private static function deliver_due_notifications( $limit ) {
-		$provider = MTAL_Integration::get_sms_provider();
-		if ( is_wp_error( $provider ) || ! $provider->is_available() ) {
+		$provider = MTAL_Account_Communication::get_provider( 'sms' );
+		if ( is_wp_error( $provider ) ) {
 			return;
 		}
 
@@ -263,11 +263,10 @@ final class MTAL_Booking_Notification_Worker {
 
 			// Prefer direct text from the active provider. Pattern fallback remains
 			// available only for a future provider that explicitly supports it.
-			if ( '' !== $message_text && is_callable( array( $provider, 'supports_text' ) )
-				&& $provider->supports_text() && is_callable( array( $provider, 'send_text' ) ) ) {
-				$result = $provider->send_text( $message_text, $mobile );
+			if ( '' !== $message_text ) {
+				$result = MTAL_Account_Communication::send( 'sms', $mobile, $message_text );
 			} elseif ( '' !== trim( (string) $record->pattern_id ) ) {
-				$result = $provider->send( (string) $record->pattern_id, $payload, $mobile );
+				$result = MTAL_Account_Communication::send_sms_pattern( (string) $record->pattern_id, $payload, $mobile );
 			} else {
 				$result = new WP_Error( 'mtal_sms_no_delivery_method', 'درگاه فعال از ارسال متن آزاد پشتیبانی نمی‌کند و الگوی جایگزین نیز تنظیم نشده است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 			}
