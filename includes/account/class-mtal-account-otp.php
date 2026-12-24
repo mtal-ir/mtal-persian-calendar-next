@@ -388,14 +388,22 @@ final class MTAL_Account_OTP {
 	 *
 	 * @return array|WP_Error
 	 */
-	public static function verify( $challenge_id, $purpose, $subject, $code ) {
+	public static function verify( $challenge_id, $purpose, $subject, $code, $destinations ) {
 		$purpose = sanitize_key( (string) $purpose );
 		$subject = self::normalize_subject( $subject );
 		$code = self::normalize_digits( trim( (string) $code ) );
+		$destinations = self::normalize_destinations( $destinations );
+		if ( is_wp_error( $destinations ) ) {
+			return new WP_Error( 'mtal_otp_invalid_or_expired', 'کد معتبر نیست یا مهلت آن پایان یافته است.' );
+		}
 		if ( ! preg_match( '/^[a-f0-9-]{36}$/i', (string) $challenge_id ) || ! in_array( $purpose, self::PURPOSES, true ) || '' === $subject || ! preg_match( '/^[0-9]{6}$/', $code ) ) {
 			return new WP_Error( 'mtal_otp_invalid', 'کد یا درخواست معتبر نیست.' );
 		}
 		$flow_hash = self::flow_hash( $purpose, $subject );
+		$request_hash = self::request_hash( $purpose, $flow_hash, $destinations );
+		if ( is_wp_error( $request_hash ) ) {
+			return $request_hash;
+		}
 		$rate = self::consume_rate_limits( 'verify', $flow_hash );
 		if ( is_wp_error( $rate ) ) {
 			return $rate;
@@ -417,6 +425,16 @@ final class MTAL_Account_OTP {
 			if ( ! $challenge || ! hash_equals( (string) $challenge->flow_hash, $flow_hash ) || $challenge->purpose !== $purpose || 'active' !== $challenge->status ) {
 				self::rollback_transaction();
 				return new WP_Error( 'mtal_otp_invalid_or_expired', 'کد معتبر نیست یا مهلت آن پایان یافته است.' );
+			}
+			if ( ! hash_equals( (string) $challenge->request_hash, $request_hash ) ) {
+				$revoked = MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'revoked', 'updated_at' => current_time( 'mysql', true ) ) );
+				$audit = $revoked && MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_destination_mismatch', 'revoked', array( 'purpose' => $purpose ) );
+				if ( ! $audit ) {
+					self::rollback_transaction();
+					return new WP_Error( 'mtal_otp_audit_failed', 'ثبت رویداد امنیتی انجام نشد؛ تأیید کد متوقف شد.' );
+				}
+				$commit = self::commit_transaction();
+				return is_wp_error( $commit ) ? $commit : new WP_Error( 'mtal_otp_invalid_or_expired', 'کد معتبر نیست یا مهلت آن پایان یافته است.' );
 			}
 			$now_ts = time();
 			$now = gmdate( 'Y-m-d H:i:s', $now_ts );
