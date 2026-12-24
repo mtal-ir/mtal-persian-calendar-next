@@ -44,6 +44,24 @@ final class MTAL_Account_Communication {
 	}
 
 	/**
+	 * Send a legacy SMS template through the same central SMS integration.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function send_sms_pattern( $pattern_id, $params, $recipient ) {
+		$provider = class_exists( 'MTAL_Integration' ) ? MTAL_Integration::get_sms_provider() : new WP_Error( 'mtal_account_sms_unavailable', 'سرویس پیامک MTAL در دسترس نیست.' );
+		if ( is_wp_error( $provider ) || ! is_object( $provider ) || ! $provider->is_available() ) {
+			return is_wp_error( $provider ) ? $provider : new WP_Error( 'mtal_account_sms_unavailable', 'سرویس پیامک MTAL در دسترس نیست.' );
+		}
+		try {
+			$result = $provider->send( (string) $pattern_id, is_array( $params ) ? $params : array(), (string) $recipient );
+		} catch ( Throwable $exception ) {
+			return new WP_Error( 'mtal_account_sms_exception', 'در اجرای سرویس پیامک خطای داخلی رخ داد؛ نتیجه ارسال باید بررسی شود.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
+		}
+		return is_wp_error( $result ) ? $result : array( 'delivery_state' => 'accepted', 'provider' => 'sms_adapter' );
+	}
+
+	/**
 	 * Send once through the selected route. Never retry or fall back implicitly.
 	 *
 	 * @return array|WP_Error
