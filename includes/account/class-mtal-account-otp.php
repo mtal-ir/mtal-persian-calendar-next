@@ -412,6 +412,13 @@ final class MTAL_Account_OTP {
 			);
 		} catch ( Throwable $exception ) {
 			self::rollback_transaction();
+			if ( class_exists( 'MTAL_Account_OTP_Boundary_Harness' ) && MTAL_Account_OTP_Boundary_Harness::is_diagnostic_capture_enabled() ) {
+				$diagnostic_message = sanitize_text_field( $exception->getMessage() );
+				$diagnostic_message = preg_replace( '/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i', '[redacted-email]', $diagnostic_message );
+				$diagnostic_message = preg_replace( '/[0-9]{6,}/', '[redacted-number]', $diagnostic_message );
+				$diagnostic_message = substr( (string) $diagnostic_message, 0, 400 );
+				error_log( '[MTAL OTP Harness Diagnostic] exception=' . get_class( $exception ) . '; message=' . $diagnostic_message . '; file=' . basename( $exception->getFile() ) . '; line=' . absint( $exception->getLine() ) );
+			}
 			return new WP_Error( 'mtal_otp_internal_error', 'در اجرای عملیات OTP خطای داخلی رخ داد؛ وضعیت عملیات باید بررسی شود.' );
 		} finally {
 			self::release_flow_lock( $lock );
