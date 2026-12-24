@@ -381,5 +381,5 @@ final class MTAL_Account_OTP_Concurrency_Harness {
 }
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
-	WP_CLI::add_command( 'mtal otp-test concurrency', 'MTAL_Account_OTP_Concurrency_Harness' );
+	WP_CLI::add_command( 'mtal otp-test-concurrency', 'MTAL_Account_OTP_Concurrency_Harness' );
 }
