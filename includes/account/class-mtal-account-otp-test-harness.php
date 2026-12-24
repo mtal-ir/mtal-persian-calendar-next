@@ -472,11 +472,13 @@ final class MTAL_Account_OTP_Failure_Harness {
 		} finally {
 			self::disarm();
 		}
+		// Capture the generated ID before assertions so cleanup can still remove
+		// any row if a failpoint unexpectedly fails to trigger.
+		$id = 1 === count( self::$attempt_ids ) ? self::$attempt_ids[0] : '';
+		$records[ $record_index ]['challenge_id'] = $id;
 		self::assert_result( is_wp_error( $result ), $label . ': عملیات باید متوقف شود' );
 		self::assert_result( $expected_error === $result->get_error_code(), $label . ': کد خطای مورد انتظار' );
-		self::assert_result( 1 === count( self::$attempt_ids ), $label . ': ثبت شناسه Challenge در حافظه Harness' );
-		$id = self::$attempt_ids[0];
-		$records[ $record_index ]['challenge_id'] = $id;
+		self::assert_result( '' !== $id, $label . ': ثبت شناسه Challenge در حافظه Harness' );
 
 		$challenge_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::challenges_table() . ' WHERE challenge_id = %s', $id ) );
 		$flow_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . MTAL_Account_OTP_Storage::flows_table() . ' WHERE flow_hash = %s', $flow_hash ) );
