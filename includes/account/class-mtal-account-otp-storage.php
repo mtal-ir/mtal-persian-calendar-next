@@ -57,6 +57,7 @@ final class MTAL_Account_OTP_Storage {
 			destinations_encrypted longtext NOT NULL,
 			channels varchar(40) NOT NULL,
 			status varchar(20) NOT NULL DEFAULT 'active',
+			expiration_counted tinyint(1) unsigned NOT NULL DEFAULT 0,
 			delivery_status varchar(20) NOT NULL DEFAULT 'pending',
 			attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
 			max_attempts tinyint(3) unsigned NOT NULL DEFAULT 5,
@@ -234,10 +235,10 @@ final class MTAL_Account_OTP_Storage {
 		global $wpdb;
 		$sql = $wpdb->prepare(
 			'INSERT INTO ' . self::flows_table() . ' (flow_hash,consecutive_expirations,last_issued_at,cooldown_until,updated_at)
-			VALUES (%s,%d,%s,%s,%s)
+			VALUES (%s,%d,%s,NULLIF(%s,''),%s)
 			ON DUPLICATE KEY UPDATE consecutive_expirations = VALUES(consecutive_expirations),
 			last_issued_at = VALUES(last_issued_at), cooldown_until = VALUES(cooldown_until), updated_at = VALUES(updated_at)',
-			(string) $flow_hash, absint( $expired_count ), $last_issued_at, $cooldown_until, current_time( 'mysql', true )
+			(string) $flow_hash, absint( $expired_count ), $last_issued_at, null === $cooldown_until ? '' : $cooldown_until, current_time( 'mysql', true )
 		);
 		return false !== $wpdb->query( $sql );
 	}
