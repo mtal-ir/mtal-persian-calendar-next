@@ -316,7 +316,7 @@ final class MTAL_Account_OTP {
 			if ( $cooldown_until_ts > $now_ts ) {
 				$cooldown_until = gmdate( 'Y-m-d H:i:s', $cooldown_until_ts );
 				$prior_issue = $flow_state && ! empty( $flow_state->last_issued_at ) ? $flow_state->last_issued_at : ( $latest ? $latest->created_at : $now );
-				$flow_saved = self::save_flow_state( $flow_hash, $expired_count, $prior_issue, $cooldown_until );
+				$flow_saved = MTAL_Account_OTP_Storage::save_flow_state( $flow_hash, $expired_count, $prior_issue, $cooldown_until );
 				$audit_ok = $flow_saved && MTAL_Account_OTP_Storage::record_audit( $latest->challenge_id, 'otp_resend_limited', 'blocked', array( 'purpose' => $purpose ) );
 				if ( ! $audit_ok ) {
 					self::rollback_transaction();
