@@ -916,7 +916,7 @@ final class MTAL_Account_OTP_Two_Process_Race_Harness {
 		WP_CLI::success( 'ACC-OTP-014 آزمون واقعی دو Process پایان یافت؛ Provider واقعی فراخوانی نشد و داده‌های اختصاصی آزمون پاک‌سازی شدند.' );
 	}
 
-	public function run_worker( $args, $assoc_args ) {
+	public static function run_worker( $args, $assoc_args ) {
 		$confirmation = isset( $assoc_args['confirm-staging'] ) ? strtolower( (string) $assoc_args['confirm-staging'] ) : '';
 		$run_id = isset( $assoc_args['run-id'] ) ? strtolower( (string) $assoc_args['run-id'] ) : '';
 		$role = isset( $assoc_args['role'] ) ? (string) $assoc_args['role'] : '';
@@ -949,7 +949,7 @@ final class MTAL_Account_OTP_Two_Process_Race_Harness {
 		$provider = new MTAL_Account_OTP_Test_Sink();
 		MTAL_Account_OTP_Test_Sink::$calls = 0;
 		MTAL_Account_OTP_Test_Sink::$codes = array();
-		MTAL_Account_OTP_Test_Sink::$delay_ms = 750;
+		MTAL_Account_OTP_Test_Sink::$delay_ms = 1500;
 		$filter = static function ( $original, $channel ) use ( $provider ) { return $provider; };
 		add_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX, 2 );
 		$outcome = array(
