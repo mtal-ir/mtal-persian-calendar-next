@@ -54,6 +54,20 @@ final class MTAL_Account_OTP_Boundary_Harness {
 		global $wpdb;
 		$ok = true;
 
+		// Discover every challenge attached to our unique test flows, including
+		// a row committed before a later delivery/persistence error was returned.
+		foreach ( array_unique( $flow_hashes ) as $flow_hash ) {
+			$rows = $wpdb->get_col( $wpdb->prepare(
+				'SELECT challenge_id FROM ' . MTAL_Account_OTP_Storage::challenges_table() . ' WHERE flow_hash = %s',
+				$flow_hash
+			) );
+			if ( ! empty( $wpdb->last_error ) ) {
+				$ok = false;
+			} elseif ( is_array( $rows ) ) {
+				$challenge_ids = array_merge( $challenge_ids, $rows );
+			}
+		}
+
 		foreach ( array_unique( $challenge_ids ) as $id ) {
 			$audit_result = $wpdb->delete( MTAL_Account_OTP_Storage::audit_table(), array( 'operation_id' => $id ), array( '%s' ) );
 			$challenge_result = $wpdb->delete( MTAL_Account_OTP_Storage::challenges_table(), array( 'challenge_id' => $id ), array( '%s' ) );
