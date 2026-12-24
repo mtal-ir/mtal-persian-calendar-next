@@ -16,7 +16,7 @@ function sanitize_key( $value ) { return strtolower( preg_replace( '/[^a-z0-9_\\
 function sanitize_text_field( $value ) { return trim( strip_tags( (string) $value ) ); }
 function sanitize_email( $value ) { return strtolower( trim( (string) $value ) ); }
 function is_email( $value ) { return false !== filter_var( $value, FILTER_VALIDATE_EMAIL ); }
-function get_option( $key, $default = false ) { return $default; }
+function get_option( $key, $default = false ) { return isset( $GLOBALS['mtal_test_options'][ $key ] ) ? $GLOBALS['mtal_test_options'][ $key ] : $default; }
 function apply_filters( $tag, $value ) { return $value; }
 function wp_salt( $scheme = 'auth' ) { return 'mtal-account-otp-unit-test-secret'; }
 function wp_json_encode( $value ) { return json_encode( $value ); }
@@ -73,6 +73,18 @@ mtal_assert_same( array( 'sms' => '09123456789', 'email' => 'test@example.com' )
 $invalid_email = mtal_invoke_private( 'normalize_destinations', array( array( 'email' => 'not-an-email' ) ) );
 if ( ! is_wp_error( $invalid_email ) ) {
 	fwrite( STDERR, 'FAIL: invalid email destination must be rejected' . PHP_EOL );
+	exit( 1 );
+}
+
+
+mtal_assert_same( 'کد یک‌بارمصرف MTAL: 123456', mtal_invoke_private( 'render_message', array( 'sms', '123456' ) ), 'default OTP message template' );
+mtal_assert_same( 'کد یک‌بارمصرف MTAL', mtal_invoke_private( 'email_subject' ), 'default OTP email subject' );
+$GLOBALS['mtal_test_options']['mtal_notification_otp_sms_template'] = 'Your MTAL code is {code}';
+mtal_assert_same( 'Your MTAL code is 654321', mtal_invoke_private( 'render_message', array( 'sms', '654321' ) ), 'editable OTP template rendering' );
+$GLOBALS['mtal_test_options']['mtal_notification_otp_sms_template'] = 'Missing placeholder';
+$invalid_template = mtal_invoke_private( 'render_message', array( 'sms', '654321' ) );
+if ( ! is_wp_error( $invalid_template ) ) {
+	fwrite( STDERR, 'FAIL: OTP template without exactly one code placeholder must be rejected' . PHP_EOL );
 	exit( 1 );
 }
 
