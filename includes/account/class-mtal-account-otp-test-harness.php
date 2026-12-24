@@ -4,6 +4,7 @@
  *
  * The command is deliberately unavailable over HTTP. It is hard-bound to the
  * f.alachiqh.ir staging hostname and requires an explicit confirmation flag.
+ * Run with: wp mtal otp-test run --confirm-staging=f.alachiqh.ir
  * All delivery is intercepted by an in-memory sink; no SMS/email provider is
  * called and the OTP value is never written to logs or database.
  */
