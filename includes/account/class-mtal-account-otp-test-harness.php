@@ -701,19 +701,68 @@ final class MTAL_Account_OTP_Two_Process_Race_Harness {
 	}
 
 	private static function resolve_wp_cli_executable() {
-		$candidate = isset( $_SERVER['argv'][0] ) ? (string) $_SERVER['argv'][0] : '';
-		if ( '' === $candidate ) {
-			return '';
+		$candidates = array();
+		if ( isset( $_SERVER['argv'][0] ) ) {
+			$candidates[] = (string) $_SERVER['argv'][0];
 		}
-		$resolved = realpath( $candidate );
-		if ( $resolved && is_file( $resolved ) && is_executable( $resolved ) ) {
-			return $resolved;
+		if ( isset( $_SERVER['SCRIPT_FILENAME'] ) ) {
+			$candidates[] = (string) $_SERVER['SCRIPT_FILENAME'];
 		}
-		if ( function_exists( 'shell_exec' ) ) {
-			$found = trim( (string) @shell_exec( 'command -v ' . escapeshellarg( $candidate ) . ' 2>/dev/null' ) );
-			$resolved = '' !== $found ? realpath( $found ) : false;
+		$path_value = getenv( 'PATH' );
+		if ( ! is_string( $path_value ) || '' === $path_value ) {
+			$path_value = isset( $_SERVER['PATH'] ) ? (string) $_SERVER['PATH'] : '';
+		}
+
+		// WP-CLI may expose its PHAR entry point as phar:///absolute/path.
+		foreach ( $candidates as $candidate ) {
+			if ( 0 === strpos( $candidate, 'phar://' ) ) {
+				$candidates[] = substr( $candidate, 7 );
+			}
+		}
+
+		// Resolve absolute/relative script paths first.
+		foreach ( $candidates as $candidate ) {
+			if ( '' === $candidate ) {
+				continue;
+			}
+			$resolved = realpath( $candidate );
 			if ( $resolved && is_file( $resolved ) && is_executable( $resolved ) ) {
 				return $resolved;
+			}
+		}
+
+		// Shared hosts often launch WP-CLI through a PATH entry while PHP
+		// reports only the short command name in argv[0]. Resolve it without
+		// depending on shell_exec being enabled by the hosting provider.
+		$names = array();
+		foreach ( $candidates as $candidate ) {
+			$name = basename( preg_replace( '#^phar://#', '', $candidate ) );
+			if ( '' !== $name && ! in_array( $name, $names, true ) ) {
+				$names[] = $name;
+			}
+		}
+		if ( '' !== $path_value ) {
+			foreach ( explode( PATH_SEPARATOR, $path_value ) as $directory ) {
+				if ( '' === $directory ) {
+					continue;
+				}
+				foreach ( $names as $name ) {
+					$resolved = realpath( rtrim( $directory, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . $name );
+					if ( $resolved && is_file( $resolved ) && is_executable( $resolved ) ) {
+						return $resolved;
+					}
+				}
+			}
+		}
+
+		// Last resort for hosts that permit shell_exec but expose a wrapper.
+		if ( function_exists( 'shell_exec' ) && ! in_array( 'shell_exec', array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) ), true ) ) {
+			foreach ( $names as $name ) {
+				$found = trim( (string) @shell_exec( 'command -v ' . escapeshellarg( $name ) . ' 2>/dev/null' ) );
+				$resolved = '' !== $found ? realpath( $found ) : false;
+				if ( $resolved && is_file( $resolved ) && is_executable( $resolved ) ) {
+					return $resolved;
+				}
 			}
 		}
 		return '';
