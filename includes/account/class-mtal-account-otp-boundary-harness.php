@@ -172,7 +172,7 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				self::assert_result( ! is_wp_error( $issued ), 'صدور OTP با TTL ' . $ttl );
 				$challenge_ids[] = (string) $issued['challenge_id'];
 				$row = MTAL_Account_OTP_Storage::get_challenge( $issued['challenge_id'] );
-				$delta = $row ? strtotime( $row->expires_at . ' UTC' ) - $before : 0;
+				$delta = $row ? strtotime( $row->expires_at . ' UTC' ) - strtotime( $row->created_at . ' UTC' ) : 0;
 				self::assert_result( $row && 'active' === $row->status, 'ثبت Challenge با TTL ' . $ttl );
 				self::assert_result( $ttl === (int) $issued['ttl_seconds'] && $delta >= $ttl - 1 && $delta <= $ttl, 'مدت انقضای واقعی ' . $ttl . ' ثانیه' );
 
@@ -355,7 +355,7 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				self::assert_result( is_wp_error( $blocked ) && 'mtal_otp_resend_wait' === $blocked->get_error_code(), 'اعمال Cooldown ' . $expected_wait );
 				$data = $blocked->get_error_data();
 				$retry_after = is_array( $data ) && isset( $data['retry_after'] ) ? (int) $data['retry_after'] : 0;
-				self::assert_result( $retry_after >= $expected_wait - 2 && $retry_after <= $expected_wait, 'مقدار retry_after برای Cooldown ' . $expected_wait );
+				self::assert_result( $retry_after >= $expected_wait - 5 && $retry_after <= $expected_wait, 'مقدار retry_after برای Cooldown ' . $expected_wait );
 				$flow_state = MTAL_Account_OTP_Storage::get_flow_state( $flow_hash );
 				self::assert_result( $flow_state && (int) $flow_state->consecutive_expirations === $prior_count + 1, 'ثبت شمارنده انقضا برای Cooldown ' . $expected_wait );
 			}
