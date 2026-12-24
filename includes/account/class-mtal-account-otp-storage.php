@@ -235,7 +235,7 @@ final class MTAL_Account_OTP_Storage {
 		global $wpdb;
 		$sql = $wpdb->prepare(
 			'INSERT INTO ' . self::flows_table() . ' (flow_hash,consecutive_expirations,last_issued_at,cooldown_until,updated_at)
-			VALUES (%s,%d,%s,NULLIF(%s,''),%s)
+			VALUES (%s,%d,%s,NULLIF(%s,\\'\\'),%s)
 			ON DUPLICATE KEY UPDATE consecutive_expirations = VALUES(consecutive_expirations),
 			last_issued_at = VALUES(last_issued_at), cooldown_until = VALUES(cooldown_until), updated_at = VALUES(updated_at)',
 			(string) $flow_hash, absint( $expired_count ), $last_issued_at, null === $cooldown_until ? '' : $cooldown_until, current_time( 'mysql', true )
@@ -267,7 +267,7 @@ final class MTAL_Account_OTP_Storage {
 			$blocked = $count >= absint( $limit ) ? gmdate( 'Y-m-d H:i:s', $now_ts + absint( $block_seconds ) ) : null;
 			$sql = $wpdb->prepare(
 				'INSERT INTO ' . $table . ' (scope_hash,window_started_at,attempts,blocked_until,updated_at)
-				VALUES (%s,%s,%d,%s,%s)
+				VALUES (%s,%s,%d,NULLIF(%s,\\'\\'),%s)
 				ON DUPLICATE KEY UPDATE window_started_at = VALUES(window_started_at),
 				attempts = VALUES(attempts), blocked_until = VALUES(blocked_until), updated_at = VALUES(updated_at)',
 				(string) $scope_hash, $started, $count, $blocked, $now
