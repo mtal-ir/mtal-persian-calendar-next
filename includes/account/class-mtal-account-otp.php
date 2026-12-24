@@ -249,16 +249,27 @@ final class MTAL_Account_OTP {
 			}
 
 			$wait = self::resend_wait( $expired_count );
-			$cooldown_until = $wait > 0 ? gmdate( 'Y-m-d H:i:s', $now_ts + $wait ) : null;
-			if ( $wait > 0 && $flow_state && ! empty( $flow_state->cooldown_until ) && strtotime( $flow_state->cooldown_until . ' UTC' ) > $now_ts ) {
-				self::save_flow_state( $flow_hash, $expired_count, $now, $flow_state->cooldown_until );
+			$cooldown_until_ts = 0;
+			if ( $wait > 0 ) {
+				if ( $flow_state && ! empty( $flow_state->cooldown_until ) ) {
+					$cooldown_until_ts = strtotime( $flow_state->cooldown_until . ' UTC' );
+				}
+				if ( ! $cooldown_until_ts && $latest && in_array( $latest->status, array( 'active', 'expired' ), true ) ) {
+					$expired_at = strtotime( $latest->expires_at . ' UTC' );
+					$cooldown_until_ts = $expired_at + $wait;
+				}
+			}
+			if ( $cooldown_until_ts > $now_ts ) {
+				$cooldown_until = gmdate( 'Y-m-d H:i:s', $cooldown_until_ts );
+				$prior_issue = $flow_state && ! empty( $flow_state->last_issued_at ) ? $flow_state->last_issued_at : ( $latest ? $latest->created_at : $now );
+				self::save_flow_state( $flow_hash, $expired_count, $prior_issue, $cooldown_until );
 				$audit_ok = MTAL_Account_OTP_Storage::record_audit( wp_generate_uuid4(), 'otp_resend_limited', 'blocked', array( 'purpose' => $purpose ) );
 				if ( ! $audit_ok ) {
 					self::rollback_transaction();
 					return new WP_Error( 'mtal_otp_audit_failed', 'ثبت رویداد امنیتی OTP انجام نشد؛ عملیات متوقف شد.' );
 				}
 				$commit = self::commit_transaction();
-				return is_wp_error( $commit ) ? $commit : new WP_Error( 'mtal_otp_resend_wait', 'برای درخواست کد جدید باید کمی صبر کنید.', array( 'retry_after' => max( 1, strtotime( $flow_state->cooldown_until . ' UTC' ) - $now_ts ) ) );
+				return is_wp_error( $commit ) ? $commit : new WP_Error( 'mtal_otp_resend_wait', 'برای درخواست کد جدید باید کمی صبر کنید.', array( 'retry_after' => max( 1, $cooldown_until_ts - $now_ts ) ) );
 			}
 
 			$challenge_id = wp_generate_uuid4();
