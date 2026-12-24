@@ -241,9 +241,10 @@ final class MTAL_Account_OTP {
 
 			$latest = MTAL_Account_OTP_Storage::get_latest_for_flow( $flow_hash );
 			if ( $latest && 'active' === $latest->status && strtotime( $latest->expires_at . ' UTC' ) <= $now_ts ) {
-				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'expired', 'updated_at' => $now ) );
+				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'status' => 'expired', 'expiration_counted' => 1, 'updated_at' => $now ) );
 				$expired_count++;
-			} elseif ( $latest && 'expired' === $latest->status ) {
+			} elseif ( $latest && 'expired' === $latest->status && empty( $latest->expiration_counted ) ) {
+				MTAL_Account_OTP_Storage::update_challenge( $latest->challenge_id, array( 'expiration_counted' => 1, 'updated_at' => $now ) );
 				$expired_count++;
 			}
 
@@ -308,7 +309,8 @@ final class MTAL_Account_OTP {
 				} else {
 					$delivery[ $channel ] = 'accepted';
 				}
-				if ( ! MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_delivery_' . $channel, $delivery[ $channel ], array( 'provider' => isset( $result['provider'] ) ? $result['provider'] : ( is_wp_error( $result ) ? $result->get_error_code() : 'adapter' ) ) ) ) {
+				$provider_label = is_wp_error( $result ) ? $result->get_error_code() : ( isset( $result['provider'] ) ? sanitize_key( $result['provider'] ) : 'adapter' );
+				if ( ! MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_delivery_' . $channel, $delivery[ $channel ], array( 'provider' => $provider_label ) ) ) {
 					MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'revoked', 'delivery_status' => 'unknown', 'updated_at' => current_time( 'mysql', true ) ) );
 					return new WP_Error( 'mtal_otp_delivery_audit_failed', 'ثبت نتیجه ارسال در گزارش امنیتی انجام نشد؛ این کد برای جلوگیری از وضعیت مبهم باطل شد.' );
 				}
