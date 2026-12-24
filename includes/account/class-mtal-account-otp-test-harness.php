@@ -209,3 +209,171 @@ final class MTAL_Account_OTP_Test_Harness {
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command( 'mtal otp-test', 'MTAL_Account_OTP_Test_Harness' );
 }
+
+
+/**
+ * Isolated contention test for the OTP per-flow MySQL advisory lock.
+ *
+ * Uses a second, independent database connection to hold the exact flow lock.
+ * The regular issue() path must time out with mtal_otp_flow_busy before it
+ * writes a challenge or reaches the communication provider. Once the lock is
+ * released, one controlled issue must succeed through the in-memory sink.
+ *
+ * This verifies lock contention/serialization, not a full multi-process race
+ * between two issue() calls. It is intentionally named and reported narrowly.
+ */
+final class MTAL_Account_OTP_Concurrency_Harness {
+	public function run( $args, $assoc_args ) {
+		global $wpdb;
+
+		$host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$confirmation = isset( $assoc_args['confirm-staging'] ) ? strtolower( (string) $assoc_args['confirm-staging'] ) : '';
+		if ( 'f.alachiqh.ir' !== $host || 'f.alachiqh.ir' !== $confirmation ) {
+			WP_CLI::error( 'این فرمان فقط روی f.alachiqh.ir و با --confirm-staging=f.alachiqh.ir مجاز است.' );
+		}
+		if ( ! MTAL_Account_OTP_Storage::tables_use_innodb() ) {
+			WP_CLI::error( 'جداول OTP باید همگی InnoDB باشند؛ آزمون متوقف شد.' );
+		}
+		if ( ! class_exists( 'wpdb' ) || ! defined( 'DB_USER' ) || ! defined( 'DB_PASSWORD' ) || ! defined( 'DB_NAME' ) || ! defined( 'DB_HOST' ) ) {
+			WP_CLI::error( 'ساخت اتصال مستقل دیتابیس برای آزمون هم‌زمانی ممکن نیست.' );
+		}
+
+		$subject = 'otp-concurrency-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) );
+		$flow_hash = self::invoke_private( 'flow_hash', array( 'login', $subject ) );
+		$lock_name = 'mtal_otp_' . substr( $flow_hash, 0, 40 );
+		$idempotency_key = 'otp-concurrency-key-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) );
+		$idempotency_hash = self::invoke_private( 'idempotency_hash', array( 'login', $idempotency_key ) );
+		$second_db = null;
+		$lock_held = false;
+		$challenge_id = '';
+		$filter = null;
+		$source_hash = self::invoke_private( 'source_hash' );
+		$source_limit_hashes = array(
+			hash_hmac( 'sha256', 'request|source|' . $source_hash, wp_salt( 'auth' ) ),
+			hash_hmac( 'sha256', 'verify|source|' . $source_hash, wp_salt( 'auth' ) ),
+		);
+		$source_limit_preexisting = array();
+		foreach ( $source_limit_hashes as $hash ) {
+			$source_limit_preexisting[ $hash ] = $wpdb->get_var( $wpdb->prepare(
+				'SELECT scope_hash FROM ' . MTAL_Account_OTP_Storage::limits_table() . ' WHERE scope_hash = %s LIMIT 1',
+				$hash
+			) );
+		}
+
+		$provider = new MTAL_Account_OTP_Test_Sink();
+		MTAL_Account_OTP_Test_Sink::$calls = 0;
+		MTAL_Account_OTP_Test_Sink::$codes = array();
+		$filter = static function ( $original, $channel ) use ( $provider ) {
+			return $provider;
+		};
+		add_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX, 2 );
+
+		try {
+			$second_db = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+			if ( ! $second_db || empty( $second_db->dbh ) || empty( $wpdb->dbh ) || $second_db->dbh === $wpdb->dbh ) {
+				throw new RuntimeException( 'اتصال مستقل دیتابیس برای آزمون ساخته نشد.' );
+			}
+			$acquired = $second_db->get_var( $second_db->prepare( 'SELECT GET_LOCK(%s, 0)', $lock_name ) );
+			if ( '1' !== (string) $acquired ) {
+				throw new RuntimeException( 'اتصال دوم نتوانست قفل اختصاصی Flow را در اختیار بگیرد.' );
+			}
+			$lock_held = true;
+
+			$blocked = MTAL_Account_OTP::issue( array(
+				'purpose' => 'login',
+				'subject' => $subject,
+				'destinations' => array( 'sms' => '09120000000' ),
+				'idempotency_key' => $idempotency_key,
+			) );
+			if ( ! is_wp_error( $blocked ) || 'mtal_otp_flow_busy' !== $blocked->get_error_code() ) {
+				throw new RuntimeException( 'درخواست در زمان اشغال قفل Flow با کد مورد انتظار متوقف نشد.' );
+			}
+			if ( 0 !== MTAL_Account_OTP_Test_Sink::$calls ) {
+				throw new RuntimeException( 'Provider پیش از آزادشدن قفل Flow فراخوانی شد.' );
+			}
+			$absent = MTAL_Account_OTP_Storage::get_by_idempotency_hash( $idempotency_hash );
+			if ( is_wp_error( $absent ) || null !== $absent ) {
+				throw new RuntimeException( 'درخواست مسدودشده نباید Challenge یا Idempotency row ایجاد کند.' );
+			}
+
+			$released = $second_db->get_var( $second_db->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			$lock_held = false;
+			if ( '1' !== (string) $released ) {
+				throw new RuntimeException( 'آزادسازی قفل Flow از اتصال دوم تأیید نشد.' );
+			}
+
+			$issued = MTAL_Account_OTP::issue( array(
+				'purpose' => 'login',
+				'subject' => $subject,
+				'destinations' => array( 'sms' => '09120000000' ),
+				'idempotency_key' => $idempotency_key,
+			) );
+			if ( is_wp_error( $issued ) ) {
+				throw new RuntimeException( 'پس از آزادشدن قفل، صدور OTP موفق نشد: ' . $issued->get_error_code() );
+			}
+			$challenge_id = (string) $issued['challenge_id'];
+			$row = MTAL_Account_OTP_Storage::get_challenge( $challenge_id );
+			if ( ! $row || 'active' !== $row->status || ! hash_equals( $flow_hash, (string) $row->flow_hash ) ) {
+				throw new RuntimeException( 'پس از آزادشدن قفل، دقیقاً یک Challenge فعال قابل تأیید نبود.' );
+			}
+			$replay = MTAL_Account_OTP::issue( array(
+				'purpose' => 'login',
+				'subject' => $subject,
+				'destinations' => array( 'sms' => '09120000000' ),
+				'idempotency_key' => $idempotency_key,
+			) );
+			if ( is_wp_error( $replay ) || empty( $replay['idempotent'] ) || $challenge_id !== (string) $replay['challenge_id'] ) {
+				throw new RuntimeException( 'درخواست پس از آزادشدن قفل، Idempotency مورد انتظار را حفظ نکرد.' );
+			}
+			if ( 1 !== MTAL_Account_OTP_Test_Sink::$calls ) {
+				throw new RuntimeException( 'پس از آزادشدن قفل باید فقط یک ارسال به Provider جعلی انجام شود.' );
+			}
+		} catch ( Throwable $exception ) {
+			$failure = $exception->getMessage();
+		} finally {
+			if ( $lock_held && $second_db ) {
+				$second_db->get_var( $second_db->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			}
+			if ( $second_db && method_exists( $second_db, 'close' ) ) {
+				$second_db->close();
+			}
+			remove_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX );
+			if ( '' !== $challenge_id ) {
+				$wpdb->delete( MTAL_Account_OTP_Storage::audit_table(), array( 'operation_id' => $challenge_id ), array( '%s' ) );
+				$wpdb->delete( MTAL_Account_OTP_Storage::challenges_table(), array( 'challenge_id' => $challenge_id ), array( '%s' ) );
+			}
+			$wpdb->delete( MTAL_Account_OTP_Storage::flows_table(), array( 'flow_hash' => $flow_hash ), array( '%s' ) );
+			foreach ( array( 'request', 'verify' ) as $action ) {
+				$scope = hash_hmac( 'sha256', $action . '|subject|' . $flow_hash, wp_salt( 'auth' ) );
+				$wpdb->delete( MTAL_Account_OTP_Storage::limits_table(), array( 'scope_hash' => $scope ), array( '%s' ) );
+			}
+			foreach ( $source_limit_hashes as $hash ) {
+				if ( empty( $source_limit_preexisting[ $hash ] ) ) {
+					$wpdb->delete( MTAL_Account_OTP_Storage::limits_table(), array( 'scope_hash' => $hash ), array( '%s' ) );
+				}
+			}
+		}
+
+		if ( isset( $failure ) ) {
+			WP_CLI::error( $failure . '؛ داده‌های شناخته‌شده آزمون پاک‌سازی شدند.' );
+		}
+		WP_CLI::log( 'PASS: قفل Flow از اتصال مستقل دیتابیس اشغال شد و درخواست رقیب با mtal_otp_flow_busy متوقف شد.' );
+		WP_CLI::log( 'PASS: پیش از آزادشدن قفل هیچ Challenge یا فراخوانی Provider ایجاد نشد.' );
+		WP_CLI::log( 'PASS: پس از آزادشدن قفل یک Challenge صادر شد و replay همان Challenge را برگرداند.' );
+		WP_CLI::success( 'آزمون contention قفل OTP پایان یافت؛ فقط Provider جعلی استفاده شد و داده‌های اختصاصی آزمون پاک‌سازی شدند. تعداد فراخوانی Provider جعلی: ' . MTAL_Account_OTP_Test_Sink::$calls );
+	}
+
+	private static function invoke_private( $method, $args = array() ) {
+		$reflection = new ReflectionMethod( 'MTAL_Account_OTP', $method );
+		$reflection->setAccessible( true );
+		return $reflection->invokeArgs( null, $args );
+	}
+
+	public function __invoke( $args, $assoc_args ) {
+		$this->run( $args, $assoc_args );
+	}
+}
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	WP_CLI::add_command( 'mtal otp-test concurrency', 'MTAL_Account_OTP_Concurrency_Harness' );
+}
