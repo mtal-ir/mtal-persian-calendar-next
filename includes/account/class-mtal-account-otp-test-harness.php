@@ -338,6 +338,12 @@ final class MTAL_Account_OTP_Concurrency_Harness {
 				$second_db->close();
 			}
 			remove_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX );
+			if ( '' === $challenge_id ) {
+				$possibly_created = MTAL_Account_OTP_Storage::get_by_idempotency_hash( $idempotency_hash );
+				if ( $possibly_created && ! is_wp_error( $possibly_created ) ) {
+					$challenge_id = (string) $possibly_created->challenge_id;
+				}
+			}
 			if ( '' !== $challenge_id ) {
 				$wpdb->delete( MTAL_Account_OTP_Storage::audit_table(), array( 'operation_id' => $challenge_id ), array( '%s' ) );
 				$wpdb->delete( MTAL_Account_OTP_Storage::challenges_table(), array( 'challenge_id' => $challenge_id ), array( '%s' ) );
