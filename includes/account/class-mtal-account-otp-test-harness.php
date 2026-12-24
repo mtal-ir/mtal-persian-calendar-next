@@ -19,6 +19,10 @@ final class MTAL_Account_OTP_Test_Sink implements MTAL_Account_Communication_Pro
 		return true;
 	}
 
+	public static function last_code() {
+		return empty( self::$codes ) ? '' : self::$codes[ count( self::$codes ) - 1 ];
+	}
+
 	public function send( $recipient, $message, $context = array() ) {
 		self::$calls++;
 		if ( preg_match( '/(?<![0-9])([0-9]{6})(?![0-9])/', (string) $message, $matches ) ) {
@@ -80,12 +84,12 @@ final class MTAL_Account_OTP_Test_Harness {
 			$row = MTAL_Account_OTP_Storage::get_challenge( $id );
 			self::assert_result( $row && 'active' === $row->status, 'ثبت Challenge فعال' );
 			self::assert_result( 0 === strpos( (string) $row->destinations_encrypted, 'gcm:v1:' ), 'رمزگذاری Snapshot مقصد' );
-			self::assert_result( false === strpos( (string) $row->code_hash, $provider::$codes[0] ), 'عدم ذخیره کد خام' );
+			self::assert_result( false === strpos( (string) $row->code_hash, MTAL_Account_OTP_Test_Sink::$codes[0] ), 'عدم ذخیره کد خام' );
 
 			$replay = MTAL_Account_OTP::issue( self::issue_args( $subject, $destinations, $base . '-key-success' ) );
 			self::assert_result( ! is_wp_error( $replay ) && ! empty( $replay['idempotent'] ) && $id === $replay['challenge_id'], 'Idempotency replay' );
 
-			$code = end( $provider::$codes );
+			$code = MTAL_Account_OTP_Test_Sink::last_code();
 			self::assert_result( is_string( $code ) && preg_match( '/^[0-9]{6}$/', $code ), 'دریافت کد فقط در حافظه Provider جعلی' );
 			$verified = MTAL_Account_OTP::verify( $id, 'login', $subject, $code, $destinations );
 			self::assert_result( ! is_wp_error( $verified ) && ! empty( $verified['verified'] ), 'تأیید کد صحیح' );
@@ -138,9 +142,15 @@ final class MTAL_Account_OTP_Test_Harness {
 			$cases[] = 'ابطال Challenge';
 
 			self::assert_result( 4 === MTAL_Account_OTP_Test_Sink::$calls, 'تمام ارسال‌ها فقط به Provider جعلی' );
+		} catch ( Throwable $exception ) {
+			$failure = $exception->getMessage();
 		} finally {
 			remove_filter( 'mtal_account_communication_provider', $filter, PHP_INT_MAX );
 			self::cleanup( $challenge_ids, $flow_hashes, $source_limit_hashes, $source_limit_preexisting );
+		}
+
+		if ( isset( $failure ) ) {
+			WP_CLI::error( $failure . '؛ داده‌های شناخته‌شده آزمون پاک‌سازی شدند.' );
 		}
 
 		foreach ( $cases as $case ) {
