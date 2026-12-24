@@ -172,26 +172,29 @@ final class MTAL_Account_OTP_Storage {
 
 	public static function get_challenge( $challenge_id ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare(
+		$row = $wpdb->get_row( $wpdb->prepare(
 			'SELECT * FROM ' . self::challenges_table() . ' WHERE challenge_id = %s LIMIT 1',
 			(string) $challenge_id
 		) );
+		return ! empty( $wpdb->last_error ) ? new WP_Error( 'mtal_otp_challenge_read_failed', 'خواندن درخواست OTP انجام نشد.' ) : $row;
 	}
 
 	public static function get_by_idempotency_hash( $hash ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare(
+		$row = $wpdb->get_row( $wpdb->prepare(
 			'SELECT * FROM ' . self::challenges_table() . ' WHERE idempotency_hash = %s LIMIT 1',
 			(string) $hash
 		) );
+		return ! empty( $wpdb->last_error ) ? new WP_Error( 'mtal_otp_idempotency_read_failed', 'بررسی شناسه تکرار درخواست OTP انجام نشد.' ) : $row;
 	}
 
 	public static function get_latest_for_flow( $flow_hash ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare(
+		$row = $wpdb->get_row( $wpdb->prepare(
 			'SELECT * FROM ' . self::challenges_table() . ' WHERE flow_hash = %s ORDER BY id DESC LIMIT 1',
 			(string) $flow_hash
 		) );
+		return ! empty( $wpdb->last_error ) ? new WP_Error( 'mtal_otp_latest_read_failed', 'بررسی آخرین درخواست OTP انجام نشد.' ) : $row;
 	}
 
 	public static function insert_challenge( $data ) {
@@ -225,10 +228,11 @@ final class MTAL_Account_OTP_Storage {
 
 	public static function get_flow_state( $flow_hash ) {
 		global $wpdb;
-		return $wpdb->get_row( $wpdb->prepare(
+		$row = $wpdb->get_row( $wpdb->prepare(
 			'SELECT * FROM ' . self::flows_table() . ' WHERE flow_hash = %s LIMIT 1',
 			(string) $flow_hash
 		) );
+		return ! empty( $wpdb->last_error ) ? new WP_Error( 'mtal_otp_flow_read_failed', 'خواندن وضعیت جریان OTP انجام نشد.' ) : $row;
 	}
 
 	public static function save_flow_state( $flow_hash, $expired_count, $last_issued_at, $cooldown_until ) {
@@ -256,6 +260,9 @@ final class MTAL_Account_OTP_Storage {
 		try {
 			$table = self::limits_table();
 			$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE scope_hash = %s LIMIT 1", (string) $scope_hash ) );
+			if ( ! empty( $wpdb->last_error ) ) {
+				return new WP_Error( 'mtal_otp_rate_read_failed', 'خواندن وضعیت کنترل سوءاستفاده انجام نشد.' );
+			}
 			$now_ts = time();
 			$now = gmdate( 'Y-m-d H:i:s', $now_ts );
 			if ( $row && ! empty( $row->blocked_until ) && strtotime( $row->blocked_until . ' UTC' ) > $now_ts ) {
