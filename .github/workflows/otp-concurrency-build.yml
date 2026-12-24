@@ -1,6 +1,7 @@
 name: MTAL OTP concurrency harness build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - test/mtal-account-otp-concurrency-2026-12-24
