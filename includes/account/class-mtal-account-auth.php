@@ -220,6 +220,17 @@ final class MTAL_Account_Auth {
 		}
 
 		$user = $latest['user'];
+		$verification_saved = MTAL_Customer_Registry::mark_phone_verified_after_otp(
+			$latest['customer']->id,
+			$user->ID,
+			$latest['mobile'],
+			$challenge_id
+		);
+		if ( is_wp_error( $verification_saved ) ) {
+			$error = self::generic_verify_error();
+			wp_send_json_error( array( 'message' => $error->get_error_message() ), 401 );
+		}
+
 		wp_set_current_user( $user->ID );
 		wp_set_auth_cookie( $user->ID, false, is_ssl() );
 		do_action( 'wp_login', $user->user_login, $user );
