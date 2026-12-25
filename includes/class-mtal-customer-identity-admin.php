@@ -241,16 +241,23 @@ final class MTAL_Customer_Identity_Admin {
 
 		$user = $wp_user_id ? get_userdata( $wp_user_id ) : false;
 		$customer = $customer_id ? MTAL_Customer_Registry::get_customer( $customer_id ) : false;
-		if ( ! $customer || ! $user || $wp_user_id === get_current_user_id() || strlen( $reason ) < 10 || ! $confirmed ) {
+		$canonical_phone = $customer && ! empty( $customer->phone )
+			? MTAL_Customer_Registry::normalize_phone( $customer->phone )
+			: new WP_Error( 'mtal_customer_link_phone_missing', 'پرونده مشتری شماره canonical ندارد.' );
+		if ( ! $customer || ! $user || is_wp_error( $canonical_phone ) || $wp_user_id === get_current_user_id() || strlen( $reason ) < 10 || ! $confirmed ) {
 			$error = 'mtal_customer_link_input_invalid';
 		} elseif ( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles ) ) {
 			$error = 'mtal_customer_link_role_rejected';
 		} else {
 			global $wpdb;
 			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
-			$customer_history = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE customer_id = %d", $customer_id ) );
-			$account_history = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE wp_user_id = %d", $wp_user_id ) );
-			if ( ! empty( $wpdb->last_error ) || ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( $customer->wp_user_id, $customer_history, $account_history ) ) {
+			$customer_history_raw = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE customer_id = %d", $customer_id ) );
+			$customer_history_error = ! empty( $wpdb->last_error ) || null === $customer_history_raw;
+			$account_history_raw = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE wp_user_id = %d", $wp_user_id ) );
+			$account_history_error = ! empty( $wpdb->last_error ) || null === $account_history_raw;
+			$customer_history = (int) $customer_history_raw;
+			$account_history = (int) $account_history_raw;
+			if ( $customer_history_error || $account_history_error || ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( $customer->wp_user_id, $customer_history, $account_history ) ) {
 				$error = 'mtal_customer_link_pair_not_unmapped';
 			}
 		}
@@ -279,7 +286,7 @@ final class MTAL_Customer_Identity_Admin {
 		$table = MTAL_Customer_Registry::accounts_table_name();
 		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) === $table;
 		echo '<h2>حساب‌های متصل</h2>';
-		echo '<p>این فهرست فقط‌خواندنی است. اتصال، قطع اتصال یا جایگزینی حساب تا تکمیل آزمون‌های Account Mapping از این صفحه قابل اجرا نیست.</p>';
+		echo '<p>فهرست نگاشت‌ها فقط‌خواندنی است؛ اتصال اولیه جدید از فرم پایین و فقط با تأیید مدیرکل انجام می‌شود. قطع اتصال و جایگزینی حساب در این نسخه فعال نیست.</p>';
 		if ( ! $exists ) {
 			echo '<div class="notice notice-error inline"><p>جدول نگاشت حساب‌ها در دسترس نیست.</p></div>';
 			return;
@@ -318,7 +325,7 @@ final class MTAL_Customer_Identity_Admin {
 		$customer_rows = $wpdb->get_results(
 			"SELECT c.id, c.first_name, c.last_name
 			FROM {$customers_table} c
-			WHERE c.wp_user_id IS NULL
+			WHERE c.wp_user_id IS NULL AND c.phone IS NOT NULL AND c.phone <> ''
 			AND NOT EXISTS (SELECT 1 FROM {$accounts_table} a WHERE a.customer_id = c.id)
 			ORDER BY c.id DESC LIMIT 200"
 		);
