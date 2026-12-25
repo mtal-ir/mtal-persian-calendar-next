@@ -443,6 +443,25 @@ final class MTAL_Account_OTP {
 	 *
 	 * @return array|WP_Error
 	 */
+	/**
+	 * Read the purpose for an opaque challenge ID without exposing its subject,
+	 * destination snapshot, code hash, or other stored challenge data.
+	 */
+	public static function get_challenge_purpose( $challenge_id ) {
+		$challenge_id = sanitize_text_field( (string) $challenge_id );
+		if ( ! preg_match( '/^[a-f0-9-]{36}$/i', $challenge_id ) ) {
+			return new WP_Error( 'mtal_otp_challenge_invalid', 'درخواست OTP معتبر نیست.' );
+		}
+		$challenge = MTAL_Account_OTP_Storage::get_challenge( $challenge_id );
+		if ( is_wp_error( $challenge ) ) {
+			return $challenge;
+		}
+		if ( ! $challenge || ! in_array( (string) $challenge->purpose, self::PURPOSES, true ) || 'active' !== (string) $challenge->status ) {
+			return new WP_Error( 'mtal_otp_challenge_invalid', 'درخواست OTP معتبر نیست یا قبلاً مصرف شده است.' );
+		}
+		return (string) $challenge->purpose;
+	}
+
 	public static function verify( $challenge_id, $purpose, $subject, $code, $destinations ) {
 		$purpose = sanitize_key( (string) $purpose );
 		$subject = self::normalize_subject( $subject );

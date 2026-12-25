@@ -12,6 +12,7 @@ on:
       - feature/mtal-account-email-transport-2026-12-25
       - fix/central-email-otp-enable-2026-12-25
       - feature/mtal-account-email-verification-2026-12-25
+      - feature/mtal-account-single-otp-login-2026-12-25
 
 permissions:
   contents: read
