@@ -1,0 +1,60 @@
+name: Build development ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Branch, tag, or commit SHA to package"
+        required: true
+        default: "feature/account-customer-otp-login-2026-12-25"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out selected source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          fetch-depth: 1
+
+      - name: Read and validate plugin version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^ \* Version: //p' mtal-persian-calendar.php | head -n 1 | tr -d '\r')"
+          if [ -z "$VERSION" ]; then
+            echo "Could not read plugin version from mtal-persian-calendar.php"
+            exit 1
+          fi
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building MTAL Booking version $VERSION from $GITHUB_SHA"
+
+      - name: Build WordPress plugin ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_DIR="package/mtal-persian-calendar-next"
+          ZIP_NAME="mtal-booking-${{ steps.version.outputs.value }}.zip"
+          mkdir -p "$PACKAGE_DIR"
+          git archive --format=tar HEAD | tar -xf - -C "$PACKAGE_DIR"
+          rm -rf "$PACKAGE_DIR/.github"
+          rm -f "$PACKAGE_DIR/README.md"
+          (cd package && zip -qr "../$ZIP_NAME" mtal-persian-calendar-next)
+          sha256sum "$ZIP_NAME" | tee "$ZIP_NAME.sha256"
+          echo "Created $ZIP_NAME"
+
+      - name: Upload installable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtal-booking-${{ steps.version.outputs.value }}
+          path: |
+            mtal-booking-${{ steps.version.outputs.value }}.zip
+            mtal-booking-${{ steps.version.outputs.value }}.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
