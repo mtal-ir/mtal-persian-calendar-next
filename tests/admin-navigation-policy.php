@@ -47,7 +47,6 @@ MTAL_Admin_Menu::register_menu();
 
 // Simulate the legacy MTAL screens registered by their owning classes.
 $legacy = array(
-	'mtal-booking-settings',
 	'mtal-diagnostics',
 	'mtal-suite-management',
 	'mtal-suite-content',
