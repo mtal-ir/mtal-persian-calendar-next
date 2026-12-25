@@ -95,7 +95,10 @@ final class MTAL_Account_Auth_Settings {
 	 * still stores only its keyed hash, never this code itself.
 	 */
 	public static function filter_generated_code( $code, $purpose, $subject, $destinations ) {
-		if ( 'login' !== $purpose || ! self::is_test_mode_enabled() || ! is_array( $destinations ) || empty( $destinations ) ) {
+		if ( ! in_array( $purpose, array( 'login', 'email_verification' ), true ) || ! self::is_test_mode_enabled() || ! is_array( $destinations ) || empty( $destinations ) ) {
+			return $code;
+		}
+		if ( 'email_verification' === $purpose && ( empty( $destinations['email'] ) || isset( $destinations['sms'] ) ) ) {
 			return $code;
 		}
 		if ( isset( $destinations['sms'] ) && ! self::is_test_mobile( $destinations['sms'] ) ) {
@@ -114,10 +117,15 @@ final class MTAL_Account_Auth_Settings {
 	 */
 	public static function filter_provider( $provider, $channel, $context ) {
 		if ( ! self::is_test_mode_enabled() || ! is_array( $context )
-			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' ) ) {
+			|| ! in_array( ( isset( $context['purpose'] ) ? $context['purpose'] : '' ), array( 'login', 'email_verification' ), true ) ) {
 			return $provider;
 		}
 		$destinations = isset( $context['flow_destinations'] ) && is_array( $context['flow_destinations'] ) ? $context['flow_destinations'] : array();
+		if ( 'email_verification' === $context['purpose'] ) {
+			return 'email' === $channel && ! empty( $destinations['email'] ) && self::is_test_email( $destinations['email'] )
+				? new MTAL_Account_Auth_Fake_Browser_Provider()
+				: new WP_Error( 'mtal_account_fake_provider_rejected', 'این مقصد در حالت آزمایشی مجاز نیست.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+		}
 		if ( 'sms' === $channel && ! empty( $destinations['sms'] ) && self::is_test_mobile( $destinations['sms'] ) ) {
 			return new MTAL_Account_Auth_Fake_Browser_Provider();
 		}
@@ -250,7 +258,7 @@ final class MTAL_Account_Auth_Fake_Browser_Provider implements MTAL_Account_Comm
 
 	public function send( $recipient, $message, $context = array() ) {
 		if ( ! $this->is_available() || ! is_array( $context )
-			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' ) ) {
+			|| ! in_array( ( isset( $context['purpose'] ) ? $context['purpose'] : '' ), array( 'login', 'email_verification' ), true ) ) {
 			return new WP_Error( 'mtal_account_fake_provider_rejected', 'درخواست Fake Provider خارج از محدوده آزمایش مجاز است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 		}
 		$destinations = isset( $context['flow_destinations'] ) && is_array( $context['flow_destinations'] ) ? $context['flow_destinations'] : array();
