@@ -121,6 +121,13 @@ final class MTAL_Account_SMTP_Email_Provider implements MTAL_Account_Communicati
 				? $mailer_class::ENCRYPTION_SMTPS
 				: $mailer_class::ENCRYPTION_STARTTLS;
 			$mailer->SMTPAutoTLS = true;
+			$mailer->SMTPOptions = array(
+				'ssl' => array(
+					'verify_peer' => true,
+					'verify_peer_name' => true,
+					'allow_self_signed' => false,
+				),
+			);
 			$mailer->Timeout = 15;
 			$mailer->SMTPKeepAlive = false;
 			$mailer->SMTPDebug = 0;
@@ -130,7 +137,10 @@ final class MTAL_Account_SMTP_Email_Provider implements MTAL_Account_Communicati
 			$mailer->addAddress( $recipient );
 			$mailer->Subject = $subject;
 			$mailer->Body = $message;
-			$mailer->send();
+			$sent = $mailer->send();
+			if ( true !== $sent ) {
+				return new WP_Error( 'mtal_smtp_acceptance_unconfirmed', 'سرور SMTP پذیرش ایمیل را تأیید نکرد؛ نتیجه ارسال باید بررسی شود.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
+			}
 			return array( 'delivery_state' => 'accepted', 'provider' => 'smtp_direct' );
 		} catch ( Throwable $exception ) {
 			// A connection error can occur after the remote server accepted DATA.
