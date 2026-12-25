@@ -204,6 +204,35 @@ $email_delivery = $email_fake_provider->send(
 	array( 'purpose' => 'login', 'flow_destinations' => array( 'email' => 'otp-test@example.com' ) )
 );
 mtal_auth_policy_assert( is_array( $email_delivery ) && 'accepted' === $email_delivery['delivery_state'], 'fake email provider accepts without sending a real email' );
+mtal_auth_policy_assert(
+	MTAL_Account_Auth_Settings::TEST_CODE === MTAL_Account_Auth_Settings::filter_generated_code(
+		'13579',
+		'email_verification',
+		'mtal-user:2',
+		array( 'email' => 'otp-test@example.com' )
+	),
+	'fixed staging code is available for the dedicated email-verification purpose'
+);
+$email_verification_fake_provider = MTAL_Account_Auth_Settings::filter_provider(
+	$real_provider,
+	'email',
+	array( 'purpose' => 'email_verification', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'email' => 'otp-test@example.com' ) )
+);
+mtal_auth_policy_assert( $email_verification_fake_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'fake provider intercepts dedicated email verification only for the configured staging email' );
+$email_verification_delivery = $email_verification_fake_provider->send(
+	'otp-test@example.com',
+	'کد تأیید: ' . MTAL_Account_Auth_Settings::TEST_CODE,
+	array( 'purpose' => 'email_verification', 'flow_destinations' => array( 'email' => 'otp-test@example.com' ) )
+);
+mtal_auth_policy_assert( is_array( $email_verification_delivery ) && 'accepted' === $email_verification_delivery['delivery_state'], 'fake provider accepts email-verification delivery without real email' );
+mtal_auth_policy_assert(
+	is_wp_error( MTAL_Account_Auth_Settings::filter_provider(
+		$real_provider,
+		'sms',
+		array( 'purpose' => 'email_verification', 'flow_destinations' => array( 'sms' => '09123456789' ) )
+	) ),
+	'email-verification purpose cannot be redirected to SMS in Fake Staging'
+);
 unset( $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_EMAIL_OPTION ] );
 
 $GLOBALS['mtal_auth_test_home'] = 'https://alachiqh.ir';
