@@ -138,7 +138,12 @@ final class MTAL_Account_Auth_Test_Harness {
 
 			$customer_user = self::create_user( 'subscriber' );
 			$admin_user = self::create_user( 'administrator' );
+			$manager_user = self::create_user( 'mtal_accommodation_manager' );
 			$unlinked_user = self::create_user( 'subscriber' );
+			update_user_meta( $admin_user->ID, MTAL_Account_Identity_Resolver::META_EMAIL_VERIFIED_VALUE, $admin_user->user_email );
+			$manager_phone = self::unique_phone();
+			update_user_meta( $manager_user->ID, MTAL_Account_Identity_Resolver::META_MOBILE, $manager_phone );
+			update_user_meta( $manager_user->ID, MTAL_Account_Identity_Resolver::META_MOBILE_VERIFIED_VALUE, $manager_phone );
 			$customer_phone = self::unique_phone();
 			self::$flow_hashes[] = self::invoke_private( 'MTAL_Account_OTP', 'flow_hash', array( 'login', MTAL_Account_Auth::get_flow_subject( $customer_user->ID ) ) );
 			$unlinked_phone = self::unique_phone();
@@ -232,6 +237,47 @@ final class MTAL_Account_Auth_Test_Harness {
 			self::assert_result( empty( $replay['success'] ) && 0 === get_current_user_id(), 'رد استفاده مجدد Challenge مصرف‌شده' );
 			$cases[] = 'مصرف یک‌باره Challenge و رد ورود مجدد';
 
+			// Administrator email OTP uses the same Gateway without a customer record.
+			update_option( 'mtal_account_auth_email_enabled', true, false );
+			$admin_request = self::call_ajax(
+				array( 'MTAL_Account_Auth', 'ajax_request_login_otp' ),
+				array( 'identifier' => $admin_user->user_email )
+			);
+			self::assert_result( ! empty( $admin_request['success'] ) && ! empty( $admin_request['data']['challenge_id'] ), 'صدور OTP ایمیلی برای مدیرکل' );
+			$admin_challenge_id = (string) $admin_request['data']['challenge_id'];
+			self::$challenge_ids[] = $admin_challenge_id;
+			$admin_challenge = MTAL_Account_OTP_Storage::get_challenge( $admin_challenge_id );
+			self::assert_result( $admin_challenge && 'active' === $admin_challenge->status, 'ثبت Challenge ایمیلی مدیرکل' );
+			self::$flow_hashes[] = (string) $admin_challenge->flow_hash;
+			$admin_success = self::call_ajax(
+				array( 'MTAL_Account_Auth', 'ajax_verify_login_otp' ),
+				array( 'identifier' => $admin_user->user_email, 'challenge_id' => $admin_challenge_id, 'code' => MTAL_Account_Auth_Test_Sink::last_code() )
+			);
+			self::assert_result( ! empty( $admin_success['success'] ) && get_current_user_id() === absint( $admin_user->ID ), 'ورود مدیرکل فقط با ایمیل verified و همان Gateway' );
+			self::assert_result( ! MTAL_Customer_Registry::get_by_user_id( $admin_user->ID ), 'عدم ساخت پرونده یا Mapping مشتری برای مدیرکل' );
+			wp_set_current_user( 0 );
+			$cases[] = 'ورود مدیرکل با Email OTP از Gateway مشترک، بدون Customer Registry';
+
+			// Accommodation manager resolves only through MTAL-owned verified mobile metadata.
+			$manager_request = self::call_ajax(
+				array( 'MTAL_Account_Auth', 'ajax_request_login_otp' ),
+				array( 'identifier' => $manager_phone )
+			);
+			self::assert_result( ! empty( $manager_request['success'] ) && ! empty( $manager_request['data']['challenge_id'] ), 'صدور OTP برای مدیر اقامتگاه' );
+			$manager_challenge_id = (string) $manager_request['data']['challenge_id'];
+			self::$challenge_ids[] = $manager_challenge_id;
+			$manager_challenge = MTAL_Account_OTP_Storage::get_challenge( $manager_challenge_id );
+			self::assert_result( $manager_challenge && 'active' === $manager_challenge->status, 'ثبت Challenge مدیر اقامتگاه' );
+			self::$flow_hashes[] = (string) $manager_challenge->flow_hash;
+			$manager_success = self::call_ajax(
+				array( 'MTAL_Account_Auth', 'ajax_verify_login_otp' ),
+				array( 'identifier' => $manager_phone, 'challenge_id' => $manager_challenge_id, 'code' => MTAL_Account_Auth_Test_Sink::last_code() )
+			);
+			self::assert_result( ! empty( $manager_success['success'] ) && get_current_user_id() === absint( $manager_user->ID ), 'ورود مدیر اقامتگاه با موبایل MTAL verified' );
+			self::assert_result( ! MTAL_Customer_Registry::get_by_user_id( $manager_user->ID ), 'عدم ساخت پرونده یا Mapping مشتری برای مدیر اقامتگاه' );
+			wp_set_current_user( 0 );
+			$cases[] = 'ورود مدیر اقامتگاه با موبایل MTAL و بدون Customer Registry';
+
 			// A changed active mapping must fail closed before authentication.
 			$conflict_request = self::call_ajax( array( 'MTAL_Account_Auth', 'ajax_request_login_otp' ), array( 'mobile' => $customer_phone ) );
 			self::assert_result( ! empty( $conflict_request['success'] ) && ! empty( $conflict_request['data']['challenge_id'] ), 'صدور Challenge برای آزمون تعارض نگاشت' );
@@ -263,7 +309,7 @@ final class MTAL_Account_Auth_Test_Harness {
 				array( '%d', '%d', '%s' )
 			);
 			$cases[] = 'Fail-closed در صورت تغییر نگاشت حساب';
-			self::assert_result( 2 === MTAL_Account_Auth_Test_Sink::$calls, 'تمام درخواست‌های معتبر فقط به Fake Provider و بدون Provider واقعی' );
+			self::assert_result( 4 === MTAL_Account_Auth_Test_Sink::$calls, 'تمام درخواست‌های معتبر فقط به Fake Provider و بدون Provider واقعی' );
 
 			// No identity, mapping or user should be created for an unknown phone.
 			$unknown_identity = MTAL_Customer_Registry::get_by_phone( $unknown_phone );
