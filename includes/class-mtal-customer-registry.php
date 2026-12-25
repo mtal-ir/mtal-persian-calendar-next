@@ -673,6 +673,92 @@ final class MTAL_Customer_Registry {
 	}
 
 	/**
+	 * Mark the canonical MTAL mobile as OTP-verified after a successful login challenge.
+	 *
+	 * This method never creates, transfers or replaces an account mapping.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function mark_phone_verified_after_otp( $customer_id, $user_id, $raw_phone, $challenge_id = '' ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		$user_id = absint( $user_id );
+		$phone = self::normalize_phone( $raw_phone );
+		if ( ! $customer_id || ! $user_id || is_wp_error( $phone ) ) {
+			return new WP_Error( 'mtal_customer_otp_verification_invalid', 'اطلاعات تأیید شماره مشتری معتبر نیست.' );
+		}
+
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks(
+			array(
+				'phone' => $phone,
+				'customer_id' => $customer_id,
+				'wp_user_id' => $user_id,
+			)
+		);
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
+		}
+
+		try {
+			$customer = self::get_customer( $customer_id );
+			$mapping = self::get_active_account( $customer_id );
+			if ( ! $customer || (string) $customer->phone !== $phone
+				|| absint( $customer->wp_user_id ) !== $user_id
+				|| ! $mapping || absint( $mapping->wp_user_id ) !== $user_id ) {
+				return new WP_Error( 'mtal_customer_otp_mapping_conflict', 'اتصال فعال حساب و پرونده مشتری پس از تأیید کد تغییر کرده است.' );
+			}
+
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction(
+				array( self::table_name(), self::accounts_table_name(), self::audit_table_name() )
+			);
+			if ( is_wp_error( $transaction ) ) {
+				return $transaction;
+			}
+
+			$now = current_time( 'mysql', true );
+			$updated = $wpdb->update(
+				self::table_name(),
+				array(
+					'phone_verified_at' => $now,
+					'updated_at' => $now,
+				),
+				array(
+					'id' => $customer_id,
+					'phone' => $phone,
+					'wp_user_id' => $user_id,
+				),
+				array( '%s', '%s' ),
+				array( '%d', '%s', '%d' )
+			);
+			$latest = self::get_customer( $customer_id );
+			$audit = false !== $updated
+				&& $latest
+				&& ! empty( $latest->phone_verified_at )
+				&& self::record_audit_event(
+					'customer_phone_otp_verified',
+					$customer_id,
+					$user_id,
+					'success',
+					array( 'source' => 'mtal_account_otp_login' ),
+					$challenge_id
+				);
+			if ( ! $audit ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return new WP_Error( 'mtal_customer_otp_verification_persist_failed', 'ثبت وضعیت تأیید شماره و گزارش امنیتی کامل نشد.' );
+			}
+
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			if ( is_wp_error( $commit ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				return $commit;
+			}
+			return true;
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+		}
+	}
+
+	/**
 	 * Account-linking administration is restricted to the site administrator.
 	 */
 	private static function can_manage_identity_links() {
