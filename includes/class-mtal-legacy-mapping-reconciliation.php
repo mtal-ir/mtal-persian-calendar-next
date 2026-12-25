@@ -252,29 +252,82 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				return $transaction;
 			}
 
-			// Recheck the critical legacy pointer under the acquired identity locks.
+			// Lock and revalidate every mutable fact represented by the preflight
+			// fingerprint before any domain write.
+			$customers_table = MTAL_Customer_Registry::table_name();
+			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
+			$audit_table = MTAL_Customer_Registry::audit_table_name();
+			$usermeta_table = $wpdb->usermeta;
+			$capabilities_key = $wpdb->prefix . 'capabilities';
+
 			$locked_customer = $wpdb->get_row( $wpdb->prepare(
-				'SELECT id, wp_user_id FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE id = %d FOR UPDATE',
+				"SELECT id, wp_user_id, phone_verified_at FROM {$customers_table} WHERE id = %d FOR UPDATE",
 				$customer_id
 			) );
 			$customer_lookup_failed = ! empty( $wpdb->last_error );
-			$locked_user = get_userdata( $wp_user_id );
+
+			$capabilities_value = $wpdb->get_var( $wpdb->prepare(
+				"SELECT meta_value FROM {$usermeta_table} WHERE user_id = %d AND meta_key = %s LIMIT 1 FOR UPDATE",
+				$wp_user_id,
+				$capabilities_key
+			) );
+			$capabilities_lookup_failed = ! empty( $wpdb->last_error ) || null === $capabilities_value;
+
 			$pointer_rows = $wpdb->get_results( $wpdb->prepare(
-				'SELECT id FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE wp_user_id = %d FOR UPDATE',
+				"SELECT id FROM {$customers_table} WHERE wp_user_id = %d FOR UPDATE",
 				$wp_user_id
 			) );
 			$pointer_lookup_failed = ! is_array( $pointer_rows ) || ! empty( $wpdb->last_error );
-			$existing = $wpdb->get_results( $wpdb->prepare(
-				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE customer_id = %d OR wp_user_id = %d FOR UPDATE',
-				$customer_id,
+
+			$customer_mapping_rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE customer_id = %d FOR UPDATE",
+				$customer_id
+			) );
+			$customer_mapping_lookup_failed = ! is_array( $customer_mapping_rows ) || ! empty( $wpdb->last_error );
+			$user_mapping_rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE wp_user_id = %d FOR UPDATE",
 				$wp_user_id
 			) );
-			$mapping_lookup_failed = ! is_array( $existing ) || ! empty( $wpdb->last_error );
-			if ( $customer_lookup_failed || ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id || ! $locked_user
-				|| $pointer_lookup_failed || 1 !== count( $pointer_rows ) || $mapping_lookup_failed || ! empty( $existing ) ) {
+			$user_mapping_lookup_failed = ! is_array( $user_mapping_rows ) || ! empty( $wpdb->last_error );
+
+			// Lock existing audit rows by both indexed subjects. The fresh
+			// fingerprint check below also rejects any newly visible audit fact.
+			$customer_audit_rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT id FROM {$audit_table} WHERE customer_id = %d FOR UPDATE",
+				$customer_id
+			) );
+			$customer_audit_lookup_failed = ! is_array( $customer_audit_rows ) || ! empty( $wpdb->last_error );
+			$user_audit_rows = $wpdb->get_results( $wpdb->prepare(
+				"SELECT id FROM {$audit_table} WHERE target_user_id = %d FOR UPDATE",
+				$wp_user_id
+			) );
+			$user_audit_lookup_failed = ! is_array( $user_audit_rows ) || ! empty( $wpdb->last_error );
+
+			// Force WordPress to reload the locked capabilities row rather than
+			// trusting a potentially stale role/capability cache.
+			if ( function_exists( 'clean_user_cache' ) ) {
+				clean_user_cache( $wp_user_id );
+			}
+			$locked_user = get_userdata( $wp_user_id );
+
+			$lookup_failed = $customer_lookup_failed || $capabilities_lookup_failed
+				|| $pointer_lookup_failed || $customer_mapping_lookup_failed || $user_mapping_lookup_failed
+				|| $customer_audit_lookup_failed || $user_audit_lookup_failed;
+			if ( $lookup_failed || ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id
+				|| ! $locked_user || 1 !== count( $pointer_rows )
+				|| ! empty( $customer_mapping_rows ) || ! empty( $user_mapping_rows ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'locked_preflight_conflict' ), 'mtal_lmr_locked_preflight_conflict' );
-				return new WP_Error( 'mtal_lmr_locked_preflight_conflict', 'وضعیت زوج پس از قفل با پیش‌بررسی سازگار نیست؛ هیچ نگاشتی ثبت نشد.' );
+				return new WP_Error( 'mtal_lmr_locked_preflight_conflict', 'وضعیت زوج یا حساب پس از قفل با پیش‌بررسی سازگار نیست؛ هیچ نگاشتی ثبت نشد.' );
+			}
+
+			$locked_preflight = self::preflight_pair( $customer_id, $wp_user_id );
+			if ( is_wp_error( $locked_preflight ) || 'READY' !== $locked_preflight['status']
+				|| ! hash_equals( (string) $fingerprint, (string) $locked_preflight['fingerprint'] )
+				|| (string) $locked_customer->phone_verified_at !== (string) $current['proof_timestamp'] ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'locked_snapshot_changed' ), 'mtal_lmr_locked_snapshot_changed' );
+				return new WP_Error( 'mtal_lmr_locked_snapshot_changed', 'نقش، Legacy pointer، سوابق Mapping/Audit یا وضعیت OTP از زمان پیش‌بررسی تغییر کرده است؛ عملیات متوقف شد.' );
 			}
 
 			$now = current_time( 'mysql', true );
