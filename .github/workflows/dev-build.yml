@@ -9,6 +9,7 @@ on:
       - feature/customer-identity-registry-implementation
       - feature/mtal-account-identity-resolver-2026-12-25
       - feature/mtal-account-otp-integration-2026-12-25
+      - feature/mtal-account-email-transport-2026-12-25
 
 permissions:
   contents: read

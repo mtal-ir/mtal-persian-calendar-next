@@ -14,6 +14,7 @@ final class MTAL_Account_Auth_Settings {
 	const EMAIL_ENABLE_OPTION = 'mtal_account_auth_email_enabled';
 	const TEST_MODE_OPTION = 'mtal_account_auth_fake_test_mode';
 	const TEST_MOBILE_OPTION = 'mtal_account_auth_fake_test_mobile';
+	const TEST_EMAIL_OPTION = 'mtal_account_auth_fake_test_email';
 	const TEST_HOST = 'f.alachiqh.ir';
 	const TEST_CODE = '24681';
 
@@ -37,6 +38,17 @@ final class MTAL_Account_Auth_Settings {
 		return is_wp_error( $mobile ) ? '' : (string) $mobile;
 	}
 
+	public static function get_test_email() {
+		$email = sanitize_email( (string) get_option( self::TEST_EMAIL_OPTION, '' ) );
+		return is_email( $email ) ? strtolower( $email ) : '';
+	}
+
+	public static function is_test_email( $email ) {
+		$email = strtolower( sanitize_email( (string) $email ) );
+		return self::is_test_mode_enabled() && '' !== self::get_test_email()
+			&& is_email( $email ) && hash_equals( self::get_test_email(), $email );
+	}
+
 	public static function is_test_mode_enabled() {
 		return self::is_test_host()
 			&& 'yes' === (string) get_option( self::TEST_MODE_OPTION, 'no' )
@@ -53,12 +65,12 @@ final class MTAL_Account_Auth_Settings {
 		return ! self::is_test_mode_enabled() && ( true === $value || 1 === $value || '1' === $value || 'yes' === $value );
 	}
 
-	public static function is_channel_enabled( $channel ) {
+	public static function is_channel_enabled( $channel, $destination = '' ) {
 		if ( 'sms' === $channel ) {
-			return self::is_test_mode_enabled() || self::is_live_sms_enabled();
+			return self::is_test_mode_enabled() ? self::is_test_mobile( $destination ) : self::is_live_sms_enabled();
 		}
 		if ( 'email' === $channel ) {
-			return self::is_live_email_enabled();
+			return self::is_test_mode_enabled() ? self::is_test_email( $destination ) : self::is_live_email_enabled();
 		}
 		return false;
 	}
@@ -83,8 +95,13 @@ final class MTAL_Account_Auth_Settings {
 	 * still stores only its keyed hash, never this code itself.
 	 */
 	public static function filter_generated_code( $code, $purpose, $subject, $destinations ) {
-		if ( 'login' !== $purpose || ! self::is_test_mode_enabled() || ! is_array( $destinations )
-			|| 1 !== count( $destinations ) || empty( $destinations['sms'] ) || ! self::is_test_mobile( $destinations['sms'] ) ) {
+		if ( 'login' !== $purpose || ! self::is_test_mode_enabled() || ! is_array( $destinations ) || empty( $destinations ) ) {
+			return $code;
+		}
+		if ( isset( $destinations['sms'] ) && ! self::is_test_mobile( $destinations['sms'] ) ) {
+			return $code;
+		}
+		if ( isset( $destinations['email'] ) && ! self::is_test_email( $destinations['email'] ) ) {
 			return $code;
 		}
 		return self::TEST_CODE;
@@ -102,6 +119,9 @@ final class MTAL_Account_Auth_Settings {
 		}
 		$destinations = isset( $context['flow_destinations'] ) && is_array( $context['flow_destinations'] ) ? $context['flow_destinations'] : array();
 		if ( 'sms' === $channel && ! empty( $destinations['sms'] ) && self::is_test_mobile( $destinations['sms'] ) ) {
+			return new MTAL_Account_Auth_Fake_Browser_Provider();
+		}
+		if ( 'email' === $channel && ! empty( $destinations['email'] ) && self::is_test_email( $destinations['email'] ) ) {
 			return new MTAL_Account_Auth_Fake_Browser_Provider();
 		}
 		// Test mode blocks every other login channel/destination; no real delivery fallback.
@@ -142,7 +162,12 @@ final class MTAL_Account_Auth_Settings {
 				wp_safe_redirect( $redirect );
 				exit;
 			}
+			$test_email = isset( $_POST['fake_test_email'] ) ? strtolower( sanitize_email( wp_unslash( $_POST['fake_test_email'] ) ) ) : '';
+			if ( '' !== $test_email && ! is_email( $test_email ) ) {
+				wp_die( 'ایمیل آزمایشی معتبر نیست.', '', array( 'response' => 400 ) );
+			}
 			update_option( self::TEST_MOBILE_OPTION, (string) $mobile, false );
+			update_option( self::TEST_EMAIL_OPTION, $test_email, false );
 			update_option( self::TEST_MODE_OPTION, 'yes', false );
 			// Test mode and live delivery are mutually exclusive.
 			update_option( self::ENABLE_OPTION, false, false );
@@ -175,6 +200,7 @@ final class MTAL_Account_Auth_Settings {
 		$live_enabled = ! $test_mode && self::is_live_sms_enabled();
 		$email_live_enabled = ! $test_mode && self::is_live_email_enabled();
 		$test_mobile = self::get_test_mobile();
+		$test_email = self::get_test_email();
 
 		echo '<div class="wrap"><h1>ورود حساب MTAL با کد یک‌بارمصرف</h1>';
 		if ( isset( $_GET['mtal_auth_settings_saved'] ) && '1' === (string) wp_unslash( $_GET['mtal_auth_settings_saved'] ) ) {
@@ -203,7 +229,9 @@ final class MTAL_Account_Auth_Settings {
 			echo '<label><input type="checkbox" name="fake_test_mode" value="yes" ' . checked( $test_mode, true, false ) . '> فعال‌کردن Fake Provider برای یک شماره تست</label>';
 			echo '<p class="description">این حالت فقط روی f.alachiqh.ir معتبر است، ارسال واقعی ندارد و فقط برای شماره‌ای کار می‌کند که در فیلد زیر ثبت می‌کنید. فعال‌کردن آن، ارسال واقعی پیامک ورود را خاموش می‌کند.</p>';
 			echo '<label for="mtal-account-auth-test-mobile">شماره موبایل حساب تست</label><br>';
-			echo '<input id="mtal-account-auth-test-mobile" type="tel" class="regular-text" name="fake_test_mobile" value="' . esc_attr( $test_mobile ) . '" placeholder="09xxxxxxxxx">';
+			echo '<input id="mtal-account-auth-test-mobile" type="tel" class="regular-text" name="fake_test_mobile" value="' . esc_attr( $test_mobile ) . '" placeholder="09xxxxxxxxx"><br>';
+			echo '<label for="mtal-account-auth-test-email">ایمیل تأییدشده حساب تست (اختیاری)</label><br>';
+			echo '<input id="mtal-account-auth-test-email" type="email" class="regular-text" name="fake_test_email" value="' . esc_attr( $test_email ) . '" placeholder="test@example.com">';
 			if ( $test_mode ) {
 				echo '<p class="description"><strong>کد ثابت آزمایشی: ' . esc_html( self::TEST_CODE ) . '</strong> — این کد فقط برای همین شماره در همین Staging پذیرفته می‌شود و در دیتابیس ذخیره نمی‌شود.</p>';
 			}
@@ -224,11 +252,15 @@ final class MTAL_Account_Auth_Fake_Browser_Provider implements MTAL_Account_Comm
 
 	public function send( $recipient, $message, $context = array() ) {
 		if ( ! $this->is_available() || ! is_array( $context )
-			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' )
-			|| ! MTAL_Account_Auth_Settings::is_test_mobile( $recipient )
-			|| empty( $context['flow_destinations']['sms'] )
-			|| ! MTAL_Account_Auth_Settings::is_test_mobile( $context['flow_destinations']['sms'] )
-			|| ! MTAL_Account_Auth_Settings::is_test_mobile( $recipient ) ) {
+			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' ) ) {
+			return new WP_Error( 'mtal_account_fake_provider_rejected', 'درخواست Fake Provider خارج از محدوده آزمایش مجاز است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+		}
+		$destinations = isset( $context['flow_destinations'] ) && is_array( $context['flow_destinations'] ) ? $context['flow_destinations'] : array();
+		$sms_allowed = ! empty( $destinations['sms'] ) && MTAL_Account_Auth_Settings::is_test_mobile( $destinations['sms'] )
+			&& MTAL_Account_Auth_Settings::is_test_mobile( $recipient );
+		$email_allowed = ! empty( $destinations['email'] ) && MTAL_Account_Auth_Settings::is_test_email( $destinations['email'] )
+			&& MTAL_Account_Auth_Settings::is_test_email( $recipient );
+		if ( ! $sms_allowed && ! $email_allowed ) {
 			return new WP_Error( 'mtal_account_fake_provider_rejected', 'درخواست Fake Provider خارج از محدوده آزمایش مجاز است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 		}
 		return array(

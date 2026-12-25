@@ -16,6 +16,8 @@ function get_option( $key, $default = false ) {
 		: $default;
 }
 function home_url() { return $GLOBALS['mtal_auth_test_home']; }
+function sanitize_email( $value ) { return filter_var( (string) $value, FILTER_SANITIZE_EMAIL ); }
+function is_email( $value ) { return false !== filter_var( (string) $value, FILTER_VALIDATE_EMAIL ); }
 function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 function add_action() {}
 function add_filter() {}
@@ -177,6 +179,32 @@ mtal_auth_policy_assert(
 	) ),
 	'email delivery is blocked in SMS-only fake mode to prevent a real email'
 );
+
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_EMAIL_OPTION ] = 'otp-test@example.com';
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_channel_enabled( 'email', 'otp-test@example.com' ), 'configured staging email can use the fake email channel' );
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_channel_enabled( 'email', 'other@example.com' ), 'other verified email addresses are excluded from fake staging delivery' );
+mtal_auth_policy_assert(
+	MTAL_Account_Auth_Settings::TEST_CODE === MTAL_Account_Auth_Settings::filter_generated_code(
+		'13579',
+		'login',
+		'mtal-user:2',
+		array( 'email' => 'otp-test@example.com' )
+	),
+	'fixed staging code is available for the explicitly configured email-only test identity'
+);
+$email_fake_provider = MTAL_Account_Auth_Settings::filter_provider(
+	$real_provider,
+	'email',
+	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'email' => 'otp-test@example.com' ) )
+);
+mtal_auth_policy_assert( $email_fake_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'fake provider intercepts only the explicitly configured staging email' );
+$email_delivery = $email_fake_provider->send(
+	'otp-test@example.com',
+	'کد یک‌بارمصرف MTAL: ' . MTAL_Account_Auth_Settings::TEST_CODE,
+	array( 'purpose' => 'login', 'flow_destinations' => array( 'email' => 'otp-test@example.com' ) )
+);
+mtal_auth_policy_assert( is_array( $email_delivery ) && 'accepted' === $email_delivery['delivery_state'], 'fake email provider accepts without sending a real email' );
+unset( $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_EMAIL_OPTION ] );
 
 $GLOBALS['mtal_auth_test_home'] = 'https://alachiqh.ir';
 mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mode_enabled(), 'fake mode is hard-disabled outside the exact staging hostname' );

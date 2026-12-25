@@ -393,8 +393,14 @@ final class MTAL_Account_OTP {
 				} else {
 					$delivery[ $channel ] = 'accepted';
 				}
-				$provider_label = is_wp_error( $result ) ? $result->get_error_code() : ( isset( $result['provider'] ) ? sanitize_key( $result['provider'] ) : 'adapter' );
-				if ( ! MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_delivery_' . $channel, $delivery[ $channel ], array( 'provider' => $provider_label ) ) ) {
+				$provider_label = ! is_wp_error( $result ) && isset( $result['provider'] ) ? sanitize_key( $result['provider'] ) : 'unknown';
+				$route_label = 'email' === $channel ? MTAL_Account_Communication::get_email_route() : 'sms';
+				$audit_details = array(
+					'provider' => $provider_label,
+					'route' => sanitize_key( $route_label ),
+					'error_code' => is_wp_error( $result ) ? sanitize_key( $result->get_error_code() ) : '',
+				);
+				if ( ! MTAL_Account_OTP_Storage::record_audit( $challenge_id, 'otp_delivery_' . $channel, $delivery[ $channel ], $audit_details ) ) {
 					$revoked = MTAL_Account_OTP_Storage::update_challenge( $challenge_id, array( 'status' => 'revoked', 'delivery_status' => 'unknown', 'updated_at' => current_time( 'mysql', true ) ) );
 					return new WP_Error( $revoked ? 'mtal_otp_delivery_audit_failed' : 'mtal_otp_delivery_audit_revoke_failed', $revoked ? 'ثبت نتیجه ارسال در گزارش امنیتی انجام نشد؛ این کد برای جلوگیری از وضعیت مبهم باطل شد.' : 'ثبت گزارش ارسال و ابطال کد هر دو با خطا روبه‌رو شدند؛ بررسی فوری وضعیت عملیات لازم است.' );
 				}
