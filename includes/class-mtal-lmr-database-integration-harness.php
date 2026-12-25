@@ -154,7 +154,7 @@ final class MTAL_LMR_Database_Integration_Harness {
 			if ( $transaction_started && ! MTAL_Customer_Identity_Operations::rollback_transaction() ) {
 				$cleanup_failure = 'Rollback اضطراری تراکنش ناموفق بود.';
 			}
-			if ( ! empty( $primary_locks ) ) {
+			if ( is_array( $primary_locks ) && ! empty( $primary_locks ) ) {
 				MTAL_Customer_Identity_Operations::release_locks( $primary_locks );
 			}
 			if ( $second_lock_held && $second_db ) {
