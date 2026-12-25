@@ -69,12 +69,22 @@ final class MTAL_Account_Communication {
 	 * @return array|WP_Error
 	 */
 	public static function send( $channel, $recipient, $message, $context = array() ) {
-		$provider = self::get_provider( $channel );
+		$context = is_array( $context ) ? $context : array();
+		$provider = apply_filters( 'mtal_account_communication_provider_for_context', null, sanitize_key( $channel ), $context );
+		if ( null === $provider ) {
+			$provider = self::get_provider( $channel );
+		} elseif ( is_wp_error( $provider ) ) {
+			return $provider;
+		} elseif ( ! $provider instanceof MTAL_Account_Communication_Provider_Interface ) {
+			return new WP_Error( 'mtal_account_provider_invalid', 'ارائه‌دهنده ارتباطی MTAL معتبر نیست.' );
+		} elseif ( ! $provider->is_available() ) {
+			return new WP_Error( 'mtal_account_provider_unavailable', 'ارائه‌دهنده ارتباطی انتخاب‌شده در دسترس نیست.' );
+		}
 		if ( is_wp_error( $provider ) ) {
 			return $provider;
 		}
 		try {
-			$result = $provider->send( $recipient, $message, is_array( $context ) ? $context : array() );
+			$result = $provider->send( $recipient, $message, $context );
 		} catch ( Throwable $exception ) {
 			return new WP_Error( 'mtal_account_delivery_exception', 'در اجرای سرویس ارسال خطای داخلی رخ داد؛ نتیجه ارسال باید بررسی شود.', array( 'delivery_state' => 'unknown', 'retryable' => false ) );
 		}
