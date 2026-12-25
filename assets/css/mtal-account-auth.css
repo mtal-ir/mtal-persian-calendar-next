@@ -1,0 +1,47 @@
+.mtal-account-auth {
+	max-width: 440px;
+	margin: 1.5rem auto;
+}
+.mtal-account-auth__form {
+	display: grid;
+	gap: 1rem;
+}
+.mtal-account-auth__field,
+.mtal-account-auth__otp {
+	display: grid;
+	gap: .45rem;
+}
+.mtal-account-auth__form input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 46px;
+	padding: .65rem .8rem;
+	border: 1px solid #c9c9c9;
+	border-radius: 8px;
+	font: inherit;
+}
+.mtal-account-auth__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .6rem;
+}
+.mtal-account-auth__actions button {
+	min-height: 44px;
+	padding: .55rem 1rem;
+	border: 0;
+	border-radius: 8px;
+	background: #637426;
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+.mtal-account-auth__actions button:disabled {
+	opacity: .6;
+	cursor: wait;
+}
+.mtal-account-auth__status {
+	min-height: 1.5em;
+}
+.mtal-account-auth [hidden] {
+	display: none !important;
+}
