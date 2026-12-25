@@ -471,10 +471,9 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 						$customer_id,
 						$wp_user_id
 					) );
-					$foreign_audit_count = $wpdb->get_var( $wpdb->prepare(
-						"SELECT COUNT(*) FROM {$audit_table} WHERE operation_id = %s AND event_type <> %s",
-						$operation_id,
-						self::AUDIT_EVENT
+					$operation_audit_count = $wpdb->get_var( $wpdb->prepare(
+						"SELECT COUNT(*) FROM {${tableVar}} WHERE operation_id = %s",
+						$operation_id
 					) );
 					$registry = $wpdb->get_row( $wpdb->prepare(
 						"SELECT wp_user_id, phone_verified_at FROM {$customers_table} WHERE id = %d LIMIT 1",
@@ -485,7 +484,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 						&& (string) $registry->phone_verified_at === $proof_timestamp;
 					if ( ! $final || 'active' !== $final->status || absint( $final->active_customer_id ) !== $customer_id
 						|| absint( $final->active_wp_user_id ) !== $wp_user_id || 1 !== (int) $audit_final
-						|| 0 !== (int) $foreign_audit_count || ! $registry_unchanged
+						|| 1 !== (int) $operation_audit_count || ! $registry_unchanged
 						|| is_wp_error( $operation_final ) || ! $operation_final || 'succeeded' !== $operation_final->status
 						|| ! empty( $wpdb->last_error ) ) {
 						return new WP_Error( 'mtal_lmr_post_commit_verification_failed', 'تأیید Mapping، Audit، Journal یا عدم تغییر Legacy/OTP پس از Commit کامل نیست.' );
@@ -578,15 +577,14 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				$customer_id,
 				$wp_user_id
 			) );
-			$foreign_audit_count = $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$audit} WHERE operation_id = %s AND event_type <> %s",
-				$operation_id,
-				self::AUDIT_EVENT
+			$operation_audit_count = $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM {${tableVar}} WHERE operation_id = %s",
+				$operation_id
 			) );
-			if ( ! is_array( $mapping ) || null === $audit_count || null === $foreign_audit_count || ! empty( $wpdb->last_error ) ) {
+			if ( ! is_array( $mapping ) || null === $audit_count || null === $operation_audit_count || ! empty( $wpdb->last_error ) ) {
 				return new WP_Error( 'mtal_lmr_recovery_lookup_failed', 'خواندن شواهد بازیابی ناموفق بود؛ عملیات باز می‌ماند.' );
 			}
-			if ( 1 === count( $mapping ) && 1 === (int) $audit_count && 0 === (int) $foreign_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
+			if ( 1 === count( $mapping ) && 1 === (int) $audit_count && 0 === (int) $operation_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
 				$row = $mapping[0];
 				if ( absint( $row->customer_id ) !== $customer_id || absint( $row->wp_user_id ) !== $wp_user_id
 					|| 'active' !== $row->status || absint( $row->active_customer_id ) !== $customer_id
@@ -603,7 +601,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				}
 				return true;
 			}
-			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $foreign_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
+			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $operation_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
 				$failed = MTAL_Customer_Identity_Operations::update_operation(
 					$operation_id,
 					'failed',
