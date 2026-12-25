@@ -22,7 +22,7 @@ $verify_method = false !== $verify_start && false !== $class_end ? substr( $auth
 
 mtal_email_verification_assert( false !== strpos( $otp, "'email_verification'" ), 'OTP engine recognizes a distinct email_verification purpose' );
 mtal_email_verification_assert( false !== strpos( $otp, 'public static function get_challenge_purpose' ), 'server can read the purpose of an opaque active challenge' );
-mtal_email_verification_assert( false !== strpos( $request_method, "'email_verification'" ) && false !== strpos( $request_method, "array( 'email' => $email )" ), 'unverified canonical email receives its own email-verification challenge' );
+mtal_email_verification_assert( false !== strpos( $request_method, "'email_verification'" ) && false !== strpos( $request_method, "array( 'email' => \$email )" ), 'unverified canonical email receives its own email-verification challenge' );
 mtal_email_verification_assert( false !== strpos( $request_method, 'get_verified_channels' ) && false !== strpos( $request_method, 'is_channel_enabled' ), 'email verification is required only when email is not already verified and email OTP is enabled' );
 mtal_email_verification_assert( false !== strpos( $verify_method, 'get_challenge_purpose' ) && false !== strpos( $verify_method, 'MTAL_Account_OTP::verify( $challenge_id, $purpose' ), 'server selects the challenge purpose and consumes the same OTP' );
 mtal_email_verification_assert( false !== strpos( $verify_method, 'META_EMAIL_VERIFIED_VALUE' ), 'successful email OTP writes the MTAL canonical email verified marker' );
