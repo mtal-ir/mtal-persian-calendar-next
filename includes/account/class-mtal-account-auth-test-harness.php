@@ -136,6 +136,7 @@ final class MTAL_Account_Auth_Test_Harness {
 			$admin_user = self::create_user( 'administrator' );
 			$unlinked_user = self::create_user( 'subscriber' );
 			$customer_phone = self::unique_phone();
+			self::$flow_hashes[] = self::invoke_private( 'MTAL_Account_OTP', 'flow_hash', array( 'login', $customer_phone ) );
 			$unlinked_phone = self::unique_phone();
 			$customer_id = self::create_customer_record( $customer_phone, $customer_user->ID, true );
 			$unlinked_customer_id = self::create_customer_record( $unlinked_phone, 0, false );
@@ -428,6 +429,14 @@ final class MTAL_Account_Auth_Test_Harness {
 			$wpdb->delete( MTAL_Account_OTP_Storage::challenges_table(), array( 'challenge_id' => $challenge_id ), array( '%s' ) );
 		}
 		foreach ( array_unique( self::$flow_hashes ) as $flow_hash ) {
+			$remaining_ids = $wpdb->get_col( $wpdb->prepare(
+				'SELECT challenge_id FROM ' . MTAL_Account_OTP_Storage::challenges_table() . ' WHERE flow_hash = %s',
+				$flow_hash
+			) );
+			foreach ( (array) $remaining_ids as $remaining_id ) {
+				$wpdb->delete( MTAL_Account_OTP_Storage::audit_table(), array( 'operation_id' => $remaining_id ), array( '%s' ) );
+				$wpdb->delete( MTAL_Account_OTP_Storage::challenges_table(), array( 'challenge_id' => $remaining_id ), array( '%s' ) );
+			}
 			$wpdb->delete( MTAL_Account_OTP_Storage::flows_table(), array( 'flow_hash' => $flow_hash ), array( '%s' ) );
 			foreach ( array( 'request', 'verify' ) as $action ) {
 				$scope = hash_hmac( 'sha256', $action . '|subject|' . $flow_hash, wp_salt( 'auth' ) );
