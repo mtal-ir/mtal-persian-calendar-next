@@ -36,7 +36,9 @@ final class MTAL_Account_Auth {
 	 * dedicated administrator setting is implemented and explicitly enabled.
 	 */
 	private static function is_login_sms_enabled() {
-		$enabled = (bool) get_option( 'mtal_account_auth_sms_enabled', false );
+		$enabled = class_exists( 'MTAL_Account_Auth_Settings' )
+			? MTAL_Account_Auth_Settings::is_login_enabled()
+			: (bool) get_option( 'mtal_account_auth_sms_enabled', false );
 		return (bool) apply_filters( 'mtal_account_auth_sms_enabled', $enabled );
 	}
 
@@ -104,6 +106,11 @@ final class MTAL_Account_Auth {
 		}
 		$mobile = MTAL_Customer_Registry::normalize_phone( $raw_mobile );
 		if ( is_wp_error( $mobile ) ) {
+			return false;
+		}
+		if ( class_exists( 'MTAL_Account_Auth_Settings' )
+			&& MTAL_Account_Auth_Settings::is_test_mode_enabled()
+			&& ! MTAL_Account_Auth_Settings::is_test_mobile( $mobile ) ) {
 			return false;
 		}
 		$customer = MTAL_Customer_Registry::get_by_phone( $mobile );
@@ -259,3 +266,6 @@ final class MTAL_Account_Auth {
 		);
 	}
 }
+
+require_once MTAL_PC_PATH . 'includes/account/class-mtal-account-auth-settings.php';
+MTAL_Account_Auth_Settings::init();
