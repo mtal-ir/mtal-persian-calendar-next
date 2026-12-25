@@ -14,7 +14,7 @@ final class MTAL_Customer_Registry {
 
 	private static $pending_account_deletions = array();
 
-	const DB_VERSION = '8';
+	const DB_VERSION = '9';
 	const DB_VERSION_OPTION = 'mtal_customer_registry_db_version';
 	const LEGACY_ADMIN_EXEMPT_USER_OPTION = 'mtal_customer_legacy_admin_exempt_user_id';
 
@@ -148,13 +148,18 @@ final class MTAL_Customer_Registry {
 		}
 
 		/*
-		 * Version 8 is a deliberately narrow migration. Version 7 already has
-		 * all registry tables; only the phone column's NULL contract needs repair.
+		 * Version 7 already has all registry tables and needs the established
+		 * phone-nullability repair plus the new indexed audit lookup.
 		 */
 		if ( '7' === $stored_version ) {
 			$migration = self::migrate_phone_column_to_nullable();
 			if ( is_wp_error( $migration ) ) {
 				self::log_schema_migration_error( $migration );
+				return;
+			}
+			$audit_index = self::ensure_audit_target_user_index();
+			if ( is_wp_error( $audit_index ) ) {
+				self::log_schema_migration_error( $audit_index );
 				return;
 			}
 			if ( ! self::store_db_version() ) {
@@ -184,7 +189,76 @@ final class MTAL_Customer_Registry {
 	 */
 	private static function log_schema_migration_error( $error ) {
 		$code = is_wp_error( $error ) ? $error->get_error_code() : 'unknown';
-		error_log( '[MTAL] Customer Registry schema migration v8 did not complete (' . sanitize_key( $code ) . ').' );
+		error_log( '[MTAL] Customer Registry schema migration did not complete (' . sanitize_key( $code ) . ').' );
+	}
+
+	/**
+	 * Ensure the Audit target-user lookup has a verified non-unique index.
+	 *
+	 * @return true|WP_Error
+	 */
+	private static function ensure_audit_target_user_index() {
+		global $wpdb;
+		$table = self::audit_table_name();
+		if ( ! self::table_exists( $table ) ) {
+			return new WP_Error( 'mtal_registry_audit_table_missing' );
+		}
+
+		$quoted_table = str_replace( '`', '``', $table );
+		$indexes = $wpdb->get_results(
+			$wpdb->prepare( "SHOW INDEX FROM `{$quoted_table}` WHERE Key_name = %s", 'target_user_id' ),
+			ARRAY_A
+		);
+		if ( ! is_array( $indexes ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_registry_audit_index_lookup_failed' );
+		}
+		if ( ! empty( $indexes ) ) {
+			$index = $indexes[0];
+			return 1 === count( $indexes )
+				&& isset( $index['Column_name'], $index['Seq_in_index'], $index['Non_unique'] )
+				&& 'target_user_id' === (string) $index['Column_name']
+				&& 1 === (int) $index['Seq_in_index']
+				&& 1 === (int) $index['Non_unique']
+				? true
+				: new WP_Error( 'mtal_registry_audit_index_definition_conflict' );
+		}
+
+		$lock_name = 'mtal_registry_audit_index_' . substr( md5( $table ), 0, 20 );
+		$lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock_name ) );
+		if ( '1' !== (string) $lock ) {
+			return new WP_Error( 'mtal_registry_audit_index_lock_unavailable' );
+		}
+		try {
+			$indexes = $wpdb->get_results(
+				$wpdb->prepare( "SHOW INDEX FROM `{$quoted_table}` WHERE Key_name = %s", 'target_user_id' ),
+				ARRAY_A
+			);
+			if ( ! is_array( $indexes ) || ! empty( $wpdb->last_error ) ) {
+				return new WP_Error( 'mtal_registry_audit_index_recheck_failed' );
+			}
+			if ( empty( $indexes ) ) {
+				$altered = $wpdb->query( "ALTER TABLE `{$quoted_table}` ADD KEY `target_user_id` (`target_user_id`)" );
+				if ( false === $altered ) {
+					return new WP_Error( 'mtal_registry_audit_index_create_failed' );
+				}
+			}
+			$verified = $wpdb->get_results(
+				$wpdb->prepare( "SHOW INDEX FROM `{$quoted_table}` WHERE Key_name = %s", 'target_user_id' ),
+				ARRAY_A
+			);
+			if ( ! is_array( $verified ) || 1 !== count( $verified ) || ! empty( $wpdb->last_error ) ) {
+				return new WP_Error( 'mtal_registry_audit_index_verification_failed' );
+			}
+			$index = $verified[0];
+			if ( ! isset( $index['Column_name'], $index['Seq_in_index'], $index['Non_unique'] )
+				|| 'target_user_id' !== (string) $index['Column_name']
+				|| 1 !== (int) $index['Seq_in_index'] || 1 !== (int) $index['Non_unique'] ) {
+				return new WP_Error( 'mtal_registry_audit_index_definition_conflict' );
+			}
+			return true;
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+		}
 	}
 
 	/**
@@ -355,6 +429,11 @@ final class MTAL_Customer_Registry {
 			KEY created_at (created_at)
 		) {$charset_collate};";
 		dbDelta( $audit_sql );
+		$audit_index_ready = self::ensure_audit_target_user_index();
+		if ( is_wp_error( $audit_index_ready ) ) {
+			self::log_schema_migration_error( $audit_index_ready );
+			return;
+		}
 
 		$operations_table_ready = class_exists( 'MTAL_Customer_Identity_Operations' ) && MTAL_Customer_Identity_Operations::create_table();
 
