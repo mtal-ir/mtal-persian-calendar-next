@@ -335,7 +335,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			$journal = MTAL_Customer_Identity_Operations::update_operation(
 				$operation_id,
 				'succeeded',
-				array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $mapping->id ), 'outcome' => 'reconciled' )
+				array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $mapping->id ), 'outcome' => 'reconciled', 'proof_timestamp_hash' => hash( 'sha256', (string) $current['proof_timestamp'] ) )
 			);
 			if ( is_wp_error( $journal ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
@@ -345,7 +345,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 
 			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
 			if ( is_wp_error( $commit ) ) {
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'commit_uncertain' ), $commit->get_error_code() );
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'commit_uncertain', 'proof_timestamp_hash' => hash( 'sha256', (string) $current['proof_timestamp'] ) ), $commit->get_error_code() );
 				return $commit;
 			}
 
@@ -365,7 +365,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			if ( ! $final || 'active' !== $final->status || absint( $final->active_customer_id ) !== $customer_id
 				|| absint( $final->active_wp_user_id ) !== $wp_user_id || 1 !== (int) $audit_final
 				|| is_wp_error( $operation_final ) || ! $operation_final || 'succeeded' !== $operation_final->status ) {
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'post_commit_verification_failed' ), 'mtal_lmr_post_commit_verification_failed' );
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'post_commit_verification_failed', 'proof_timestamp_hash' => hash( 'sha256', (string) $current['proof_timestamp'] ) ), 'mtal_lmr_post_commit_verification_failed' );
 				return new WP_Error( 'mtal_lmr_post_commit_verification_failed', 'Commit انجام شده یا نامشخص است اما تأیید نهایی کامل نیست؛ اجرای مجدد ممنوع و بررسی لازم است.' );
 			}
 
