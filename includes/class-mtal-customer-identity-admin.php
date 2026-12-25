@@ -447,7 +447,7 @@ final class MTAL_Customer_Identity_Admin {
 			echo '<div class="notice notice-error inline"><p>پیش‌بررسی متوقف شد: ' . esc_html( $rows->get_error_code() ) . '</p></div>';
 			return;
 		}
-		echo '<table class="widefat striped"><thead><tr><th>پرونده</th><th>حساب WordPress</th><th>نقش</th><th>وضعیت</th><th>علت</th><th>Timestamp احراز</th><th>عملیات</th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><th>پرونده</th><th>حساب WordPress</th><th>نقش</th><th>وضعیت</th><th>علت</th><th>وضعیت phone_verified_at</th><th>عملیات</th></tr></thead><tbody>';
 		if ( empty( $rows ) ) {
 			echo '<tr><td colspan="7">Legacy pointer فعالی برای بررسی پیدا نشد.</td></tr>';
 		}
@@ -469,7 +469,7 @@ final class MTAL_Customer_Identity_Admin {
 			echo '<td>' . esc_html( $row['role'] ) . '</td>';
 			echo '<td><strong>' . esc_html( isset( $labels[ $status ] ) ? $labels[ $status ] : $status ) . '</strong></td>';
 			echo '<td><code>' . esc_html( sanitize_key( $row['reason'] ) ) . '</code></td>';
-			echo '<td>' . esc_html( ! empty( $row['phone_verified'] ) ? 'مقدار موجود' : 'خالی' ) . '؛ بدون تغییر</td>';
+			echo '<td>' . esc_html( ! empty( $row['phone_verified'] ) ? 'ثبت شده' : 'خالی' ) . '؛ اثبات OTP نیست و بدون تغییر</td>';
 			echo '<td>';
 			if ( 'READY' === $status && ! empty( $row['fingerprint'] ) ) {
 				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
