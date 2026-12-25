@@ -311,7 +311,7 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				'verify_subject' => array( 'limit' => 2, 'window' => 900, 'block' => 300 ),
 				'verify_ip'      => array( 'limit' => 1000, 'window' => 900, 'block' => 300 ),
 			);
-			$wrong = MTAL_Account_OTP::verify( $verify_issue['challenge_id'], 'login', $subject, '000000', array( 'sms' => '09120000000' ) );
+			$wrong = MTAL_Account_OTP::verify( $verify_issue['challenge_id'], 'login', $subject, '00000', array( 'sms' => '09120000000' ) );
 			self::assert_result( is_wp_error( $wrong ) && 'mtal_otp_invalid_or_expired' === $wrong->get_error_code(), 'اولین تلاش اشتباه در Verify Rate Limit' );
 			$blocked_verify = MTAL_Account_OTP::verify( $verify_issue['challenge_id'], 'login', $subject, $verify_code, array( 'sms' => '09120000000' ) );
 			self::assert_result( is_wp_error( $blocked_verify ) && 'mtal_otp_rate_limited' === $blocked_verify->get_error_code(), 'مسدودشدن تلاش بعدی Verify' );
@@ -338,7 +338,7 @@ final class MTAL_Account_OTP_Boundary_Harness {
 				'verify_subject' => array( 'limit' => 1000, 'window' => 900, 'block' => 300 ),
 				'verify_ip'      => array( 'limit' => 2, 'window' => 900, 'block' => 300 ),
 			);
-			$ip_wrong = MTAL_Account_OTP::verify( $ip_verify_one['challenge_id'], 'login', $ip_verify_subject_one, '000000', array( 'sms' => '09120000000' ) );
+			$ip_wrong = MTAL_Account_OTP::verify( $ip_verify_one['challenge_id'], 'login', $ip_verify_subject_one, '00000', array( 'sms' => '09120000000' ) );
 			self::assert_result( is_wp_error( $ip_wrong ) && 'mtal_otp_invalid_or_expired' === $ip_wrong->get_error_code(), 'اولین Verify از IP محدودشده' );
 			$ip_blocked = MTAL_Account_OTP::verify( $ip_verify_two['challenge_id'], 'login', $ip_verify_subject_two, $ip_verify_two_code, array( 'sms' => '09120000000' ) );
 			self::assert_result( is_wp_error( $ip_blocked ) && 'mtal_otp_rate_limited' === $ip_blocked->get_error_code(), 'مسدودشدن Verify دوم از همان IP' );
