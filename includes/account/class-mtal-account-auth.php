@@ -137,7 +137,7 @@ final class MTAL_Account_Auth {
 	}
 
 	private static function generic_login_message() {
-		return 'اگر این شماره به یک حساب مشتری فعال متصل باشد، کد ورود برای آن ارسال می‌شود.';
+		return 'اگر این شماره به حساب مشتری فعال متصل باشد و سرویس ارسال در دسترس باشد، کد ورود ارسال می‌شود.';
 	}
 
 	private static function generic_verify_error() {
