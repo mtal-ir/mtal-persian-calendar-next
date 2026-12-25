@@ -46,7 +46,7 @@ $assert = static function ( $condition, $label ) use ( &$checks ) {
 	echo "PASS: {$label}\n";
 };
 
-$scenario = static function ( $fault = '' ) {
+$scenario = static function ( $fault = '', $rollback_failure = false ) {
 	$state = array(
 		'calls' => array(),
 		'mapping_id' => 0,
@@ -119,9 +119,9 @@ $scenario = static function ( $fault = '' ) {
 				? true
 				: ( 'post_commit_verify' === $fault ? $error( 'injected_post_commit_failure' ) : true );
 		},
-		'rollback' => static function () use ( &$state, $call, $fault ) {
+		'rollback' => static function () use ( &$state, $call, $rollback_failure ) {
 			$call( 'rollback' );
-			if ( 'rollback_failure' === $fault ) {
+			if ( $rollback_failure ) {
 				return false;
 			}
 			$state['rolled_back'] = true;
@@ -153,6 +153,9 @@ list( $result, $state ) = $scenario( 'mapping_insert' );
 $assert( is_wp_error( $result ) && $state['rolled_back'] && ! $state['audit'] && ! $state['committed'], 'mapping insert failure rolls back before audit and commit' );
 $assert( '' !== $state['failed'] && '' === $state['recovery'], 'mapping insert failure is marked failed after rollback' );
 
+list( $result, $state ) = $scenario( 'mapping_readback' );
+$assert( is_wp_error( $result ) && $state['rolled_back'] && ! $state['committed'], 'mapping readback mismatch rolls back the insert' );
+
 list( $result, $state ) = $scenario( 'audit_insert' );
 $assert( is_wp_error( $result ) && $state['rolled_back'] && ! $state['committed'], 'audit failure rolls back the mapping' );
 $assert( false === array_search( 'update_journal', $state['calls'], true ), 'audit failure never marks journal success' );
@@ -169,7 +172,7 @@ list( $result, $state ) = $scenario( 'post_commit_verify' );
 $assert( is_wp_error( $result ) && $state['committed'] && ! $state['rolled_back'], 'post-commit verification failure does not retry or rollback committed work' );
 $assert( '' !== $state['recovery'], 'post-commit mismatch is sent to recovery' );
 
-list( $result, $state ) = $scenario( 'rollback_failure' );
+list( $result, $state ) = $scenario( 'audit_insert', true );
 $assert( is_wp_error( $result ) && ! $state['rolled_back'] && '' !== $state['recovery'], 'rollback failure escalates to recovery review' );
 
 foreach ( array( 'snapshot_changed', 'duplicate_mapping', 'role_changed', 'otp_changed', 'pointer_changed' ) as $fault ) {
