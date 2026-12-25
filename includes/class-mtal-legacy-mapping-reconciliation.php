@@ -318,184 +318,202 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				MTAL_Customer_Registry::audit_table_name(),
 				MTAL_Customer_Identity_Operations::table_name(),
 			);
-			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $tables );
-			if ( is_wp_error( $transaction ) ) {
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'transaction_not_started' ), $transaction->get_error_code() );
-				return $transaction;
-			}
-
-			// Lock and revalidate every mutable fact represented by the preflight
-			// fingerprint before any domain write.
 			$customers_table = MTAL_Customer_Registry::table_name();
 			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
 			$audit_table = MTAL_Customer_Registry::audit_table_name();
 			$usermeta_table = $wpdb->usermeta;
 			$capabilities_key = $wpdb->prefix . 'capabilities';
+			$proof_timestamp = (string) $current['proof_timestamp'];
 
-			$locked_customer = $wpdb->get_row( $wpdb->prepare(
-				"SELECT id, wp_user_id, phone_verified_at FROM {$customers_table} WHERE id = %d FOR UPDATE",
-				$customer_id
-			) );
-			$customer_lookup_failed = ! empty( $wpdb->last_error );
-
-			$capabilities_value = $wpdb->get_var( $wpdb->prepare(
-				"SELECT meta_value FROM {$usermeta_table} WHERE user_id = %d AND meta_key = %s LIMIT 1 FOR UPDATE",
-				$wp_user_id,
-				$capabilities_key
-			) );
-			$capabilities_lookup_failed = ! empty( $wpdb->last_error ) || null === $capabilities_value;
-
-			$pointer_rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT id FROM {$customers_table} WHERE wp_user_id = %d FOR UPDATE",
-				$wp_user_id
-			) );
-			$pointer_lookup_failed = ! is_array( $pointer_rows ) || ! empty( $wpdb->last_error );
-
-			$customer_mapping_rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE customer_id = %d FOR UPDATE",
-				$customer_id
-			) );
-			$customer_mapping_lookup_failed = ! is_array( $customer_mapping_rows ) || ! empty( $wpdb->last_error );
-			$user_mapping_rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE wp_user_id = %d FOR UPDATE",
-				$wp_user_id
-			) );
-			$user_mapping_lookup_failed = ! is_array( $user_mapping_rows ) || ! empty( $wpdb->last_error );
-
-			// Lock existing audit rows by both indexed subjects. The fresh
-			// fingerprint check below also rejects any newly visible audit fact.
-			$customer_audit_rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT id FROM {$audit_table} WHERE customer_id = %d FOR UPDATE",
-				$customer_id
-			) );
-			$customer_audit_lookup_failed = ! is_array( $customer_audit_rows ) || ! empty( $wpdb->last_error );
-			$user_audit_rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT id FROM {$audit_table} WHERE target_user_id = %d FOR UPDATE",
-				$wp_user_id
-			) );
-			$user_audit_lookup_failed = ! is_array( $user_audit_rows ) || ! empty( $wpdb->last_error );
-
-			// Force WordPress to reload the locked capabilities row rather than
-			// trusting a potentially stale role/capability cache.
-			if ( function_exists( 'clean_user_cache' ) ) {
-				clean_user_cache( $wp_user_id );
-			}
-			$locked_user = get_userdata( $wp_user_id );
-
-			$lookup_failed = $customer_lookup_failed || $capabilities_lookup_failed
-				|| $pointer_lookup_failed || $customer_mapping_lookup_failed || $user_mapping_lookup_failed
-				|| $customer_audit_lookup_failed || $user_audit_lookup_failed;
-			if ( $lookup_failed || ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id
-				|| ! $locked_user || 1 !== count( $pointer_rows )
-				|| ! empty( $customer_mapping_rows ) || ! empty( $user_mapping_rows ) ) {
-				MTAL_Customer_Identity_Operations::rollback_transaction();
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'locked_preflight_conflict' ), 'mtal_lmr_locked_preflight_conflict' );
-				return new WP_Error( 'mtal_lmr_locked_preflight_conflict', 'وضعیت زوج یا حساب پس از قفل با پیش‌بررسی سازگار نیست؛ هیچ نگاشتی ثبت نشد.' );
-			}
-
-			$locked_preflight = self::preflight_pair( $customer_id, $wp_user_id );
-			if ( is_wp_error( $locked_preflight ) || 'READY' !== $locked_preflight['status']
-				|| ! hash_equals( (string) $fingerprint, (string) $locked_preflight['fingerprint'] )
-				|| (string) $locked_customer->phone_verified_at !== (string) $current['proof_timestamp'] ) {
-				MTAL_Customer_Identity_Operations::rollback_transaction();
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'locked_snapshot_changed' ), 'mtal_lmr_locked_snapshot_changed' );
-				return new WP_Error( 'mtal_lmr_locked_snapshot_changed', 'نقش، Legacy pointer، سوابق Mapping/Audit یا وضعیت OTP از زمان پیش‌بررسی تغییر کرده است؛ عملیات متوقف شد.' );
-			}
-
-			$now = current_time( 'mysql', true );
-			$inserted = $wpdb->insert(
-				MTAL_Customer_Registry::accounts_table_name(),
+			$transaction_result = MTAL_LMR_Atomic_Transaction::execute(
 				array(
-					'customer_id' => $customer_id,
-					'wp_user_id' => $wp_user_id,
-					'status' => 'active',
-					'active_customer_id' => $customer_id,
-					'active_wp_user_id' => $wp_user_id,
-					'linked_at' => $now,
-					'unlinked_at' => null,
-					'linked_by' => $actor,
-					'unlinked_by' => 0,
-					'reason' => $reason,
-					'created_at' => $now,
-					'updated_at' => $now,
+					'begin' => static function () use ( $tables ) {
+						return MTAL_Customer_Identity_Operations::begin_transaction( $tables );
+					},
+					'validate' => static function () use ( $wpdb, $customer_id, $wp_user_id, $fingerprint, $proof_timestamp, $customers_table, $accounts_table, $audit_table, $usermeta_table, $capabilities_key ) {
+						$locked_customer = $wpdb->get_row( $wpdb->prepare(
+							"SELECT id, wp_user_id, phone_verified_at FROM {$customers_table} WHERE id = %d FOR UPDATE",
+							$customer_id
+						) );
+						$customer_lookup_failed = ! empty( $wpdb->last_error );
+
+						$capabilities_value = $wpdb->get_var( $wpdb->prepare(
+							"SELECT meta_value FROM {$usermeta_table} WHERE user_id = %d AND meta_key = %s LIMIT 1 FOR UPDATE",
+							$wp_user_id,
+							$capabilities_key
+						) );
+						$capabilities_lookup_failed = ! empty( $wpdb->last_error ) || null === $capabilities_value;
+
+						$pointer_rows = $wpdb->get_results( $wpdb->prepare(
+							"SELECT id FROM {$customers_table} WHERE wp_user_id = %d FOR UPDATE",
+							$wp_user_id
+						) );
+						$pointer_lookup_failed = ! is_array( $pointer_rows ) || ! empty( $wpdb->last_error );
+
+						$customer_mapping_rows = $wpdb->get_results( $wpdb->prepare(
+							"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE customer_id = %d FOR UPDATE",
+							$customer_id
+						) );
+						$customer_mapping_lookup_failed = ! is_array( $customer_mapping_rows ) || ! empty( $wpdb->last_error );
+						$user_mapping_rows = $wpdb->get_results( $wpdb->prepare(
+							"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE wp_user_id = %d FOR UPDATE",
+							$wp_user_id
+						) );
+						$user_mapping_lookup_failed = ! is_array( $user_mapping_rows ) || ! empty( $wpdb->last_error );
+
+						$customer_audit_rows = $wpdb->get_results( $wpdb->prepare(
+							"SELECT id FROM {$audit_table} WHERE customer_id = %d FOR UPDATE",
+							$customer_id
+						) );
+						$customer_audit_lookup_failed = ! is_array( $customer_audit_rows ) || ! empty( $wpdb->last_error );
+						$user_audit_rows = $wpdb->get_results( $wpdb->prepare(
+							"SELECT id FROM {$audit_table} WHERE target_user_id = %d FOR UPDATE",
+							$wp_user_id
+						) );
+						$user_audit_lookup_failed = ! is_array( $user_audit_rows ) || ! empty( $wpdb->last_error );
+
+						if ( function_exists( 'clean_user_cache' ) ) {
+							clean_user_cache( $wp_user_id );
+						}
+						$locked_user = get_userdata( $wp_user_id );
+
+						$lookup_failed = $customer_lookup_failed || $capabilities_lookup_failed
+							|| $pointer_lookup_failed || $customer_mapping_lookup_failed || $user_mapping_lookup_failed
+							|| $customer_audit_lookup_failed || $user_audit_lookup_failed;
+						if ( $lookup_failed || ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id
+							|| ! $locked_user || 1 !== count( $pointer_rows )
+							|| ! empty( $customer_mapping_rows ) || ! empty( $user_mapping_rows ) ) {
+							return new WP_Error( 'mtal_lmr_locked_preflight_conflict', 'وضعیت زوج یا حساب پس از قفل با پیش‌بررسی سازگار نیست.' );
+						}
+
+						$locked_preflight = self::preflight_pair( $customer_id, $wp_user_id );
+						if ( is_wp_error( $locked_preflight ) || 'READY' !== $locked_preflight['status']
+							|| ! hash_equals( (string) $fingerprint, (string) $locked_preflight['fingerprint'] )
+							|| (string) $locked_customer->phone_verified_at !== $proof_timestamp ) {
+							return new WP_Error( 'mtal_lmr_locked_snapshot_changed', 'نقش، Legacy pointer، سوابق Mapping/Audit یا وضعیت OTP از زمان پیش‌بررسی تغییر کرده است.' );
+						}
+						return true;
+					},
+					'insert_mapping' => static function () use ( $wpdb, $accounts_table, $customer_id, $wp_user_id, $actor, $reason ) {
+						$now = current_time( 'mysql', true );
+						$inserted = $wpdb->insert(
+							$accounts_table,
+							array(
+								'customer_id' => $customer_id,
+								'wp_user_id' => $wp_user_id,
+								'status' => 'active',
+								'active_customer_id' => $customer_id,
+								'active_wp_user_id' => $wp_user_id,
+								'linked_at' => $now,
+								'unlinked_at' => null,
+								'linked_by' => $actor,
+								'unlinked_by' => 0,
+								'reason' => $reason,
+								'created_at' => $now,
+								'updated_at' => $now,
+							),
+							array( '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
+						);
+						if ( false === $inserted || ! $wpdb->insert_id ) {
+							return new WP_Error( 'mtal_lmr_mapping_insert_failed', 'ثبت نگاشت رسمی انجام نشد.' );
+						}
+						return array( 'mapping_id' => absint( $wpdb->insert_id ) );
+					},
+					'verify_mapping' => static function ( $mapping_id ) use ( $wpdb, $accounts_table, $customer_id, $wp_user_id ) {
+						$mapping = $wpdb->get_row( $wpdb->prepare(
+							"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE id = %d LIMIT 1",
+							$mapping_id
+						) );
+						if ( ! $mapping || 'active' !== $mapping->status || absint( $mapping->customer_id ) !== $customer_id
+							|| absint( $mapping->wp_user_id ) !== $wp_user_id || absint( $mapping->active_customer_id ) !== $customer_id
+							|| absint( $mapping->active_wp_user_id ) !== $wp_user_id ) {
+							return new WP_Error( 'mtal_lmr_mapping_readback_failed', 'تأیید مجدد نگاشت ثبت‌شده ناموفق بود.' );
+						}
+						return true;
+					},
+					'record_audit' => static function () use ( $customer_id, $wp_user_id, $reason, $operation_id ) {
+						$audit_ok = MTAL_Customer_Registry::record_audit_event(
+							self::AUDIT_EVENT,
+							$customer_id,
+							$wp_user_id,
+							'success',
+							array(
+								'reason' => $reason,
+								'source' => 'legacy_pointer',
+								'otp_verified' => false,
+								'registry_pointer_preserved' => true,
+							),
+							$operation_id
+						);
+						return $audit_ok ? true : new WP_Error( 'mtal_lmr_audit_insert_failed', 'ثبت Audit ناموفق بود.' );
+				},
+				'update_journal' => static function () use ( $operation_id, $customer_id, $wp_user_id, $proof_timestamp ) {
+					return MTAL_Customer_Identity_Operations::update_operation(
+						$operation_id,
+						'succeeded',
+						array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'outcome' => 'reconciled', 'proof_timestamp_hash' => hash( 'sha256', $proof_timestamp ) )
+					);
+				},
+				'commit' => static function () {
+					return MTAL_Customer_Identity_Operations::commit_transaction();
+				},
+				'verify_commit' => static function ( $mapping_id ) use ( $wpdb, $accounts_table, $audit_table, $customers_table, $customer_id, $wp_user_id, $operation_id, $proof_timestamp ) {
+					$final = $wpdb->get_row( $wpdb->prepare(
+						"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts_table} WHERE id = %d AND customer_id = %d AND wp_user_id = %d LIMIT 1",
+						$mapping_id,
+						$customer_id,
+						$wp_user_id
+					) );
+					$audit_final = $wpdb->get_var( $wpdb->prepare(
+						"SELECT COUNT(*) FROM {$audit_table} WHERE operation_id = %s AND event_type = %s AND customer_id = %d AND target_user_id = %d",
+						$operation_id,
+						self::AUDIT_EVENT,
+						$customer_id,
+						$wp_user_id
+					) );
+					$foreign_audit_count = $wpdb->get_var( $wpdb->prepare(
+						"SELECT COUNT(*) FROM {$audit_table} WHERE operation_id = %s AND event_type <> %s",
+						$operation_id,
+						self::AUDIT_EVENT
+					) );
+					$registry = $wpdb->get_row( $wpdb->prepare(
+						"SELECT wp_user_id, phone_verified_at FROM {$customers_table} WHERE id = %d LIMIT 1",
+						$customer_id
+					) );
+					$operation_final = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+					$registry_unchanged = $registry && absint( $registry->wp_user_id ) === $wp_user_id
+						&& (string) $registry->phone_verified_at === $proof_timestamp;
+					if ( ! $final || 'active' !== $final->status || absint( $final->active_customer_id ) !== $customer_id
+						|| absint( $final->active_wp_user_id ) !== $wp_user_id || 1 !== (int) $audit_final
+						|| 0 !== (int) $foreign_audit_count || ! $registry_unchanged
+						|| is_wp_error( $operation_final ) || ! $operation_final || 'succeeded' !== $operation_final->status
+						|| ! empty( $wpdb->last_error ) ) {
+						return new WP_Error( 'mtal_lmr_post_commit_verification_failed', 'تأیید Mapping، Audit، Journal یا عدم تغییر Legacy/OTP پس از Commit کامل نیست.' );
+					}
+					return true;
+				},
+				'rollback' => static function () {
+					return MTAL_Customer_Identity_Operations::rollback_transaction();
+				},
+				'mark_failed' => static function ( $outcome, $error ) use ( $operation_id ) {
+					MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => $outcome ), $error->get_error_code() );
+				},
+				'mark_recovery' => static function ( $outcome, $error ) use ( $operation_id, $customer_id, $wp_user_id, $proof_timestamp ) {
+					MTAL_Customer_Identity_Operations::update_operation(
+						$operation_id,
+						'recovery_required',
+						array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'outcome' => $outcome, 'proof_timestamp_hash' => hash( 'sha256', $proof_timestamp ) ),
+						$error->get_error_code()
+					);
+				},
 				),
-				array( '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
 			);
-			if ( false === $inserted || ! $wpdb->insert_id ) {
-				MTAL_Customer_Identity_Operations::rollback_transaction();
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'mapping_insert_failed' ), 'mtal_lmr_mapping_insert_failed' );
-				return new WP_Error( 'mtal_lmr_mapping_insert_failed', 'ثبت نگاشت رسمی انجام نشد؛ عملیات Rollback شد.' );
-			}
 
-			$mapping = $wpdb->get_row( $wpdb->prepare(
-				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE id = %d LIMIT 1',
-				absint( $wpdb->insert_id )
-			) );
-			if ( ! $mapping || 'active' !== $mapping->status || absint( $mapping->customer_id ) !== $customer_id
-				|| absint( $mapping->wp_user_id ) !== $wp_user_id || absint( $mapping->active_customer_id ) !== $customer_id
-				|| absint( $mapping->active_wp_user_id ) !== $wp_user_id ) {
-				MTAL_Customer_Identity_Operations::rollback_transaction();
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'mapping_readback_failed' ), 'mtal_lmr_mapping_readback_failed' );
-				return new WP_Error( 'mtal_lmr_mapping_readback_failed', 'تأیید مجدد نگاشت ثبت‌شده ناموفق بود؛ عملیات Rollback شد.' );
+			if ( is_wp_error( $transaction_result ) ) {
+				return $transaction_result;
 			}
+			return array( 'status' => 'RECONCILED', 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $transaction_result['mapping_id'] ) );
 
-			$audit_ok = MTAL_Customer_Registry::record_audit_event(
-				self::AUDIT_EVENT,
-				$customer_id,
-				$wp_user_id,
-				'success',
-				array(
-					'reason' => $reason,
-					'source' => 'legacy_pointer',
-					'otp_verified' => false,
-					'registry_pointer_preserved' => true,
-				),
-				$operation_id
-			);
-			if ( ! $audit_ok ) {
-				MTAL_Customer_Identity_Operations::rollback_transaction();
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'audit_insert_failed' ), 'mtal_lmr_audit_insert_failed' );
-				return new WP_Error( 'mtal_lmr_audit_insert_failed', 'ثبت Audit ناموفق بود؛ نگاشت جدید Rollback شد.' );
-			}
-
-			$journal = MTAL_Customer_Identity_Operations::update_operation(
-				$operation_id,
-				'succeeded',
-				array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $mapping->id ), 'outcome' => 'reconciled', 'proof_timestamp_hash' => hash( 'sha256', (string) $current['proof_timestamp'] ) )
-			);
-			if ( is_wp_error( $journal ) ) {
-				MTAL_Customer_Identity_Operations::rollback_transaction();
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'journal_update_failed' ), $journal->get_error_code() );
-				return new WP_Error( 'mtal_lmr_journal_update_failed', 'ثبت Journal نهایی ناموفق بود؛ نگاشت Rollback شد و عملیات برای بررسی علامت‌گذاری شد.' );
-			}
-
-			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
-			if ( is_wp_error( $commit ) ) {
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'commit_uncertain', 'proof_timestamp_hash' => hash( 'sha256', (string) $current['proof_timestamp'] ) ), $commit->get_error_code() );
-				return $commit;
-			}
-
-			$final = $wpdb->get_row( $wpdb->prepare(
-				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE customer_id = %d AND wp_user_id = %d LIMIT 1',
-				$customer_id,
-				$wp_user_id
-			) );
-			$audit_final = $wpdb->get_var( $wpdb->prepare(
-				'SELECT COUNT(*) FROM ' . MTAL_Customer_Registry::audit_table_name() . ' WHERE operation_id = %s AND event_type = %s AND customer_id = %d AND target_user_id = %d',
-				$operation_id,
-				self::AUDIT_EVENT,
-				$customer_id,
-				$wp_user_id
-			) );
-			$operation_final = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
-			if ( ! $final || 'active' !== $final->status || absint( $final->active_customer_id ) !== $customer_id
-				|| absint( $final->active_wp_user_id ) !== $wp_user_id || 1 !== (int) $audit_final
-				|| is_wp_error( $operation_final ) || ! $operation_final || 'succeeded' !== $operation_final->status ) {
-				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'post_commit_verification_failed', 'proof_timestamp_hash' => hash( 'sha256', (string) $current['proof_timestamp'] ) ), 'mtal_lmr_post_commit_verification_failed' );
-				return new WP_Error( 'mtal_lmr_post_commit_verification_failed', 'Commit انجام شده یا نامشخص است اما تأیید نهایی کامل نیست؛ اجرای مجدد ممنوع و بررسی لازم است.' );
-			}
-
-			return array( 'status' => 'RECONCILED', 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $final->id ) );
 		} finally {
 			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
