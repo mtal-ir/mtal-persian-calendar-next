@@ -127,7 +127,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			'status' => $classification['status'],
 			'reason' => $classification['reason'],
 			'fingerprint' => $fingerprint,
-			'phone_verified' => $customer && ! empty( $customer->phone_verified_at ),
+			'phone_verified' => $customer && ! empty( $customer->phone_verified_at ),\n\t\t\t'proof_timestamp' => $customer ? (string) $customer->phone_verified_at : '',
 			'role' => implode( ', ', $roles ),
 		);
 	}
