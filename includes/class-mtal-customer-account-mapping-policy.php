@@ -84,7 +84,10 @@ final class MTAL_Customer_Account_Mapping_Policy {
 		if ( ! empty( $facts['account_missing'] ) ) {
 			return array( 'status' => 'ACCOUNT_MISSING', 'reason' => 'account_missing' );
 		}
-		if ( ! empty( $facts['pointer_mismatch'] ) ) {\n\t\t\treturn array( 'status' => 'CONFLICT', 'reason' => 'legacy_pointer_mismatch' );\n\t\t}\n\t\tif ( ! empty( $facts['duplicate_pointer'] ) ) {
+		if ( ! empty( $facts['pointer_mismatch'] ) ) {
+			return array( 'status' => 'CONFLICT', 'reason' => 'legacy_pointer_mismatch' );
+		}
+		if ( ! empty( $facts['duplicate_pointer'] ) ) {
 			return array( 'status' => 'CONFLICT', 'reason' => 'duplicate_legacy_pointer' );
 		}
 		if ( ! empty( $facts['mapping_conflict'] ) ) {
