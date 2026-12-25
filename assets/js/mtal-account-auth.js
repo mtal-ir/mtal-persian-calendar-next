@@ -46,7 +46,7 @@
 		}
 
 		function looksLikeEmail(value) {
-			return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+			return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 		}
 
 		emailVerifyRequestButton.hidden = !looksLikeEmail(identifier.value.trim());
