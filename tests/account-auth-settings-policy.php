@@ -68,12 +68,20 @@ mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_live_sms_enabled(), 's
 $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::ENABLE_OPTION ] = 'yes';
 mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_live_sms_enabled(), 'only an explicit yes enables live SMS' );
 unset( $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::ENABLE_OPTION ] );
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_live_email_enabled(), 'live email OTP defaults off' );
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::EMAIL_ENABLE_OPTION ] = 'yes';
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_live_email_enabled(), 'email OTP requires an explicit yes' );
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_channel_enabled( 'email' ), 'explicitly enabled email channel is available' );
+unset( $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::EMAIL_ENABLE_OPTION ] );
 
 $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_MODE_OPTION ] = 'yes';
 $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_MOBILE_OPTION ] = '09123456789';
 
 mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_test_mode_enabled(), 'fake mode is available on the exact staging host with a valid test mobile' );
-mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_login_enabled(), 'fake mode enables only the customer login entry point' );
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_login_enabled(), 'fake mode enables the shared login entry point' );
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::EMAIL_ENABLE_OPTION ] = 'yes';
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_live_email_enabled() && ! MTAL_Account_Auth_Settings::is_channel_enabled( 'email' ), 'fake staging mode blocks live email even if the option was stale' );
+unset( $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::EMAIL_ENABLE_OPTION ] );
 mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_test_mobile( '+989123456789' ), 'test mobile normalization matches the configured identity' );
 mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mobile( '09123456780' ), 'other mobile numbers are excluded from fake mode' );
 
