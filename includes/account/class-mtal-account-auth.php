@@ -175,11 +175,15 @@ final class MTAL_Account_Auth {
 				$email = strtolower( (string) $resolved['user']->user_email );
 				$verified_channels = MTAL_Account_Identity_Resolver::get_verified_channels( $resolved['user_id'] );
 				$email_verified = isset( $verified_channels['email'] ) && hash_equals( $email, strtolower( (string) $verified_channels['email'] ) );
-				if ( ! $email_verified && '' !== $email && MTAL_Account_Auth_Settings::is_channel_enabled( 'email', $email ) ) {
-					// One OTP proves control of this canonical email and then signs in
-					// the same account. It does not verify or alter any other channel.
-					$purpose = 'email_verification';
-					$destinations = array( 'email' => $email );
+				if ( ! $email_verified ) {
+					// An unverified email must never silently fall back to SMS.
+					$destinations = array();
+					if ( '' !== $email && MTAL_Account_Auth_Settings::is_channel_enabled( 'email', $email ) ) {
+						// One OTP proves control of this canonical email and then signs in
+						// the same account. It does not verify or alter any other channel.
+						$purpose = 'email_verification';
+						$destinations = array( 'email' => $email );
+					}
 				}
 			}
 			if ( ! empty( $destinations ) ) {
