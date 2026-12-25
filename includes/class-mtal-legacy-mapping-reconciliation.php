@@ -256,18 +256,21 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				'SELECT id, wp_user_id FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE id = %d FOR UPDATE',
 				$customer_id
 			) );
+			$customer_lookup_failed = ! empty( $wpdb->last_error );
 			$locked_user = get_userdata( $wp_user_id );
-			$duplicate_count = $wpdb->get_var( $wpdb->prepare(
-				'SELECT COUNT(*) FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE wp_user_id = %d',
+			$pointer_rows = $wpdb->get_results( $wpdb->prepare(
+				'SELECT id FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE wp_user_id = %d FOR UPDATE',
 				$wp_user_id
 			) );
+			$pointer_lookup_failed = ! is_array( $pointer_rows ) || ! empty( $wpdb->last_error );
 			$existing = $wpdb->get_results( $wpdb->prepare(
 				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE customer_id = %d OR wp_user_id = %d FOR UPDATE',
 				$customer_id,
 				$wp_user_id
 			) );
-			if ( ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id || ! $locked_user
-				|| 1 !== (int) $duplicate_count || ! is_array( $existing ) || ! empty( $existing ) || ! empty( $wpdb->last_error ) ) {
+			$mapping_lookup_failed = ! is_array( $existing ) || ! empty( $wpdb->last_error );
+			if ( $customer_lookup_failed || ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id || ! $locked_user
+				|| $pointer_lookup_failed || 1 !== count( $pointer_rows ) || $mapping_lookup_failed || ! empty( $existing ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'locked_preflight_conflict' ), 'mtal_lmr_locked_preflight_conflict' );
 				return new WP_Error( 'mtal_lmr_locked_preflight_conflict', 'وضعیت زوج پس از قفل با پیش‌بررسی سازگار نیست؛ هیچ نگاشتی ثبت نشد.' );
