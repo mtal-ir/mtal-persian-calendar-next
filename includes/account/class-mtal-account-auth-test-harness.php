@@ -264,6 +264,7 @@ final class MTAL_Account_Auth_Test_Harness {
 				array( '%d', '%d', '%s' )
 			);
 			$cases[] = 'Fail-closed در صورت تغییر نگاشت حساب';
+			self::assert_result( 2 === MTAL_Account_Auth_Test_Sink::$calls, 'تمام درخواست‌های معتبر فقط به Fake Provider و بدون Provider واقعی' );
 
 			// No identity, mapping or user should be created for an unknown phone.
 			$unknown_identity = MTAL_Customer_Registry::get_by_phone( $unknown_phone );
