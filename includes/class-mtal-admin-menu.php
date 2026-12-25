@@ -13,6 +13,8 @@ final class MTAL_Admin_Menu {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 5 );
+		// Reorganize only MTAL-owned submenu links after every MTAL screen is registered.
+		add_action( 'admin_menu', array( __CLASS__, 'register_section_navigation' ), 999 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_dashboard_assets' ) );
 		add_action( 'admin_post_mtal_booking_save_lifecycle_settings', array( __CLASS__, 'save_lifecycle_settings' ) );
 		add_action( 'admin_post_mtal_booking_save_general_settings', array( __CLASS__, 'save_general_settings' ) );
@@ -48,6 +50,133 @@ final class MTAL_Admin_Menu {
 				array( __CLASS__, 'render_settings' )
 			);
 		}
+	}
+
+
+	/**
+	 * Replace the flat MTAL submenu with six clear entry points:
+	 * dashboard, bookings, suites, messaging, identity/login, and settings/health.
+	 *
+	 * Existing screen registrations, callbacks, capabilities, URLs, and handlers
+	 * remain intact. Only links inside the MTAL-owned menu are reorganized.
+	 */
+	public static function register_section_navigation() {
+		$sections = array(
+			array( 'slug' => 'mtal-section-bookings', 'title' => 'رزروها', 'capability' => 'read', 'callback' => 'render_bookings_section' ),
+			array( 'slug' => 'mtal-section-suites', 'title' => 'سوئیت‌ها', 'capability' => 'read', 'callback' => 'render_suites_section' ),
+			array( 'slug' => 'mtal-section-messaging', 'title' => 'پیام‌رسانی', 'capability' => 'manage_options', 'callback' => 'render_messaging_section' ),
+			array( 'slug' => 'mtal-section-identity', 'title' => 'ورود، عضویت و هویت', 'capability' => 'manage_options', 'callback' => 'render_identity_section' ),
+			array( 'slug' => 'mtal-section-settings', 'title' => 'تنظیمات و سلامت سیستم', 'capability' => 'manage_options', 'callback' => 'render_system_section' ),
+		);
+
+		foreach ( $sections as $section ) {
+			if ( ! current_user_can( $section['capability'] ) ) {
+				continue;
+			}
+			add_submenu_page(
+				self::PAGE_SLUG,
+				$section['title'],
+				$section['title'],
+				$section['capability'],
+				$section['slug'],
+				array( __CLASS__, $section['callback'] )
+			);
+		}
+
+		// Remove only MTAL-owned links from the MTAL parent. The underlying
+		// pages remain registered and directly reachable at their original URLs.
+		$legacy_mtal_links = array(
+			self::SETTINGS_SLUG,
+			'mtal-diagnostics',
+			'mtal-suite-management',
+			'mtal-suite-content',
+			'mtal-booking-management',
+			'mtal-customer-identity',
+			'mtal-account-auth-settings',
+			'mtal-account-email-settings',
+			'mtal-customer-audit',
+			'mtal-customer-migration-preview',
+		);
+		foreach ( $legacy_mtal_links as $slug ) {
+			remove_submenu_page( self::PAGE_SLUG, $slug );
+		}
+	}
+
+	private static function render_section_hub( $title, $description, $links ) {
+		if ( ! current_user_can( 'manage_options' )
+			&& ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این بخش را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		echo '<div class="wrap"><h1>' . esc_html( $title ) . '</h1>';
+		echo '<p>' . esc_html( $description ) . '</p>';
+		echo '<div class="mtal-admin-section-links" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:1100px;">';
+		foreach ( $links as $link ) {
+			if ( ! empty( $link['capability'] ) && ! current_user_can( $link['capability'] ) ) {
+				continue;
+			}
+			echo '<a class="postbox" style="display:block;padding:18px;text-decoration:none;" href="' . esc_url( $link['url'] ) . '">';
+			echo '<strong style="display:block;font-size:14px;margin-bottom:6px;">' . esc_html( $link['title'] ) . '</strong>';
+			echo '<span style="color:#646970;">' . esc_html( $link['description'] ) . '</span>';
+			echo '</a>';
+		}
+		echo '</div></div>';
+	}
+
+	public static function render_bookings_section() {
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه مدیریت رزروها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		self::render_section_hub( 'مدیریت رزروها', 'درخواست‌های رزرو، رزروهای دستی و سوابق را از بخش مدیریتی MTAL پیگیری کنید.', array(
+			array( 'title' => 'فهرست و مدیریت رزروها', 'description' => 'مشاهده درخواست‌ها، وضعیت رزرو و عملیات مجاز.', 'url' => admin_url( 'admin.php?page=mtal-booking-management' ) ),
+		) );
+	}
+
+	public static function render_suites_section() {
+		if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings() ) {
+			wp_die( esc_html__( 'شما اجازه مدیریت سوئیت‌ها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		$links = array(
+			array( 'title' => 'مدیریت سوئیت‌ها', 'description' => 'فهرست سوئیت‌ها، مشخصات، ظرفیت و تنظیمات عملیاتی.', 'url' => admin_url( 'admin.php?page=mtal-suite-management' ) ),
+		);
+		if ( class_exists( 'MTAL_Suite_Registry' ) && current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY )
+			&& class_exists( 'MTAL_Suite_Source_Settings' ) && 'native' === MTAL_Suite_Source_Settings::get_mode() ) {
+			$links[] = array( 'title' => 'محتوای سوئیت‌ها', 'description' => 'مدیریت محتوای نمایشی سوئیت‌ها.', 'url' => admin_url( 'admin.php?page=mtal-suite-content' ), 'capability' => MTAL_Suite_Registry::CONTENT_CAPABILITY );
+		}
+		self::render_section_hub( 'مدیریت سوئیت‌ها', 'اطلاعات و امکانات سوئیت‌ها را در همین بخش مدیریت کنید.', $links );
+	}
+
+	public static function render_messaging_section() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به تنظیمات پیام‌رسانی را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		self::render_section_hub( 'پیام‌رسانی', 'تنظیمات سرویس‌ها، رویدادها و گزارش ارسال پیام‌ها در یک بخش گردآوری شده‌اند.', array(
+			array( 'title' => 'پیامک و اعلان‌ها', 'description' => 'سرویس پیامک، قالب‌ها و گیرندگان اعلان‌ها.', 'url' => admin_url( 'admin.php?page=' . self::SETTINGS_SLUG . '&tab=sms' ) ),
+			array( 'title' => 'ایمیل و SMTP', 'description' => 'مسیر ارسال ایمیل و تنظیمات اتصال.', 'url' => admin_url( 'admin.php?page=mtal-account-email-settings' ) ),
+			array( 'title' => 'چرخه اقامت و یادآوری‌ها', 'description' => 'فعال‌سازی اعلان‌های رویدادهای چرخه اقامت.', 'url' => admin_url( 'admin.php?page=' . self::SETTINGS_SLUG . '&tab=lifecycle' ) ),
+			array( 'title' => 'گزارش پیامک‌ها', 'description' => 'مشاهده گزارش و خطاهای پیامک.', 'url' => admin_url( 'admin.php?page=' . self::SETTINGS_SLUG . '&tab=sms_logs' ) ),
+		) );
+	}
+
+	public static function render_identity_section() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به مدیریت هویت را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		self::render_section_hub( 'ورود، عضویت و هویت', 'تنظیمات ورود و ابزارهای مدیریت هویت MTAL در این بخش قرار دارند.', array(
+			array( 'title' => 'هویت مشتریان', 'description' => 'دفترچه مشتریان، حساب‌های متصل و گزارش رویدادهای هویتی.', 'url' => admin_url( 'admin.php?page=mtal-customer-identity' ) ),
+			array( 'title' => 'تنظیمات ورود و OTP', 'description' => 'روش‌های ورود و تنظیمات احراز هویت حساب.', 'url' => admin_url( 'admin.php?page=mtal-account-auth-settings' ) ),
+		) );
+	}
+
+	public static function render_system_section() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به تنظیمات سیستم را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		self::render_section_hub( 'تنظیمات و سلامت سیستم', 'تنظیمات عمومی MTAL و ابزارهای عیب‌یابی در این بخش قرار دارند.', array(
+			array( 'title' => 'تنظیمات عمومی MTAL', 'description' => 'تنظیمات پایه و رفتار عمومی افزونه.', 'url' => admin_url( 'admin.php?page=' . self::SETTINGS_SLUG . '&tab=general' ) ),
+			array( 'title' => 'وضعیت سرویس‌های اتصال', 'description' => 'نمای کلی وضعیت سرویس‌های متصل.', 'url' => admin_url( 'admin.php?page=' . self::SETTINGS_SLUG . '&tab=integrations' ) ),
+			array( 'title' => 'عیب‌یابی و گزارش‌ها', 'description' => 'ابزارهای تشخیصی مدیریتی MTAL.', 'url' => admin_url( 'admin.php?page=mtal-diagnostics' ) ),
+		) );
 	}
 
 	public static function enqueue_dashboard_assets( $hook_suffix ) {
