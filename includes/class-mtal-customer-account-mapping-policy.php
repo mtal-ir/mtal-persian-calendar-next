@@ -48,4 +48,59 @@ final class MTAL_Customer_Account_Mapping_Policy {
 			&& ! (bool) $customer_has_history
 			&& ! (bool) $account_has_history;
 	}
-}
+
+	/**
+	 * Reconciliation accepts ordinary customer accounts and the dedicated
+	 * accommodation-manager role only. Privileged WordPress accounts are
+	 * never eligible, even if they also carry an allowed role.
+	 */
+	public static function is_reconciliation_role( $roles, $can_manage_options = false ) {
+		if ( $can_manage_options ) {
+			return false;
+		}
+		$roles = array_values( array_unique( array_map(
+			static function ( $role ) {
+				return strtolower( trim( (string) $role ) );
+			},
+			is_array( $roles ) ? $roles : array()
+		) ) );
+		if ( 1 !== count( $roles ) ) {
+			return false;
+		}
+		return in_array( $roles[0], array( 'customer', 'subscriber', 'mtal_accommodation_manager' ), true );
+	}
+
+	/**
+	 * Deterministic fail-closed classification for read-only preflight facts.
+	 */
+	public static function classify_reconciliation_facts( $facts ) {
+		$facts = is_array( $facts ) ? $facts : array();
+		if ( ! empty( $facts['query_error'] ) ) {
+			return array( 'status' => 'MANUAL_REVIEW', 'reason' => 'preflight_query_failed' );
+		}
+		if ( ! empty( $facts['customer_missing'] ) ) {
+			return array( 'status' => 'CUSTOMER_MISSING', 'reason' => 'customer_missing' );
+		}
+		if ( ! empty( $facts['account_missing'] ) ) {
+			return array( 'status' => 'ACCOUNT_MISSING', 'reason' => 'account_missing' );
+		}
+		if ( ! empty( $facts['duplicate_pointer'] ) ) {
+			return array( 'status' => 'CONFLICT', 'reason' => 'duplicate_legacy_pointer' );
+		}
+		if ( ! empty( $facts['mapping_conflict'] ) ) {
+			return array( 'status' => 'CONFLICT', 'reason' => 'mapping_history_conflict' );
+		}
+		if ( ! empty( $facts['already_reconciled'] ) ) {
+			return array( 'status' => 'ALREADY_RECONCILED', 'reason' => 'matching_active_mapping_exists' );
+		}
+		if ( ! empty( $facts['audit_conflict'] ) ) {
+			return array( 'status' => 'MANUAL_REVIEW', 'reason' => 'legacy_audit_registry_mismatch' );
+		}
+		if ( empty( $facts['role_allowed'] ) ) {
+			return array( 'status' => 'ROLE_REJECTED', 'reason' => 'role_not_allowed_for_reconciliation' );
+		}
+		if ( ! empty( $facts['snapshot_changed'] ) ) {
+			return array( 'status' => 'DATA_CHANGED', 'reason' => 'preflight_snapshot_changed' );
+		}
+		return array( 'status' => 'READY', 'reason' => 'all_preflight_checks_passed' );
+	}
