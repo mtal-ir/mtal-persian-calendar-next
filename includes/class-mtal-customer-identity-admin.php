@@ -303,8 +303,7 @@ final class MTAL_Customer_Identity_Admin {
 		$phone = MTAL_Customer_Registry::normalize_phone( $raw_phone );
 		$error = '';
 
-		if ( ! $user || $wp_user_id === get_current_user_id() || ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles )
-			|| user_can( $user, 'manage_options' ) || is_wp_error( $phone ) || strlen( $reason ) < 10 || ! $confirmed ) {
+		if ( ! $user || is_wp_error( $phone ) || strlen( $reason ) < 10 || ! $confirmed ) {
 			$error = 'mtal_identity_bootstrap_input_invalid';
 		} else {
 			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
@@ -318,8 +317,15 @@ final class MTAL_Customer_Identity_Admin {
 				$mirror_raw = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$customers_table} WHERE wp_user_id = %d", $wp_user_id ) );
 				if ( null === $mirror_raw || ! empty( $wpdb->last_error ) ) {
 					$error = 'mtal_identity_bootstrap_customer_lookup_failed';
-				} elseif ( (int) $mirror_raw > 0 ) {
-					$error = 'mtal_identity_bootstrap_account_already_has_customer';
+				} elseif ( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account(
+					$wp_user_id,
+					$user->roles,
+					(int) $history_raw > 0,
+					(int) $mirror_raw > 0,
+					$wp_user_id === get_current_user_id(),
+					user_can( $user, 'manage_options' )
+				) ) {
+					$error = 'mtal_identity_bootstrap_account_not_eligible';
 				}
 				$existing = '' === $error ? MTAL_Customer_Registry::get_by_phone( $phone ) : false;
 				if ( is_wp_error( $existing ) ) {
