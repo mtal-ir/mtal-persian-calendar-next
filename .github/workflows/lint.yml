@@ -22,6 +22,7 @@ jobs:
           php tests/account-otp-policy.php
           php tests/account-auth-settings-policy.php
           php tests/account-mapping-policy.php
+          php tests/legacy-mapping-failure-injection.php
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
