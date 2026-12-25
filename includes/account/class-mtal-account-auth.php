@@ -132,7 +132,8 @@ final class MTAL_Account_Auth {
 		if ( function_exists( 'is_super_admin' ) && is_super_admin( $user->ID ) ) {
 			return false;
 		}
-		return (bool) array_intersect( array( 'customer', 'subscriber' ), $roles );
+		$allowed_roles = array( 'customer', 'subscriber' );
+		return ! empty( $roles ) && empty( array_diff( $roles, $allowed_roles ) ) && (bool) array_intersect( $allowed_roles, $roles );
 	}
 
 	private static function generic_login_message() {
