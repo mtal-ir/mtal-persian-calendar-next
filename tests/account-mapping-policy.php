@@ -34,4 +34,18 @@ $assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2
 $assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'administrator' ), false, false, false, true ), 'administrator account cannot be bootstrapped as customer' );
 $assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'subscriber' ), false, false, true, false ), 'current administrator account is not eligible' );
 
+$assert( MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'customer' ), false ), 'reconciliation accepts customer role' );
+$assert( MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'subscriber' ), false ), 'reconciliation accepts subscriber role' );
+$assert( MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'mtal_accommodation_manager' ), false ), 'reconciliation accepts dedicated accommodation manager role' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'administrator' ), true ), 'reconciliation rejects site administrator' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'shop_manager' ), false ), 'reconciliation rejects shop manager' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'customer', 'mtal_accommodation_manager' ), false ), 'reconciliation rejects mixed roles' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( array( 'mtal_accommodation_manager' ), true ), 'reconciliation rejects manager with manage_options' );
+$assert( 'READY' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'role_allowed' => true ) )['status'], 'clean pair is READY' );
+$assert( 'CONFLICT' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'pointer_mismatch' => true, 'role_allowed' => true ) )['status'], 'legacy pointer mismatch is conflict' );
+$assert( 'CONFLICT' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'duplicate_pointer' => true, 'role_allowed' => true ) )['status'], 'duplicate legacy pointer is conflict' );
+$assert( 'MANUAL_REVIEW' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'audit_conflict' => true, 'role_allowed' => true ) )['status'], 'legacy audit mismatch requires manual review' );
+$assert( 'ALREADY_RECONCILED' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'already_reconciled' => true, 'role_allowed' => true ) )['status'], 'matching active mapping is a no-op' );
+$assert( 'ROLE_REJECTED' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'role_allowed' => false ) )['status'], 'unsupported role is rejected' );
+
 echo "RESULT: {$checks}/{$checks} mapping policy checks passed.\n";
