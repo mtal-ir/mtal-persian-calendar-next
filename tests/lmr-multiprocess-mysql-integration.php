@@ -9,7 +9,7 @@
  * used by this test.
  */
 
-if ( ! defined( 'ABSPATH' ) || ! function_exists( 'wp_get_environment_type' ) ) {
+if ( ! defined( 'ABSPATH' ) || ! function_exists( 'wp_get_environment_type' )\n\t|| 'true' !== getenv( 'GITHUB_ACTIONS' ) || 'local' !== wp_get_environment_type()\n\t|| ! defined( 'DB_NAME' ) || 'mtal_ci' !== DB_NAME ) {
 	fwrite( STDERR, "FAIL: this test must run inside a bootstrapped WordPress environment.\n" );
 	exit( 1 );
 }
