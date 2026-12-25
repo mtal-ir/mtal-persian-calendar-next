@@ -31,7 +31,7 @@ mtal_email_verification_assert( false !== strpos( $verify_method, 'get_userdata'
 mtal_email_verification_assert( false === strpos( $verify_method, 'wp_insert_user' ) && false === strpos( $verify_method, 'META_MOBILE_VERIFIED_VALUE' ) && false === strpos( $verify_method, 'phone_verified_at' ), 'email verification cannot create accounts or verify mobile identity' );
 mtal_email_verification_assert( false !== strpos( $verify_method, 'principal_type' ) && false !== strpos( $verify_method, 'user_id' ), 'same resolved account and principal are rechecked before login' );
 mtal_email_verification_assert( false !== strpos( $identity, "const META_EMAIL_VERIFIED_VALUE = 'mtal_email_verified_value';" ), 'canonical email verified marker name remains stable' );
-mtal_email_verification_assert( false !== strpos( $js, 'ارسال کد و ورود' ) && false === strpos( $js, 'data-request-email-verification' ) && false === strpos( $js, 'mtal_account_request_email_verification' ), 'login UI exposes one request action instead of separate verification and login actions' );
+mtal_email_verification_assert( false !== strpos( $auth, 'ارسال کد و ورود' ) && false === strpos( $js, 'data-request-email-verification' ) && false === strpos( $js, 'mtal_account_request_email_verification' ), 'login UI exposes one request action instead of separate verification and login actions' );
 mtal_email_verification_assert( false !== strpos( $js, 'mtal_account_request_customer_login_otp' ) && false !== strpos( $js, 'mtal_account_verify_customer_login_otp' ), 'single OTP is requested and verified through the shared login flow' );
 
 echo "MTAL unified email verification and login policy tests passed." . PHP_EOL;
