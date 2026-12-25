@@ -147,6 +147,8 @@
 					challengeId = response.data.challenge_id || '';
 					otpStep.hidden = false;
 					requestButton.hidden = true;
+					emailVerifyRequestButton.hidden = true;
+					emailVerifyButton.hidden = true;
 					verifyButton.hidden = false;
 					changeButton.hidden = false;
 					code.focus();
