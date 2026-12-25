@@ -6,6 +6,78 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Transaction phase coordinator shared by the production reconciliation path
+ * and deterministic failure-injection tests.
+ */
+final class MTAL_LMR_Atomic_Transaction {
+
+	/**
+	 * Execute the write protocol without retrying any failed phase.
+	 *
+	 * Required callbacks: begin, validate, insert_mapping, verify_mapping,
+	 * record_audit, update_journal, commit, verify_commit, rollback,
+	 * mark_failed and mark_recovery.
+	 */
+	public static function execute( $callbacks ) {
+		$required = array( 'begin', 'validate', 'insert_mapping', 'verify_mapping', 'record_audit', 'update_journal', 'commit', 'verify_commit', 'rollback', 'mark_failed', 'mark_recovery' );
+		foreach ( $required as $name ) {
+			if ( ! isset( $callbacks[ $name ] ) || ! is_callable( $callbacks[ $name ] ) ) {
+				return new WP_Error( 'mtal_lmr_transaction_callback_missing', 'یکی از مراحل تراکنش تطبیق تعریف نشده است.' );
+			}
+		}
+
+		$begun = call_user_func( $callbacks['begin'] );
+		if ( is_wp_error( $begun ) || true !== $begun ) {
+			$error = is_wp_error( $begun ) ? $begun : new WP_Error( 'mtal_lmr_transaction_begin_failed', 'شروع تراکنش انجام نشد.' );
+			call_user_func( $callbacks['mark_failed'], 'transaction_not_started', $error );
+			return $error;
+		}
+
+		$mapping_id = 0;
+		$phases = array(
+			'validate' => 'validate',
+			'insert_mapping' => 'insert_mapping',
+			'verify_mapping' => 'verify_mapping',
+			'record_audit' => 'record_audit',
+			'update_journal' => 'update_journal',
+		);
+		foreach ( $phases as $phase => $callback_name ) {
+			$result = call_user_func( $callbacks[ $callback_name ], $mapping_id );
+			if ( 'insert_mapping' === $phase && is_array( $result ) && isset( $result['mapping_id'] ) ) {
+				$mapping_id = absint( $result['mapping_id'] );
+			}
+			$failed = is_wp_error( $result ) || false === $result || ( 'insert_mapping' === $phase && ! $mapping_id );
+			if ( $failed ) {
+				$error = is_wp_error( $result ) ? $result : new WP_Error( 'mtal_lmr_' . $phase . '_failed', 'مرحله ' . $phase . ' انجام نشد.' );
+				$rolled_back = call_user_func( $callbacks['rollback'] );
+				if ( 'update_journal' === $phase || false === $rolled_back || is_wp_error( $rolled_back ) ) {
+					call_user_func( $callbacks['mark_recovery'], $phase . '_failed', $error );
+				} else {
+					call_user_func( $callbacks['mark_failed'], $phase . '_failed', $error );
+				}
+				return $error;
+			}
+		}
+
+		$committed = call_user_func( $callbacks['commit'] );
+		if ( is_wp_error( $committed ) || true !== $committed ) {
+			$error = is_wp_error( $committed ) ? $committed : new WP_Error( 'mtal_lmr_commit_uncertain', 'نتیجه Commit قطعی نیست.' );
+			call_user_func( $callbacks['mark_recovery'], 'commit_uncertain', $error );
+			return $error;
+		}
+
+		$verified = call_user_func( $callbacks['verify_commit'], $mapping_id );
+		if ( is_wp_error( $verified ) || true !== $verified ) {
+			$error = is_wp_error( $verified ) ? $verified : new WP_Error( 'mtal_lmr_post_commit_verification_failed', 'تأیید نهایی پس از Commit ناموفق بود.' );
+			call_user_func( $callbacks['mark_recovery'], 'post_commit_verification_failed', $error );
+			return $error;
+		}
+
+		return array( 'status' => 'COMMITTED', 'mapping_id' => $mapping_id );
+	}
+}
+
 final class MTAL_Legacy_Mapping_Reconciliation {
 
 	const OPERATION_TYPE = 'legacy_mapping_reconciliation';
