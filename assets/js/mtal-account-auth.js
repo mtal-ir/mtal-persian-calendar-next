@@ -49,6 +49,8 @@
 			return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
 		}
 
+		emailVerifyRequestButton.hidden = !looksLikeEmail(identifier.value.trim());
+
 		identifier.addEventListener('input', function () {
 			if (!emailVerificationChallengeId && emailVerifyRequestButton) {
 				emailVerifyRequestButton.hidden = !looksLikeEmail(identifier.value.trim());
