@@ -95,7 +95,7 @@ final class MTAL_Account_OTP_Test_Harness {
 			self::assert_result( ! is_wp_error( $replay ) && ! empty( $replay['idempotent'] ) && $id === $replay['challenge_id'], 'Idempotency replay' );
 
 			$code = MTAL_Account_OTP_Test_Sink::last_code();
-			self::assert_result( is_string( $code ) && preg_match( '/^[0-9]{6}$/', $code ), 'دریافت کد فقط در حافظه Provider جعلی' );
+			self::assert_result( is_string( $code ) && preg_match( '/^[0-9]{5}$/', $code ), 'دریافت کد فقط در حافظه Provider جعلی' );
 			$verified = MTAL_Account_OTP::verify( $id, 'login', $subject, $code, $destinations );
 			self::assert_result( ! is_wp_error( $verified ) && ! empty( $verified['verified'] ), 'تأیید کد صحیح' );
 			$consumed = MTAL_Account_OTP_Storage::get_challenge( $id );
