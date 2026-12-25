@@ -327,7 +327,11 @@ final class MTAL_Account_OTP {
 			}
 
 			$challenge_id = wp_generate_uuid4();
-			$code = (string) random_int( 100000, 999999 );
+			$code = (string) apply_filters( 'mtal_account_otp_generated_code', (string) random_int( 100000, 999999 ), $purpose, $subject, $destinations );
+			if ( ! preg_match( '/^[0-9]{6}$/', $code ) ) {
+				self::rollback_transaction();
+				return new WP_Error( 'mtal_otp_generated_code_invalid', 'کد تولیدشده OTP معتبر نیست؛ عملیات متوقف شد.' );
+			}
 			$messages = array();
 			foreach ( array_keys( $destinations ) as $channel ) {
 				$rendered_message = self::render_message( $channel, $code );
@@ -377,7 +381,10 @@ final class MTAL_Account_OTP {
 
 			$delivery = array();
 			foreach ( $destinations as $channel => $destination ) {
-				$context = 'email' === $channel ? array( 'subject' => self::email_subject() ) : array();
+				$context = array( 'purpose' => $purpose, 'flow_subject' => $subject );
+				if ( 'email' === $channel ) {
+					$context['subject'] = self::email_subject();
+				}
 				$result = MTAL_Account_Communication::send( $channel, $destination, $messages[ $channel ], $context );
 				if ( is_wp_error( $result ) ) {
 					$data = $result->get_error_data();
