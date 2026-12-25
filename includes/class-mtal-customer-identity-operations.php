@@ -379,7 +379,7 @@ final class MTAL_Customer_Identity_Operations {
 			return new WP_Error( 'mtal_identity_operation_status_invalid', 'وضعیت عملیات معتبر نیست.' );
 		}
 		$result = is_array( $result ) ? $result : array();
-		$allowed_result_keys = array( 'customer_id', 'wp_user_id', 'mapping_id', 'old_wp_user_id', 'new_wp_user_id', 'booking_id', 'history_id', 'status', 'outcome', 'recovery_code' );
+		$allowed_result_keys = array( 'customer_id', 'wp_user_id', 'mapping_id', 'old_wp_user_id', 'new_wp_user_id', 'booking_id', 'history_id', 'status', 'outcome', 'recovery_code', 'proof_timestamp_hash' );
 		$safe_result = array();
 		foreach ( $result as $key => $value ) {
 			$key = sanitize_key( $key );
