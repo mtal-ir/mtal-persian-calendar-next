@@ -119,7 +119,13 @@
 		});
 	}
 
-	document.addEventListener('DOMContentLoaded', function () {
+	function boot() {
 		document.querySelectorAll('.mtal-account-auth__form').forEach(initForm);
-	});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', boot);
+	} else {
+		boot();
+	}
 })();
