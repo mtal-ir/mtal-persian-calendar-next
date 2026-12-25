@@ -2,7 +2,7 @@
 /**
  * Plugin Name: MTAL Booking
  * Description: افزونه مستقل تقویم جلالی برای انتخاب بازه دو‌تاریخی، مدیریت روزهای بسته و تعطیلات و قیمت‌گذاری؛ با ابزارک‌های المنتور و یکپارچگی با ووکامرس.
- * Version: 0.7.30-dev
+ * Version: 0.7.31-dev
  * Author: MTAL.IR
  * Author URI: https://mtal.ir
  * Text Domain: mtal-persian-calendar
@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MTAL_PC_VERSION', '0.7.30-dev' );
+define( 'MTAL_PC_VERSION', '0.7.31-dev' );
 define( 'MTAL_PC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'MTAL_PC_URL', plugin_dir_url( __FILE__ ) );
 
@@ -845,6 +845,7 @@ require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-identity-provider-
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-identity-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-integration.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-identity-operations.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-customer-account-mapping-policy.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-registry.php';
 MTAL_Customer_Registry::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-identity-admin.php';
