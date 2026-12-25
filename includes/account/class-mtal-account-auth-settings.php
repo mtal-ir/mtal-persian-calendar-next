@@ -111,8 +111,8 @@ final class MTAL_Account_Auth_Settings {
 	public static function register_page() {
 		add_submenu_page(
 			'mtal-booking',
-			'ورود مشتری',
-			'ورود مشتری',
+			'ورود حساب MTAL',
+			'ورود حساب MTAL',
 			'manage_options',
 			'mtal-account-auth-settings',
 			array( __CLASS__, 'render_page' )
@@ -176,7 +176,7 @@ final class MTAL_Account_Auth_Settings {
 		$email_live_enabled = ! $test_mode && self::is_live_email_enabled();
 		$test_mobile = self::get_test_mobile();
 
-		echo '<div class="wrap"><h1>ورود مشتری با کد یک‌بارمصرف</h1>';
+		echo '<div class="wrap"><h1>ورود حساب MTAL با کد یک‌بارمصرف</h1>';
 		if ( isset( $_GET['mtal_auth_settings_saved'] ) && '1' === (string) wp_unslash( $_GET['mtal_auth_settings_saved'] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>تنظیمات ورود مشتری ذخیره شد.</p></div>';
 		}
@@ -190,7 +190,7 @@ final class MTAL_Account_Auth_Settings {
 		wp_nonce_field( 'mtal_account_auth_save_settings', 'mtal_account_auth_settings_nonce' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row">ارسال واقعی پیامک OTP</th><td>';
-		echo '<label><input type="checkbox" name="enable_customer_sms_login" value="yes" ' . checked( $live_enabled, true, false ) . '> فعال‌کردن ورود مشتری با ارسال واقعی SMS</label>';
+		echo '<label><input type="checkbox" name="enable_customer_sms_login" value="yes" ' . checked( $live_enabled, true, false ) . '> فعال‌کردن ارسال واقعی SMS OTP برای ورود حساب‌های MTAL</label>';
 		echo '<p class="description">با فعال‌کردن این گزینه، OTP از مسیر پیامک مرکزی MTAL ارسال می‌شود. در حالت Fake Staging این مسیر واقعی خاموش می‌ماند.</p>';
 		echo '</td></tr>';
 		echo '<tr><th scope="row">ارسال واقعی ایمیل OTP</th><td>';
