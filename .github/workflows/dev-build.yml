@@ -10,6 +10,7 @@ on:
       - feature/mtal-account-identity-resolver-2026-12-25
       - feature/mtal-account-otp-integration-2026-12-25
       - feature/mtal-account-email-transport-2026-12-25
+      - fix/central-email-otp-enable-2026-12-25
 
 permissions:
   contents: read
