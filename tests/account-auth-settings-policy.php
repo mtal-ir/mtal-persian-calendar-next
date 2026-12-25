@@ -19,6 +19,14 @@ function home_url() { return $GLOBALS['mtal_auth_test_home']; }
 function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 function add_action() {}
 function add_filter() {}
+function sanitize_key( $value ) { return strtolower( preg_replace( '/[^a-z0-9_\\-]/', '', (string) $value ) ); }
+function apply_filters( $tag, $value ) {
+	$args = func_get_args();
+	if ( 'mtal_account_communication_provider_for_context' === $tag ) {
+		return MTAL_Account_Auth_Settings::filter_provider( $value, $args[2], $args[3] );
+	}
+	return $value;
+}
 
 class MTAL_Customer_Registry {
 	public static function normalize_phone( $value ) {
@@ -40,6 +48,7 @@ class MTAL_Customer_Registry {
 
 require_once dirname( __DIR__ ) . '/includes/account/class-mtal-account-communication-provider-interface.php';
 require_once dirname( __DIR__ ) . '/includes/account/class-mtal-account-auth-settings.php';
+require_once dirname( __DIR__ ) . '/includes/account/class-mtal-account-communication.php';
 
 function mtal_auth_policy_assert( $condition, $label ) {
 	if ( ! $condition ) {
@@ -112,7 +121,7 @@ $fake_provider = MTAL_Account_Auth_Settings::filter_provider(
 	'sms',
 	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
 );
-mtal_auth_policy_assert( $fake_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'fake provider intercepts only the configured customer login flow' );
+mtal_auth_policy_assert( $fake_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'fake provider intercepts login SMS for the guarded test flow' );
 mtal_auth_policy_assert( $fake_provider->is_available(), 'fake provider is available only while guarded staging mode is active' );
 $delivery = $fake_provider->send(
 	'09123456789',
@@ -120,6 +129,22 @@ $delivery = $fake_provider->send(
 	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
 );
 mtal_auth_policy_assert( is_array( $delivery ) && 'accepted' === $delivery['delivery_state'], 'fake provider accepts the test delivery without a real provider' );
+
+$facade_delivery = MTAL_Account_Communication::send(
+	'sms',
+	'09123456789',
+	'کد آزمایشی',
+	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+);
+mtal_auth_policy_assert( is_array( $facade_delivery ) && 'accepted' === $facade_delivery['delivery_state'], 'central communication facade uses Fake Provider before checking real SMS availability' );
+
+$facade_rejection = MTAL_Account_Communication::send(
+	'sms',
+	'09123456780',
+	'کد آزمایشی',
+	array( 'purpose' => 'login', 'flow_subject' => '09123456780' )
+);
+mtal_auth_policy_assert( is_wp_error( $facade_rejection ), 'central communication facade cannot fall back to real SMS for other login mobiles' );
 
 $other_login_provider = MTAL_Account_Auth_Settings::filter_provider(
 	$real_provider,
