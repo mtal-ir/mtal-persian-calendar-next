@@ -30,7 +30,7 @@ final class MTAL_Account_OTP_Test_Sink implements MTAL_Account_Communication_Pro
 		if ( self::$delay_ms > 0 ) {
 			usleep( min( 2000, absint( self::$delay_ms ) ) * 1000 );
 		}
-		if ( preg_match( '/(?<![0-9])([0-9]{6})(?![0-9])/', (string) $message, $matches ) ) {
+		if ( preg_match( '/(?<![0-9])([0-9]{5})(?![0-9])/', (string) $message, $matches ) ) {
 			self::$codes[] = $matches[1];
 		}
 		return array(
@@ -95,7 +95,7 @@ final class MTAL_Account_OTP_Test_Harness {
 			self::assert_result( ! is_wp_error( $replay ) && ! empty( $replay['idempotent'] ) && $id === $replay['challenge_id'], 'Idempotency replay' );
 
 			$code = MTAL_Account_OTP_Test_Sink::last_code();
-			self::assert_result( is_string( $code ) && preg_match( '/^[0-9]{6}$/', $code ), 'دریافت کد فقط در حافظه Provider جعلی' );
+			self::assert_result( is_string( $code ) && preg_match( '/^[0-9]{5}$/', $code ), 'دریافت کد فقط در حافظه Provider جعلی' );
 			$verified = MTAL_Account_OTP::verify( $id, 'login', $subject, $code, $destinations );
 			self::assert_result( ! is_wp_error( $verified ) && ! empty( $verified['verified'] ), 'تأیید کد صحیح' );
 			$consumed = MTAL_Account_OTP_Storage::get_challenge( $id );
@@ -112,7 +112,7 @@ final class MTAL_Account_OTP_Test_Harness {
 			$challenge_ids[] = $id;
 			$flow_hashes[] = self::invoke_private( 'flow_hash', array( 'login', $subject ) );
 			$real_code = end( $provider::$codes );
-			$wrong_code = '000000' === $real_code ? '000001' : '000000';
+			$wrong_code = '00000' === $real_code ? '00001' : '00000';
 			for ( $attempt = 1; $attempt <= 5; $attempt++ ) {
 				$result = MTAL_Account_OTP::verify( $id, 'login', $subject, $wrong_code, $destinations );
 				self::assert_result( is_wp_error( $result ), 'رد تلاش اشتباه ' . $attempt );

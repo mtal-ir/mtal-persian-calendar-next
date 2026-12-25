@@ -327,8 +327,8 @@ final class MTAL_Account_OTP {
 			}
 
 			$challenge_id = wp_generate_uuid4();
-			$code = (string) apply_filters( 'mtal_account_otp_generated_code', (string) random_int( 100000, 999999 ), $purpose, $subject, $destinations );
-			if ( ! preg_match( '/^[0-9]{6}$/', $code ) ) {
+			$code = (string) apply_filters( 'mtal_account_otp_generated_code', (string) random_int( 10000, 99999 ), $purpose, $subject, $destinations );
+			if ( ! preg_match( '/^[0-9]{5}$/', $code ) ) {
 				self::rollback_transaction();
 				return new WP_Error( 'mtal_otp_generated_code_invalid', 'کد تولیدشده OTP معتبر نیست؛ عملیات متوقف شد.' );
 			}
@@ -381,7 +381,7 @@ final class MTAL_Account_OTP {
 
 			$delivery = array();
 			foreach ( $destinations as $channel => $destination ) {
-				$context = array( 'purpose' => $purpose, 'flow_subject' => $subject );
+				$context = array( 'purpose' => $purpose, 'flow_subject' => $subject, 'flow_destinations' => $destinations );
 				if ( 'email' === $channel ) {
 					$context['subject'] = self::email_subject();
 				}
@@ -445,7 +445,7 @@ final class MTAL_Account_OTP {
 		if ( is_wp_error( $destinations ) ) {
 			return new WP_Error( 'mtal_otp_invalid_or_expired', 'کد معتبر نیست یا مهلت آن پایان یافته است.' );
 		}
-		if ( ! preg_match( '/^[a-f0-9-]{36}$/i', (string) $challenge_id ) || ! in_array( $purpose, self::PURPOSES, true ) || '' === $subject || ! preg_match( '/^[0-9]{6}$/', $code ) ) {
+		if ( ! preg_match( '/^[a-f0-9-]{36}$/i', (string) $challenge_id ) || ! in_array( $purpose, self::PURPOSES, true ) || '' === $subject || ! preg_match( '/^[0-9]{5}$/', $code ) ) {
 			return new WP_Error( 'mtal_otp_invalid', 'کد یا درخواست معتبر نیست.' );
 		}
 		$flow_hash = self::flow_hash( $purpose, $subject );
