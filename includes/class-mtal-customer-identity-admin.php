@@ -14,7 +14,7 @@ final class MTAL_Customer_Identity_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 90 );
 		add_action( 'admin_post_mtal_customer_identity_create', array( __CLASS__, 'handle_create_customer' ) );
 		add_action( 'admin_post_mtal_customer_identity_link', array( __CLASS__, 'handle_link_account' ) );
-		add_action( 'admin_post_mtal_customer_identity_bootstrap', array( __CLASS__, 'handle_bootstrap_existing_account' ) );
+		add_action( 'admin_post_mtal_customer_identity_bootstrap', array( __CLASS__, 'handle_bootstrap_existing_account' ) );\n\t\tadd_action( 'admin_post_mtal_legacy_mapping_reconcile', array( __CLASS__, 'handle_legacy_mapping_reconcile' ) );
 		add_action( 'show_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 		add_action( 'edit_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 	}
@@ -388,6 +388,107 @@ final class MTAL_Customer_Identity_Admin {
 		}
 		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
 		exit;
+	}
+
+
+	/**
+	 * Execute one explicitly approved legacy pair reconciliation.
+	 */
+	public static function handle_legacy_mapping_reconcile() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'فقط مدیرکل مجاز به تطبیق اتصال‌های قدیمی است.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_legacy_mapping_reconcile', 'mtal_legacy_mapping_nonce' );
+		$customer_id = isset( $_POST['customer_id'] ) ? absint( wp_unslash( $_POST['customer_id'] ) ) : 0;
+		$wp_user_id = isset( $_POST['wp_user_id'] ) ? absint( wp_unslash( $_POST['wp_user_id'] ) ) : 0;
+		$fingerprint = isset( $_POST['preflight_fingerprint'] ) ? sanitize_text_field( wp_unslash( $_POST['preflight_fingerprint'] ) ) : '';
+		$operation_id = isset( $_POST['operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['operation_id'] ) ) : '';
+		$reason = isset( $_POST['reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['reason'] ) ) : '';
+		$confirmed = isset( $_POST['legacy_mapping_confirmed'] ) && '1' === (string) wp_unslash( $_POST['legacy_mapping_confirmed'] );
+
+		$result = $confirmed
+			? MTAL_Legacy_Mapping_Reconciliation::reconcile( $customer_id, $wp_user_id, $fingerprint, $reason, $operation_id, get_current_user_id() )
+			: new WP_Error( 'mtal_lmr_confirmation_required', 'تأیید صریح مدیرکل دریافت نشد؛ هیچ تغییری انجام نشد.' );
+
+		$args = array(
+			'page' => self::PAGE_SLUG,
+			'tab' => 'accounts',
+			'mtal_lmr_result' => is_wp_error( $result ) ? '0' : '1',
+		);
+		if ( is_wp_error( $result ) ) {
+			$args['mtal_lmr_error'] = $result->get_error_code();
+		} else {
+			$args['mtal_lmr_status'] = isset( $result['status'] ) ? sanitize_key( $result['status'] ) : 'completed';
+			$args['customer_id'] = $customer_id;
+			$args['wp_user_id'] = $wp_user_id;
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Display a fresh, read-only preflight and an independent form per READY pair.
+	 */
+	private static function render_legacy_reconciliation() {
+		$rows = MTAL_Legacy_Mapping_Reconciliation::preflight_all();
+		echo '<hr><h3>تطبیق اتصال‌های قدیمی (Legacy Mapping Reconciliation)</h3>';
+		echo '<p>این پیش‌بررسی فقط‌خواندنی است. هیچ شماره‌ای نمایش داده نمی‌شود و این عملیات مالکیت موبایل یا OTP را اثبات نمی‌کند. هر زوج فقط با فرم و تأیید مستقل اجرا می‌شود.</p>';
+
+		if ( isset( $_GET['mtal_lmr_result'] ) && '1' === (string) wp_unslash( $_GET['mtal_lmr_result'] ) ) {
+			$status = isset( $_GET['mtal_lmr_status'] ) ? sanitize_key( wp_unslash( $_GET['mtal_lmr_status'] ) ) : '';
+			$message = 'RECONCILED' === $status ? 'نگاشت رسمی برای این زوج ثبت و پس از Commit بررسی شد.' : 'این زوج از قبل دارای نگاشت رسمی منطبق است؛ هیچ ردیف جدیدی ساخته نشد.';
+			echo '<div class="notice notice-success inline"><p>' . esc_html( $message ) . '</p></div>';
+		} elseif ( isset( $_GET['mtal_lmr_result'] ) && '0' === (string) wp_unslash( $_GET['mtal_lmr_result'] ) ) {
+			echo '<div class="notice notice-error inline"><p>تطبیق انجام نشد یا نیازمند بررسی است. کد: <code>' . esc_html( isset( $_GET['mtal_lmr_error'] ) ? sanitize_key( wp_unslash( $_GET['mtal_lmr_error'] ) ) : 'unknown' ) . '</code>. پیش از تلاش مجدد وضعیت را دوباره بررسی کنید.</p></div>';
+		}
+
+		if ( is_wp_error( $rows ) ) {
+			echo '<div class="notice notice-error inline"><p>پیش‌بررسی متوقف شد: ' . esc_html( $rows->get_error_code() ) . '</p></div>';
+			return;
+		}
+		echo '<table class="widefat striped"><thead><tr><th>پرونده</th><th>حساب WordPress</th><th>نقش</th><th>وضعیت</th><th>علت</th><th>Timestamp احراز</th><th>عملیات</th></tr></thead><tbody>';
+		if ( empty( $rows ) ) {
+			echo '<tr><td colspan="7">Legacy pointer فعالی برای بررسی پیدا نشد.</td></tr>';
+		}
+		$labels = array(
+			'READY' => 'آماده پس از تأیید',
+			'ALREADY_RECONCILED' => 'از قبل تطبیق شده',
+			'MANUAL_REVIEW' => 'بررسی دستی',
+			'CONFLICT' => 'تعارض',
+			'ACCOUNT_MISSING' => 'حساب موجود نیست',
+			'CUSTOMER_MISSING' => 'پرونده موجود نیست',
+			'ROLE_REJECTED' => 'نقش غیرمجاز',
+			'DATA_CHANGED' => 'داده تغییر کرده',
+		);
+		foreach ( $rows as $row ) {
+			$status = isset( $row['status'] ) ? $row['status'] : 'MANUAL_REVIEW';
+			echo '<tr>';
+			echo '<td>#' . esc_html( absint( $row['customer_id'] ) ) . '</td>';
+			echo '<td>#' . esc_html( absint( $row['wp_user_id'] ) ) . '</td>';
+			echo '<td>' . esc_html( $row['role'] ) . '</td>';
+			echo '<td><strong>' . esc_html( isset( $labels[ $status ] ) ? $labels[ $status ] : $status ) . '</strong></td>';
+			echo '<td><code>' . esc_html( sanitize_key( $row['reason'] ) ) . '</code></td>';
+			echo '<td>' . esc_html( ! empty( $row['phone_verified'] ) ? 'مقدار موجود' : 'خالی' ) . '؛ بدون تغییر</td>';
+			echo '<td>';
+			if ( 'READY' === $status && ! empty( $row['fingerprint'] ) ) {
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+				echo '<input type="hidden" name="action" value="mtal_legacy_mapping_reconcile">';
+				echo '<input type="hidden" name="customer_id" value="' . esc_attr( absint( $row['customer_id'] ) ) . '">';
+				echo '<input type="hidden" name="wp_user_id" value="' . esc_attr( absint( $row['wp_user_id'] ) ) . '">';
+				echo '<input type="hidden" name="preflight_fingerprint" value="' . esc_attr( $row['fingerprint'] ) . '">';
+				echo '<input type="hidden" name="operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
+				wp_nonce_field( 'mtal_legacy_mapping_reconcile', 'mtal_legacy_mapping_nonce' );
+				echo '<textarea name="reason" rows="2" maxlength="191" required minlength="10" class="large-text" placeholder="دلیل مستند تطبیق این زوج؛ بدون شماره یا اطلاعات حساس"></textarea>';
+				echo '<p><label><input type="checkbox" name="legacy_mapping_confirmed" value="1" required> تأیید می‌کنم فقط نگاشت رسمی همین زوج ثبت شود؛ Legacy pointer و OTP بدون تغییر می‌مانند.</label></p>';
+				submit_button( 'تطبیق همین زوج', 'primary', 'submit', false );
+				echo '</form>';
+			} else {
+				echo 'بدون اقدام؛ پیش‌بررسی تازه لازم است.';
+			}
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+		echo '<p>اجرای این فرم‌ها مستقل است. وضعیت READY مجوز دائمی نیست؛ پیش از ثبت، تمام کنترل‌ها زیر Lock و داخل Transaction دوباره انجام می‌شوند.</p>';
 	}
 
 	private static function render_accounts() {
