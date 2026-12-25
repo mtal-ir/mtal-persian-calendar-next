@@ -21,6 +21,7 @@ $assert( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( array
 $assert( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( array( 'mtal_accommodation_manager' ) ), 'accommodation manager role is rejected' );
 $assert( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( array( 'shop_manager' ) ), 'shop manager role is rejected' );
 $assert( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( array( 'customer', 'administrator' ) ), 'mixed customer and privileged roles are rejected' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( array( 'customer', 'custom_staff' ) ), 'customer account combined with another role is rejected' );
 $assert( MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( 0, false, false ), 'two never-mapped entities may be linked' );
 $assert( ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( 17, false, false ), 'legacy account mirror blocks initial mapping' );
 $assert( ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( 0, true, false ), 'customer mapping history blocks a new account' );
