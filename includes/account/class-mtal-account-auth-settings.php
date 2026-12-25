@@ -1,0 +1,203 @@
+<?php
+/**
+ * Administrator controls for customer OTP login and isolated browser testing.
+ *
+ * The fake browser provider is restricted to f.alachiqh.ir and one explicitly
+ * configured test customer. It never stores or returns a generated OTP value.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class MTAL_Account_Auth_Settings {
+	const ENABLE_OPTION = 'mtal_account_auth_sms_enabled';
+	const TEST_MODE_OPTION = 'mtal_account_auth_fake_test_mode';
+	const TEST_MOBILE_OPTION = 'mtal_account_auth_fake_test_mobile';
+	const TEST_HOST = 'f.alachiqh.ir';
+	const TEST_CODE = '246810';
+
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'register_page' ) );
+		add_action( 'admin_post_mtal_account_auth_save_settings', array( __CLASS__, 'save_settings' ) );
+		add_filter( 'mtal_account_communication_provider_for_context', array( __CLASS__, 'filter_provider' ), 20, 3 );
+		add_filter( 'mtal_account_otp_generated_code', array( __CLASS__, 'filter_generated_code' ), 20, 4 );
+	}
+
+	public static function is_test_host() {
+		$host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		return self::TEST_HOST === $host;
+	}
+
+	public static function get_test_mobile() {
+		if ( ! class_exists( 'MTAL_Customer_Registry' ) ) {
+			return '';
+		}
+		$mobile = MTAL_Customer_Registry::normalize_phone( (string) get_option( self::TEST_MOBILE_OPTION, '' ) );
+		return is_wp_error( $mobile ) ? '' : (string) $mobile;
+	}
+
+	public static function is_test_mode_enabled() {
+		return self::is_test_host()
+			&& 'yes' === (string) get_option( self::TEST_MODE_OPTION, 'no' )
+			&& '' !== self::get_test_mobile();
+	}
+
+	public static function is_login_enabled() {
+		return self::is_test_mode_enabled() || (bool) get_option( self::ENABLE_OPTION, false );
+	}
+
+	public static function is_test_mobile( $mobile ) {
+		if ( ! self::is_test_mode_enabled() || ! class_exists( 'MTAL_Customer_Registry' ) ) {
+			return false;
+		}
+		$normalized = MTAL_Customer_Registry::normalize_phone( (string) $mobile );
+		if ( is_wp_error( $normalized ) ) {
+			return false;
+		}
+		return hash_equals( self::get_test_mobile(), (string) $normalized );
+	}
+
+	/**
+	 * Use a known code only for the one staging test identity. The OTP engine
+	 * still stores only its keyed hash, never this code itself.
+	 */
+	public static function filter_generated_code( $code, $purpose, $subject, $destinations ) {
+		if ( 'login' !== $purpose || ! self::is_test_mobile( $subject ) || ! is_array( $destinations )
+			|| empty( $destinations['sms'] ) || ! self::is_test_mobile( $destinations['sms'] ) ) {
+			return $code;
+		}
+		return self::TEST_CODE;
+	}
+
+	/**
+	 * Intercept only customer-login SMS for the configured staging test mobile.
+	 * All other channels, purposes, numbers and notification traffic retain
+	 * their originally selected provider.
+	 */
+	public static function filter_provider( $provider, $channel, $context ) {
+		if ( 'sms' !== $channel || ! self::is_test_mode_enabled() || ! is_array( $context )
+			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' )
+			|| ! self::is_test_mobile( isset( $context['flow_subject'] ) ? $context['flow_subject'] : '' ) ) {
+			return $provider;
+		}
+		return new MTAL_Account_Auth_Fake_Browser_Provider();
+	}
+
+	public static function register_page() {
+		add_submenu_page(
+			'mtal-booking',
+			'ورود مشتری',
+			'ورود مشتری',
+			'manage_options',
+			'mtal-account-auth-settings',
+			array( __CLASS__, 'render_page' )
+		);
+	}
+
+	public static function save_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه تغییر تنظیمات ورود مشتری را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_account_auth_save_settings', 'mtal_account_auth_settings_nonce' );
+
+		$test_mode = self::is_test_host()
+			&& isset( $_POST['fake_test_mode'] )
+			&& 'yes' === sanitize_key( wp_unslash( $_POST['fake_test_mode'] ) );
+
+		if ( $test_mode ) {
+			$raw_mobile = isset( $_POST['fake_test_mobile'] ) ? sanitize_text_field( wp_unslash( $_POST['fake_test_mobile'] ) ) : '';
+			$mobile = class_exists( 'MTAL_Customer_Registry' )
+				? MTAL_Customer_Registry::normalize_phone( $raw_mobile )
+				: new WP_Error( 'mtal_account_test_mobile_unavailable', 'سرویس هویت مشتری در دسترس نیست.' );
+			if ( is_wp_error( $mobile ) || '' === (string) $mobile ) {
+				$redirect = add_query_arg(
+					array( 'page' => 'mtal-account-auth-settings', 'mtal_auth_settings_error' => 'test_mobile' ),
+					admin_url( 'admin.php' )
+				);
+				wp_safe_redirect( $redirect );
+				exit;
+			}
+			update_option( self::TEST_MOBILE_OPTION, (string) $mobile, false );
+			update_option( self::TEST_MODE_OPTION, 'yes', false );
+			// Test mode and live delivery are mutually exclusive.
+			update_option( self::ENABLE_OPTION, false, false );
+		} else {
+			$enabled = isset( $_POST['enable_customer_sms_login'] )
+				&& 'yes' === sanitize_key( wp_unslash( $_POST['enable_customer_sms_login'] ) );
+			update_option( self::TEST_MODE_OPTION, 'no', false );
+			update_option( self::ENABLE_OPTION, $enabled, false );
+		}
+
+		$redirect = add_query_arg(
+			array( 'page' => 'mtal-account-auth-settings', 'mtal_auth_settings_saved' => '1' ),
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	public static function render_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+
+		$test_host = self::is_test_host();
+		$test_mode = self::is_test_mode_enabled();
+		$live_enabled = ! $test_mode && (bool) get_option( self::ENABLE_OPTION, false );
+		$test_mobile = self::get_test_mobile();
+
+		echo '<div class="wrap"><h1>ورود مشتری با کد یک‌بارمصرف</h1>';
+		if ( isset( $_GET['mtal_auth_settings_saved'] ) && '1' === (string) wp_unslash( $_GET['mtal_auth_settings_saved'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>تنظیمات ورود مشتری ذخیره شد.</p></div>';
+		}
+		if ( isset( $_GET['mtal_auth_settings_error'] ) && 'test_mobile' === sanitize_key( wp_unslash( $_GET['mtal_auth_settings_error'] ) ) ) {
+			echo '<div class="notice notice-error"><p>برای فعال‌کردن حالت آزمایشی، شماره موبایل معتبر و ثبت‌شده در MTAL وارد کنید. تنظیمات قبلی تغییر نکرد.</p></div>';
+		}
+
+		echo '<p>ورود پیامکی مشتری به‌صورت پیش‌فرض خاموش است. فعال‌کردن ارسال واقعی فقط پس از انتخاب آگاهانه مدیرکل انجام می‌شود.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_account_auth_save_settings">';
+		wp_nonce_field( 'mtal_account_auth_save_settings', 'mtal_account_auth_settings_nonce' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row">ارسال واقعی پیامک ورود</th><td>';
+		echo '<label><input type="checkbox" name="enable_customer_sms_login" value="yes" ' . checked( $live_enabled, true, false ) . '> فعال‌کردن ورود مشتری با ارسال واقعی SMS</label>';
+		echo '<p class="description">با فعال‌کردن این گزینه، درخواست‌های ورود مشتری از ارائه‌دهنده واقعی پیامک MTAL استفاده می‌کنند. این گزینه در حالت آزمایشی غیرفعال می‌شود.</p>';
+		echo '</td></tr>';
+
+		if ( $test_host ) {
+			echo '<tr><th scope="row">حالت آزمایشی مرورگر</th><td>';
+			echo '<label><input type="checkbox" name="fake_test_mode" value="yes" ' . checked( $test_mode, true, false ) . '> فعال‌کردن Fake Provider برای یک شماره تست</label>';
+			echo '<p class="description">این حالت فقط روی f.alachiqh.ir معتبر است، ارسال واقعی ندارد و فقط برای شماره‌ای کار می‌کند که در فیلد زیر ثبت می‌کنید. فعال‌کردن آن، ارسال واقعی پیامک ورود را خاموش می‌کند.</p>';
+			echo '<label for="mtal-account-auth-test-mobile">شماره موبایل حساب تست</label><br>';
+			echo '<input id="mtal-account-auth-test-mobile" type="tel" class="regular-text" name="fake_test_mobile" value="' . esc_attr( $test_mobile ) . '" placeholder="09xxxxxxxxx">';
+			if ( $test_mode ) {
+				echo '<p class="description"><strong>کد ثابت آزمایشی: ' . esc_html( self::TEST_CODE ) . '</strong> — این کد فقط برای همین شماره در همین Staging پذیرفته می‌شود و در دیتابیس ذخیره نمی‌شود.</p>';
+			}
+			echo '</td></tr>';
+		} else {
+			echo '<tr><th scope="row">حالت آزمایشی مرورگر</th><td><p>این قابلیت فقط روی f.alachiqh.ir در دسترس است؛ در این میزبان هیچ گزینه Fake Provider قابل فعال‌سازی نیست.</p></td></tr>';
+		}
+		echo '</tbody></table>';
+		submit_button( 'ذخیره تنظیمات ورود مشتری' );
+		echo '</form></div>';
+	}
+}
+
+final class MTAL_Account_Auth_Fake_Browser_Provider implements MTAL_Account_Communication_Provider_Interface {
+	public function is_available() {
+		return MTAL_Account_Auth_Settings::is_test_mode_enabled();
+	}
+
+	public function send( $recipient, $message, $context = array() ) {
+		if ( ! $this->is_available() || ! is_array( $context )
+			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' )
+			|| ! MTAL_Account_Auth_Settings::is_test_mobile( $recipient )
+			|| ! MTAL_Account_Auth_Settings::is_test_mobile( isset( $context['flow_subject'] ) ? $context['flow_subject'] : '' ) ) {
+			return new WP_Error( 'mtal_account_fake_provider_rejected', 'درخواست Fake Provider خارج از محدوده آزمایش مجاز است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+		}
+		return array(
+			'provider' => 'mtal_account_auth_fake_browser',
+			'delivery_state' => 'accepted',
+		);
+	}
+}
