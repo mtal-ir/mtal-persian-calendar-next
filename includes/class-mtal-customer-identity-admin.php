@@ -524,6 +524,7 @@ final class MTAL_Customer_Identity_Admin {
 
 		self::render_initial_link_form();
 		self::render_bootstrap_existing_account_form();
+		self::render_legacy_reconciliation();
 	}
 
 	/**
