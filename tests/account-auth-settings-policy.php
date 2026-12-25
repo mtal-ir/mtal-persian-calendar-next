@@ -54,6 +54,12 @@ $GLOBALS['mtal_auth_test_home'] = 'https://f.alachiqh.ir';
 mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_login_enabled(), 'customer SMS login defaults off' );
 mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mode_enabled(), 'fake mode defaults off' );
 
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::ENABLE_OPTION ] = 'no';
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_live_sms_enabled(), 'string no never enables live SMS' );
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::ENABLE_OPTION ] = 'yes';
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_live_sms_enabled(), 'only an explicit yes enables live SMS' );
+unset( $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::ENABLE_OPTION ] );
+
 $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_MODE_OPTION ] = 'yes';
 $GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_MOBILE_OPTION ] = '09123456789';
 
