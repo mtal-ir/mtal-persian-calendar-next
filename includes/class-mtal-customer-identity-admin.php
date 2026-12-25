@@ -14,7 +14,8 @@ final class MTAL_Customer_Identity_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 90 );
 		add_action( 'admin_post_mtal_customer_identity_create', array( __CLASS__, 'handle_create_customer' ) );
 		add_action( 'admin_post_mtal_customer_identity_link', array( __CLASS__, 'handle_link_account' ) );
-		add_action( 'admin_post_mtal_customer_identity_bootstrap', array( __CLASS__, 'handle_bootstrap_existing_account' ) );\n\t\tadd_action( 'admin_post_mtal_legacy_mapping_reconcile', array( __CLASS__, 'handle_legacy_mapping_reconcile' ) );
+		add_action( 'admin_post_mtal_customer_identity_bootstrap', array( __CLASS__, 'handle_bootstrap_existing_account' ) );
+		add_action( 'admin_post_mtal_legacy_mapping_reconcile', array( __CLASS__, 'handle_legacy_mapping_reconcile' ) );
 		add_action( 'show_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 		add_action( 'edit_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 	}
