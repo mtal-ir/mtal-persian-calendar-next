@@ -167,7 +167,8 @@ final class MTAL_Account_Email_Settings {
 		echo '</form><hr><h2>بررسی اتصال SMTP بدون ارسال ایمیل</h2><p>این آزمون فقط اتصال و احراز هویت را بررسی می‌کند و هیچ ایمیلی ارسال نمی‌کند. فقط وقتی مسیر SMTP مستقیم انتخاب و ذخیره شده باشد فعال است.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_account_smtp_connection_test">';
 		wp_nonce_field( 'mtal_account_smtp_connection_test', 'mtal_account_smtp_connection_nonce' );
-		submit_button( 'آزمون اتصال SMTP (بدون ارسال ایمیل)', 'secondary', 'submit', false, array( 'disabled' => 'smtp_direct' !== $route ) );
+		$connection_button_attributes = 'smtp_direct' !== $route ? array( 'disabled' => 'disabled' ) : array();
+		submit_button( 'آزمون اتصال SMTP (بدون ارسال ایمیل)', 'secondary', 'submit', false, $connection_button_attributes );
 		echo '</form><hr><h2>ارسال ایمیل آزمایشی</h2><p>با فشردن دکمه زیر، یک ایمیل واقعی به نشانی واردشده ارسال می‌شود. این کار فقط با اقدام صریح مدیرکل انجام می‌شود.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_account_email_test">';
 		wp_nonce_field( 'mtal_account_email_test', 'mtal_account_email_test_nonce' );
