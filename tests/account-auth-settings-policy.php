@@ -79,7 +79,7 @@ mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mobile( '09123456
 
 mtal_auth_policy_assert(
 	MTAL_Account_Auth_Settings::TEST_CODE === MTAL_Account_Auth_Settings::filter_generated_code(
-		'135790',
+		'13579',
 		'login',
 		'09123456789',
 		array( 'sms' => '09123456789' )
@@ -119,14 +119,14 @@ $real_provider = new stdClass();
 $fake_provider = MTAL_Account_Auth_Settings::filter_provider(
 	$real_provider,
 	'sms',
-	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:1', 'flow_destinations' => array( 'sms' => '09123456789' ) )
 );
 mtal_auth_policy_assert( $fake_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'fake provider intercepts login SMS for the guarded test flow' );
 mtal_auth_policy_assert( $fake_provider->is_available(), 'fake provider is available only while guarded staging mode is active' );
 $delivery = $fake_provider->send(
 	'09123456789',
 	'کد یک‌بارمصرف MTAL: ' . MTAL_Account_Auth_Settings::TEST_CODE,
-	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:1', 'flow_destinations' => array( 'sms' => '09123456789' ) )
 );
 mtal_auth_policy_assert( is_array( $delivery ) && 'accepted' === $delivery['delivery_state'], 'fake provider accepts the test delivery without a real provider' );
 
@@ -134,7 +134,7 @@ $facade_delivery = MTAL_Account_Communication::send(
 	'sms',
 	'09123456789',
 	'کد آزمایشی',
-	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:1', 'flow_destinations' => array( 'sms' => '09123456789' ) )
 );
 mtal_auth_policy_assert( is_array( $facade_delivery ) && 'accepted' === $facade_delivery['delivery_state'], 'central communication facade uses Fake Provider before checking real SMS availability' );
 
@@ -142,14 +142,14 @@ $facade_rejection = MTAL_Account_Communication::send(
 	'sms',
 	'09123456780',
 	'کد آزمایشی',
-	array( 'purpose' => 'login', 'flow_subject' => '09123456780' )
+	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'sms' => '09123456780' ) )
 );
 mtal_auth_policy_assert( is_wp_error( $facade_rejection ), 'central communication facade cannot fall back to real SMS for other login mobiles' );
 
 $other_login_provider = MTAL_Account_Auth_Settings::filter_provider(
 	$real_provider,
 	'sms',
-	array( 'purpose' => 'login', 'flow_subject' => '09123456780' )
+	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'sms' => '09123456780' ) )
 );
 mtal_auth_policy_assert( $other_login_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'all login SMS is diverted away from real providers during test mode' );
 $rejected_delivery = $other_login_provider->send(
@@ -163,7 +163,7 @@ mtal_auth_policy_assert(
 	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
 		$real_provider,
 		'sms',
-		array( 'purpose' => 'registration', 'flow_subject' => '09123456789' )
+		array( 'purpose' => 'registration', 'flow_subject' => 'mtal-user:1', 'flow_destinations' => array( 'sms' => '09123456789' ) )
 	),
 	'non-login OTP delivery keeps the configured provider'
 );
@@ -171,7 +171,7 @@ mtal_auth_policy_assert(
 	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
 		$real_provider,
 		'email',
-		array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+		array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:1', 'flow_destinations' => array( 'sms' => '09123456789' ) )
 	),
 	'email delivery is never intercepted by the SMS fake provider'
 );
