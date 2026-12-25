@@ -59,6 +59,11 @@ final class MTAL_LMR_Database_Integration_Harness {
 			$cases[] = 'دو نشست مستقل MySQL با CONNECTION_ID متفاوت ساخته شد.';
 
 			$operation_id = wp_generate_uuid4();
+			$lock_resources = array(
+				'operation_id' => $operation_id,
+				'customer_id' => wp_rand( 1000000000, 2000000000 ),
+				'wp_user_id' => wp_rand( 1000000000, 2000000000 ),
+			);
 			$lock_name = 'mtal_id_' . substr( hash( 'sha256', 'operation_id:' . strtolower( $operation_id ) ), 0, 40 );
 			$held = $second_db->get_var( $second_db->prepare( 'SELECT GET_LOCK(%s, 0)', $lock_name ) );
 			if ( '1' !== (string) $held ) {
@@ -66,7 +71,7 @@ final class MTAL_LMR_Database_Integration_Harness {
 			}
 			$second_lock_held = true;
 
-			$blocked = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id ), 0 );
+			$blocked = MTAL_Customer_Identity_Operations::acquire_locks( $lock_resources, 0 );
 			if ( ! is_wp_error( $blocked ) || 'mtal_identity_lock_unavailable' !== $blocked->get_error_code() ) {
 				throw new RuntimeException( 'سرویس واقعی Lock هنگام اشغال قفل از نشست دوم، درخواست رقیب را متوقف نکرد.' );
 			}
@@ -76,7 +81,7 @@ final class MTAL_LMR_Database_Integration_Harness {
 				throw new RuntimeException( 'آزادسازی قفل از نشست دوم تأیید نشد.' );
 			}
 
-			$primary_locks = MTAL_Customer_Identity_Operations::acquire_locks( array( 'operation_id' => $operation_id ), 1 );
+			$primary_locks = MTAL_Customer_Identity_Operations::acquire_locks( $lock_resources, 1 );
 			if ( is_wp_error( $primary_locks ) || ! is_array( $primary_locks ) || empty( $primary_locks ) ) {
 				throw new RuntimeException( 'سرویس واقعی Lock پس از آزادشدن قفل، آن را دریافت نکرد.' );
 			}
