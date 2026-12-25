@@ -74,6 +74,12 @@ final class MTAL_Account_Email_Settings {
 		}
 		update_option( MTAL_Account_SMTP_Email_Provider::OPTION_NAME, $clean, false );
 		update_option( self::ROUTE_OPTION, $route, false );
+		$email_otp_enabled = isset( $_POST['enable_customer_email_login'] )
+			&& 'yes' === sanitize_key( wp_unslash( $_POST['enable_customer_email_login'] ) );
+		if ( class_exists( 'MTAL_Account_Auth_Settings' ) && MTAL_Account_Auth_Settings::is_test_mode_enabled() ) {
+			$email_otp_enabled = false;
+		}
+		update_option( 'mtal_account_auth_email_enabled', $email_otp_enabled, false );
 		wp_safe_redirect( add_query_arg( array( 'page' => 'mtal-account-email-settings', 'saved' => '1' ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
@@ -128,6 +134,7 @@ final class MTAL_Account_Email_Settings {
 			wp_die( 'فقط مدیرکل سایت اجازه دسترسی به تنظیمات ایمیل را دارد.', '', array( 'response' => 403 ) );
 		}
 		$route = (string) get_option( self::ROUTE_OPTION, 'wp_mail' );
+		$email_otp_enabled = class_exists( 'MTAL_Account_Auth_Settings' ) && MTAL_Account_Auth_Settings::is_live_email_enabled();
 		$s = get_option( MTAL_Account_SMTP_Email_Provider::OPTION_NAME, array() );
 		$s = is_array( $s ) ? $s : array();
 		echo '<div class="wrap"><h1>تنظیمات مرکزی ایمیل MTAL</h1>';
@@ -162,7 +169,10 @@ final class MTAL_Account_Email_Settings {
 		echo '<tr><th>Password</th><td><input type="password" class="regular-text" name="smtp_password" value="" autocomplete="new-password"><p class="description">گذرواژه ذخیره‌شده نمایش داده نمی‌شود؛ برای حفظ مقدار فعلی این فیلد را خالی بگذارید.</p></td></tr>';
 		echo '<tr><th>From Email</th><td><input type="email" class="regular-text" name="smtp_from_email" value="' . esc_attr( isset( $s['from_email'] ) ? $s['from_email'] : '' ) . '"></td></tr>';
 		echo '<tr><th>From Name</th><td><input class="regular-text" name="smtp_from_name" value="' . esc_attr( isset( $s['from_name'] ) ? $s['from_name'] : 'MTAL' ) . '"></td></tr>';
-		echo '</tbody></table>';
+		echo '<tr><th>ارسال Email OTP ورود</th><td>';
+		echo '<label><input type="checkbox" name="enable_customer_email_login" value="yes" ' . checked( $email_otp_enabled, true, false ) . '> فعال‌کردن ارسال واقعی کد ورود به ایمیل‌های تأییدشده MTAL</label>';
+		echo '<p class="description">این گزینه مستقل از آزمون ایمیل است. با فعال‌کردن و ذخیره آن، درخواست OTP ورود به ایمیل تأییدشده از مسیر انتخاب‌شده در بالا ارسال می‌شود. پیش‌فرض خاموش است؛ در حالت Fake Staging ارسال واقعی ایمیل مسدود می‌ماند.</p>';
+		echo '</td></tr></tbody></table>';
 		submit_button( 'ذخیره تنظیمات ایمیل' );
 		echo '</form><hr><h2>بررسی اتصال SMTP بدون ارسال ایمیل</h2><p>این آزمون فقط اتصال و احراز هویت را بررسی می‌کند و هیچ ایمیلی ارسال نمی‌کند. فقط وقتی مسیر SMTP مستقیم انتخاب و ذخیره شده باشد فعال است.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_account_smtp_connection_test">';
