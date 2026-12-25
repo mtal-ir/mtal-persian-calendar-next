@@ -793,6 +793,9 @@ final class MTAL_Customer_Registry {
 		if ( ! $customer ) {
 			return new WP_Error( 'mtal_customer_link_unavailable', 'پرونده مشتری در دسترس نیست.' );
 		}
+		if ( empty( $customer->phone ) || is_wp_error( self::normalize_phone( $customer->phone ) ) ) {
+			return new WP_Error( 'mtal_customer_link_phone_unavailable', 'پرونده مشتری شماره canonical معتبر ندارد؛ اتصال برای ورود OTP ممکن نیست.' );
+		}
 		$operation_id = $operation_id ? strtolower( sanitize_text_field( $operation_id ) ) : MTAL_Customer_Identity_Operations::new_operation_id();
 		$hash = MTAL_Customer_Identity_Operations::create_request_hash( 'link_account', array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'actor_user_id' => $actor, 'reason' => $reason ) );
 		if ( is_wp_error( $hash ) ) { return $hash; }
