@@ -234,7 +234,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			if ( ! $started['created'] ) {
 				$prior = $started['operation'];
 				if ( 'succeeded' === $prior->status ) {
-					return array( 'status' => 'ALREADY_RECONCILED', 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id );
+					return new WP_Error( 'mtal_lmr_succeeded_mapping_missing', 'Journal موفق است اما Preflight نگاشت فعال را پیدا نکرد؛ بررسی دستی لازم است.' );
 				}
 				return new WP_Error( 'mtal_lmr_recovery_required', 'این شناسه عملیات قبلاً آغاز شده اما نتیجه قطعی ندارد؛ اجرای مجدد خودکار ممنوع است.' );
 			}
