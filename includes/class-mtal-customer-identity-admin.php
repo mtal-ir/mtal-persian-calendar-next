@@ -14,6 +14,7 @@ final class MTAL_Customer_Identity_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 90 );
 		add_action( 'admin_post_mtal_customer_identity_create', array( __CLASS__, 'handle_create_customer' ) );
 		add_action( 'admin_post_mtal_customer_identity_link', array( __CLASS__, 'handle_link_account' ) );
+		add_action( 'admin_post_mtal_customer_identity_bootstrap', array( __CLASS__, 'handle_bootstrap_existing_account' ) );
 		add_action( 'show_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 		add_action( 'edit_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 	}
@@ -281,6 +282,101 @@ final class MTAL_Customer_Identity_Admin {
 		exit;
 	}
 
+
+	/**
+	 * Create a fresh MTAL customer identity for an existing, never-mapped
+	 * WordPress customer account, then link that identity to the same account.
+	 * The supplied mobile is canonical but remains unverified until OTP login.
+	 */
+	public static function handle_bootstrap_existing_account() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'فقط مدیرکل مجاز به ایجاد هویت برای حساب موجود است.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_customer_identity_bootstrap', 'mtal_customer_identity_bootstrap_nonce' );
+
+		global $wpdb;
+		$wp_user_id = isset( $_POST['wp_user_id'] ) ? absint( $_POST['wp_user_id'] ) : 0;
+		$raw_phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
+		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
+		$confirmed = isset( $_POST['identity_bootstrap_confirmed'] ) && '1' === (string) wp_unslash( $_POST['identity_bootstrap_confirmed'] );
+		$user = $wp_user_id ? get_userdata( $wp_user_id ) : false;
+		$phone = MTAL_Customer_Registry::normalize_phone( $raw_phone );
+		$error = '';
+
+		if ( ! $user || $wp_user_id === get_current_user_id() || ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles )
+			|| user_can( $user, 'manage_options' ) || is_wp_error( $phone ) || strlen( $reason ) < 10 || ! $confirmed ) {
+			$error = 'mtal_identity_bootstrap_input_invalid';
+		} else {
+			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
+			$history_raw = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE wp_user_id = %d", $wp_user_id ) );
+			if ( null === $history_raw || ! empty( $wpdb->last_error ) ) {
+				$error = 'mtal_identity_bootstrap_history_lookup_failed';
+			} elseif ( (int) $history_raw > 0 ) {
+				$error = 'mtal_identity_bootstrap_account_has_history';
+			} else {
+				$existing = MTAL_Customer_Registry::get_by_phone( $phone );
+				if ( is_wp_error( $existing ) ) {
+					$error = $existing->get_error_code();
+				} elseif ( $existing ) {
+					$error = 'mtal_identity_bootstrap_phone_exists';
+				}
+			}
+		}
+
+		$customer = false;
+		if ( '' === $error ) {
+			$first_name = (string) get_user_meta( $wp_user_id, 'first_name', true );
+			$last_name = (string) get_user_meta( $wp_user_id, 'last_name', true );
+			if ( '' === trim( $first_name . $last_name ) ) {
+				$first_name = (string) $user->display_name;
+			}
+			$customer = MTAL_Customer_Registry::create_customer(
+				array(
+					'first_name' => $first_name,
+					'last_name'  => $last_name,
+					'phone'      => $phone,
+					'email'      => $user->user_email,
+				),
+				get_current_user_id(),
+				MTAL_Customer_Identity_Operations::new_operation_id()
+			);
+			if ( is_wp_error( $customer ) ) {
+				$error = $customer->get_error_code();
+			}
+		}
+
+		$link_result = false;
+		if ( '' === $error && $customer ) {
+			$link_result = MTAL_Customer_Registry::link_account(
+				absint( $customer->id ),
+				$wp_user_id,
+				get_current_user_id(),
+				$reason,
+				MTAL_Customer_Identity_Operations::new_operation_id()
+			);
+			if ( is_wp_error( $link_result ) ) {
+				$error = $link_result->get_error_code();
+			}
+		}
+
+		$args = array(
+			'page' => self::PAGE_SLUG,
+			'tab' => 'accounts',
+			'mtal_bootstrap_result' => '' === $error ? '1' : '0',
+		);
+		if ( '' !== $error ) {
+			$args['mtal_bootstrap_error'] = $error;
+			if ( $customer && ! is_wp_error( $customer ) ) {
+				$args['mtal_bootstrap_customer_id'] = absint( $customer->id );
+			}
+		} else {
+			$args['customer_id'] = absint( $customer->id );
+			$args['wp_user_id'] = $wp_user_id;
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
 	private static function render_accounts() {
 		global $wpdb;
 		$table = MTAL_Customer_Registry::accounts_table_name();
@@ -312,6 +408,7 @@ final class MTAL_Customer_Identity_Admin {
 		}
 
 		self::render_initial_link_form();
+		self::render_bootstrap_existing_account_form();
 	}
 
 	/**
@@ -387,6 +484,65 @@ final class MTAL_Customer_Identity_Admin {
 		echo '</tbody></table>';
 		echo '<p><label><input type="checkbox" name="identity_link_confirmed" value="1" required> ارتباط واقعی این حساب با این پرونده را مستقل از صرفاً تطبیق نام یا شماره بررسی کرده‌ام و مسئولیت تأیید دستی آن را می‌پذیرم. می‌دانم این اقدام مالکیت شماره را با OTP تأیید نمی‌کند.</label></p>';
 		submit_button( 'ثبت اتصال اولیه حساب و پرونده' );
+		echo '</form>';
+	}
+
+
+	/**
+	 * Bootstrap a legacy WordPress customer account that has no MTAL identity yet.
+	 */
+	private static function render_bootstrap_existing_account_form() {
+		global $wpdb;
+		$accounts_table = MTAL_Customer_Registry::accounts_table_name();
+		$history_ids = $wpdb->get_col( "SELECT wp_user_id FROM {$accounts_table}" );
+		if ( ! is_array( $history_ids ) || ! empty( $wpdb->last_error ) ) {
+			echo '<div class="notice notice-error inline"><p>بررسی سوابق حساب‌ها ناموفق بود؛ ایجاد هویت برای حساب موجود متوقف شد.</p></div>';
+			return;
+		}
+		$history_map = array_fill_keys( array_map( 'absint', $history_ids ), true );
+		$users = get_users( array( 'role__in' => array( 'customer', 'subscriber' ), 'number' => 500, 'orderby' => 'ID', 'order' => 'ASC', 'fields' => 'all' ) );
+		$eligible = array();
+		foreach ( $users as $user ) {
+			if ( ! $user instanceof WP_User || absint( $user->ID ) === get_current_user_id()
+				|| ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles )
+				|| isset( $history_map[ absint( $user->ID ) ] ) || user_can( $user, 'manage_options' ) ) {
+				continue;
+			}
+			$eligible[] = $user;
+		}
+
+		echo '<hr><h3>ایجاد هویت MTAL برای حساب قدیمی WordPress</h3>';
+		echo '<p>برای حسابی که هنوز هیچ پرونده یا سابقه اتصال MTAL ندارد، یک پرونده جدید با مشخصات نام و ایمیل حساب وردپرس ساخته و به همان حساب متصل می‌شود. شماره واردشده فقط شماره canonical MTAL است و تا ورود موفق OTP تأییدشده محسوب نمی‌شود. اطلاعات Nias خوانده یا تغییر داده نمی‌شود.</p>';
+		if ( isset( $_GET['mtal_bootstrap_result'] ) && '1' === (string) wp_unslash( $_GET['mtal_bootstrap_result'] ) ) {
+			echo '<div class="notice notice-success inline"><p>پرونده MTAL ایجاد و به حساب WordPress متصل شد. اکنون می‌توان ورود OTP را آزمایش کرد.</p></div>';
+		} elseif ( isset( $_GET['mtal_bootstrap_result'] ) && '0' === (string) wp_unslash( $_GET['mtal_bootstrap_result'] ) ) {
+			$partial_id = isset( $_GET['mtal_bootstrap_customer_id'] ) ? absint( $_GET['mtal_bootstrap_customer_id'] ) : 0;
+			echo '<div class="notice notice-error inline"><p>عملیات کامل نشد. کد خطا: <code>' . esc_html( isset( $_GET['mtal_bootstrap_error'] ) ? sanitize_key( wp_unslash( $_GET['mtal_bootstrap_error'] ) ) : 'unknown' ) . '</code>.';
+			if ( $partial_id ) {
+				echo ' پرونده #' . esc_html( $partial_id ) . ' ایجاد شده اما اتصال کامل نشده است؛ آن را حذف نکنید. می‌توان پس از بررسی از فرم اتصال اولیه بالا استفاده کرد.';
+			}
+			echo '</p></div>';
+		}
+		if ( empty( $eligible ) ) {
+			echo '<div class="notice notice-info inline"><p>حساب مشتری واجد شرایط و بدون سابقه اتصال پیدا نشد.</p></div>';
+			return;
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_customer_identity_bootstrap">';
+		wp_nonce_field( 'mtal_customer_identity_bootstrap', 'mtal_customer_identity_bootstrap_nonce' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row"><label for="mtal-bootstrap-user">حساب WordPress</label></th><td><select class="regular-text" required id="mtal-bootstrap-user" name="wp_user_id"><option value="">انتخاب حساب قدیمی</option>';
+		foreach ( $eligible as $user ) {
+			$label = '#' . absint( $user->ID ) . ' — ' . $user->display_name . ( $user->user_email ? ' (' . $user->user_email . ')' : '' );
+			echo '<option value="' . esc_attr( absint( $user->ID ) ) . '">' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-bootstrap-phone">شماره موبایل MTAL</label></th><td><input class="regular-text" required id="mtal-bootstrap-phone" name="phone" type="tel" inputmode="tel" autocomplete="off"><p class="description">شماره متعلق به صاحب حساب را وارد کنید. شماره در MTAL ثبت می‌شود اما این فرم مالکیت آن را تأیید نمی‌کند؛ تأیید فقط با OTP انجام خواهد شد.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-bootstrap-reason">دلیل ایجاد و اتصال</label></th><td><textarea class="large-text" rows="3" maxlength="191" required minlength="10" id="mtal-bootstrap-reason" name="reason">ایجاد هویت MTAL برای حساب قدیمی آزمایشی فاقد پرونده</textarea></td></tr>';
+		echo '</tbody></table>';
+		echo '<p><label><input type="checkbox" name="identity_bootstrap_confirmed" value="1" required> تأیید می‌کنم این حساب متعلق به همین مشتری آزمایشی است، شماره را با اطلاع او وارد کرده‌ام و می‌دانم این عملیات OTP انجام نمی‌دهد.</label></p>';
+		submit_button( 'ایجاد پرونده و اتصال به همین حساب' );
 		echo '</form>';
 	}
 
