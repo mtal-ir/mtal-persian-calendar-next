@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class MTAL_Account_OTP {
 	const MAX_ATTEMPTS = 5;
-	const PURPOSES = array( 'login', 'registration', 'profile_mobile_change', 'profile_email_change', 'password_recovery' );
+	const PURPOSES = array( 'login', 'email_verification', 'registration', 'profile_mobile_change', 'profile_email_change', 'password_recovery' );
 
 	public static function init() {
 		add_action( 'init', array( 'MTAL_Account_OTP_Storage', 'maybe_upgrade' ), 1 );
