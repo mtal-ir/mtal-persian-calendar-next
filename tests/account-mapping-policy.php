@@ -47,5 +47,8 @@ $assert( 'CONFLICT' === MTAL_Customer_Account_Mapping_Policy::classify_reconcili
 $assert( 'MANUAL_REVIEW' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'audit_conflict' => true, 'role_allowed' => true ) )['status'], 'legacy audit mismatch requires manual review' );
 $assert( 'ALREADY_RECONCILED' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'already_reconciled' => true, 'role_allowed' => true ) )['status'], 'matching active mapping is a no-op' );
 $assert( 'ROLE_REJECTED' === MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( array( 'role_allowed' => false ) )['status'], 'unsupported role is rejected' );
+$assert( MTAL_Customer_Account_Mapping_Policy::is_safe_reconciliation_reason( 'تطبیق بر اساس پرونده بایگانی' ), 'ordinary reconciliation reason is accepted' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_safe_reconciliation_reason( 'شماره 09123456789 بررسی شد' ), 'raw Iranian phone in reason is rejected' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::is_safe_reconciliation_reason( 'کد یکبارمصرف 246810' ), 'six digit OTP in reason is rejected' );
 
 echo "RESULT: {$checks}/{$checks} mapping policy checks passed.\n";
