@@ -83,7 +83,7 @@ $expected = array(
 );
 sort( $mtal_slugs );
 sort( $expected );
-mtal_admin_nav_assert( $expected === $mtal_slugs, 'MTAL menu exposes dashboard plus five section entry points only' );
+mtal_admin_nav_assert( $expected === $mtal_slugs, 'MTAL menu exposes dashboard plus five section entry points only; got: ' . implode( ',', $mtal_slugs ) );
 mtal_admin_nav_assert( $woocommerce_before === $GLOBALS['mtal_nav_submenus']['woocommerce'], 'WooCommerce menu remains byte-for-byte unchanged' );
 foreach ( $legacy as $slug ) {
 	mtal_admin_nav_assert( isset( $GLOBALS['mtal_nav_registered_pages'][ $slug ] ), 'original MTAL page remains registered: ' . $slug );
