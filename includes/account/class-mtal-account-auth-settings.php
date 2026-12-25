@@ -68,7 +68,7 @@ final class MTAL_Account_Auth_Settings {
 	 */
 	public static function filter_generated_code( $code, $purpose, $subject, $destinations ) {
 		if ( 'login' !== $purpose || ! self::is_test_mobile( $subject ) || ! is_array( $destinations )
-			|| empty( $destinations['sms'] ) || ! self::is_test_mobile( $destinations['sms'] ) ) {
+			|| 1 !== count( $destinations ) || empty( $destinations['sms'] ) || ! self::is_test_mobile( $destinations['sms'] ) ) {
 			return $code;
 		}
 		return self::TEST_CODE;
@@ -81,10 +81,11 @@ final class MTAL_Account_Auth_Settings {
 	 */
 	public static function filter_provider( $provider, $channel, $context ) {
 		if ( 'sms' !== $channel || ! self::is_test_mode_enabled() || ! is_array( $context )
-			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' )
-			|| ! self::is_test_mobile( isset( $context['flow_subject'] ) ? $context['flow_subject'] : '' ) ) {
+			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' ) ) {
 			return $provider;
 		}
+		// During test mode, no login OTP may fall through to a real SMS provider.
+		// The fake provider itself accepts only the configured test mobile.
 		return new MTAL_Account_Auth_Fake_Browser_Provider();
 	}
 
