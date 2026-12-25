@@ -330,7 +330,7 @@ final class MTAL_Customer_Identity_Operations {
 		$sql = $wpdb->prepare(
 			"SELECT operation_id, operation_type, status, actor_user_id, customer_id, wp_user_id, result_json, error_code, attempts, started_at, updated_at
 			FROM " . self::table_name() . "
-			WHERE operation_type IN ('link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete')
+			WHERE operation_type IN ('link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete', 'legacy_mapping_reconciliation')
 			AND status IN ('started', 'recovery_required') AND updated_at <= %s
 			ORDER BY updated_at ASC, id ASC LIMIT %d",
 			$cutoff,
