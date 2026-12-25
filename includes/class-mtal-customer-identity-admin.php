@@ -13,6 +13,7 @@ final class MTAL_Customer_Identity_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 90 );
 		add_action( 'admin_post_mtal_customer_identity_create', array( __CLASS__, 'handle_create_customer' ) );
+		add_action( 'admin_post_mtal_customer_identity_link', array( __CLASS__, 'handle_link_account' ) );
 		add_action( 'show_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 		add_action( 'edit_user_profile', array( __CLASS__, 'render_readonly_phone' ) );
 	}
@@ -220,6 +221,59 @@ final class MTAL_Customer_Identity_Admin {
 		}
 	}
 
+
+	/**
+	 * Perform an explicitly confirmed first-time account-to-customer mapping.
+	 * This never changes the account role, phone, OTP state or booking records.
+	 */
+	public static function handle_link_account() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'فقط مدیرکل مجاز به اتصال حساب مشتری است.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_customer_identity_link', 'mtal_customer_identity_link_nonce' );
+
+		$customer_id = isset( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0;
+		$wp_user_id = isset( $_POST['wp_user_id'] ) ? absint( $_POST['wp_user_id'] ) : 0;
+		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
+		$operation_id = isset( $_POST['identity_operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['identity_operation_id'] ) ) : '';
+		$confirmed = isset( $_POST['identity_link_confirmed'] ) && '1' === (string) wp_unslash( $_POST['identity_link_confirmed'] );
+		$error = '';
+
+		$user = $wp_user_id ? get_userdata( $wp_user_id ) : false;
+		$customer = $customer_id ? MTAL_Customer_Registry::get_customer( $customer_id ) : false;
+		if ( ! $customer || ! $user || $wp_user_id === get_current_user_id() || strlen( $reason ) < 10 || ! $confirmed ) {
+			$error = 'mtal_customer_link_input_invalid';
+		} elseif ( ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles ) ) {
+			$error = 'mtal_customer_link_role_rejected';
+		} else {
+			global $wpdb;
+			$accounts_table = MTAL_Customer_Registry::accounts_table_name();
+			$customer_history = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE customer_id = %d", $customer_id ) );
+			$account_history = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$accounts_table} WHERE wp_user_id = %d", $wp_user_id ) );
+			if ( ! empty( $wpdb->last_error ) || ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( $customer->wp_user_id, $customer_history, $account_history ) ) {
+				$error = 'mtal_customer_link_pair_not_unmapped';
+			}
+		}
+
+		$result = $error
+			? new WP_Error( $error, 'این حساب یا پرونده قبلاً سابقه اتصال دارد یا شرایط اتصال اولیه را ندارد.' )
+			: MTAL_Customer_Registry::link_account( $customer_id, $wp_user_id, get_current_user_id(), $reason, $operation_id );
+
+		$args = array(
+			'page' => self::PAGE_SLUG,
+			'tab' => 'accounts',
+			'mtal_mapping_result' => is_wp_error( $result ) ? '0' : '1',
+		);
+		if ( is_wp_error( $result ) ) {
+			$args['mtal_mapping_error'] = $result->get_error_code();
+		} else {
+			$args['customer_id'] = $customer_id;
+			$args['wp_user_id'] = $wp_user_id;
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
 	private static function render_accounts() {
 		global $wpdb;
 		$table = MTAL_Customer_Registry::accounts_table_name();
@@ -243,6 +297,90 @@ final class MTAL_Customer_Identity_Admin {
 		}
 		echo '</tbody></table>';
 		echo '<p>برای جلوگیری از بارگذاری بیش از حد، حداکثر ۱۰۰ نگاشت اخیر نمایش داده می‌شود.</p>';
+
+		if ( isset( $_GET['mtal_mapping_result'] ) && '1' === (string) wp_unslash( $_GET['mtal_mapping_result'] ) ) {
+			echo '<div class="notice notice-success inline"><p>اتصال اولیه حساب و پرونده ثبت شد. این عملیات شماره موبایل را OTP-verified نمی‌کند و نقش، شماره یا سوابق رزرو را تغییر نمی‌دهد.</p></div>';
+		} elseif ( isset( $_GET['mtal_mapping_result'] ) && '0' === (string) wp_unslash( $_GET['mtal_mapping_result'] ) ) {
+			echo '<div class="notice notice-error inline"><p>اتصال انجام نشد. کد خطا: <code>' . esc_html( isset( $_GET['mtal_mapping_error'] ) ? sanitize_key( wp_unslash( $_GET['mtal_mapping_error'] ) ) : 'unknown' ) . '</code>. هیچ انتقال یا جایگزینی انجام نشده است.</p></div>';
+		}
+
+		self::render_initial_link_form();
+	}
+
+	/**
+	 * Offer only customer identities and WordPress customer accounts with no mapping history.
+	 */
+	private static function render_initial_link_form() {
+		global $wpdb;
+		$customers_table = MTAL_Customer_Registry::table_name();
+		$accounts_table = MTAL_Customer_Registry::accounts_table_name();
+
+		$customer_rows = $wpdb->get_results(
+			"SELECT c.id, c.first_name, c.last_name
+			FROM {$customers_table} c
+			WHERE c.wp_user_id IS NULL
+			AND NOT EXISTS (SELECT 1 FROM {$accounts_table} a WHERE a.customer_id = c.id)
+			ORDER BY c.id DESC LIMIT 200"
+		);
+		if ( ! is_array( $customer_rows ) || ! empty( $wpdb->last_error ) ) {
+			echo '<div class="notice notice-error inline"><p>فهرست پرونده‌های بدون سابقه اتصال قابل بررسی نیست؛ فرم اتصال متوقف شد.</p></div>';
+			return;
+		}
+
+		$history_ids = $wpdb->get_col( "SELECT wp_user_id FROM {$accounts_table}" );
+		if ( ! is_array( $history_ids ) || ! empty( $wpdb->last_error ) ) {
+			echo '<div class="notice notice-error inline"><p>فهرست سوابق حساب‌ها قابل بررسی نیست؛ فرم اتصال متوقف شد.</p></div>';
+			return;
+		}
+		$history_map = array_fill_keys( array_map( 'absint', $history_ids ), true );
+		$users = get_users(
+			array(
+				'role__in' => array( 'customer', 'subscriber' ),
+				'number' => 500,
+				'orderby' => 'ID',
+				'order' => 'ASC',
+				'fields' => 'all',
+			)
+		);
+		$eligible_users = array();
+		foreach ( $users as $user ) {
+			if ( ! $user instanceof WP_User || absint( $user->ID ) === get_current_user_id()
+				|| ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles )
+				|| isset( $history_map[ absint( $user->ID ) ] ) || user_can( $user, 'manage_options' ) ) {
+				continue;
+			}
+			$eligible_users[] = $user;
+		}
+
+		echo '<hr><h3>اتصال اولیه حساب به پرونده</h3>';
+		echo '<p>فقط حساب‌ها و پرونده‌هایی نمایش داده می‌شوند که هیچ سابقه نگاشتی ندارند. این اقدام دستی و فقط با تأیید مدیرکل است؛ تطبیق نام یا شماره به‌تنهایی کافی نیست. شماره Nias خوانده یا تغییر داده نمی‌شود.</p>';
+		if ( empty( $customer_rows ) || empty( $eligible_users ) ) {
+			echo '<div class="notice notice-info inline"><p>در حال حاضر جفت حساب و پرونده واجد شرایط برای اتصال اولیه پیدا نشد.</p></div>';
+			return;
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="mtal_customer_identity_link">';
+		echo '<input type="hidden" name="identity_operation_id" value="' . esc_attr( MTAL_Customer_Identity_Operations::new_operation_id() ) . '">';
+		wp_nonce_field( 'mtal_customer_identity_link', 'mtal_customer_identity_link_nonce' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th scope="row"><label for="mtal-link-customer">پرونده MTAL</label></th><td><select class="regular-text" required id="mtal-link-customer" name="customer_id"><option value="">انتخاب پرونده</option>';
+		foreach ( $customer_rows as $row ) {
+			$name = trim( (string) $row->first_name . ' ' . (string) $row->last_name );
+			echo '<option value="' . esc_attr( absint( $row->id ) ) . '">' . esc_html( '#' . absint( $row->id ) . ' — ' . ( $name ? $name : 'بدون نام' ) ) . '</option>';
+		}
+		echo '</select></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-link-user">حساب WordPress</label></th><td><select class="regular-text" required id="mtal-link-user" name="wp_user_id"><option value="">انتخاب حساب</option>';
+		foreach ( $eligible_users as $user ) {
+			$label = '#' . absint( $user->ID ) . ' — ' . $user->display_name . ( $user->user_email ? ' (' . $user->user_email . ')' : '' );
+			echo '<option value="' . esc_attr( absint( $user->ID ) ) . '">' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><p class="description">فقط نقش‌های customer و subscriber؛ حساب‌های مدیر، مدیر اقامتگاه، مدیر فروشگاه و حساب‌های دارای سابقه اتصال حذف شده‌اند.</p></td></tr>';
+		echo '<tr><th scope="row"><label for="mtal-link-reason">دلیل و مبنای بررسی</label></th><td><textarea class="large-text" rows="3" maxlength="191" required minlength="10" id="mtal-link-reason" name="reason"></textarea><p class="description">شرح کوتاه و بدون درج شماره موبایل، ایمیل یا اطلاعات حساس.</p></td></tr>';
+		echo '</tbody></table>';
+		echo '<p><label><input type="checkbox" name="identity_link_confirmed" value="1" required> ارتباط واقعی این حساب با این پرونده را مستقل از صرفاً تطبیق نام یا شماره بررسی کرده‌ام و مسئولیت تأیید دستی آن را می‌پذیرم. می‌دانم این اقدام مالکیت شماره را با OTP تأیید نمی‌کند.</label></p>';
+		submit_button( 'ثبت اتصال اولیه حساب و پرونده' );
+		echo '</form>';
 	}
 
 	private static function render_overview() {
