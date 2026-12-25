@@ -20,6 +20,7 @@ jobs:
         run: |
           find . -name '*.php' -print0 | xargs -0 -n1 php -l
           php tests/account-otp-policy.php
+          php tests/account-auth-settings-policy.php
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
