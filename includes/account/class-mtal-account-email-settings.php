@@ -13,6 +13,7 @@ final class MTAL_Account_Email_Settings {
 		add_action( 'admin_menu', array( __CLASS__, 'register_page' ) );
 		add_action( 'admin_post_mtal_account_email_save', array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_mtal_account_email_test', array( __CLASS__, 'send_test' ) );
+		add_action( 'admin_post_mtal_account_smtp_connection_test', array( __CLASS__, 'test_smtp_connection' ) );
 	}
 
 	private static function is_admin() {
@@ -77,6 +78,26 @@ final class MTAL_Account_Email_Settings {
 		exit;
 	}
 
+	public static function test_smtp_connection() {
+		if ( ! self::is_admin() ) {
+			wp_die( 'فقط مدیرکل سایت اجازه بررسی اتصال SMTP را دارد.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'mtal_account_smtp_connection_test', 'mtal_account_smtp_connection_nonce' );
+		if ( 'smtp_direct' !== MTAL_Account_Communication::get_email_route() ) {
+			wp_die( 'برای آزمون اتصال، ابتدا مسیر SMTP مستقیم را انتخاب و ذخیره کنید.', '', array( 'response' => 400 ) );
+		}
+		$lock_key = 'mtal_account_smtp_connection_lock_' . get_current_user_id();
+		if ( get_transient( $lock_key ) ) {
+			wp_die( 'برای جلوگیری از درخواست‌های تکراری، کمی بعد دوباره تلاش کنید.', '', array( 'response' => 429 ) );
+		}
+		set_transient( $lock_key, 1, MINUTE_IN_SECONDS );
+		$result = ( new MTAL_Account_SMTP_Email_Provider() )->test_connection();
+		$state = is_wp_error( $result ) ? 'failed' : 'accepted';
+		$code = is_wp_error( $result ) ? sanitize_key( $result->get_error_code() ) : '';
+		wp_safe_redirect( add_query_arg( array( 'page' => 'mtal-account-email-settings', 'connection_test' => $state, 'error_code' => $code ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
 	public static function send_test() {
 		if ( ! self::is_admin() ) {
 			wp_die( 'فقط مدیرکل سایت اجازه ارسال ایمیل آزمایشی را دارد.', '', array( 'response' => 403 ) );
@@ -113,6 +134,13 @@ final class MTAL_Account_Email_Settings {
 		if ( isset( $_GET['saved'] ) ) {
 			echo '<div class="notice notice-success"><p>تنظیمات مسیر ایمیل ذخیره شد. ذخیره تنظیمات به‌تنهایی هیچ ایمیلی ارسال نمی‌کند.</p></div>';
 		}
+		if ( isset( $_GET['connection_test'] ) ) {
+			$connection_state = sanitize_key( wp_unslash( $_GET['connection_test'] ) );
+			$connection_message = 'accepted' === $connection_state
+				? 'اتصال و احراز هویت SMTP موفق بود؛ هیچ ایمیلی ارسال نشد.'
+				: 'اتصال SMTP موفق نبود. کد خطا: ' . ( isset( $_GET['error_code'] ) ? sanitize_key( wp_unslash( $_GET['error_code'] ) ) : 'unknown' );
+			echo '<div class="notice ' . ( 'accepted' === $connection_state ? 'notice-success' : 'notice-error' ) . '"><p>' . esc_html( $connection_message ) . '</p></div>';
+		}
 		if ( isset( $_GET['test'] ) ) {
 			$state = sanitize_key( wp_unslash( $_GET['test'] ) );
 			$message = 'accepted' === $state
@@ -136,6 +164,10 @@ final class MTAL_Account_Email_Settings {
 		echo '<tr><th>From Name</th><td><input class="regular-text" name="smtp_from_name" value="' . esc_attr( isset( $s['from_name'] ) ? $s['from_name'] : 'MTAL' ) . '"></td></tr>';
 		echo '</tbody></table>';
 		submit_button( 'ذخیره تنظیمات ایمیل' );
+		echo '</form><hr><h2>بررسی اتصال SMTP بدون ارسال ایمیل</h2><p>این آزمون فقط اتصال و احراز هویت را بررسی می‌کند و هیچ ایمیلی ارسال نمی‌کند. فقط وقتی مسیر SMTP مستقیم انتخاب و ذخیره شده باشد فعال است.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_account_smtp_connection_test">';
+		wp_nonce_field( 'mtal_account_smtp_connection_test', 'mtal_account_smtp_connection_nonce' );
+		submit_button( 'آزمون اتصال SMTP (بدون ارسال ایمیل)', 'secondary', 'submit', false, array( 'disabled' => 'smtp_direct' !== $route ) );
 		echo '</form><hr><h2>ارسال ایمیل آزمایشی</h2><p>با فشردن دکمه زیر، یک ایمیل واقعی به نشانی واردشده ارسال می‌شود. این کار فقط با اقدام صریح مدیرکل انجام می‌شود.</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="mtal_account_email_test">';
 		wp_nonce_field( 'mtal_account_email_test', 'mtal_account_email_test_nonce' );
