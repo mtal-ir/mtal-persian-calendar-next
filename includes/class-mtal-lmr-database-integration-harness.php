@@ -94,6 +94,9 @@ final class MTAL_LMR_Database_Integration_Harness {
 			$cases[] = 'قفل تولیدی MTAL در رقابت دو نشست مستقل رد و پس از آزادسازی دوباره دریافت شد.';
 
 			$existing_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+			if ( ! empty( $wpdb->last_error ) ) {
+				throw new RuntimeException( 'بررسی عدم وجود جدول scratch پیش از ساخت ناموفق بود.' );
+			}
 			if ( $table === $existing_table ) {
 				throw new RuntimeException( 'نام جدول scratch تصادفاً از قبل وجود دارد؛ برای جلوگیری از حذف داده ناشناس آزمون متوقف شد.' );
 			}
