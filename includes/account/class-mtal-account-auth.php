@@ -109,8 +109,11 @@ final class MTAL_Account_Auth {
 	}
 
 	private static function enabled_verified_destinations( $resolved ) {
-		$channels = isset( $resolved['verified_channels'] ) && is_array( $resolved['verified_channels'] )
-			? $resolved['verified_channels']
+		// Delivery is based on every independently verified channel owned by
+		// this resolved account, never on the identifier used to start login.
+		$user_id = isset( $resolved['user_id'] ) ? absint( $resolved['user_id'] ) : 0;
+		$channels = $user_id && class_exists( 'MTAL_Account_Identity_Resolver' )
+			? MTAL_Account_Identity_Resolver::get_verified_channels( $user_id )
 			: array();
 		$destinations = array();
 		foreach ( array( 'sms', 'email' ) as $channel ) {

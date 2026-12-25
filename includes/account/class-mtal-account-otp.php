@@ -195,10 +195,9 @@ final class MTAL_Account_OTP {
 	}
 
 	private static function ttl_seconds() {
-		$ttl = absint( get_option( 'mtal_account_otp_ttl_seconds', 60 ) );
-		$ttl = in_array( $ttl, array( 60, 90, 120, 180 ), true ) ? $ttl : 60;
-		$ttl = apply_filters( 'mtal_account_otp_ttl_seconds', $ttl );
-		return in_array( absint( $ttl ), array( 60, 90, 120, 180 ), true ) ? absint( $ttl ) : 60;
+		// MTAL login and verification challenges use one consistent 120-second
+		// validity window; an old option value must not shorten or extend it.
+		return 120;
 	}
 
 	private static function resend_wait( $expired_count ) {
