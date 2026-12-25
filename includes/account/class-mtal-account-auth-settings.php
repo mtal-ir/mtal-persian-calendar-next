@@ -175,11 +175,9 @@ final class MTAL_Account_Auth_Settings {
 		} else {
 			$enabled = isset( $_POST['enable_customer_sms_login'] )
 				&& 'yes' === sanitize_key( wp_unslash( $_POST['enable_customer_sms_login'] ) );
-			$email_enabled = isset( $_POST['enable_customer_email_login'] )
-				&& 'yes' === sanitize_key( wp_unslash( $_POST['enable_customer_email_login'] ) );
 			update_option( self::TEST_MODE_OPTION, 'no', false );
 			update_option( self::ENABLE_OPTION, $enabled, false );
-			update_option( self::EMAIL_ENABLE_OPTION, $email_enabled, false );
+			// Email OTP is managed only from the central Email & SMTP settings page.
 		}
 
 		$redirect = add_query_arg(
@@ -220,8 +218,8 @@ final class MTAL_Account_Auth_Settings {
 		echo '<p class="description">با فعال‌کردن این گزینه، OTP از مسیر پیامک مرکزی MTAL ارسال می‌شود. در حالت Fake Staging این مسیر واقعی خاموش می‌ماند.</p>';
 		echo '</td></tr>';
 		echo '<tr><th scope="row">ارسال واقعی ایمیل OTP</th><td>';
-		echo '<label><input type="checkbox" name="enable_customer_email_login" value="yes" ' . checked( $email_live_enabled, true, false ) . '> فعال‌کردن ارسال واقعی Email OTP از مسیر مرکزی انتخاب‌شده</label>';
-		echo '<p class="description">مسیر پیش‌فرض فعلی wp_mail است؛ هیچ fallback پنهانی به SMS یا مسیر دیگری انجام نمی‌شود. در حالت آزمایشی این گزینه خاموش است.</p>';
+		echo '<strong>' . ( $email_live_enabled ? 'فعال' : 'غیرفعال' ) . '</strong>';
+		echo '<p class="description">فعال‌سازی و مدیریت ارسال Email OTP فقط از صفحه مرکزی «ایمیل و SMTP» انجام می‌شود. مسیر پیش‌فرض wp_mail است و هیچ fallback پنهانی به SMS یا مسیر دیگری انجام نمی‌شود.</p>';
 		echo '</td></tr>';
 
 		if ( $test_host ) {
