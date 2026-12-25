@@ -32,9 +32,21 @@ final class MTAL_Account_Auth {
 	}
 
 	/**
+	 * Live SMS delivery is opt-in. The default remains disabled until a
+	 * dedicated administrator setting is implemented and explicitly enabled.
+	 */
+	private static function is_login_sms_enabled() {
+		$enabled = (bool) get_option( 'mtal_account_auth_sms_enabled', false );
+		return (bool) apply_filters( 'mtal_account_auth_sms_enabled', $enabled );
+	}
+
+	/**
 	 * Render the customer login entry point.
 	 */
 	public static function render_login_form() {
+		if ( ! self::is_login_sms_enabled() ) {
+			return '<div class="mtal-account-auth-notice" role="status">ورود پیامکی هنوز برای این سایت فعال نشده است.</div>';
+		}
 		if ( is_user_logged_in() ) {
 			$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : home_url( '/' );
 			return '<div class="mtal-account-auth-notice" role="status">شما وارد حساب کاربری شده‌اید. <a href="' . esc_url( $account_url ) . '">رفتن به حساب کاربری</a></div>';
@@ -152,7 +164,7 @@ final class MTAL_Account_Auth {
 
 	public static function ajax_request_login_otp() {
 		self::verify_request_nonce();
-		if ( is_user_logged_in() || ! class_exists( 'MTAL_Account_OTP' ) ) {
+		if ( is_user_logged_in() || ! class_exists( 'MTAL_Account_OTP' ) || ! self::is_login_sms_enabled() ) {
 			wp_send_json_error( array( 'message' => 'در حال حاضر امکان شروع ورود وجود ندارد.' ), 400 );
 		}
 
@@ -185,7 +197,7 @@ final class MTAL_Account_Auth {
 
 	public static function ajax_verify_login_otp() {
 		self::verify_request_nonce();
-		if ( is_user_logged_in() || ! class_exists( 'MTAL_Account_OTP' ) ) {
+		if ( is_user_logged_in() || ! class_exists( 'MTAL_Account_OTP' ) || ! self::is_login_sms_enabled() ) {
 			wp_send_json_error( array( 'message' => self::generic_verify_error()->get_error_message() ), 400 );
 		}
 
