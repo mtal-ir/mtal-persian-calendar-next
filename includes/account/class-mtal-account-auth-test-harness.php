@@ -84,6 +84,10 @@ final class MTAL_Account_Auth_Test_Harness {
 		self::$source_limit_preexisting = array();
 
 		$old_option = get_option( 'mtal_account_auth_sms_enabled', null );
+		$old_email_option = get_option( 'mtal_account_auth_email_enabled', null );
+		$old_test_mode = get_option( 'mtal_account_auth_fake_test_mode', null );
+		$old_test_mobile = get_option( 'mtal_account_auth_fake_test_mobile', null );
+		update_option( 'mtal_account_auth_fake_test_mode', 'no', false );
 		$old_current_user = get_current_user_id();
 		$old_remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : null;
 		$old_request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : null;
@@ -163,8 +167,9 @@ final class MTAL_Account_Auth_Test_Harness {
 
 			// Default-off must block both the form and the AJAX endpoint.
 			update_option( 'mtal_account_auth_sms_enabled', false, false );
+			update_option( 'mtal_account_auth_email_enabled', false, false );
 			$form = MTAL_Account_Auth::render_login_form();
-			self::assert_result( false !== strpos( $form, 'ورود پیامکی هنوز' ), 'خاموش‌بودن فرم در وضعیت پیش‌فرض' );
+			self::assert_result( false !== strpos( $form, 'ورود یک‌بارمصرف هنوز' ), 'خاموش‌بودن فرم در وضعیت پیش‌فرض' );
 			$disabled_response = self::call_ajax( array( 'MTAL_Account_Auth', 'ajax_request_login_otp' ), array( 'mobile' => $customer_phone ) );
 			self::assert_result( empty( $disabled_response['success'] ) && 0 === MTAL_Account_Auth_Test_Sink::$calls,
 				'عدم صدور کد و عدم فراخوانی Provider در وضعیت خاموش' );
@@ -172,6 +177,7 @@ final class MTAL_Account_Auth_Test_Harness {
 
 			// Enable only inside this isolated test, while the Fake Provider is installed.
 			update_option( 'mtal_account_auth_sms_enabled', true, false );
+			update_option( 'mtal_account_auth_email_enabled', false, false );
 			$unknown_phone = self::unique_phone();
 			$unknown_response = self::call_ajax( array( 'MTAL_Account_Auth', 'ajax_request_login_otp' ), array( 'mobile' => $unknown_phone ) );
 			self::assert_result( ! empty( $unknown_response['success'] ) && 0 === MTAL_Account_Auth_Test_Sink::$calls,
@@ -273,6 +279,21 @@ final class MTAL_Account_Auth_Test_Harness {
 			} else {
 				update_option( 'mtal_account_auth_sms_enabled', $old_option, false );
 			}
+			if ( null === $old_email_option ) {
+				delete_option( 'mtal_account_auth_email_enabled' );
+			} else {
+				update_option( 'mtal_account_auth_email_enabled', $old_email_option, false );
+			}
+			if ( null === $old_test_mode ) {
+				delete_option( 'mtal_account_auth_fake_test_mode' );
+			} else {
+				update_option( 'mtal_account_auth_fake_test_mode', $old_test_mode, false );
+			}
+			if ( null === $old_test_mobile ) {
+				delete_option( 'mtal_account_auth_fake_test_mobile' );
+			} else {
+				update_option( 'mtal_account_auth_fake_test_mobile', $old_test_mobile, false );
+			}
 			$_POST = $old_post;
 			$_REQUEST = $old_request;
 			$_GET = $old_get;
@@ -342,7 +363,7 @@ final class MTAL_Account_Auth_Test_Harness {
 				'first_name' => 'MTAL',
 				'last_name' => 'OTP Test',
 				'email' => '',
-				'phone_verified_at' => null,
+				'phone_verified_at' => $linked ? $now : null,
 				'created_via' => 'account_auth_test',
 				'created_by' => 0,
 				'created_at' => $now,
