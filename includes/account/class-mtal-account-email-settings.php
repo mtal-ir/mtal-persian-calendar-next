@@ -79,7 +79,7 @@ final class MTAL_Account_Email_Settings {
 		if ( class_exists( 'MTAL_Account_Auth_Settings' ) && MTAL_Account_Auth_Settings::is_test_mode_enabled() ) {
 			$email_otp_enabled = false;
 		}
-		update_option( MTAL_Account_Auth_Settings::EMAIL_ENABLE_OPTION, $email_otp_enabled, false );
+		update_option( 'mtal_account_auth_email_enabled', $email_otp_enabled, false );
 		wp_safe_redirect( add_query_arg( array( 'page' => 'mtal-account-email-settings', 'saved' => '1' ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
