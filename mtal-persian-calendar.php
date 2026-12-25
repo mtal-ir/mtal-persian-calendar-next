@@ -845,7 +845,7 @@ require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-identity-provider-
 require_once MTAL_PC_PATH . 'includes/integrations/class-mtal-nias-identity-provider.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-integration.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-identity-operations.php';
-require_once MTAL_PC_PATH . 'includes/class-mtal-customer-account-mapping-policy.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-customer-account-mapping-policy.php';\nrequire_once MTAL_PC_PATH . 'includes/class-mtal-legacy-mapping-reconciliation.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-registry.php';
 MTAL_Customer_Registry::init();
 require_once MTAL_PC_PATH . 'includes/class-mtal-customer-identity-admin.php';
