@@ -413,6 +413,15 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			}
 			$accounts = MTAL_Customer_Registry::accounts_table_name();
 			$audit = MTAL_Customer_Registry::audit_table_name();
+			$registry = $wpdb->get_row( $wpdb->prepare(
+				'SELECT wp_user_id, phone_verified_at FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE id = %d LIMIT 1',
+				$customer_id
+			) );
+			$result_data = json_decode( (string) $operation->result_json, true );
+			$proof_hash = is_array( $result_data ) && ! empty( $result_data['proof_timestamp_hash'] ) ? (string) $result_data['proof_timestamp_hash'] : '';
+			$registry_unchanged = $registry && absint( $registry->wp_user_id ) === $wp_user_id
+				&& preg_match( '/^[a-f0-9]{64}$/', $proof_hash )
+				&& hash_equals( $proof_hash, hash( 'sha256', (string) $registry->phone_verified_at ) );
 			$mapping = $wpdb->get_results( $wpdb->prepare(
 				"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts} WHERE customer_id = %d OR wp_user_id = %d",
 				$customer_id,
@@ -433,7 +442,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			if ( ! is_array( $mapping ) || null === $audit_count || null === $foreign_audit_count || ! empty( $wpdb->last_error ) ) {
 				return new WP_Error( 'mtal_lmr_recovery_lookup_failed', 'خواندن شواهد بازیابی ناموفق بود؛ عملیات باز می‌ماند.' );
 			}
-			if ( 1 === count( $mapping ) && 1 === (int) $audit_count && 0 === (int) $foreign_audit_count ) {
+			if ( 1 === count( $mapping ) && 1 === (int) $audit_count && 0 === (int) $foreign_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
 				$row = $mapping[0];
 				if ( absint( $row->customer_id ) !== $customer_id || absint( $row->wp_user_id ) !== $wp_user_id
 					|| 'active' !== $row->status || absint( $row->active_customer_id ) !== $customer_id
@@ -443,14 +452,14 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				$verified = MTAL_Customer_Identity_Operations::update_operation(
 					$operation_id,
 					'succeeded',
-					array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $row->id ), 'outcome' => 'recovered_verified' )
+					array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $row->id ), 'outcome' => 'recovered_verified', 'proof_timestamp_hash' => $proof_hash )
 				);
 				if ( is_wp_error( $verified ) ) {
 					return $verified;
 				}
 				return true;
 			}
-			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $foreign_audit_count ) {
+			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $foreign_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
 				$failed = MTAL_Customer_Identity_Operations::update_operation(
 					$operation_id,
 					'failed',
