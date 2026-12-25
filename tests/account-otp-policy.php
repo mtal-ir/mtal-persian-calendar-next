@@ -37,11 +37,11 @@ function mtal_invoke_private( $method, $args = array() ) {
 }
 
 $mobile_cases = array(
-	array( '0912345789', '0912345789' ),
-	array( '+98912345789', '0912345789' ),
-	array( '0098912345789', '0912345789' ),
-	array( '98912345789', '0912345789' ),
-	array( '۹۱۲۳۴۵۶۷۸۹', '0912345789' ),
+	array( '09123456789', '09123456789' ),
+	array( '+989123456789', '09123456789' ),
+	array( '00989123456789', '09123456789' ),
+	array( '989123456789', '09123456789' ),
+	array( '۹۱۲۳۴۵۶۷۸۹', '09123456789' ),
 	array( 'not-a-mobile', '' ),
 );
 foreach ( $mobile_cases as $case ) {
@@ -62,9 +62,9 @@ foreach ( array( 60, 90, 120, 180 ) as $ttl ) {
 $GLOBALS['mtal_test_options']['mtal_account_otp_ttl_seconds'] = 45;
 mtal_assert_same( 60, mtal_invoke_private( 'ttl_seconds' ), 'unsupported OTP TTL falls back to 60 seconds' );
 unset( $GLOBALS['mtal_test_options']['mtal_account_otp_ttl_seconds'] );
-mtal_assert_same( 64, strlen( mtal_invoke_private( 'flow_hash', array( 'login', '0912345789' ) ) ), 'flow identifiers are keyed hashes' );
-$request_hash_a = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '0912345789' ) ) );
-$request_hash_b = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '0912345780' ) ) );
+mtal_assert_same( 64, strlen( mtal_invoke_private( 'flow_hash', array( 'login', '09123456789' ) ) ), 'flow identifiers are keyed hashes' );
+$request_hash_a = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '09123456789' ) ) );
+$request_hash_b = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '09123456780' ) ) );
 mtal_assert_same( 64, strlen( $request_hash_a ), 'request fingerprint is a keyed hash' );
 if ( hash_equals( $request_hash_a, $request_hash_b ) ) {
 	fwrite( STDERR, 'FAIL: changed OTP destination must change request fingerprint' . PHP_EOL );
@@ -72,10 +72,10 @@ if ( hash_equals( $request_hash_a, $request_hash_b ) ) {
 }
 
 $destinations = mtal_invoke_private( 'normalize_destinations', array( array(
-	'sms' => '+98912345789',
+	'sms' => '+989123456789',
 	'email' => 'TEST@example.com',
 ) ) );
-mtal_assert_same( array( 'sms' => '0912345789', 'email' => 'test@example.com' ), $destinations, 'destination normalization' );
+mtal_assert_same( array( 'sms' => '09123456789', 'email' => 'test@example.com' ), $destinations, 'destination normalization' );
 
 $invalid_email = mtal_invoke_private( 'normalize_destinations', array( array( 'email' => 'not-an-email' ) ) );
 if ( ! is_wp_error( $invalid_email ) ) {
