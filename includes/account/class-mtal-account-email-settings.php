@@ -86,8 +86,17 @@ final class MTAL_Account_Email_Settings {
 		if ( ! is_email( $recipient ) ) {
 			wp_die( 'نشانی ایمیل مقصد معتبر نیست.', '', array( 'response' => 400 ) );
 		}
+		$lock_key = 'mtal_account_email_test_lock_' . get_current_user_id();
+		if ( get_transient( $lock_key ) ) {
+			wp_die( 'برای جلوگیری از ارسال تکراری، کمی بعد دوباره تلاش کنید.', '', array( 'response' => 429 ) );
+		}
+		set_transient( $lock_key, 1, MINUTE_IN_SECONDS );
 		$result = MTAL_Account_Communication::send( 'email', $recipient, 'این یک پیام آزمایشی از سرویس ایمیل MTAL است.', array( 'subject' => 'آزمایش مسیر ایمیل MTAL', 'purpose' => 'admin_test' ) );
-		$state = is_wp_error( $result ) ? 'failed' : ( isset( $result['delivery_state'] ) ? sanitize_key( $result['delivery_state'] ) : 'unknown' );
+		$data = is_wp_error( $result ) ? $result->get_error_data() : array();
+		$data = is_array( $data ) ? $data : array();
+		$state = is_wp_error( $result )
+			? ( isset( $data['delivery_state'] ) && 'unknown' === $data['delivery_state'] ? 'unknown' : 'failed' )
+			: ( isset( $result['delivery_state'] ) ? sanitize_key( $result['delivery_state'] ) : 'unknown' );
 		$code = is_wp_error( $result ) ? sanitize_key( $result->get_error_code() ) : '';
 		wp_safe_redirect( add_query_arg( array( 'page' => 'mtal-account-email-settings', 'test' => $state, 'error_code' => $code ), admin_url( 'admin.php' ) ) );
 		exit;
