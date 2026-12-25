@@ -3,10 +3,12 @@
  * Static and isolated registration checks for the MTAL-only admin navigation.
  */
 define( 'ABSPATH', '/' );
+define( 'MTAL_PC_PATH', dirname( __DIR__ ) . '/' );
 $GLOBALS['mtal_nav_submenus'] = array();
 $GLOBALS['mtal_nav_registered_pages'] = array();
 
-function add_action( $hook, $callback, $priority = 10 ) {}
+function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {}
+function add_filter( $hook, $callback, $priority = 10, $accepted_args = 1 ) {}
 function add_menu_page( $page_title, $menu_title, $capability, $menu_slug, $callback = '', $icon = '', $position = null ) {
 	$GLOBALS['mtal_nav_registered_pages'][ $menu_slug ] = true;
 }
