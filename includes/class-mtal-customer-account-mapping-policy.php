@@ -19,12 +19,12 @@ final class MTAL_Customer_Account_Mapping_Policy {
 			is_array( $roles ) ? $roles : array()
 		);
 
-		$forbidden = array( 'administrator', 'shop_manager', 'mtal_accommodation_manager' );
-		if ( array_intersect( $forbidden, $roles ) ) {
+		$allowed = array( 'customer', 'subscriber' );
+		if ( empty( $roles ) || array_diff( $roles, $allowed ) ) {
 			return false;
 		}
 
-		return (bool) array_intersect( array( 'customer', 'subscriber' ), $roles );
+		return (bool) array_intersect( $allowed, $roles );
 	}
 
 	/**
