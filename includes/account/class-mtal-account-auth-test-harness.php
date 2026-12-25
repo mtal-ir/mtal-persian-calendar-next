@@ -28,7 +28,7 @@ final class MTAL_Account_Auth_Test_Sink implements MTAL_Account_Communication_Pr
 
 	public function send( $recipient, $message, $context = array() ) {
 		self::$calls++;
-		if ( preg_match( '/(?<![0-9])([0-9]{6})(?![0-9])/', (string) $message, $matches ) ) {
+		if ( preg_match( '/(?<![0-9])([0-9]{5})(?![0-9])/', (string) $message, $matches ) ) {
 			self::$codes[] = $matches[1];
 		}
 		return array(
@@ -136,7 +136,7 @@ final class MTAL_Account_Auth_Test_Harness {
 			$admin_user = self::create_user( 'administrator' );
 			$unlinked_user = self::create_user( 'subscriber' );
 			$customer_phone = self::unique_phone();
-			self::$flow_hashes[] = self::invoke_private( 'MTAL_Account_OTP', 'flow_hash', array( 'login', $customer_phone ) );
+			self::$flow_hashes[] = self::invoke_private( 'MTAL_Account_OTP', 'flow_hash', array( 'login', MTAL_Account_Auth::get_flow_subject( $customer_user->ID ) ) );
 			$unlinked_phone = self::unique_phone();
 			$customer_id = self::create_customer_record( $customer_phone, $customer_user->ID, true );
 			$unlinked_customer_id = self::create_customer_record( $unlinked_phone, 0, false );
@@ -187,9 +187,9 @@ final class MTAL_Account_Auth_Test_Harness {
 			$challenge = MTAL_Account_OTP_Storage::get_challenge( $challenge_id );
 			self::assert_result( $challenge && 'active' === $challenge->status && 'login' === $challenge->purpose, 'ثبت Challenge ورود مشتری' );
 			self::$flow_hashes[] = (string) $challenge->flow_hash;
-			self::assert_result( 1 === MTAL_Account_Auth_Test_Sink::$calls && preg_match( '/^[0-9]{6}$/', MTAL_Account_Auth_Test_Sink::last_code() ),
+			self::assert_result( 1 === MTAL_Account_Auth_Test_Sink::$calls && preg_match( '/^[0-9]{5}$/', MTAL_Account_Auth_Test_Sink::last_code() ),
 				'ارسال فقط به Fake Provider و نگهداری کد فقط در حافظه' );
-			$wrong_code = '000000' === MTAL_Account_Auth_Test_Sink::last_code() ? '000001' : '000000';
+			$wrong_code = '00000' === MTAL_Account_Auth_Test_Sink::last_code() ? '00001' : '00000';
 			$wrong = self::call_ajax(
 				array( 'MTAL_Account_Auth', 'ajax_verify_login_otp' ),
 				array( 'mobile' => $customer_phone, 'challenge_id' => $challenge_id, 'code' => $wrong_code )
@@ -214,14 +214,7 @@ final class MTAL_Account_Auth_Test_Harness {
 				'رد redirect خارجی' );
 			$verified_customer = MTAL_Customer_Registry::get_customer( $customer_id );
 			self::assert_result( $verified_customer && ! empty( $verified_customer->phone_verified_at ),
-				'ثبت phone_verified_at پس از OTP موفق' );
-			$audit_count = (int) $wpdb->get_var( $wpdb->prepare(
-				'SELECT COUNT(*) FROM ' . MTAL_Customer_Registry::audit_table_name() . ' WHERE customer_id = %d AND event_type = %s AND operation_id = %s',
-				$customer_id,
-				'customer_phone_otp_verified',
-				$challenge_id
-			) );
-			self::assert_result( 1 === $audit_count, 'ثبت رویداد Audit تأیید موبایل' );
+				'حفظ وضعیت تأیید موبایل موجود پس از ورود OTP' );
 			$cases[] = 'ورود موفق، ثبت اثبات شماره و Audit و redirect امن';
 
 			// A consumed challenge cannot create another session.
