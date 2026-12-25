@@ -786,7 +786,7 @@ final class MTAL_Customer_Registry {
 		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! $user || ! self::table_exists( self::accounts_table_name() ) ) {
 			return new WP_Error( 'mtal_customer_link_invalid', 'شناسه مشتری، حساب موجود و دلیل اتصال الزامی است.' );
 		}
-		if ( ! class_exists( 'MTAL_Customer_Account_Mapping_Policy' ) || ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles ) ) {
+		if ( ! class_exists( 'MTAL_Customer_Account_Mapping_Policy' ) || ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles ) || user_can( $user, 'manage_options' ) ) {
 			return new WP_Error( 'mtal_customer_link_role_rejected', 'فقط حساب‌های مشتری با نقش customer یا subscriber قابل اتصال هستند.' );
 		}
 		$customer = self::get_customer( $customer_id );
@@ -813,12 +813,20 @@ final class MTAL_Customer_Registry {
 			}
 			$table = self::accounts_table_name();
 			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE wp_user_id = %d LIMIT 1", $wp_user_id ) );
+			$existing_query_failed = ! empty( $wpdb->last_error );
 			$active = self::get_active_account( $customer_id );
+			$active_query_failed = ! empty( $wpdb->last_error );
 			$other_customer_history = $wpdb->get_row( $wpdb->prepare(
 				"SELECT wp_user_id FROM {$table} WHERE customer_id = %d AND wp_user_id <> %d LIMIT 1",
 				$customer_id,
 				$wp_user_id
 			) );
+			$history_query_failed = ! empty( $wpdb->last_error );
+			if ( $existing_query_failed || $active_query_failed || $history_query_failed ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'mapping_lookup_failed' );
+				return new WP_Error( 'mtal_customer_link_lookup_failed', 'بررسی سوابق اتصال کامل نشد؛ برای جلوگیری از نگاشت اشتباه عملیات متوقف شد.' );
+			}
 			if ( $active && absint( $active->wp_user_id ) === $wp_user_id ) {
 				$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $customer_id ) );
 				$valid = false !== $mirror && self::get_customer( $customer_id ) && absint( self::get_customer( $customer_id )->wp_user_id ) === $wp_user_id;
