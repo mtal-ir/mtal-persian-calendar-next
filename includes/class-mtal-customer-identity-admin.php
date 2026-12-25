@@ -314,7 +314,14 @@ final class MTAL_Customer_Identity_Admin {
 			} elseif ( (int) $history_raw > 0 ) {
 				$error = 'mtal_identity_bootstrap_account_has_history';
 			} else {
-				$existing = MTAL_Customer_Registry::get_by_phone( $phone );
+				$customers_table = MTAL_Customer_Registry::table_name();
+				$mirror_raw = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$customers_table} WHERE wp_user_id = %d", $wp_user_id ) );
+				if ( null === $mirror_raw || ! empty( $wpdb->last_error ) ) {
+					$error = 'mtal_identity_bootstrap_customer_lookup_failed';
+				} elseif ( (int) $mirror_raw > 0 ) {
+					$error = 'mtal_identity_bootstrap_account_already_has_customer';
+				}
+				$existing = '' === $error ? MTAL_Customer_Registry::get_by_phone( $phone ) : false;
 				if ( is_wp_error( $existing ) ) {
 					$error = $existing->get_error_code();
 				} elseif ( $existing ) {
