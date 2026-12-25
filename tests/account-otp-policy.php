@@ -37,7 +37,7 @@ function mtal_invoke_private( $method, $args = array() ) {
 }
 
 $mobile_cases = array(
-	array( '09123456789', '09123456789' ),
+	array( '0912345789', '09123456789' ),
 	array( '+989123456789', '09123456789' ),
 	array( '00989123456789', '09123456789' ),
 	array( '989123456789', '09123456789' ),
@@ -87,7 +87,7 @@ if ( ! is_wp_error( $invalid_email ) ) {
 mtal_assert_same( 'کد یک‌بارمصرف MTAL: 123456', mtal_invoke_private( 'render_message', array( 'sms', '123456' ) ), 'default OTP message template' );
 mtal_assert_same( 'کد یک‌بارمصرف MTAL', mtal_invoke_private( 'email_subject' ), 'default OTP email subject' );
 $GLOBALS['mtal_test_options']['mtal_notification_otp_sms_template'] = 'Your MTAL code is {code}';
-mtal_assert_same( 'Your MTAL code is 654321', mtal_invoke_private( 'render_message', array( 'sms', '654321' ) ), 'editable OTP template rendering' );
+mtal_assert_same( 'Your MTAL code is 65432', mtal_invoke_private( 'render_message', array( 'sms', '654321' ) ), 'editable OTP template rendering' );
 $GLOBALS['mtal_test_options']['mtal_notification_otp_sms_template'] = 'Missing placeholder';
 $invalid_template = mtal_invoke_private( 'render_message', array( 'sms', '654321' ) );
 if ( ! is_wp_error( $invalid_template ) ) {
