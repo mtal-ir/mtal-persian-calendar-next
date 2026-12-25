@@ -57,6 +57,10 @@ final class MTAL_LMR_Database_Integration_Harness {
 				throw new RuntimeException( 'شناسه دو نشست MySQL مستقل و متفاوت نیست.' );
 			}
 			$cases[] = 'دو نشست مستقل MySQL با CONNECTION_ID متفاوت ساخته شد.';
+			$isolation_set = $second_db->query( 'SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED' );
+			if ( false === $isolation_set ) {
+				throw new RuntimeException( 'تنظیم سطح جداسازی نشست دوم برای آزمون visibility انجام نشد.' );
+			}
 
 			$operation_id = wp_generate_uuid4();
 			$lock_resources = array(
@@ -82,13 +86,18 @@ final class MTAL_LMR_Database_Integration_Harness {
 			}
 
 			$primary_locks = MTAL_Customer_Identity_Operations::acquire_locks( $lock_resources, 1 );
-			if ( is_wp_error( $primary_locks ) || ! is_array( $primary_locks ) || empty( $primary_locks ) ) {
+			if ( is_wp_error( $primary_locks ) || ! is_array( $primary_locks ) || 3 !== count( $primary_locks ) ) {
 				throw new RuntimeException( 'سرویس واقعی Lock پس از آزادشدن قفل، آن را دریافت نکرد.' );
 			}
 			MTAL_Customer_Identity_Operations::release_locks( $primary_locks );
 			$primary_locks = array();
 			$cases[] = 'قفل تولیدی MTAL در رقابت دو نشست مستقل رد و پس از آزادسازی دوباره دریافت شد.';
 
+			$existing_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+			if ( $table === $existing_table ) {
+				throw new RuntimeException( 'نام جدول scratch تصادفاً از قبل وجود دارد؛ برای جلوگیری از حذف داده ناشناس آزمون متوقف شد.' );
+			}
+			$table_created = true;
 			$created = $wpdb->query(
 				"CREATE TABLE {$table} (
 					id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -100,7 +109,6 @@ final class MTAL_LMR_Database_Integration_Harness {
 			if ( false === $created ) {
 				throw new RuntimeException( 'ساخت جدول scratch اختصاصی آزمون انجام نشد.' );
 			}
-			$table_created = true;
 
 			$engine = $wpdb->get_var( $wpdb->prepare(
 				'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s LIMIT 1',
@@ -123,7 +131,7 @@ final class MTAL_LMR_Database_Integration_Harness {
 			}
 			$inside_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE marker = %s", $marker ) );
 			$outside_count = (int) $second_db->get_var( $second_db->prepare( "SELECT COUNT(*) FROM {$table} WHERE marker = %s", $marker ) );
-			if ( 1 !== $inside_count || 0 !== $outside_count ) {
+			if ( ! empty( $wpdb->last_error ) || ! empty( $second_db->last_error ) || 1 !== $inside_count || 0 !== $outside_count ) {
 				throw new RuntimeException( 'خوانایی داده داخل تراکنش و پنهان‌بودن آن از نشست مستقل مطابق انتظار نبود.' );
 			}
 
@@ -133,7 +141,7 @@ final class MTAL_LMR_Database_Integration_Harness {
 			$transaction_started = false;
 			$after_primary = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE marker = %s", $marker ) );
 			$after_second = (int) $second_db->get_var( $second_db->prepare( "SELECT COUNT(*) FROM {$table} WHERE marker = %s", $marker ) );
-			if ( 0 !== $after_primary || 0 !== $after_second ) {
+			if ( ! empty( $wpdb->last_error ) || ! empty( $second_db->last_error ) || 0 !== $after_primary || 0 !== $after_second ) {
 				throw new RuntimeException( 'پس از Rollback رکورد آزمایشی در یکی از نشست‌ها باقی مانده است.' );
 			}
 			$cases[] = 'تراکنش واقعی InnoDB: درج، جداسازی مشاهده بین دو نشست، Rollback و نبود رکورد در هر دو نشست تأیید شد.';
@@ -153,7 +161,12 @@ final class MTAL_LMR_Database_Integration_Harness {
 				if ( false === $wpdb->query( "DROP TABLE IF EXISTS {$table}" ) ) {
 					$cleanup_failure = 'حذف جدول scratch آزمون تأیید نشد.';
 				} else {
-					$table_created = false;
+					$remaining_table = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+					if ( $table === $remaining_table || ! empty( $wpdb->last_error ) ) {
+						$cleanup_failure = 'پس از DROP، نبود جدول scratch در دیتابیس تأیید نشد.';
+					} else {
+						$table_created = false;
+					}
 				}
 			}
 			if ( $second_db && method_exists( $second_db, 'close' ) ) {
