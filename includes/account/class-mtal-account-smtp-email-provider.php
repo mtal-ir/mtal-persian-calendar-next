@@ -83,6 +83,53 @@ final class MTAL_Account_SMTP_Email_Provider implements MTAL_Account_Communicati
 		return class_exists( 'PHPMailer\\PHPMailer\\PHPMailer' );
 	}
 
+	/**
+	 * Verify the SMTP connection and authentication without sending an email.
+	 *
+	 * @return array|WP_Error
+	 */
+	public function test_connection() {
+		if ( ! $this->is_available() ) {
+			return new WP_Error( 'mtal_smtp_not_configured', 'تنظیمات SMTP کامل یا معتبر نیست.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+		}
+		$loaded = $this->load_phpmailer();
+		if ( is_wp_error( $loaded ) || true !== $loaded ) {
+			return is_wp_error( $loaded ) ? $loaded : new WP_Error( 'mtal_smtp_library_missing', 'کتابخانه SMTP همراه وردپرس در دسترس نیست.' );
+		}
+		$settings = $this->settings();
+		$password = '';
+		if ( ! empty( $settings['username'] ) ) {
+			$password = self::decrypt_password( $settings['password'] );
+			if ( is_wp_error( $password ) ) {
+				return $password;
+			}
+		}
+		try {
+			$mailer_class = 'PHPMailer\\PHPMailer\\PHPMailer';
+			$mailer = new $mailer_class( true );
+			$mailer->isSMTP();
+			$mailer->Host = (string) $settings['host'];
+			$mailer->Port = absint( $settings['port'] );
+			$mailer->SMTPAuth = '' !== (string) ( isset( $settings['username'] ) ? $settings['username'] : '' );
+			$mailer->Username = (string) ( isset( $settings['username'] ) ? $settings['username'] : '' );
+			$mailer->Password = (string) $password;
+			$mailer->SMTPSecure = 'ssl' === $settings['encryption']
+				? $mailer_class::ENCRYPTION_SMTPS
+				: $mailer_class::ENCRYPTION_STARTTLS;
+			$mailer->SMTPAutoTLS = true;
+			$mailer->SMTPOptions = array( 'ssl' => array( 'verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false ) );
+			$mailer->Timeout = 15;
+			$mailer->SMTPDebug = 0;
+			if ( ! $mailer->smtpConnect() ) {
+				return new WP_Error( 'mtal_smtp_connection_failed', 'اتصال یا احراز هویت SMTP موفق نبود؛ هیچ ایمیلی ارسال نشد.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+			}
+			$mailer->smtpClose();
+			return array( 'delivery_state' => 'accepted', 'provider' => 'smtp_direct_connection' );
+		} catch ( Throwable $exception ) {
+			return new WP_Error( 'mtal_smtp_connection_failed', 'اتصال یا احراز هویت SMTP موفق نبود؛ هیچ ایمیلی ارسال نشد.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
+		}
+	}
+
 	public function send( $recipient, $message, $context = array() ) {
 		$recipient = is_string( $recipient ) ? sanitize_email( $recipient ) : '';
 		$message = is_string( $message ) ? trim( $message ) : '';
