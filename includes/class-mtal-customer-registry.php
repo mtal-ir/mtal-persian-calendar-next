@@ -782,8 +782,12 @@ final class MTAL_Customer_Registry {
 		if ( ! self::can_manage_identity_links() || ! $actor || $actor !== get_current_user_id() ) {
 			return new WP_Error( 'mtal_customer_link_forbidden', 'فقط مدیرکل مجاز به اتصال حساب مشتری است.' );
 		}
-		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! get_userdata( $wp_user_id ) || ! self::table_exists( self::accounts_table_name() ) ) {
+		$user = $wp_user_id ? get_userdata( $wp_user_id ) : false;
+		if ( ! $customer_id || ! $wp_user_id || '' === $reason || ! $user || ! self::table_exists( self::accounts_table_name() ) ) {
 			return new WP_Error( 'mtal_customer_link_invalid', 'شناسه مشتری، حساب موجود و دلیل اتصال الزامی است.' );
+		}
+		if ( ! class_exists( 'MTAL_Customer_Account_Mapping_Policy' ) || ! MTAL_Customer_Account_Mapping_Policy::is_customer_account_role( $user->roles ) ) {
+			return new WP_Error( 'mtal_customer_link_role_rejected', 'فقط حساب‌های مشتری با نقش customer یا subscriber قابل اتصال هستند.' );
 		}
 		$customer = self::get_customer( $customer_id );
 		if ( ! $customer ) {
@@ -810,10 +814,15 @@ final class MTAL_Customer_Registry {
 			$table = self::accounts_table_name();
 			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE wp_user_id = %d LIMIT 1", $wp_user_id ) );
 			$active = self::get_active_account( $customer_id );
+			$other_customer_history = $wpdb->get_row( $wpdb->prepare(
+				"SELECT wp_user_id FROM {$table} WHERE customer_id = %d AND wp_user_id <> %d LIMIT 1",
+				$customer_id,
+				$wp_user_id
+			) );
 			if ( $active && absint( $active->wp_user_id ) === $wp_user_id ) {
 				$mirror = $wpdb->update( self::table_name(), array( 'wp_user_id' => $wp_user_id, 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $customer_id ) );
 				$valid = false !== $mirror && self::get_customer( $customer_id ) && absint( self::get_customer( $customer_id )->wp_user_id ) === $wp_user_id;
-			} elseif ( $active || ( $existing && ( absint( $existing->customer_id ) !== $customer_id || 'unlinked' !== $existing->status ) ) || ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $wp_user_id ) ) {
+			} elseif ( $active || $other_customer_history || ( $existing && ( absint( $existing->customer_id ) !== $customer_id || 'unlinked' !== $existing->status ) ) || ( ! empty( $customer->wp_user_id ) && absint( $customer->wp_user_id ) !== $wp_user_id ) ) {
 				MTAL_Customer_Identity_Operations::rollback_transaction();
 				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array(), 'mapping_conflict' );
 				return new WP_Error( 'mtal_customer_link_conflict', 'نگاشت فعلی یا سابقه حساب با اتصال درخواستی تعارض دارد.' );
