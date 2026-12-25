@@ -3,7 +3,7 @@ name: Plugin syntax checks
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout, feature/customer-identity-registry-implementation, feature/mtal-account-otp-communications-2026-12-24]
+    branches: [main, fix/calendar-form-sync-performance, fix/mobile-calendar-modal-layout, feature/customer-identity-registry-implementation, feature/mtal-account-otp-communications-2026-12-24, feature/mtal-account-identity-resolver-2026-12-25, feature/mtal-account-otp-integration-2026-12-25]
   push:
     branches: [main, feature/booking-approval-30m-workflow, feature/booking-management-dashboard, feature/user-account-endpoint, fix/mobile-calendar-modal-layout, fix/customer-identity-security-2026-12-21, fix/customer-lookup-privacy-2026-12-21, feature/customer-identity-registry-implementation, feature/mtal-account-otp-communications-2026-12-24, feature/account-customer-otp-login-2026-12-25, feature/account-manual-mapping-2026-12-25, feature/mtal-account-identity-resolver-2026-12-25]
 
