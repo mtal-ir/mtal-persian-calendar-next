@@ -601,7 +601,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 				}
 				return true;
 			}
-			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $foreign_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
+			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $operation_audit_count && $registry_unchanged && get_userdata( $wp_user_id ) ) {
 				$failed = MTAL_Customer_Identity_Operations::update_operation(
 					$operation_id,
 					'failed',
