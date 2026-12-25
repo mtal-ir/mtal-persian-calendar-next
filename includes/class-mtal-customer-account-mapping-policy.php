@@ -71,6 +71,28 @@ final class MTAL_Customer_Account_Mapping_Policy {
 	}
 
 	/**
+	 * Reject phone-like sequences and six-digit OTP values in free-text reasons
+	 * because the reason is copied to both the Mapping row and Audit details.
+	 */
+	public static function is_safe_reconciliation_reason( $reason ) {
+		$reason = strtr(
+			(string) $reason,
+			array(
+				'۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+				'٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+			)
+		);
+		$digits = preg_replace( '/[^0-9]/', '', $reason );
+		if ( preg_match( '/(?:0098|98)?0?9[0-9]{9}/', $digits ) ) {
+			return false;
+		}
+		if ( preg_match( '/[0-9]{6}/', $digits ) ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Deterministic fail-closed classification for read-only preflight facts.
 	 */
 	public static function classify_reconciliation_facts( $facts ) {
