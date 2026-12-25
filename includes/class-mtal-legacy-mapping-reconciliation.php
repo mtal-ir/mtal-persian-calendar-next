@@ -181,6 +181,7 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 		}
 		if ( ! $customer_id || ! $wp_user_id || ! preg_match( '/^[a-f0-9]{64}$/', (string) $fingerprint )
 			|| strlen( $reason ) < 10
+			|| ! MTAL_Customer_Account_Mapping_Policy::is_safe_reconciliation_reason( $reason )
 			|| ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
 			return new WP_Error( 'mtal_lmr_input_invalid', 'شناسه‌ها، دلیل، اثرانگشت یا شناسه عملیات معتبر نیستند.' );
 		}
