@@ -3,7 +3,7 @@
 
 	function initForm(form) {
 		var config = window.MTALAccountAuth || {};
-		var mobile = form.querySelector('[name="mobile"]');
+		var identifier = form.querySelector('[name="identifier"]');
 		var code = form.querySelector('[name="otp"]');
 		var status = form.querySelector('[data-status]');
 		var otpStep = form.querySelector('[data-otp-step]');
@@ -41,15 +41,15 @@
 		}
 
 		requestButton.addEventListener('click', function () {
-			var number = mobile.value.trim();
-			if (!number) {
-				status.textContent = 'شماره موبایل را وارد کنید.';
-				mobile.focus();
+			var value = identifier.value.trim();
+			if (!value) {
+				status.textContent = 'ایمیل یا شماره موبایل را وارد کنید.';
+				identifier.focus();
 				return;
 			}
 			setBusy(true);
 			status.textContent = 'در حال بررسی درخواست...';
-			post('mtal_account_request_customer_login_otp', { mobile: number })
+			post('mtal_account_request_customer_login_otp', { identifier: value })
 				.then(function (response) {
 					if (!response || !response.success || !response.data) {
 						throw new Error(response && response.data && response.data.message ? response.data.message : 'درخواست انجام نشد. دوباره تلاش کنید.');
@@ -60,7 +60,7 @@
 					verifyButton.hidden = false;
 					changeButton.hidden = false;
 					code.focus();
-					status.textContent = response.data.message || 'در صورت اتصال شماره به حساب مشتری، کد ورود ارسال می‌شود.';
+					status.textContent = response.data.message || 'در صورت وجود کانال تأییدشده، کد ورود ارسال می‌شود.';
 				})
 				.catch(function (error) {
 					status.textContent = error.message || 'درخواست انجام نشد. دوباره تلاش کنید.';
@@ -77,15 +77,15 @@
 				return;
 			}
 			var enteredCode = code.value.trim();
-			if (!enteredCode) {
-				status.textContent = 'کد یک‌بارمصرف را وارد کنید.';
+			if (!/^[0-9۰-۹٠-٩]{5}$/.test(enteredCode)) {
+				status.textContent = 'کد باید دقیقاً پنج رقم باشد.';
 				code.focus();
 				return;
 			}
 			setBusy(true);
 			status.textContent = 'در حال تأیید کد...';
 			post('mtal_account_verify_customer_login_otp', {
-				mobile: mobile.value.trim(),
+				identifier: identifier.value.trim(),
 				code: enteredCode,
 				challenge_id: challengeId,
 				redirect_to: config.redirect || ''
@@ -115,7 +115,7 @@
 			verifyButton.hidden = true;
 			changeButton.hidden = true;
 			status.textContent = '';
-			mobile.focus();
+			identifier.focus();
 		});
 	}
 
