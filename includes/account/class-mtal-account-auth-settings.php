@@ -236,7 +236,7 @@ final class MTAL_Account_Auth_Settings {
 			echo '<p class="description">این حالت فقط روی f.alachiqh.ir معتبر است، ارسال واقعی ندارد و فقط برای شماره‌ای کار می‌کند که در فیلد زیر ثبت می‌کنید. فعال‌کردن آن، ارسال واقعی پیامک ورود را خاموش می‌کند.</p>';
 			echo '<label for="mtal-account-auth-test-mobile">شماره موبایل حساب تست</label><br>';
 			echo '<input id="mtal-account-auth-test-mobile" type="tel" class="regular-text" name="fake_test_mobile" value="' . esc_attr( $test_mobile ) . '" placeholder="09xxxxxxxxx"><br>';
-			echo '<label for="mtal-account-auth-test-email">ایمیل تأییدشده حساب تست (اختیاری)</label><br>';
+			echo '<label for="mtal-account-auth-test-email">ایمیل حساب تست (اختیاری)</label><br>';
 			echo '<input id="mtal-account-auth-test-email" type="email" class="regular-text" name="fake_test_email" value="' . esc_attr( $test_email ) . '" placeholder="test@example.com">';
 			if ( $test_mode ) {
 				echo '<p class="description"><strong>کد ثابت آزمایشی: ' . esc_html( self::TEST_CODE ) . '</strong> — این کد فقط برای همین شماره در همین Staging پذیرفته می‌شود و در دیتابیس ذخیره نمی‌شود.</p>';
