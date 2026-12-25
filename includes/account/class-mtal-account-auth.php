@@ -14,6 +14,8 @@ final class MTAL_Account_Auth {
 	const NONCE_ACTION = 'mtal_account_customer_login';
 	const REQUEST_ACTION = 'mtal_account_request_customer_login_otp';
 	const VERIFY_ACTION = 'mtal_account_verify_customer_login_otp';
+	const EMAIL_VERIFY_REQUEST_ACTION = 'mtal_account_request_email_verification';
+	const EMAIL_VERIFY_ACTION = 'mtal_account_verify_email_verification';
 
 	public static function init() {
 		add_shortcode( 'mtal_account_login', array( __CLASS__, 'render_login_form' ) );
@@ -21,6 +23,10 @@ final class MTAL_Account_Auth {
 		add_action( 'wp_ajax_' . self::REQUEST_ACTION, array( __CLASS__, 'ajax_request_login_otp' ) );
 		add_action( 'wp_ajax_nopriv_' . self::VERIFY_ACTION, array( __CLASS__, 'ajax_verify_login_otp' ) );
 		add_action( 'wp_ajax_' . self::VERIFY_ACTION, array( __CLASS__, 'ajax_verify_login_otp' ) );
+		add_action( 'wp_ajax_nopriv_' . self::EMAIL_VERIFY_REQUEST_ACTION, array( __CLASS__, 'ajax_request_email_verification' ) );
+		add_action( 'wp_ajax_' . self::EMAIL_VERIFY_REQUEST_ACTION, array( __CLASS__, 'ajax_request_email_verification' ) );
+		add_action( 'wp_ajax_nopriv_' . self::EMAIL_VERIFY_ACTION, array( __CLASS__, 'ajax_verify_email_verification' ) );
+		add_action( 'wp_ajax_' . self::EMAIL_VERIFY_ACTION, array( __CLASS__, 'ajax_verify_email_verification' ) );
 	}
 
 	public static function is_active() {
@@ -77,6 +83,8 @@ final class MTAL_Account_Auth {
 				</div>
 				<div class="mtal-account-auth__actions">
 					<button type="button" data-request>دریافت کد ورود</button>
+					<button type="button" data-request-email-verification hidden>تأیید مالکیت ایمیل</button>
+					<button type="button" data-verify-email hidden>تأیید ایمیل</button>
 					<button type="submit" data-verify hidden>تأیید کد و ورود</button>
 					<button type="button" data-change hidden>تغییر شناسه</button>
 				</div>
@@ -156,6 +164,93 @@ final class MTAL_Account_Auth {
 		}
 		$allowed_roles = array( 'customer', 'subscriber' );
 		return ! empty( $roles ) && empty( array_diff( $roles, $allowed_roles ) ) && (bool) array_intersect( $allowed_roles, $roles );
+	}
+
+	/**
+	 * Start a separate email-ownership challenge. This is not a login challenge
+	 * and never creates a session or changes any mobile/customer identity data.
+	 */
+	public static function ajax_request_email_verification() {
+		self::verify_request_nonce();
+		if ( is_user_logged_in() || ! class_exists( 'MTAL_Account_OTP' ) ) {
+			wp_send_json_error( array( 'message' => 'در حال حاضر امکان تأیید ایمیل وجود ندارد.' ), 400 );
+		}
+
+		$identifier = self::request_identifier();
+		$resolved = self::resolve_identifier( $identifier );
+		$challenge_id = wp_generate_uuid4();
+		if ( ! is_wp_error( $resolved )
+			&& 'email' === $resolved['identifier']['type']
+			&& ! empty( $resolved['user']->user_email )
+			&& hash_equals( strtolower( (string) $resolved['user']->user_email ), $resolved['identifier']['value'] )
+			&& MTAL_Account_Auth_Settings::is_channel_enabled( 'email', $resolved['identifier']['value'] ) ) {
+			$email = $resolved['identifier']['value'];
+			$verified = MTAL_Account_Identity_Resolver::get_verified_channels( $resolved['user_id'] );
+			if ( isset( $verified['email'] ) && hash_equals( $verified['email'], $email ) ) {
+				wp_send_json_success( array(
+					'already_verified' => true,
+					'message' => 'این ایمیل قبلاً تأیید شده است؛ اکنون می‌توانید کد ورود را درخواست کنید.',
+				) );
+			}
+			$issued = MTAL_Account_OTP::issue( array(
+				'purpose' => 'email_verification',
+				'subject' => self::get_flow_subject( $resolved['user_id'] ),
+				'destinations' => array( 'email' => $email ),
+				'idempotency_key' => wp_generate_uuid4(),
+			) );
+			if ( ! is_wp_error( $issued ) && ! empty( $issued['challenge_id'] ) ) {
+				$challenge_id = (string) $issued['challenge_id'];
+			}
+		}
+		wp_send_json_success( array(
+			'challenge_id' => $challenge_id,
+			'message' => 'اگر ایمیل به یک حساب فعال تعلق داشته باشد و ارسال ایمیل OTP فعال باشد، کد تأیید ارسال می‌شود.',
+		) );
+	}
+
+	/**
+	 * Consume the email-verification challenge and mark only the unchanged
+	 * canonical WordPress email as verified. No login/session is created.
+	 */
+	public static function ajax_verify_email_verification() {
+		self::verify_request_nonce();
+		if ( is_user_logged_in() || ! class_exists( 'MTAL_Account_OTP' ) ) {
+			wp_send_json_error( array( 'message' => 'کد معتبر نیست یا تأیید ایمیل امکان‌پذیر نشد.' ), 400 );
+		}
+		$identifier = self::request_identifier();
+		$challenge_id = isset( $_POST['challenge_id'] ) ? sanitize_text_field( wp_unslash( $_POST['challenge_id'] ) ) : '';
+		$code = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
+		$resolved = self::resolve_identifier( $identifier );
+		if ( is_wp_error( $resolved ) || 'email' !== $resolved['identifier']['type'] ) {
+			wp_send_json_error( array( 'message' => 'کد معتبر نیست یا تأیید ایمیل امکان‌پذیر نشد.' ), 401 );
+		}
+		$email = $resolved['identifier']['value'];
+		if ( ! MTAL_Account_Auth_Settings::is_channel_enabled( 'email', $email )
+			|| ! hash_equals( strtolower( (string) $resolved['user']->user_email ), $email ) ) {
+			wp_send_json_error( array( 'message' => 'کد معتبر نیست یا تأیید ایمیل امکان‌پذیر نشد.' ), 401 );
+		}
+		$subject = self::get_flow_subject( $resolved['user_id'] );
+		$verified = MTAL_Account_OTP::verify( $challenge_id, 'email_verification', $subject, $code, array( 'email' => $email ) );
+		if ( is_wp_error( $verified ) || empty( $verified['verified'] ) ) {
+			wp_send_json_error( array( 'message' => 'کد معتبر نیست یا تأیید ایمیل امکان‌پذیر نشد.' ), 401 );
+		}
+		$latest = self::resolve_identifier( $identifier );
+		if ( is_wp_error( $latest )
+			|| absint( $latest['user_id'] ) !== absint( $resolved['user_id'] )
+			|| 'email' !== $latest['identifier']['type']
+			|| ! hash_equals( $email, strtolower( (string) $latest['user']->user_email ) )
+			|| ! MTAL_Account_Auth_Settings::is_channel_enabled( 'email', $email ) ) {
+			wp_send_json_error( array( 'message' => 'کد معتبر نیست یا تأیید ایمیل امکان‌پذیر نشد.' ), 401 );
+		}
+		$meta_key = MTAL_Account_Identity_Resolver::META_EMAIL_VERIFIED_VALUE;
+		update_user_meta( $latest['user_id'], $meta_key, $email );
+		if ( ! hash_equals( $email, strtolower( sanitize_email( (string) get_user_meta( $latest['user_id'], $meta_key, true ) ) ) ) ) {
+			wp_send_json_error( array( 'message' => 'ثبت وضعیت تأیید ایمیل انجام نشد؛ دوباره تلاش کنید.' ), 500 );
+		}
+		wp_send_json_success( array(
+			'email_verified' => true,
+			'message' => 'مالکیت ایمیل با موفقیت تأیید شد. اکنون می‌توانید کد ورود را درخواست کنید.',
+		) );
 	}
 
 	public static function ajax_request_login_otp() {
