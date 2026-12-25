@@ -1,0 +1,372 @@
+<?php
+/**
+ * Read-only preflight and administrator-only reconciliation of legacy links.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class MTAL_Legacy_Mapping_Reconciliation {
+
+	const OPERATION_TYPE = 'legacy_mapping_reconciliation';
+	const AUDIT_EVENT = 'legacy_customer_account_reconciled';
+
+	public static function init() {
+		// The admin hub owns the UI and registers the authenticated handler.
+	}
+
+	private static function table_exists( $table ) {
+		global $wpdb;
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+		return $table === $found;
+	}
+
+	/**
+	 * Return a non-sensitive snapshot and classification for one legacy pair.
+	 * This method performs SELECTs only and never writes an audit or journal.
+	 */
+	public static function preflight_pair( $customer_id, $wp_user_id ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		$wp_user_id = absint( $wp_user_id );
+		$customers = MTAL_Customer_Registry::table_name();
+		$accounts = MTAL_Customer_Registry::accounts_table_name();
+		$audit = MTAL_Customer_Registry::audit_table_name();
+
+		if ( ! $customer_id || ! $wp_user_id || ! self::table_exists( $customers ) || ! self::table_exists( $accounts ) || ! self::table_exists( $audit ) ) {
+			return new WP_Error( 'mtal_lmr_preflight_tables_unavailable', 'جدول یا شناسه لازم برای پیش‌بررسی در دسترس نیست.' );
+		}
+
+		$customer = $wpdb->get_row( $wpdb->prepare( "SELECT id, wp_user_id, phone_verified_at FROM {$customers} WHERE id = %d LIMIT 1", $customer_id ) );
+		if ( ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_lmr_customer_lookup_failed', 'خواندن پرونده برای پیش‌بررسی ناموفق بود.' );
+		}
+		$user = get_userdata( $wp_user_id );
+		$pointer_count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$customers} WHERE wp_user_id = %d", $wp_user_id ) );
+		if ( null === $pointer_count || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_lmr_pointer_lookup_failed', 'بررسی یکتایی Legacy pointer ناموفق بود.' );
+		}
+		$history = $wpdb->get_results( $wpdb->prepare(
+			"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id, linked_at, unlinked_at, linked_by, unlinked_by, reason, created_at, updated_at
+			FROM {$accounts} WHERE customer_id = %d OR wp_user_id = %d ORDER BY id ASC",
+			$customer_id,
+			$wp_user_id
+		), ARRAY_A );
+		if ( ! is_array( $history ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_lmr_mapping_history_lookup_failed', 'خواندن تمام سوابق نگاشت ناموفق بود.' );
+		}
+		$audit_rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT event_type, outcome, operation_id, created_at FROM {$audit}
+			WHERE customer_id = %d OR target_user_id = %d ORDER BY id ASC",
+			$customer_id,
+			$wp_user_id
+		), ARRAY_A );
+		if ( ! is_array( $audit_rows ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_lmr_audit_lookup_failed', 'خواندن سوابق Audit ناموفق بود؛ بررسی دستی لازم است.' );
+		}
+
+		$roles = $user instanceof WP_User ? array_values( (array) $user->roles ) : array();
+		sort( $roles, SORT_STRING );
+		$matching_active = false;
+		$mapping_conflict = false;
+		if ( ! empty( $history ) ) {
+			if ( 1 === count( $history ) ) {
+				$row = $history[0];
+				$matching_active = 'active' === $row['status']
+					&& absint( $row['customer_id'] ) === $customer_id
+					&& absint( $row['wp_user_id'] ) === $wp_user_id
+					&& absint( $row['active_customer_id'] ) === $customer_id
+					&& absint( $row['active_wp_user_id'] ) === $wp_user_id;
+				$mapping_conflict = ! $matching_active;
+			} else {
+				$mapping_conflict = true;
+			}
+		}
+
+		$audit_conflict = false;
+		$has_legacy_verified_event = false;
+		foreach ( $audit_rows as $event ) {
+			if ( 'verified_identity_linked' === sanitize_key( $event['event_type'] ) ) {
+				$has_legacy_verified_event = true;
+			}
+		}
+		// An old "verified" event paired with an empty current proof timestamp is
+		// a discrepancy requiring human review, never a basis to set OTP proof.
+		if ( $customer && $has_legacy_verified_event && empty( $customer->phone_verified_at ) ) {
+			$audit_conflict = true;
+		}
+
+		$facts = array(
+			'customer_missing' => ! $customer,
+			'account_missing' => ! $user,
+			'duplicate_pointer' => (int) $pointer_count > 1,
+			'mapping_conflict' => $mapping_conflict,
+			'already_reconciled' => $matching_active,
+			'audit_conflict' => $audit_conflict,
+			'role_allowed' => $user instanceof WP_User
+				&& MTAL_Customer_Account_Mapping_Policy::is_reconciliation_role( $roles, user_can( $user, 'manage_options' ) ),
+		);
+		$classification = MTAL_Customer_Account_Mapping_Policy::classify_reconciliation_facts( $facts );
+
+		$snapshot = array(
+			'customer_id' => $customer_id,
+			'wp_user_id' => $wp_user_id,
+			'registry_wp_user_id' => $customer ? absint( $customer->wp_user_id ) : 0,
+			'phone_verified_at' => $customer ? (string) $customer->phone_verified_at : '',
+			'roles' => $roles,
+			'pointer_count' => (int) $pointer_count,
+			'mapping_history' => $history,
+			'audit_history' => $audit_rows,
+		);
+		$fingerprint = hash( 'sha256', wp_json_encode( $snapshot ) );
+
+		return array(
+			'customer_id' => $customer_id,
+			'wp_user_id' => $wp_user_id,
+			'status' => $classification['status'],
+			'reason' => $classification['reason'],
+			'fingerprint' => $fingerprint,
+			'phone_verified' => $customer && ! empty( $customer->phone_verified_at ),
+			'role' => implode( ', ', $roles ),
+		);
+	}
+
+	/** Read-only classification of all Registry rows carrying a legacy pointer. */
+	public static function preflight_all() {
+		global $wpdb;
+		$table = MTAL_Customer_Registry::table_name();
+		if ( ! self::table_exists( $table ) ) {
+			return new WP_Error( 'mtal_lmr_registry_unavailable', 'جدول پرونده‌های مشتری در دسترس نیست.' );
+		}
+		$legacy = $wpdb->get_results( "SELECT id, wp_user_id FROM {$table} WHERE wp_user_id IS NOT NULL ORDER BY id ASC" );
+		if ( ! is_array( $legacy ) || ! empty( $wpdb->last_error ) ) {
+			return new WP_Error( 'mtal_lmr_legacy_list_failed', 'فهرست Legacy pointerها قابل خواندن نیست.' );
+		}
+		$rows = array();
+		foreach ( $legacy as $item ) {
+			$check = self::preflight_pair( absint( $item->id ), absint( $item->wp_user_id ) );
+			if ( is_wp_error( $check ) ) {
+				$rows[] = array(
+					'customer_id' => absint( $item->id ),
+					'wp_user_id' => absint( $item->wp_user_id ),
+					'status' => 'MANUAL_REVIEW',
+					'reason' => $check->get_error_code(),
+					'fingerprint' => '',
+					'phone_verified' => false,
+					'role' => '',
+				);
+			} else {
+				$rows[] = $check;
+			}
+		}
+		return $rows;
+	}
+
+	/**
+	 * Execute one explicitly approved pair. Legacy Registry fields are read-only:
+	 * the only domain write is the new active mapping row.
+	 */
+	public static function reconcile( $customer_id, $wp_user_id, $fingerprint, $reason, $operation_id, $actor ) {
+		global $wpdb;
+		$customer_id = absint( $customer_id );
+		$wp_user_id = absint( $wp_user_id );
+		$actor = absint( $actor );
+		$reason = sanitize_textarea_field( (string) $reason );
+		$reason = substr( trim( $reason ), 0, 191 );
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		if ( ! is_user_logged_in() || ! current_user_can( 'manage_options' ) || ! $actor || $actor !== get_current_user_id() ) {
+			return new WP_Error( 'mtal_lmr_forbidden', 'فقط مدیرکل جاری مجاز به اجرای تطبیق Legacy است.' );
+		}
+		if ( ! $customer_id || ! $wp_user_id || ! preg_match( '/^[a-f0-9]{64}$/', (string) $fingerprint )
+			|| strlen( $reason ) < 10
+			|| ! preg_match( '/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/', $operation_id ) ) {
+			return new WP_Error( 'mtal_lmr_input_invalid', 'شناسه‌ها، دلیل، اثرانگشت یا شناسه عملیات معتبر نیستند.' );
+		}
+
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks(
+			array( 'operation_id' => $operation_id, 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id )
+		);
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
+		}
+
+		try {
+			$current = self::preflight_pair( $customer_id, $wp_user_id );
+			if ( is_wp_error( $current ) ) {
+				return $current;
+			}
+			if ( 'ALREADY_RECONCILED' === $current['status'] ) {
+				return array( 'status' => 'ALREADY_RECONCILED', 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id );
+			}
+			if ( 'READY' !== $current['status'] ) {
+				return new WP_Error( 'mtal_lmr_not_ready', 'نتیجه پیش‌بررسی اجازه اجرا نمی‌دهد: ' . $current['reason'] );
+			}
+			if ( ! hash_equals( $current['fingerprint'], (string) $fingerprint ) ) {
+				return new WP_Error( 'mtal_lmr_data_changed', 'اطلاعات از زمان پیش‌بررسی تغییر کرده است؛ پیش‌بررسی تازه لازم است.' );
+			}
+
+			$request_hash = MTAL_Customer_Identity_Operations::create_request_hash(
+				self::OPERATION_TYPE,
+				array(
+					'customer_id' => $customer_id,
+					'wp_user_id' => $wp_user_id,
+					'fingerprint' => $fingerprint,
+					'reason' => $reason,
+					'actor_user_id' => $actor,
+				)
+			);
+			if ( is_wp_error( $request_hash ) ) {
+				return $request_hash;
+			}
+			$started = MTAL_Customer_Identity_Operations::begin_operation(
+				$operation_id,
+				self::OPERATION_TYPE,
+				$request_hash,
+				$actor,
+				$customer_id,
+				$wp_user_id
+			);
+			if ( is_wp_error( $started ) ) {
+				return $started;
+			}
+			if ( ! $started['created'] ) {
+				$prior = $started['operation'];
+				if ( 'succeeded' === $prior->status ) {
+					return array( 'status' => 'ALREADY_RECONCILED', 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id );
+				}
+				return new WP_Error( 'mtal_lmr_recovery_required', 'این شناسه عملیات قبلاً آغاز شده اما نتیجه قطعی ندارد؛ اجرای مجدد خودکار ممنوع است.' );
+			}
+
+			$tables = array(
+				MTAL_Customer_Registry::table_name(),
+				MTAL_Customer_Registry::accounts_table_name(),
+				MTAL_Customer_Registry::audit_table_name(),
+				MTAL_Customer_Identity_Operations::table_name(),
+			);
+			$transaction = MTAL_Customer_Identity_Operations::begin_transaction( $tables );
+			if ( is_wp_error( $transaction ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'transaction_not_started' ), $transaction->get_error_code() );
+				return $transaction;
+			}
+
+			// Recheck the critical legacy pointer under the acquired identity locks.
+			$locked_customer = $wpdb->get_row( $wpdb->prepare(
+				'SELECT id, wp_user_id FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE id = %d FOR UPDATE',
+				$customer_id
+			) );
+			$locked_user = get_userdata( $wp_user_id );
+			$duplicate_count = $wpdb->get_var( $wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . MTAL_Customer_Registry::table_name() . ' WHERE wp_user_id = %d',
+				$wp_user_id
+			) );
+			$existing = $wpdb->get_results( $wpdb->prepare(
+				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE customer_id = %d OR wp_user_id = %d FOR UPDATE',
+				$customer_id,
+				$wp_user_id
+			) );
+			if ( ! $locked_customer || absint( $locked_customer->wp_user_id ) !== $wp_user_id || ! $locked_user
+				|| 1 !== (int) $duplicate_count || ! is_array( $existing ) || ! empty( $existing ) || ! empty( $wpdb->last_error ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'locked_preflight_conflict' ), 'mtal_lmr_locked_preflight_conflict' );
+				return new WP_Error( 'mtal_lmr_locked_preflight_conflict', 'وضعیت زوج پس از قفل با پیش‌بررسی سازگار نیست؛ هیچ نگاشتی ثبت نشد.' );
+			}
+
+			$now = current_time( 'mysql', true );
+			$inserted = $wpdb->insert(
+				MTAL_Customer_Registry::accounts_table_name(),
+				array(
+					'customer_id' => $customer_id,
+					'wp_user_id' => $wp_user_id,
+					'status' => 'active',
+					'active_customer_id' => $customer_id,
+					'active_wp_user_id' => $wp_user_id,
+					'linked_at' => $now,
+					'unlinked_at' => null,
+					'linked_by' => $actor,
+					'unlinked_by' => 0,
+					'reason' => $reason,
+					'created_at' => $now,
+					'updated_at' => $now,
+				),
+				array( '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s' )
+			);
+			if ( false === $inserted || ! $wpdb->insert_id ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'mapping_insert_failed' ), 'mtal_lmr_mapping_insert_failed' );
+				return new WP_Error( 'mtal_lmr_mapping_insert_failed', 'ثبت نگاشت رسمی انجام نشد؛ عملیات Rollback شد.' );
+			}
+
+			$mapping = $wpdb->get_row( $wpdb->prepare(
+				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE id = %d LIMIT 1',
+				absint( $wpdb->insert_id )
+			) );
+			if ( ! $mapping || 'active' !== $mapping->status || absint( $mapping->customer_id ) !== $customer_id
+				|| absint( $mapping->wp_user_id ) !== $wp_user_id || absint( $mapping->active_customer_id ) !== $customer_id
+				|| absint( $mapping->active_wp_user_id ) !== $wp_user_id ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'mapping_readback_failed' ), 'mtal_lmr_mapping_readback_failed' );
+				return new WP_Error( 'mtal_lmr_mapping_readback_failed', 'تأیید مجدد نگاشت ثبت‌شده ناموفق بود؛ عملیات Rollback شد.' );
+			}
+
+			$audit_ok = MTAL_Customer_Registry::record_audit_event(
+				self::AUDIT_EVENT,
+				$customer_id,
+				$wp_user_id,
+				'success',
+				array(
+					'reason' => $reason,
+					'source' => 'legacy_pointer',
+					'otp_verified' => false,
+					'registry_pointer_preserved' => true,
+				),
+				$operation_id
+			);
+			if ( ! $audit_ok ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'failed', array( 'outcome' => 'audit_insert_failed' ), 'mtal_lmr_audit_insert_failed' );
+				return new WP_Error( 'mtal_lmr_audit_insert_failed', 'ثبت Audit ناموفق بود؛ نگاشت جدید Rollback شد.' );
+			}
+
+			$journal = MTAL_Customer_Identity_Operations::update_operation(
+				$operation_id,
+				'succeeded',
+				array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $mapping->id ), 'outcome' => 'reconciled' )
+			);
+			if ( is_wp_error( $journal ) ) {
+				MTAL_Customer_Identity_Operations::rollback_transaction();
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'journal_update_failed' ), $journal->get_error_code() );
+				return new WP_Error( 'mtal_lmr_journal_update_failed', 'ثبت Journal نهایی ناموفق بود؛ نگاشت Rollback شد و عملیات برای بررسی علامت‌گذاری شد.' );
+			}
+
+			$commit = MTAL_Customer_Identity_Operations::commit_transaction();
+			if ( is_wp_error( $commit ) ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'commit_uncertain' ), $commit->get_error_code() );
+				return $commit;
+			}
+
+			$final = $wpdb->get_row( $wpdb->prepare(
+				'SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM ' . MTAL_Customer_Registry::accounts_table_name() . ' WHERE customer_id = %d AND wp_user_id = %d LIMIT 1',
+				$customer_id,
+				$wp_user_id
+			) );
+			$audit_final = $wpdb->get_var( $wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . MTAL_Customer_Registry::audit_table_name() . ' WHERE operation_id = %s AND event_type = %s AND customer_id = %d AND target_user_id = %d',
+				$operation_id,
+				self::AUDIT_EVENT,
+				$customer_id,
+				$wp_user_id
+			) );
+			$operation_final = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+			if ( ! $final || 'active' !== $final->status || absint( $final->active_customer_id ) !== $customer_id
+				|| absint( $final->active_wp_user_id ) !== $wp_user_id || 1 !== (int) $audit_final
+				|| is_wp_error( $operation_final ) || ! $operation_final || 'succeeded' !== $operation_final->status ) {
+				MTAL_Customer_Identity_Operations::update_operation( $operation_id, 'recovery_required', array( 'outcome' => 'post_commit_verification_failed' ), 'mtal_lmr_post_commit_verification_failed' );
+				return new WP_Error( 'mtal_lmr_post_commit_verification_failed', 'Commit انجام شده یا نامشخص است اما تأیید نهایی کامل نیست؛ اجرای مجدد ممنوع و بررسی لازم است.' );
+			}
+
+			return array( 'status' => 'RECONCILED', 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $final->id ) );
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+		}
+	}
+}
