@@ -369,4 +369,95 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 			MTAL_Customer_Identity_Operations::release_locks( $locks );
 		}
 	}
+
+	/**
+	 * Safely finalize a stale interrupted reconciliation. It never creates a
+	 * mapping: it only verifies a complete mapping+audit result or confirms that
+	 * the transaction left no domain writes.
+	 */
+	public static function recover_operation( $operation_id ) {
+		global $wpdb;
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'mtal_lmr_recovery_forbidden', 'فقط مدیرکل مجاز به بازیابی عملیات تطبیق است.' );
+		}
+		$operation_id = strtolower( trim( (string) $operation_id ) );
+		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+		if ( is_wp_error( $operation ) || ! $operation || self::OPERATION_TYPE !== $operation->operation_type
+			|| ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+			return new WP_Error( 'mtal_lmr_recovery_not_pending', 'عملیات در وضعیت قابل بازیابی نیست.' );
+		}
+		$updated_at = strtotime( (string) $operation->updated_at . ' UTC' );
+		if ( ! $updated_at || $updated_at > time() - 300 ) {
+			return new WP_Error( 'mtal_lmr_recovery_not_stale', 'عملیات باید دست‌کم پنج دقیقه بدون تغییر مانده باشد.' );
+		}
+		$customer_id = absint( $operation->customer_id );
+		$wp_user_id = absint( $operation->wp_user_id );
+		if ( ! $customer_id || ! $wp_user_id ) {
+			return new WP_Error( 'mtal_lmr_recovery_subject_missing', 'شناسه‌های زوج در Journal کامل نیستند؛ بررسی دستی لازم است.' );
+		}
+		$locks = MTAL_Customer_Identity_Operations::acquire_locks(
+			array( 'operation_id' => $operation_id, 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id )
+		);
+		if ( is_wp_error( $locks ) ) {
+			return $locks;
+		}
+		try {
+			$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
+			if ( is_wp_error( $operation ) || ! $operation || ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
+				return new WP_Error( 'mtal_lmr_recovery_state_changed', 'وضعیت Journal تغییر کرده است؛ فهرست را تازه‌سازی کنید.' );
+			}
+			$accounts = MTAL_Customer_Registry::accounts_table_name();
+			$audit = MTAL_Customer_Registry::audit_table_name();
+			$mapping = $wpdb->get_results( $wpdb->prepare(
+				"SELECT id, customer_id, wp_user_id, status, active_customer_id, active_wp_user_id FROM {$accounts} WHERE customer_id = %d OR wp_user_id = %d",
+				$customer_id,
+				$wp_user_id
+			) );
+			$audit_count = $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM {$audit} WHERE operation_id = %s AND event_type = %s AND customer_id = %d AND target_user_id = %d",
+				$operation_id,
+				self::AUDIT_EVENT,
+				$customer_id,
+				$wp_user_id
+			) );
+			$foreign_audit_count = $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM {$audit} WHERE operation_id = %s AND event_type <> %s",
+				$operation_id,
+				self::AUDIT_EVENT
+			) );
+			if ( ! is_array( $mapping ) || null === $audit_count || null === $foreign_audit_count || ! empty( $wpdb->last_error ) ) {
+				return new WP_Error( 'mtal_lmr_recovery_lookup_failed', 'خواندن شواهد بازیابی ناموفق بود؛ عملیات باز می‌ماند.' );
+			}
+			if ( 1 === count( $mapping ) && 1 === (int) $audit_count && 0 === (int) $foreign_audit_count ) {
+				$row = $mapping[0];
+				if ( absint( $row->customer_id ) !== $customer_id || absint( $row->wp_user_id ) !== $wp_user_id
+					|| 'active' !== $row->status || absint( $row->active_customer_id ) !== $customer_id
+					|| absint( $row->active_wp_user_id ) !== $wp_user_id ) {
+					return new WP_Error( 'mtal_lmr_recovery_mapping_conflict', 'نگاشت موجود با زوج Journal سازگار نیست؛ بررسی دستی لازم است.' );
+				}
+				$verified = MTAL_Customer_Identity_Operations::update_operation(
+					$operation_id,
+					'succeeded',
+					array( 'customer_id' => $customer_id, 'wp_user_id' => $wp_user_id, 'mapping_id' => absint( $row->id ), 'outcome' => 'recovered_verified' )
+				);
+				if ( is_wp_error( $verified ) ) {
+					return $verified;
+				}
+				return true;
+			}
+			if ( empty( $mapping ) && 0 === (int) $audit_count && 0 === (int) $foreign_audit_count ) {
+				$failed = MTAL_Customer_Identity_Operations::update_operation(
+					$operation_id,
+					'failed',
+					array( 'outcome' => 'recovered_no_domain_writes' ),
+					'mtal_lmr_recovered_without_writes'
+				);
+				return is_wp_error( $failed ) ? $failed : true;
+			}
+			return new WP_Error( 'mtal_lmr_recovery_manual_review', 'وضعیت Mapping و Audit ترکیبی یا متعارض است؛ بازیابی خودکار انجام نشد.' );
+		} finally {
+			MTAL_Customer_Identity_Operations::release_locks( $locks );
+		}
+	}
+
 }
