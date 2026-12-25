@@ -65,12 +65,12 @@ final class MTAL_Account_Auth_Settings {
 		return ! self::is_test_mode_enabled() && ( true === $value || 1 === $value || '1' === $value || 'yes' === $value );
 	}
 
-	public static function is_channel_enabled( $channel ) {
+	public static function is_channel_enabled( $channel, $destination = '' ) {
 		if ( 'sms' === $channel ) {
-			return self::is_test_mode_enabled() || self::is_live_sms_enabled();
+			return self::is_test_mode_enabled() ? self::is_test_mobile( $destination ) : self::is_live_sms_enabled();
 		}
 		if ( 'email' === $channel ) {
-			return self::is_test_mode_enabled() ? '' !== self::get_test_email() : self::is_live_email_enabled();
+			return self::is_test_mode_enabled() ? self::is_test_email( $destination ) : self::is_live_email_enabled();
 		}
 		return false;
 	}
@@ -95,8 +95,10 @@ final class MTAL_Account_Auth_Settings {
 	 * still stores only its keyed hash, never this code itself.
 	 */
 	public static function filter_generated_code( $code, $purpose, $subject, $destinations ) {
-		if ( 'login' !== $purpose || ! self::is_test_mode_enabled() || ! is_array( $destinations )
-			|| empty( $destinations['sms'] ) || ! self::is_test_mobile( $destinations['sms'] ) ) {
+		if ( 'login' !== $purpose || ! self::is_test_mode_enabled() || ! is_array( $destinations ) || empty( $destinations ) ) {
+			return $code;
+		}
+		if ( isset( $destinations['sms'] ) && ! self::is_test_mobile( $destinations['sms'] ) ) {
 			return $code;
 		}
 		if ( isset( $destinations['email'] ) && ! self::is_test_email( $destinations['email'] ) ) {
@@ -250,8 +252,7 @@ final class MTAL_Account_Auth_Fake_Browser_Provider implements MTAL_Account_Comm
 
 	public function send( $recipient, $message, $context = array() ) {
 		if ( ! $this->is_available() || ! is_array( $context )
-			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' )
-			|| ! is_array( $context ) ) {
+			|| 'login' !== ( isset( $context['purpose'] ) ? $context['purpose'] : '' ) ) {
 			return new WP_Error( 'mtal_account_fake_provider_rejected', 'درخواست Fake Provider خارج از محدوده آزمایش مجاز است.', array( 'delivery_state' => 'not_sent', 'retryable' => false ) );
 		}
 		$destinations = isset( $context['flow_destinations'] ) && is_array( $context['flow_destinations'] ) ? $context['flow_destinations'] : array();
