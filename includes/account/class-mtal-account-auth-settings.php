@@ -42,8 +42,13 @@ final class MTAL_Account_Auth_Settings {
 			&& '' !== self::get_test_mobile();
 	}
 
+	public static function is_live_sms_enabled() {
+		$value = get_option( self::ENABLE_OPTION, false );
+		return true === $value || 1 === $value || '1' === $value || 'yes' === $value;
+	}
+
 	public static function is_login_enabled() {
-		return self::is_test_mode_enabled() || (bool) get_option( self::ENABLE_OPTION, false );
+		return self::is_test_mode_enabled() || self::is_live_sms_enabled();
 	}
 
 	public static function is_test_mobile( $mobile ) {
@@ -143,7 +148,7 @@ final class MTAL_Account_Auth_Settings {
 
 		$test_host = self::is_test_host();
 		$test_mode = self::is_test_mode_enabled();
-		$live_enabled = ! $test_mode && (bool) get_option( self::ENABLE_OPTION, false );
+		$live_enabled = ! $test_mode && self::is_live_sms_enabled();
 		$test_mobile = self::get_test_mobile();
 
 		echo '<div class="wrap"><h1>ورود مشتری با کد یک‌بارمصرف</h1>';
