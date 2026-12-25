@@ -1864,6 +1864,10 @@ public static function get_by_user_id( $user_id ) {
 	}
 
 	public static function handle_user_login( $user_login, $user ) {
+		// MTAL Account owns identity proof in OTP mode; legacy provider metadata is not proof.
+		if ( class_exists( 'MTAL_Account_Auth' ) && MTAL_Account_Auth::is_active() ) {
+			return;
+		}
 		if ( $user instanceof WP_User ) {
 			self::link_current_verified_user( $user->ID );
 		}
