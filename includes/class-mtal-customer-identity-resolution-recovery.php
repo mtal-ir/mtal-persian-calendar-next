@@ -308,7 +308,7 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		}
 		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
 		if ( is_wp_error( $operation ) ) { return $operation; }
-		if ( ! $operation || ! in_array( $operation->operation_type, array( 'link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete' ), true )
+		if ( ! $operation || ! in_array( $operation->operation_type, array( 'link_account', 'unlink_account', 'replace_account', 'wordpress_account_delete', 'legacy_mapping_reconciliation' ), true )
 			|| ! in_array( $operation->status, array( 'started', 'recovery_required' ), true ) ) {
 			return new WP_Error( 'mtal_identity_account_recovery_not_pending', 'عملیات در وضعیت قابل بازیابی نیست.' );
 		}
@@ -431,7 +431,7 @@ final class MTAL_Customer_Identity_Resolution_Recovery {
 		check_admin_referer( 'mtal_reconcile_account_operation', 'mtal_account_recovery_nonce' );
 		$operation_id = isset( $_POST['operation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['operation_id'] ) ) : '';
 		$operation = MTAL_Customer_Identity_Operations::get_operation( $operation_id );
-		$result = is_wp_error( $operation ) || ! $operation ? $operation : ( 'wordpress_account_delete' === $operation->operation_type ? self::reconcile_deleted_account_operation( $operation_id ) : self::reconcile_account_mapping_operation( $operation_id ) );
+		$result = is_wp_error( $operation ) || ! $operation ? $operation : ( 'legacy_mapping_reconciliation' === $operation->operation_type ? MTAL_Legacy_Mapping_Reconciliation::recover_operation( $operation_id ) : ( 'wordpress_account_delete' === $operation->operation_type ? self::reconcile_deleted_account_operation( $operation_id ) : self::reconcile_account_mapping_operation( $operation_id ) ) );
 		$args = array(
 			'page' => self::PAGE_SLUG,
 			'account_recovery_result' => is_wp_error( $result ) ? '0' : '1',
