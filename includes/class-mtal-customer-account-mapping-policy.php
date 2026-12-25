@@ -4,6 +4,9 @@
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+final class MTAL_Customer_Account_Mapping_Policy {
 
 	/**
 	 * A legacy WordPress account may receive a new MTAL identity only when it
@@ -17,10 +20,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 			&& ! (bool) $is_current_user
 			&& ! (bool) $can_manage_options;
 	}
-
-}
-
-final class MTAL_Customer_Account_Mapping_Policy {
 
 	/**
 	 * Only ordinary customer accounts may be manually mapped to a customer identity.
