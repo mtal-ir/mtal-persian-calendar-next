@@ -10,7 +10,10 @@
 		var requestButton = form.querySelector('[data-request]');
 		var verifyButton = form.querySelector('[data-verify]');
 		var changeButton = form.querySelector('[data-change]');
+		var emailVerifyRequestButton = form.querySelector('[data-request-email-verification]');
+		var emailVerifyButton = form.querySelector('[data-verify-email]');
 		var challengeId = '';
+		var emailVerificationChallengeId = '';
 
 		if (!config.ajaxUrl || !config.nonce) {
 			status.textContent = 'فرم ورود به‌درستی بارگذاری نشده است. صفحه را تازه‌سازی کنید.';
@@ -21,6 +24,8 @@
 			requestButton.disabled = busy;
 			verifyButton.disabled = busy;
 			changeButton.disabled = busy;
+			emailVerifyRequestButton.disabled = busy;
+			emailVerifyButton.disabled = busy;
 		}
 
 		function post(action, values) {
@@ -39,6 +44,89 @@
 				return response.json();
 			});
 		}
+
+		function looksLikeEmail(value) {
+			return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+		}
+
+		identifier.addEventListener('input', function () {
+			if (!emailVerificationChallengeId && emailVerifyRequestButton) {
+				emailVerifyRequestButton.hidden = !looksLikeEmail(identifier.value.trim());
+			}
+		});
+
+		emailVerifyRequestButton.addEventListener('click', function () {
+			var value = identifier.value.trim();
+			if (!looksLikeEmail(value)) {
+				status.textContent = 'ابتدا ایمیل معتبر حساب را وارد کنید.';
+				identifier.focus();
+				return;
+			}
+			setBusy(true);
+			status.textContent = 'در حال درخواست کد تأیید ایمیل...';
+			post('mtal_account_request_email_verification', { identifier: value })
+				.then(function (response) {
+					if (!response || !response.success || !response.data) {
+						throw new Error(response && response.data && response.data.message ? response.data.message : 'درخواست تأیید ایمیل انجام نشد.');
+					}
+					if (response.data.already_verified) {
+						emailVerifyRequestButton.hidden = true;
+						status.textContent = response.data.message;
+						return;
+					}
+					emailVerificationChallengeId = response.data.challenge_id || '';
+					if (!emailVerificationChallengeId) {
+						throw new Error('درخواست تأیید ایمیل قابل پیگیری نیست.');
+					}
+					otpStep.hidden = false;
+					requestButton.hidden = true;
+					emailVerifyRequestButton.hidden = true;
+					emailVerifyButton.hidden = false;
+					changeButton.hidden = false;
+					code.value = '';
+					code.focus();
+					status.textContent = response.data.message || 'در صورت امکان، کد تأیید به ایمیل حساب ارسال می‌شود.';
+				})
+				.catch(function (error) {
+					status.textContent = error.message || 'درخواست تأیید ایمیل انجام نشد.';
+				})
+				.finally(function () { setBusy(false); });
+		});
+
+		emailVerifyButton.addEventListener('click', function () {
+			var enteredCode = code.value.trim();
+			if (!emailVerificationChallengeId || !/^[0-9۰-۹٠-٩]{5}$/.test(enteredCode)) {
+				status.textContent = 'کد تأیید باید دقیقاً پنج رقم باشد.';
+				code.focus();
+				return;
+			}
+			setBusy(true);
+			status.textContent = 'در حال تأیید مالکیت ایمیل...';
+			post('mtal_account_verify_email_verification', {
+				identifier: identifier.value.trim(),
+				code: enteredCode,
+				challenge_id: emailVerificationChallengeId
+			})
+				.then(function (response) {
+					if (!response || !response.success || !response.data) {
+						throw new Error(response && response.data && response.data.message ? response.data.message : 'تأیید ایمیل انجام نشد.');
+					}
+					emailVerificationChallengeId = '';
+					code.value = '';
+					otpStep.hidden = true;
+					emailVerifyButton.hidden = true;
+					verifyButton.hidden = true;
+					changeButton.hidden = true;
+					requestButton.hidden = false;
+					status.textContent = response.data.message || 'ایمیل تأیید شد؛ اکنون کد ورود را درخواست کنید.';
+				})
+				.catch(function (error) {
+					status.textContent = error.message || 'تأیید ایمیل انجام نشد.';
+					code.focus();
+					code.select();
+				})
+				.finally(function () { setBusy(false); });
+		});
 
 		requestButton.addEventListener('click', function () {
 			var value = identifier.value.trim();
@@ -109,10 +197,13 @@
 
 		changeButton.addEventListener('click', function () {
 			challengeId = '';
+			emailVerificationChallengeId = '';
 			code.value = '';
 			otpStep.hidden = true;
 			requestButton.hidden = false;
 			verifyButton.hidden = true;
+			emailVerifyButton.hidden = true;
+			emailVerifyRequestButton.hidden = !looksLikeEmail(identifier.value.trim());
 			changeButton.hidden = true;
 			status.textContent = '';
 			identifier.focus();
