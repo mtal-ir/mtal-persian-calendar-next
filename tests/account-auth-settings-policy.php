@@ -96,6 +96,16 @@ mtal_auth_policy_assert(
 	'other login identities keep their random code'
 );
 
+mtal_auth_policy_assert(
+	'135790' === MTAL_Account_Auth_Settings::filter_generated_code(
+		'135790',
+		'login',
+		'09123456789',
+		array( 'sms' => '09123456789', 'email' => 'test@example.com' )
+	),
+	'combined-channel requests never receive the fixed browser-test code'
+);
+
 $real_provider = new stdClass();
 $fake_provider = MTAL_Account_Auth_Settings::filter_provider(
 	$real_provider,
@@ -110,6 +120,19 @@ $delivery = $fake_provider->send(
 	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
 );
 mtal_auth_policy_assert( is_array( $delivery ) && 'accepted' === $delivery['delivery_state'], 'fake provider accepts the test delivery without a real provider' );
+
+$other_login_provider = MTAL_Account_Auth_Settings::filter_provider(
+	$real_provider,
+	'sms',
+	array( 'purpose' => 'login', 'flow_subject' => '09123456780' )
+);
+mtal_auth_policy_assert( $other_login_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'all login SMS is diverted away from real providers during test mode' );
+$rejected_delivery = $other_login_provider->send(
+	'09123456780',
+	'کد آزمایشی',
+	array( 'purpose' => 'login', 'flow_subject' => '09123456780' )
+);
+mtal_auth_policy_assert( is_wp_error( $rejected_delivery ), 'fake provider rejects every login mobile except the configured test identity' );
 
 mtal_auth_policy_assert(
 	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
