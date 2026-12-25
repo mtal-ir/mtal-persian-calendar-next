@@ -1,0 +1,145 @@
+<?php
+/**
+ * Policy tests for the staging-only customer OTP browser test mode.
+ */
+define( 'ABSPATH', __DIR__ . '/' );
+
+class WP_Error {
+	private $code;
+	public function __construct( $code = '', $message = '', $data = null ) { $this->code = $code; }
+	public function get_error_code() { return $this->code; }
+}
+function is_wp_error( $value ) { return $value instanceof WP_Error; }
+function get_option( $key, $default = false ) {
+	return array_key_exists( $key, $GLOBALS['mtal_auth_test_options'] )
+		? $GLOBALS['mtal_auth_test_options'][ $key ]
+		: $default;
+}
+function home_url() { return $GLOBALS['mtal_auth_test_home']; }
+function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+function add_action() {}
+function add_filter() {}
+
+class MTAL_Customer_Registry {
+	public static function normalize_phone( $value ) {
+		$value = preg_replace( '/[\s\-()]+/', '', (string) $value );
+		if ( 0 === strpos( $value, '+98' ) ) {
+			$value = '0' . substr( $value, 3 );
+		} elseif ( 0 === strpos( $value, '0098' ) ) {
+			$value = '0' . substr( $value, 4 );
+		} elseif ( 0 === strpos( $value, '98' ) && 12 === strlen( $value ) ) {
+			$value = '0' . substr( $value, 2 );
+		} elseif ( 10 === strlen( $value ) && 0 === strpos( $value, '9' ) ) {
+			$value = '0' . $value;
+		}
+		return preg_match( '/^09[0-9]{9}$/', $value )
+			? $value
+			: new WP_Error( 'invalid_mobile', 'Invalid mobile.' );
+	}
+}
+
+require_once dirname( __DIR__ ) . '/includes/account/class-mtal-account-communication-provider-interface.php';
+require_once dirname( __DIR__ ) . '/includes/account/class-mtal-account-auth-settings.php';
+
+function mtal_auth_policy_assert( $condition, $label ) {
+	if ( ! $condition ) {
+		fwrite( STDERR, 'FAIL: ' . $label . PHP_EOL );
+		exit( 1 );
+	}
+}
+
+$GLOBALS['mtal_auth_test_options'] = array();
+$GLOBALS['mtal_auth_test_home'] = 'https://f.alachiqh.ir';
+
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_login_enabled(), 'customer SMS login defaults off' );
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mode_enabled(), 'fake mode defaults off' );
+
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_MODE_OPTION ] = 'yes';
+$GLOBALS['mtal_auth_test_options'][ MTAL_Account_Auth_Settings::TEST_MOBILE_OPTION ] = '09123456789';
+
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_test_mode_enabled(), 'fake mode is available on the exact staging host with a valid test mobile' );
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_login_enabled(), 'fake mode enables only the customer login entry point' );
+mtal_auth_policy_assert( MTAL_Account_Auth_Settings::is_test_mobile( '+989123456789' ), 'test mobile normalization matches the configured identity' );
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mobile( '09123456780' ), 'other mobile numbers are excluded from fake mode' );
+
+mtal_auth_policy_assert(
+	MTAL_Account_Auth_Settings::TEST_CODE === MTAL_Account_Auth_Settings::filter_generated_code(
+		'135790',
+		'login',
+		'09123456789',
+		array( 'sms' => '09123456789' )
+	),
+	'fixed test code is selected only for the configured login mobile'
+);
+mtal_auth_policy_assert(
+	'135790' === MTAL_Account_Auth_Settings::filter_generated_code(
+		'135790',
+		'registration',
+		'09123456789',
+		array( 'sms' => '09123456789' )
+	),
+	'registration OTP keeps its random code'
+);
+mtal_auth_policy_assert(
+	'135790' === MTAL_Account_Auth_Settings::filter_generated_code(
+		'135790',
+		'login',
+		'09123456780',
+		array( 'sms' => '09123456780' )
+	),
+	'other login identities keep their random code'
+);
+
+$real_provider = new stdClass();
+$fake_provider = MTAL_Account_Auth_Settings::filter_provider(
+	$real_provider,
+	'sms',
+	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+);
+mtal_auth_policy_assert( $fake_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'fake provider intercepts only the configured customer login flow' );
+mtal_auth_policy_assert( $fake_provider->is_available(), 'fake provider is available only while guarded staging mode is active' );
+$delivery = $fake_provider->send(
+	'09123456789',
+	'کد یک‌بارمصرف MTAL: ' . MTAL_Account_Auth_Settings::TEST_CODE,
+	array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+);
+mtal_auth_policy_assert( is_array( $delivery ) && 'accepted' === $delivery['delivery_state'], 'fake provider accepts the test delivery without a real provider' );
+
+mtal_auth_policy_assert(
+	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
+		$real_provider,
+		'sms',
+		array( 'purpose' => 'registration', 'flow_subject' => '09123456789' )
+	),
+	'non-login OTP delivery keeps the configured provider'
+);
+mtal_auth_policy_assert(
+	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
+		$real_provider,
+		'email',
+		array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+	),
+	'email delivery is never intercepted by the SMS fake provider'
+);
+
+$GLOBALS['mtal_auth_test_home'] = 'https://alachiqh.ir';
+mtal_auth_policy_assert( ! MTAL_Account_Auth_Settings::is_test_mode_enabled(), 'fake mode is hard-disabled outside the exact staging hostname' );
+mtal_auth_policy_assert(
+	'135790' === MTAL_Account_Auth_Settings::filter_generated_code(
+		'135790',
+		'login',
+		'09123456789',
+		array( 'sms' => '09123456789' )
+	),
+	'production host never receives the fixed test code'
+);
+mtal_auth_policy_assert(
+	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
+		$real_provider,
+		'sms',
+		array( 'purpose' => 'login', 'flow_subject' => '09123456789' )
+	),
+	'production host never selects the fake provider'
+);
+
+echo "MTAL Account auth settings policy tests passed." . PHP_EOL;
