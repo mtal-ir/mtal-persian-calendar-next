@@ -99,7 +99,8 @@ final class MTAL_Legacy_Mapping_Reconciliation {
 		$facts = array(
 			'customer_missing' => ! $customer,
 			'account_missing' => ! $user,
-			'pointer_mismatch' => $customer && absint( $customer->wp_user_id ) !== $wp_user_id,\n\t\t\t'duplicate_pointer' => (int) $pointer_count > 1,
+			'pointer_mismatch' => $customer && absint( $customer->wp_user_id ) !== $wp_user_id,
+			'duplicate_pointer' => (int) $pointer_count > 1,
 			'mapping_conflict' => $mapping_conflict,
 			'already_reconciled' => $matching_active,
 			'audit_conflict' => $audit_conflict,
