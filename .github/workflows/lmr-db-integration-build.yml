@@ -1,0 +1,52 @@
+name: MTAL LMR database integration harness build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/account-manual-mapping-2026-12-25
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+      - name: PHP syntax
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Existing identity and LMR policy tests
+        run: |
+          php tests/account-mapping-policy.php
+          php tests/legacy-mapping-failure-injection.php
+      - name: LMR database harness safety policy
+        run: php tests/lmr-db-harness-policy.php
+      - name: Build staging test ZIP
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(awk '/Version:/ {print $NF; exit}' mtal-persian-calendar.php)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p package/mtal-persian-calendar-next
+          git archive --format=tar "$GITHUB_SHA" | tar -xf - -C package/mtal-persian-calendar-next
+          rm -rf package/mtal-persian-calendar-next/.github
+          rm -f package/mtal-persian-calendar-next/README.md
+          cd package
+          zip -qr "../mtal-booking-${VERSION}-lmr-db-test.zip" mtal-persian-calendar-next
+          cd ..
+          sha256sum "mtal-booking-${VERSION}-lmr-db-test.zip" | tee "mtal-booking-${VERSION}-lmr-db-test.zip.sha256"
+      - name: Upload staging test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtal-booking-${{ steps.package.outputs.version }}-lmr-db-test
+          path: |
+            mtal-booking-${{ steps.package.outputs.version }}-lmr-db-test.zip
+            mtal-booking-${{ steps.package.outputs.version }}-lmr-db-test.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
