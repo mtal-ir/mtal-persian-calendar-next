@@ -54,13 +54,11 @@ foreach ( $wait_cases as $count => $expected ) {
 }
 
 mtal_assert_same( 5, MTAL_Account_OTP::MAX_ATTEMPTS, 'five attempts per challenge' );
-mtal_assert_same( 60, mtal_invoke_private( 'ttl_seconds' ), 'default OTP TTL is 60 seconds' );
-foreach ( array( 60, 90, 120, 180 ) as $ttl ) {
+mtal_assert_same( 120, mtal_invoke_private( 'ttl_seconds' ), 'OTP TTL is fixed at 120 seconds by default' );
+foreach ( array( 60, 90, 120, 180, 45 ) as $ttl ) {
 	$GLOBALS['mtal_test_options']['mtal_account_otp_ttl_seconds'] = $ttl;
-	mtal_assert_same( $ttl, mtal_invoke_private( 'ttl_seconds' ), 'supported OTP TTL: ' . $ttl );
+	mtal_assert_same( 120, mtal_invoke_private( 'ttl_seconds' ), 'stored OTP TTL cannot override the 120-second policy: ' . $ttl );
 }
-$GLOBALS['mtal_test_options']['mtal_account_otp_ttl_seconds'] = 45;
-mtal_assert_same( 60, mtal_invoke_private( 'ttl_seconds' ), 'unsupported OTP TTL falls back to 60 seconds' );
 unset( $GLOBALS['mtal_test_options']['mtal_account_otp_ttl_seconds'] );
 mtal_assert_same( 64, strlen( mtal_invoke_private( 'flow_hash', array( 'login', '09123456789' ) ) ), 'flow identifiers are keyed hashes' );
 $request_hash_a = mtal_invoke_private( 'request_hash', array( 'login', str_repeat( 'a', 64 ), array( 'sms' => '09123456789' ) ) );
