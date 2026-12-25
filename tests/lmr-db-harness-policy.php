@@ -9,8 +9,8 @@ if ( ! is_string( $source ) || '' === $source ) {
 }
 $checks = array(
 	'WP-CLI only' => "defined( 'WP_CLI' ) || ! WP_CLI",
-	'exact staging hostname' => "'f.alachiqh.ir' !== $host",
-	'explicit staging confirmation' => "'f.alachiqh.ir' !== $confirmation",
+	'exact staging hostname' => '\'f.alachiqh.ir\' !== $host',
+	'explicit staging confirmation' => '\'f.alachiqh.ir\' !== $confirmation',
 	'explicit administrator identity' => 'user_can( $actor_id, \'manage_options\' )',
 	'independent wpdb connection' => 'new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST )',
 	'distinct MySQL sessions' => 'SELECT CONNECTION_ID()',
