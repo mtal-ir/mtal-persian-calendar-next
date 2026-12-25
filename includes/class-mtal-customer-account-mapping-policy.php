@@ -107,3 +107,4 @@ final class MTAL_Customer_Account_Mapping_Policy {
 		}
 		return array( 'status' => 'READY', 'reason' => 'all_preflight_checks_passed' );
 	}
+}
