@@ -350,6 +350,7 @@ final class MTAL_Customer_Registry {
 			KEY event_type (event_type),
 			KEY actor_user_id (actor_user_id),
 			KEY customer_id (customer_id),
+			KEY target_user_id (target_user_id),
 			KEY operation_id (operation_id),
 			KEY created_at (created_at)
 		) {$charset_collate};";
