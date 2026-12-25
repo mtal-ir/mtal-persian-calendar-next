@@ -12,12 +12,27 @@ permissions:
 jobs:
   verify-and-build:
     runs-on: ubuntu-latest
+    env:
+      WP_ENVIRONMENT_TYPE: local
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '7.4'
+          extensions: curl, mbstring, mysqli, xml, zip
       - name: PHP syntax
         run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Existing identity and LMR policy tests
@@ -26,6 +41,19 @@ jobs:
           php tests/legacy-mapping-failure-injection.php
       - name: LMR database harness safety policy
         run: php tests/lmr-db-harness-policy.php
+      - name: Prepare isolated WordPress and MySQL integration environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          WP_PATH="$RUNNER_TEMP/mtal-wordpress"
+          WP_CLI="$RUNNER_TEMP/wp-cli.phar"
+          mkdir -p "$WP_PATH"
+          curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$WP_CLI"
+          php "$WP_CLI" core download --path="$WP_PATH" --version=6.7.2 --skip-content
+          php "$WP_CLI" config create --path="$WP_PATH" --dbname=mtal_ci --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306 --dbprefix=wp_ --skip-check
+          php "$WP_CLI" db create --path="$WP_PATH"
+          php "$WP_CLI" core install --path="$WP_PATH" --url=http://localhost --title="MTAL CI Integration" --admin_user=mtal-ci-admin --admin_password="ci-only-password-7391" --admin_email=mtal-ci@example.invalid --skip-email
+          php "$WP_CLI" --path="$WP_PATH" --user=mtal-ci-admin eval-file "$GITHUB_WORKSPACE/tests/lmr-multiprocess-mysql-integration.php"
       - name: Build staging test ZIP
         id: package
         shell: bash
