@@ -151,13 +151,8 @@ $other_login_provider = MTAL_Account_Auth_Settings::filter_provider(
 	'sms',
 	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'sms' => '09123456780' ) )
 );
-mtal_auth_policy_assert( $other_login_provider instanceof MTAL_Account_Auth_Fake_Browser_Provider, 'all login SMS is diverted away from real providers during test mode' );
-$rejected_delivery = $other_login_provider->send(
-	'09123456780',
-	'کد آزمایشی',
-	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'sms' => '09123456780' ) )
-);
-mtal_auth_policy_assert( is_wp_error( $rejected_delivery ), 'fake provider rejects every login mobile except the configured test identity' );
+mtal_auth_policy_assert( is_wp_error( $other_login_provider ), 'all login SMS outside the configured fake identity is blocked during test mode' );
+mtal_auth_policy_assert( is_wp_error( $other_login_provider ), 'non-test mobile is blocked before a provider is selected' );
 
 mtal_auth_policy_assert(
 	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
