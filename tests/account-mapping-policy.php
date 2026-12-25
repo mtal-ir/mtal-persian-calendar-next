@@ -27,4 +27,11 @@ $assert( ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( 17,
 $assert( ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( 0, true, false ), 'customer mapping history blocks a new account' );
 $assert( ! MTAL_Customer_Account_Mapping_Policy::can_create_initial_mapping( 0, false, true ), 'WordPress account mapping history blocks a new customer' );
 
+
+$assert( MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'subscriber' ), false, false, false, false ), 'unmapped legacy subscriber can receive a new identity' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'subscriber' ), true, false, false, false ), 'legacy account with mapping history is rejected' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'subscriber' ), false, true, false, false ), 'legacy account with customer mirror is rejected' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'administrator' ), false, false, false, true ), 'administrator account cannot be bootstrapped as customer' );
+$assert( ! MTAL_Customer_Account_Mapping_Policy::can_bootstrap_legacy_account( 2, array( 'subscriber' ), false, false, true, false ), 'current administrator account is not eligible' );
+
 echo "RESULT: {$checks}/{$checks} mapping policy checks passed.\n";
