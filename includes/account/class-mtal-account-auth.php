@@ -114,7 +114,7 @@ final class MTAL_Account_Auth {
 			: array();
 		$destinations = array();
 		foreach ( array( 'sms', 'email' ) as $channel ) {
-			if ( empty( $channels[ $channel ] ) || ! MTAL_Account_Auth_Settings::is_channel_enabled( $channel ) ) {
+			if ( empty( $channels[ $channel ] ) || ! MTAL_Account_Auth_Settings::is_channel_enabled( $channel, $channels[ $channel ] ) ) {
 				continue;
 			}
 			$destinations[ $channel ] = (string) $channels[ $channel ];
