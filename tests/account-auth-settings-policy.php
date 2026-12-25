@@ -151,7 +151,6 @@ $other_login_provider = MTAL_Account_Auth_Settings::filter_provider(
 	'sms',
 	array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:2', 'flow_destinations' => array( 'sms' => '09123456780' ) )
 );
-mtal_auth_policy_assert( is_wp_error( $other_login_provider ), 'all login SMS outside the configured fake identity is blocked during test mode' );
 mtal_auth_policy_assert( is_wp_error( $other_login_provider ), 'non-test mobile is blocked before a provider is selected' );
 
 mtal_auth_policy_assert(
@@ -163,12 +162,12 @@ mtal_auth_policy_assert(
 	'non-login OTP delivery keeps the configured provider'
 );
 mtal_auth_policy_assert(
-	$real_provider === MTAL_Account_Auth_Settings::filter_provider(
+	is_wp_error( MTAL_Account_Auth_Settings::filter_provider(
 		$real_provider,
 		'email',
 		array( 'purpose' => 'login', 'flow_subject' => 'mtal-user:1', 'flow_destinations' => array( 'sms' => '09123456789' ) )
-	),
-	'email delivery is never intercepted by the SMS fake provider'
+	) ),
+	'email delivery is blocked in SMS-only fake mode to prevent a real email'
 );
 
 $GLOBALS['mtal_auth_test_home'] = 'https://alachiqh.ir';
