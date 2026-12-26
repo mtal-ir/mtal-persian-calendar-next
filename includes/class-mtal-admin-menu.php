@@ -161,7 +161,7 @@ final class MTAL_Admin_Menu {
 			wp_die( esc_html__( 'شما اجازه مدیریت رزروها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		$tabs = array(
-			'online' => array( 'label' => 'رزروها', 'capability' => 'read', 'render' => static function () { $_GET['mtal_booking_type'] = 'online'; MTAL_Booking_Admin::render_page(); } ),
+			'online' => array( 'label' => 'رزروها', 'capability' => 'read', 'render' => static function () { MTAL_Booking_Admin::render_page(); } ),
 			'manual' => array( 'label' => 'ایجاد رزرو دستی', 'capability' => 'read', 'render' => static function () { MTAL_Manual_Booking_Repository::render_admin_page(); } ),
 			'history' => array( 'label' => 'ایجاد سابقه', 'capability' => 'read', 'render' => static function () { MTAL_Manual_Booking_Repository::render_admin_page(); } ),
 			'recovery' => array( 'label' => 'بازیابی عملیات رزرو و سوابق', 'capability' => 'manage_options', 'render' => static function () { MTAL_Manual_Booking_Repository::render_recovery_page(); } ),

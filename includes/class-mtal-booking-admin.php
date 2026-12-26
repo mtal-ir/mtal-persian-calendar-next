@@ -163,9 +163,12 @@ final class MTAL_Booking_Admin {
 			wp_die( esc_html__( 'شما اجازه دسترسی به این صفحه را ندارید.', 'mtal-persian-calendar' ) );
 		}
 
+		$is_section_context = isset( $_GET['page'] ) && 'mtal-section-bookings' === sanitize_key( wp_unslash( $_GET['page'] ) );
 		echo '<div class="wrap">';
-		echo '<h1>مدیریت رزروها</h1>';
-		echo '<p>درخواست‌های رزرو ثبت‌شده از طریق تقویم MTAL در این صفحه نمایش داده می‌شوند.</p>';
+		if ( ! $is_section_context ) {
+			echo '<h1>مدیریت رزروها</h1>';
+			echo '<p>درخواست‌های رزرو ثبت‌شده از طریق تقویم MTAL در این صفحه نمایش داده می‌شوند.</p>';
+		}
 
 		if ( ! function_exists( 'wc_get_orders' ) ) {
 			echo '<div class="notice notice-warning"><p>برای مشاهده و مدیریت رزروها، ووکامرس باید فعال باشد.</p></div>';

@@ -1157,22 +1157,45 @@
     width: 100%;
     min-width: 0;
 }
-.mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search {
+.mtal-account-bookings-filter__search-row {
     display: flex;
+    align-items: flex-end;
+    gap: 10px;
     width: 100%;
     min-width: 0;
     margin-top: 10px;
 }
-.mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search input {
+.mtal-account-bookings-filter__search-row .mtal-account-bookings-filter__field--search {
+    display: flex;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+}
+.mtal-account-bookings-filter__search-row .mtal-account-bookings-filter__field--search input {
     width: 100%;
+}
+.mtal-account-bookings-filter__search-row .mtal-booking-filter-reset {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    margin-bottom: 1px;
 }
 @media (max-width: 700px) {
     .mtal-account-bookings-filter__controls {
         grid-template-columns: minmax(0, 1fr) !important;
         gap: 9px !important;
     }
-    .mtal-account-bookings-filter__content > .mtal-account-bookings-filter__field--search {
+    .mtal-account-bookings-filter__search-row {
+        align-items: flex-end;
+        flex-direction: row;
+        gap: 6px;
         margin-top: 0;
+    }
+    .mtal-account-bookings-filter__search-row .mtal-booking-filter-reset {
+        align-self: flex-end;
+        padding: 6px 8px;
+        font-size: 12px;
+        white-space: nowrap;
     }
 }
 
@@ -1203,6 +1226,49 @@
 }
 .mtal-account-booking-row__suite-title {
     flex: 1 1 auto;
+}
+
+.mtal-account-booking-row__record-type {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    padding: 6px 10px;
+    border: 1px solid #d6dfc7;
+    border-radius: 999px;
+    background: #f2f6e9;
+    color: #53651f;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.mtal-manual-booking-lifecycle-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    width: 100%;
+}
+
+.mtal-manual-booking-lifecycle-actions__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    max-width: 100%;
+}
+
+.mtal-manual-booking-lifecycle-actions__form label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+}
+
+.mtal-manual-booking-lifecycle-actions__form input,
+.mtal-manual-booking-lifecycle-actions__form select {
+    max-width: 130px;
 }
 
 
@@ -2130,3 +2196,11 @@ body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form
     border-color: #991b1b !important;
     color: #fff !important;
 }
+
+
+/* MTAL admin booking-list controls: clear reset action and transparent green back link. */
+.mtal-account-bookings-filter__actions{display:flex;justify-content:flex-start;gap:8px;margin:10px 0 16px;}
+.mtal-booking-filter-reset{color:#637426!important;}
+.mtal-account-booking-detail__topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;}
+.mtal-account-booking-detail__back{display:inline-flex;align-items:center;gap:7px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#637426!important;text-decoration:none!important;font-weight:700;}
+.mtal-account-booking-detail__back:hover,.mtal-account-booking-detail__back:focus{background:transparent!important;color:#424e19!important;text-decoration:underline!important;}

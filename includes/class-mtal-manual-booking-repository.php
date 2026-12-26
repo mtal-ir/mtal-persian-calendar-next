@@ -11,7 +11,7 @@ final class MTAL_Manual_Booking_Repository {
 
 	const ACCOUNT_ENDPOINT = 'mtal-manual-bookings';
 	const ACCOUNT_REWRITE_VERSION = '2';
-	const DB_VERSION = '5';
+	const DB_VERSION = '6';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	private static $account_context = false;
@@ -809,7 +809,7 @@ JS
 		if ( isset( $_GET['edit_history'] ) ) {
 			self::render_history_edit_form( absint( $_GET['edit_history'] ), $suite_options );
 		}
-		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
+		echo '<p>با ثبت رزرو دستی، تاریخ‌ها در تقویم نگه داشته می‌شوند؛ چرخه رزرو فقط پس از پرداخت موفق لینک پرداخت یا تأیید نهایی مدیر آغاز می‌شود. سوابق تاریخی صرفاً آرشیوی هستند.</p>';
 		echo '<div class="mtal-manual-bookings-grid">';
 
 		$section_tab = isset( $_GET['mtal_section_tab'] ) ? sanitize_key( wp_unslash( $_GET['mtal_section_tab'] ) ) : '';
@@ -835,7 +835,7 @@ JS
 		echo '<div class="notice notice-info inline" data-mtal-price-preview aria-live="polite"><p><strong>برآورد موتور قیمت‌گذاری:</strong> <span data-mtal-price-value>پس از انتخاب سوئیت، تاریخ ورود و خروج نمایش داده می‌شود.</span></p><p>این مبلغ فقط برای اطلاع مدیر است؛ مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.</p></div>';
 		echo '<p><label>مبلغ توافق‌شده (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
-		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت و تأیید رزرو دستی</button>';
+		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت رزرو دستی</button><p class="description">پس از ثبت، برای آغاز چرخه رزرو باید پرداخت آنلاین انجام شود یا مدیر تأیید نهایی را ثبت کند.</p>';
 		echo '</form></section>';
 		}
 
@@ -1025,7 +1025,7 @@ JS
 			return null;
 		}
 		$row = $wpdb->get_row( $wpdb->prepare(
-			'SELECT b.*, c.phone, c.first_name, c.last_name FROM ' . self::table_name() . ' b LEFT JOIN ' . MTAL_Customer_Registry::table_name() . ' c ON c.id = b.customer_id WHERE b.id = %d LIMIT 1',
+			'SELECT b.*, c.phone, c.first_name, c.last_name, c.wp_user_id FROM ' . self::table_name() . ' b LEFT JOIN ' . MTAL_Customer_Registry::table_name() . ' c ON c.id = b.customer_id WHERE b.id = %d LIMIT 1',
 			$booking_id
 		) );
 		return $row && self::manager_can_access_suite( $row->suite_id ) ? $row : null;
@@ -1066,6 +1066,10 @@ JS
 		$booking = self::get_booking_for_manager( $booking_id );
 		if ( ! $booking || 'confirmed' !== $booking->status || ! is_array( $args ) ) {
 			return new WP_Error( 'mtal_manual_booking_not_editable', 'این رزرو دستی قابل ویرایش نیست.' );
+		}
+		$linked_order = ! empty( $booking->wc_order_id ) && function_exists( 'wc_get_order' ) ? wc_get_order( absint( $booking->wc_order_id ) ) : false;
+		if ( $linked_order && ( $linked_order->is_paid() || ( class_exists( 'MTAL_Booking_Lifecycle' ) && MTAL_Booking_Lifecycle::get_status( $linked_order ) ) ) ) {
+			return new WP_Error( 'mtal_manual_booking_lifecycle_started', 'پس از آغاز چرخه رزرو، ویرایش تاریخ‌ها و مبلغ این رزرو مجاز نیست.' );
 		}
 		$new_suite_id = absint( $args['suite_id'] ?? 0 );
 		if ( ! $new_suite_id || ! self::manager_can_access_suite( $new_suite_id ) || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $new_suite_id ) ) {
@@ -1111,6 +1115,24 @@ JS
 				return new WP_Error( 'mtal_manual_booking_update_failed', 'ذخیره تغییرات رزرو انجام نشد.' );
 			}
 			self::refresh_financial_status( $booking_id );
+			if ( $linked_order ) {
+				$linked_order->update_meta_data( '_mtal_booking_suite_id', $new_suite_id );
+				$linked_order->update_meta_data( '_mtal_booking_check_in', self::canonical_jalali_date( $check_in ) );
+				$linked_order->update_meta_data( '_mtal_booking_check_out', self::canonical_jalali_date( $check_out ) );
+				$linked_order->update_meta_data( '_mtal_booking_guests', $guests );
+				$linked_order->update_meta_data( '_mtal_booking_total', $agreed_total );
+				foreach ( $linked_order->get_items( 'fee' ) as $item ) {
+					$item->set_name( 'رزرو دستی - ' . get_the_title( $new_suite_id ) );
+					$item->set_amount( (float) $agreed_total );
+					$item->set_total( (float) $agreed_total );
+					$item->save();
+				}
+				$linked_order->calculate_totals( false );
+				$linked_order->save();
+				if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+					MTAL_Booking_Lifecycle::clear_scheduled_events( $linked_order->get_id() );
+				}
+			}
 			return true;
 		} finally {
 			foreach ( array_reverse( $locks ) as $held_lock ) { MTAL_Calendar_Lock::release_suite( $held_lock ); }
@@ -1135,6 +1157,12 @@ JS
 			), array( 'id' => absint( $booking_id ), 'status' => 'confirmed' ), array( '%s','%s','%d','%s','%s' ), array( '%d','%s' ) );
 			if ( false === $updated || 0 === $updated ) {
 				return new WP_Error( 'mtal_manual_booking_cancel_failed', 'لغو رزرو انجام نشد.' );
+			}
+			if ( ! empty( $booking->wc_order_id ) && function_exists( 'wc_get_order' ) ) {
+				$linked_order = wc_get_order( absint( $booking->wc_order_id ) );
+				if ( $linked_order && ! in_array( $linked_order->get_status(), array( 'cancelled', 'refunded' ), true ) ) {
+					$linked_order->update_status( 'cancelled', 'رزرو دستی مرتبط توسط مدیر لغو شد؛ وجهی به‌صورت خودکار مسترد نشده است.' );
+				}
 			}
 			return true;
 		} finally {
@@ -1176,6 +1204,7 @@ JS
 				self::table_name(),
 				array(
 					'status' => 'confirmed',
+					'wc_order_id' => 0,
 					'reactivated_at' => current_time( 'mysql', true ),
 					'reactivated_by' => get_current_user_id(),
 					'updated_at' => current_time( 'mysql', true ),
@@ -1222,6 +1251,7 @@ JS
 			agreed_total bigint(20) unsigned NOT NULL DEFAULT 0,
 			financial_status varchar(20) NOT NULL DEFAULT 'unpaid',
 			status varchar(20) NOT NULL DEFAULT 'confirmed',
+			wc_order_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			record_operation_id char(36) NULL DEFAULT NULL,
 			cancelled_at datetime NULL,
 			cancelled_by bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -1237,6 +1267,7 @@ JS
 			KEY suite_dates (suite_id,check_in,check_out),
 			KEY financial_status (financial_status),
 			KEY status (status),
+			KEY wc_order_id (wc_order_id),
 			UNIQUE KEY record_operation_id (record_operation_id)
 		) {$charset};" );
 
@@ -1428,7 +1459,7 @@ JS
 		return array_values( array_unique( $dates ) );
 	}
 
-	private static function normalize_amount( $amount ) {
+	public static function normalize_amount( $amount ) {
 		$digits = preg_replace( '/[^0-9]/', '', strtr( (string) $amount, array(
 			'۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
 			'٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
@@ -2169,7 +2200,7 @@ $identity_operation_id
 		$table = 'manual' === $source ? self::table_name() : self::history_table_name();
 		$customer_table = MTAL_Customer_Registry::table_name();
 		$fields = 'manual' === $source
-			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.notes, b.created_at, c.phone, c.first_name, c.last_name'
+			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.wc_order_id, b.notes, b.created_at, c.phone, c.first_name, c.last_name'
 			: 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.historical_total AS total_amount, b.source, b.notes, b.created_at, c.phone, c.first_name, c.last_name';
 		$placeholders = implode( ',', array_fill( 0, count( $suite_ids ), '%d' ) );
 		$where = array( 'b.suite_id IN (' . $placeholders . ')' );
@@ -2182,8 +2213,13 @@ $identity_operation_id
 		$search = strtr( $search, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
 		if ( '' !== trim( $search ) ) {
 			$like = '%' . $wpdb->esc_like( trim( $search ) ) . '%';
-			$where[] = '(c.phone LIKE %s OR c.first_name LIKE %s OR c.last_name LIKE %s OR b.check_in LIKE %s OR b.check_out LIKE %s OR CAST(b.id AS CHAR) LIKE %s)';
-			array_push( $args, $like, $like, $like, $like, $like, $like );
+			$reference_prefix = 'manual' === $source ? 'MAN' : 'HIS';
+			$reference_id = 0;
+			if ( preg_match( '/^' . $reference_prefix . '-0*(\\d+)$/i', trim( $search ), $reference_match ) ) {
+				$reference_id = absint( $reference_match[1] );
+			}
+			$where[] = '(c.phone LIKE %s OR c.first_name LIKE %s OR c.last_name LIKE %s OR b.check_in LIKE %s OR b.check_out LIKE %s OR CAST(b.id AS CHAR) LIKE %s OR b.id = %d)';
+			array_push( $args, $like, $like, $like, $like, $like, $like, $reference_id );
 		}
 		$where_sql = implode( ' AND ', $where );
 		$count_sql = $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $table . ' b LEFT JOIN ' . $customer_table . ' c ON c.id = b.customer_id WHERE ' . $where_sql, $args );
