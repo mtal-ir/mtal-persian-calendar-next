@@ -11,7 +11,7 @@ final class MTAL_Manual_Booking_Repository {
 
 	const ACCOUNT_ENDPOINT = 'mtal-manual-bookings';
 	const ACCOUNT_REWRITE_VERSION = '2';
-	const DB_VERSION = '5';
+	const DB_VERSION = '6';
 	const DB_VERSION_OPTION = 'mtal_manual_booking_db_version';
 
 	private static $account_context = false;
@@ -809,7 +809,7 @@ JS
 		if ( isset( $_GET['edit_history'] ) ) {
 			self::render_history_edit_form( absint( $_GET['edit_history'] ), $suite_options );
 		}
-		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
+		echo '<p>با ثبت رزرو دستی، تاریخ‌ها در تقویم نگه داشته می‌شوند؛ چرخه رزرو فقط پس از پرداخت موفق لینک پرداخت یا تأیید نهایی مدیر آغاز می‌شود. سوابق تاریخی صرفاً آرشیوی هستند.</p>';
 		echo '<div class="mtal-manual-bookings-grid">';
 
 		$section_tab = isset( $_GET['mtal_section_tab'] ) ? sanitize_key( wp_unslash( $_GET['mtal_section_tab'] ) ) : '';
@@ -835,7 +835,7 @@ JS
 		echo '<div class="notice notice-info inline" data-mtal-price-preview aria-live="polite"><p><strong>برآورد موتور قیمت‌گذاری:</strong> <span data-mtal-price-value>پس از انتخاب سوئیت، تاریخ ورود و خروج نمایش داده می‌شود.</span></p><p>این مبلغ فقط برای اطلاع مدیر است؛ مبلغ توافق‌شده را پس از توافق با مسافر به‌صورت دستی وارد کنید.</p></div>';
 		echo '<p><label>مبلغ توافق‌شده (تومان)<br><input class="regular-text mtal-price-input" name="agreed_total" type="text" inputmode="numeric" autocomplete="off" required></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
-		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت و تأیید رزرو دستی</button>';
+		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت رزرو دستی</button><p class="description">پس از ثبت، برای آغاز چرخه رزرو باید پرداخت آنلاین انجام شود یا مدیر تأیید نهایی را ثبت کند.</p>';
 		echo '</form></section>';
 		}
 
@@ -1025,7 +1025,7 @@ JS
 			return null;
 		}
 		$row = $wpdb->get_row( $wpdb->prepare(
-			'SELECT b.*, c.phone, c.first_name, c.last_name FROM ' . self::table_name() . ' b LEFT JOIN ' . MTAL_Customer_Registry::table_name() . ' c ON c.id = b.customer_id WHERE b.id = %d LIMIT 1',
+			'SELECT b.*, c.phone, c.first_name, c.last_name, c.wp_user_id FROM ' . self::table_name() . ' b LEFT JOIN ' . MTAL_Customer_Registry::table_name() . ' c ON c.id = b.customer_id WHERE b.id = %d LIMIT 1',
 			$booking_id
 		) );
 		return $row && self::manager_can_access_suite( $row->suite_id ) ? $row : null;
@@ -1222,6 +1222,7 @@ JS
 			agreed_total bigint(20) unsigned NOT NULL DEFAULT 0,
 			financial_status varchar(20) NOT NULL DEFAULT 'unpaid',
 			status varchar(20) NOT NULL DEFAULT 'confirmed',
+			wc_order_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			record_operation_id char(36) NULL DEFAULT NULL,
 			cancelled_at datetime NULL,
 			cancelled_by bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -1237,6 +1238,7 @@ JS
 			KEY suite_dates (suite_id,check_in,check_out),
 			KEY financial_status (financial_status),
 			KEY status (status),
+			KEY wc_order_id (wc_order_id),
 			UNIQUE KEY record_operation_id (record_operation_id)
 		) {$charset};" );
 
@@ -2169,7 +2171,7 @@ $identity_operation_id
 		$table = 'manual' === $source ? self::table_name() : self::history_table_name();
 		$customer_table = MTAL_Customer_Registry::table_name();
 		$fields = 'manual' === $source
-			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.notes, b.created_at, c.phone, c.first_name, c.last_name'
+			? 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.agreed_total AS total_amount, b.financial_status, b.status, b.wc_order_id, b.notes, b.created_at, c.phone, c.first_name, c.last_name'
 			: 'b.id, b.customer_id, b.suite_id, b.check_in, b.check_out, b.guests, b.historical_total AS total_amount, b.source, b.notes, b.created_at, c.phone, c.first_name, c.last_name';
 		$placeholders = implode( ',', array_fill( 0, count( $suite_ids ), '%d' ) );
 		$where = array( 'b.suite_id IN (' . $placeholders . ')' );
