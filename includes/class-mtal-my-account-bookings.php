@@ -461,37 +461,40 @@ final class MTAL_My_Account_Bookings {
 	 * @param WC_Order $order Order object.
 	 * @return string
 	 */
-	private static function render_lifecycle_status_rail( $order ) {
+	private static function render_lifecycle_status_rail( $order, $show_order_cycle = true ) {
 		if ( ! $order instanceof WC_Order || ! class_exists( 'MTAL_Booking_Lifecycle' ) ) {
 			return '';
 		}
 
-		$order_status = $order->get_status();
-		$date_paid = method_exists( $order, 'get_date_paid' ) ? $order->get_date_paid() : null;
-		$transaction_id = method_exists( $order, 'get_transaction_id' ) ? (string) $order->get_transaction_id() : '';
-		$has_recorded_payment = (bool) $date_paid || '' !== trim( $transaction_id );
-		$manual_completed = 'completed' === $order_status && ! $has_recorded_payment;
-		$woo_steps = array(
-			array( 'label' => 'ثبت رزرو', 'done' => true ),
-			array( 'label' => 'تأیید مدیر', 'done' => 'mtal-pending' !== $order_status ),
-			array( 'label' => $manual_completed ? 'بدون پرداخت آنلاین' : 'پرداخت ثبت‌شده', 'done' => $has_recorded_payment || $manual_completed, 'skipped' => $manual_completed ),
-			array( 'label' => 'تکمیل سفارش', 'done' => 'completed' === $order_status ),
-		);
-		$woo_terminal = in_array( $order_status, array( 'cancelled', 'failed', 'refunded' ), true );
-		$html = '<section class="mtal-lifecycle-rail" aria-label="چرخه وضعیت رزرو">';
-		$html .= '<div class="mtal-lifecycle-rail__heading"><strong>چرخه ووکامرس</strong><span>' . esc_html( wc_get_order_status_name( $order_status ) ) . '</span></div>';
-		$html .= '<ol class="mtal-lifecycle-rail__steps mtal-lifecycle-rail__steps--woo">';
-		foreach ( $woo_steps as $step ) {
-			$classes = $step['done'] ? 'is-done' : 'is-pending';
-			if ( ! empty( $step['skipped'] ) ) {
-				$classes .= ' is-skipped';
+		if ( $show_order_cycle ) {
+			$order_status = $order->get_status();
+			$date_paid = method_exists( $order, 'get_date_paid' ) ? $order->get_date_paid() : null;
+			$transaction_id = method_exists( $order, 'get_transaction_id' ) ? (string) $order->get_transaction_id() : '';
+			$has_recorded_payment = (bool) $date_paid || '' !== trim( $transaction_id );
+			$manual_completed = 'completed' === $order_status && ! $has_recorded_payment;
+			$woo_steps = array(
+				array( 'label' => 'ثبت رزرو', 'done' => true ),
+				array( 'label' => 'تأیید مدیر', 'done' => 'mtal-pending' !== $order_status ),
+				array( 'label' => $manual_completed ? 'بدون پرداخت آنلاین' : 'پرداخت ثبت‌شده', 'done' => $has_recorded_payment || $manual_completed, 'skipped' => $manual_completed ),
+				array( 'label' => 'تکمیل سفارش', 'done' => 'completed' === $order_status ),
+			);
+			$woo_terminal = in_array( $order_status, array( 'cancelled', 'failed', 'refunded' ), true );
+			$html = '<section class="mtal-lifecycle-rail" aria-label="چرخه وضعیت رزرو">';
+			$html .= '<div class="mtal-lifecycle-rail__heading"><strong>چرخه رزرو</strong><span>' . esc_html( wc_get_order_status_name( $order_status ) ) . '</span></div>';
+			$html .= '<ol class="mtal-lifecycle-rail__steps mtal-lifecycle-rail__steps--woo">';
+			foreach ( $woo_steps as $step ) {
+				$classes = $step['done'] ? 'is-done' : 'is-pending';
+				if ( ! empty( $step['skipped'] ) ) {
+					$classes .= ' is-skipped';
+				}
+				if ( $woo_terminal ) {
+					$classes = 'is-stopped';
+				}
+				$html .= '<li class="' . esc_attr( $classes ) . '"><span class="mtal-lifecycle-rail__dot"></span><span>' . esc_html( $step['label'] ) . '</span></li>';
 			}
-			if ( $woo_terminal ) {
-				$classes = 'is-stopped';
-			}
-			$html .= '<li class="' . esc_attr( $classes ) . '"><span class="mtal-lifecycle-rail__dot"></span><span>' . esc_html( $step['label'] ) . '</span></li>';
+			$html .= '</ol>';
 		}
-		$html .= '</ol>';
+
 
 		$lifecycle_status = MTAL_Booking_Lifecycle::get_status( $order );
 		$labels = MTAL_Booking_Lifecycle::get_status_labels();
@@ -1276,6 +1279,9 @@ final class MTAL_My_Account_Bookings {
 				} else {
 					echo '—';
 				}
+				if ( 'manual' === $source && class_exists( 'MTAL_Manual_Booking_Lifecycle_Bridge' ) ) {
+					echo wp_kses_post( MTAL_Manual_Booking_Lifecycle_Bridge::render_controls( $record, self::get_booking_list_url() ) );
+				}
 				echo '</td></tr>';
 			}
 		}
@@ -1398,11 +1404,20 @@ final class MTAL_My_Account_Bookings {
 					: ( function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'mtal-manual-bookings' ) : home_url( '/' ) );
 
 				echo '<article class="mtal-account-booking-row mtal-account-booking-row--external mtal-account-booking-row--' . esc_attr( $source ) . '">';
+				$bridge_order = 'manual' === $source && ! empty( $record->wc_order_id ) && function_exists( 'wc_get_order' ) ? wc_get_order( absint( $record->wc_order_id ) ) : false;
 				echo '<header class="mtal-account-booking-row__suite-head">';
 				if ( $suite_image ) {
 					echo '<span class="mtal-account-booking-row__suite-image-wrap">' . wp_kses_post( $suite_image ) . '</span>';
 				}
-				echo '<h4 class="mtal-account-booking-row__suite-title">' . esc_html( $suite_name ) . '</h4></header>';
+				echo '<h4 class="mtal-account-booking-row__suite-title">' . esc_html( $suite_name ) . '</h4>';
+				echo '<span class="mtal-account-booking-row__record-type">' . esc_html( 'manual' === $source ? 'رزرو دستی' : 'سابقه تاریخی' ) . '</span></header>';
+				if ( 'manual' === $source ) {
+					if ( $bridge_order ) {
+						echo self::render_lifecycle_status_rail( $bridge_order, false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped markup is generated by the renderer.
+					} else {
+						echo '<section class="mtal-lifecycle-rail"><div class="mtal-lifecycle-rail__heading"><strong>چرخه رزرو</strong><span>هنوز آغاز نشده</span></div><p>این چرخه پس از پرداخت موفق یا تأیید نهایی مدیر آغاز می‌شود.</p></section>';
+					}
+				}
 				echo '<div class="mtal-account-booking-row__fields">';
 				self::render_field( 'شناسه رزرو', esc_html( self::format_booking_reference( 'manual' === $source ? 'MAN' : 'HIS', $record_id ) ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) );
 				self::render_field( 'نام مشتری', esc_html( $customer_name ) );
@@ -1437,6 +1452,9 @@ final class MTAL_My_Account_Bookings {
 					echo '<input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
 					wp_nonce_field( 'mtal_delete_stay_history_' . $record_id );
 					echo '<button type="submit" class="mtal-account-booking-row__external-button mtal-account-booking-row__external-button--danger" onclick="return confirm(\'این سابقه تاریخی برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.\')">حذف</button></form>';
+				}
+				if ( 'manual' === $source && class_exists( 'MTAL_Manual_Booking_Lifecycle_Bridge' ) ) {
+					echo wp_kses_post( MTAL_Manual_Booking_Lifecycle_Bridge::render_controls( $record, self::get_booking_list_url() ) );
 				}
 				echo '</div></article>';
 			}
