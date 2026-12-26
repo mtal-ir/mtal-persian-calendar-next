@@ -198,7 +198,7 @@ final class MTAL_Manual_Booking_Repository {
 	public static function enqueue_admin_assets( $hook_suffix ) {
 		$admin_class_exists = class_exists( 'MTAL_Booking_Admin' );
 		$can_manage_admin_bookings = $admin_class_exists && MTAL_Booking_Admin::current_user_can_manage_bookings();
-		$hook_matches = 'mtal-booking_page_mtal-manual-bookings' === $hook_suffix;
+		$hook_matches = in_array( $hook_suffix, array( 'mtal-booking_page_mtal-manual-bookings', 'mtal-booking_page_mtal-section-bookings' ), true );
 		self::$asset_diagnostic['admin_enqueue_callback'] = array(
 			'ran' => true,
 			'hook_suffix' => (string) $hook_suffix,
