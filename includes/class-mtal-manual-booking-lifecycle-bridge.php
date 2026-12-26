@@ -58,9 +58,11 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 		$booking_id = absint( $booking->id );
 		if ( ! empty( $booking->wc_order_id ) && function_exists( 'wc_get_order' ) ) {
 			$existing = wc_get_order( absint( $booking->wc_order_id ) );
-			if ( $existing && absint( $existing->get_meta( self::META_MANUAL_BOOKING_ID ) ) === $booking_id ) {
+			if ( $existing && absint( $existing->get_meta( self::META_MANUAL_BOOKING_ID ) ) === $booking_id
+				&& ! in_array( $existing->get_status(), array( 'cancelled', 'failed', 'refunded' ), true ) ) {
 				return $existing;
 			}
+			$wpdb->update( MTAL_Manual_Booking_Repository::table_name(), array( 'wc_order_id' => 0 ), array( 'id' => $booking_id ), array( '%d' ), array( '%d' ) );
 		}
 
 		$lock_key = 'mtal_manual_booking_bridge_lock_' . $booking_id;
@@ -74,9 +76,11 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 			}
 			if ( ! empty( $booking->wc_order_id ) ) {
 				$existing = wc_get_order( absint( $booking->wc_order_id ) );
-				if ( $existing && absint( $existing->get_meta( self::META_MANUAL_BOOKING_ID ) ) === $booking_id ) {
+				if ( $existing && absint( $existing->get_meta( self::META_MANUAL_BOOKING_ID ) ) === $booking_id
+					&& ! in_array( $existing->get_status(), array( 'cancelled', 'failed', 'refunded' ), true ) ) {
 					return $existing;
 				}
+				$wpdb->update( MTAL_Manual_Booking_Repository::table_name(), array( 'wc_order_id' => 0 ), array( 'id' => $booking_id ), array( '%d' ), array( '%d' ) );
 			}
 
 			$customer_user_id = absint( $booking->wp_user_id );
@@ -225,6 +229,9 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 		if ( is_wp_error( $order ) ) {
 			self::redirect_back( 'failed', $order->get_error_message() );
 		}
+		if ( class_exists( 'MTAL_Booking_Lifecycle' ) && MTAL_Booking_Lifecycle::get_status( $order ) ) {
+			self::redirect_back( 'approved' );
+		}
 		if ( $order->is_paid() ) {
 			self::sync_paid_manual_order( $order->get_id() );
 			if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
@@ -253,15 +260,23 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 			self::redirect_back( 'failed', 'مبلغ دریافت‌شده از مانده قابل پرداخت این رزرو بیشتر است.' );
 		}
 		if ( $cash_amount > 0 ) {
-			$payment_id = MTAL_Manual_Booking_Repository::record_payment(
+			$cash_reference = 'manual-final-approval-' . $booking_id;
+			$existing_cash_payment = $wpdb->get_var( $wpdb->prepare(
+				'SELECT id FROM ' . MTAL_Manual_Booking_Repository::payments_table_name() . ' WHERE booking_id = %d AND reference = %s LIMIT 1',
 				$booking_id,
-				$cash_amount,
-				$cash_method,
-				true,
-				array( 'reference' => 'manual-final-approval-' . $booking_id, 'notes' => 'ثبت هم‌زمان با تأیید نهایی مدیر.' )
-			);
-			if ( is_wp_error( $payment_id ) ) {
-				self::redirect_back( 'failed', $payment_id->get_error_message() );
+				$cash_reference
+			) );
+			if ( ! $existing_cash_payment ) {
+				$payment_id = MTAL_Manual_Booking_Repository::record_payment(
+					$booking_id,
+					$cash_amount,
+					$cash_method,
+					true,
+					array( 'reference' => $cash_reference, 'notes' => 'ثبت هم‌زمان با تأیید نهایی مدیر.' )
+				);
+				if ( is_wp_error( $payment_id ) ) {
+					self::redirect_back( 'failed', $payment_id->get_error_message() );
+				}
 			}
 		}
 		$order->update_meta_data( '_mtal_booking_manual_approved_at', time() );
