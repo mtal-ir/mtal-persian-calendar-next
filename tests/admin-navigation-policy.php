@@ -87,12 +87,20 @@ mtal_admin_nav_assert( false !== strpos( $menu, "add_action( 'admin_menu', array
 mtal_admin_nav_assert( false !== strpos( $menu, "add_action( 'admin_head', array( __CLASS__, 'hide_legacy_navigation_links' ) )" ), 'legacy links are hidden only at presentation layer' );
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_menu_page(' ), 'no top-level WordPress or WooCommerce menu is removed' );
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_submenu_page(' ), 'MTAL page registrations are not removed from WordPress menu metadata' );
-foreach ( array( 'mtal_booking_type=manual', 'mtal_booking_type=history', 'mtal-suite-review-management', 'mtal-suite-source', 'mtal-identity-resolution-recovery' ) as $route ) {
-	mtal_admin_nav_assert( false !== strpos( $menu, $route ), 'relevant feature is included in its section hub: ' . $route );
+mtal_admin_nav_assert( false !== strpos( $menu, 'function render_section_tabs(' ), 'section tabs use a shared inline renderer' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_section_tab' => \$key" ), 'tab navigation retains the section page slug' );
+foreach ( array( 'رزروهای دستی', 'سوابق تاریخی', 'مدیریت نظرات', 'منبع سوئیت‌ها', 'بازیابی عملیات حل هویت' ) as $label ) {
+	mtal_admin_nav_assert( false !== strpos( $menu, $label ), 'section tab is present: ' . $label );
 }
+foreach ( array( 'MTAL_Booking_Admin::render_page()', 'MTAL_Suite_Admin::render_page()', 'MTAL_Suite_Review_Management::render_admin_page()', 'MTAL_Suite_Setup::render_settings_page()', 'MTAL_Account_Email_Settings::render()', 'MTAL_Customer_Identity_Resolution_Recovery::render_page()' ) as $callback ) {
+	mtal_admin_nav_assert( false !== strpos( $menu, $callback ), 'existing feature renderer is reused in place: ' . $callback );
+}
+mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_booking_type'] = 'manual'" ), 'manual booking tab selects the existing manual filter' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_booking_type'] = 'history'" ), 'history tab selects the existing history filter' );
 mtal_admin_nav_assert( false !== strpos( $menu, 'MTAL_Booking_Admin::current_user_can_manage_bookings()' ), 'booking and suite section access uses the existing MTAL capability gate' );
 
 $identity_admin = file_get_contents( __DIR__ . '/../includes/class-mtal-customer-identity-admin.php' );
 mtal_admin_nav_assert( false === strpos( $identity_admin, 'remove_submenu_page(' ), 'identity tools do not unregister legacy identity routes' );
+mtal_admin_nav_assert( false !== strpos( $identity_admin, "'page' => 'mtal-section-identity'" ), 'customer registry nested tabs remain inside the identity section' );
 
 echo "MTAL admin navigation policy checks: PASS" . PHP_EOL;
