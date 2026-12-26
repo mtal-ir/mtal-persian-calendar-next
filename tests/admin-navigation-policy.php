@@ -92,7 +92,7 @@ mtal_admin_nav_assert( false !== strpos( $menu, 'function render_section_tabs(' 
 mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_section_tab' => \$key" ), 'tab navigation retains the section page slug' );
 mtal_admin_nav_assert( false !== strpos( $menu, 'self::PAGE_SLUG, // The top-level MTAL Booking item already opens the dashboard.' ), 'duplicate Dashboard MTAL submenu is hidden while parent menu remains' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'mtal-manual-bookings', // Manual booking and history creation now live in Bookings section tabs." ), 'legacy manual bookings submenu is hidden while its route remains registered' );
-foreach ( array( 'رزروها', 'ایجاد رزرو دستی', 'ایجاد سابقه', 'بازیابی عملیات رزرو و سوابق', 'مدیریت نظرات', 'منبع سوئیت‌ها', 'بازیابی عملیات حل هویت مشتری' ) as $label ) {
+foreach ( array( 'رزروها', 'ایجاد رزرو دستی', 'ایجاد سابقه', 'بازیابی عملیات رزرو و سوابق', 'مدیریت نظرات', 'منبع سوئیت‌ها', 'محتوای سوئیت‌ها', 'بازیابی عملیات حل هویت مشتری' ) as $label ) {
 	mtal_admin_nav_assert( false !== strpos( $menu, $label ), 'section tab is present: ' . $label );
 }
 foreach ( array( 'MTAL_Booking_Admin::render_page()', 'MTAL_Manual_Booking_Repository::render_admin_page()', 'MTAL_Manual_Booking_Repository::render_recovery_page()', 'MTAL_Suite_Admin::render_page()', 'MTAL_Suite_Review_Management::render_admin_page()', 'MTAL_Suite_Setup::render_settings_page()', 'MTAL_Account_Email_Settings::render()', 'MTAL_Customer_Identity_Resolution_Recovery::render_page()' ) as $callback ) {
@@ -104,6 +104,10 @@ mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'بازیابی عم
 mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'ایجاد سابقه'" ), 'history creation has its own bookings tab' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'ایجاد رزرو دستی'" ), 'manual booking creation has its own bookings tab' );
 mtal_admin_nav_assert( false !== strpos( $menu, 'MTAL_Booking_Admin::current_user_can_manage_bookings()' ), 'booking and suite section access uses the existing MTAL capability gate' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'content'] = array(" ), 'native suite content editor is exposed as a Suites section tab' );
+mtal_admin_nav_assert( false !== strpos( $menu, "MTAL_Suite_Registry::CONTENT_CAPABILITY" ), 'native suite content tab uses the dedicated content capability' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'native' === MTAL_Suite_Source_Settings::get_mode()" ), 'native suite content tab is limited to Native mode' );
+mtal_admin_nav_assert( false !== strpos( $menu, 'MTAL_Suite_Admin::render_native_content_redirect_fallback()' ), 'native suite content tab reuses the existing WordPress post-type access screen' );
 
 $identity_admin = file_get_contents( __DIR__ . '/../includes/class-mtal-customer-identity-admin.php' );
 mtal_admin_nav_assert( false === strpos( $identity_admin, 'remove_submenu_page(' ), 'identity tools do not unregister legacy identity routes' );
