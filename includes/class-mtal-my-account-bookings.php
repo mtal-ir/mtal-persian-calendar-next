@@ -1639,11 +1639,6 @@ final class MTAL_My_Account_Bookings {
 			echo '<option value="' . esc_attr( $value ) . '"' . selected( $selected_lifecycle_status, $value, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		echo '</select></label>';
-		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
-		echo '</div>';
-		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">نوع رزرو، سوئیت و جست‌وجو روی منابع مربوط اعمال می‌شوند؛ فیلتر وضعیت فقط برای رزروهای اینترنتی فعال است.</p>';
-		echo '</div></details>';
-		echo '</form>'; // Keep booking action forms outside the GET filter form.
 		if ( self::$admin_context ) {
 			$reset_url = ( isset( $_GET['page'] ) && 'mtal-section-bookings' === sanitize_key( wp_unslash( $_GET['page'] ) ) )
 				? add_query_arg( array( 'page' => 'mtal-section-bookings', 'mtal_section_tab' => 'online' ), admin_url( 'admin.php' ) )
@@ -1651,7 +1646,14 @@ final class MTAL_My_Account_Bookings {
 		} else {
 			$reset_url = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) : home_url( '/' );
 		}
-		echo '<p class="mtal-account-bookings-filter__actions"><a class="button button-secondary mtal-booking-filter-reset" href="' . esc_url( $reset_url ) . '">بازگردانی فیلترها</a></p>';
+		echo '<div class="mtal-account-bookings-filter__search-row">';
+		echo '<label class="mtal-account-bookings-filter__field mtal-account-bookings-filter__field--search"><span>جست‌وجو در رزروها</span><input type="search" name="mtal_booking_search" value="' . esc_attr( $search ) . '" placeholder="نام، تلفن، شماره رزرو، ایمیل، تاریخ یا اطلاعات رزرو..." aria-describedby="mtal-booking-search-help"></label>';
+		echo '<a class="button button-secondary mtal-booking-filter-reset" href="' . esc_url( $reset_url ) . '">بازگردانی فیلترها</a>';
+		echo '</div>';
+		echo '</div>';
+		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">نوع رزرو، سوئیت و جست‌وجو روی منابع مربوط اعمال می‌شوند؛ فیلتر وضعیت فقط برای رزروهای اینترنتی فعال است.</p>';
+		echo '</div></details>';
+		echo '</form>'; // Keep booking action forms outside the GET filter form.
 
 		if ( self::$admin_context ) {
 			echo '<div class="mtal-admin-bookings-view-switch" role="group" aria-label="شیوه نمایش رزروها">';
