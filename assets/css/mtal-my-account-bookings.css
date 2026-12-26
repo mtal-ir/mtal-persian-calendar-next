@@ -1228,6 +1228,49 @@
     flex: 1 1 auto;
 }
 
+.mtal-account-booking-row__record-type {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    padding: 6px 10px;
+    border: 1px solid #d6dfc7;
+    border-radius: 999px;
+    background: #f2f6e9;
+    color: #53651f;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.mtal-manual-booking-lifecycle-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    width: 100%;
+}
+
+.mtal-manual-booking-lifecycle-actions__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    max-width: 100%;
+}
+
+.mtal-manual-booking-lifecycle-actions__form label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+}
+
+.mtal-manual-booking-lifecycle-actions__form input,
+.mtal-manual-booking-lifecycle-actions__form select {
+    max-width: 130px;
+}
+
 
 /* Keep booking action buttons in two columns at every viewport size. */
 .mtal-account-booking-row > .mtal-account-booking-row__actions {
