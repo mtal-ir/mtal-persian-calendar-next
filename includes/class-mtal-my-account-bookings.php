@@ -1237,7 +1237,8 @@ final class MTAL_My_Account_Bookings {
 		echo '</tbody></table></div>';
 	}
 
-	private static function render_manager_external_records( $manual_records, $history_records ) {
+	private static function render_manager_external_records( $manual_records, $history_records, $force_cards = false ) {
+		$render_table = self::$admin_context && ! $force_cards;
 		$sections = array(
 			'manual' => array( 'title' => 'رزروهای دستی', 'records' => (array) $manual_records ),
 			'history' => array( 'title' => 'سوابق تاریخی اقامت', 'records' => (array) $history_records ),
@@ -1250,8 +1251,8 @@ final class MTAL_My_Account_Bookings {
 			echo '<section class="mtal-admin-bookings-source-section mtal-admin-bookings-source-section--' . esc_attr( $source ) . '">';
 			echo '<h4>' . esc_html( $section['title'] ) . '</h4>';
 
-			if ( self::$admin_context ) {
-				echo '<div class="mtal-admin-bookings-table-wrap"><table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
+			if ( $render_table ) {
+				echo '<div class="mtal-admin-bookings-table-wrap" data-mtal-bookings-table><table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
 				echo '<th>شناسه</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت</th><th>منبع رزرو</th><th>نوع ثبت</th><th>عملیات</th>';
 				echo '</tr></thead><tbody>';
 			} else {
@@ -1298,7 +1299,7 @@ final class MTAL_My_Account_Bookings {
 					$source_label = isset( $source_labels[ $record->source ] ) ? $source_labels[ $record->source ] : 'سایر';
 				}
 
-				if ( self::$admin_context ) {
+				if ( $render_table ) {
 					echo '<tr><td>' . esc_html( self::format_booking_reference( 'manual' === $source ? 'MAN' : 'HIS', $record_id ) ) . ( $created_label ? '<br><small>' . esc_html( $created_label ) . '</small>' : '' ) . '</td>';
 					echo '<td>' . esc_html( $customer_name ) . '<br><small>' . esc_html( $record->phone ? $record->phone : '—' ) . '</small></td>';
 					echo '<td>' . esc_html( $suite_name ) . '</td>';
@@ -1343,9 +1344,9 @@ final class MTAL_My_Account_Bookings {
 					'۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
 					'٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
 				) ) );
-				$edit_endpoint_url = function_exists( 'wc_get_account_endpoint_url' )
-					? wc_get_account_endpoint_url( 'mtal-manual-bookings' )
-					: home_url( '/' );
+				$edit_endpoint_url = self::$admin_context
+					? add_query_arg( 'page', 'mtal-manual-bookings', admin_url( 'admin.php' ) )
+					: ( function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'mtal-manual-bookings' ) : home_url( '/' ) );
 
 				echo '<article class="mtal-account-booking-row mtal-account-booking-row--external mtal-account-booking-row--' . esc_attr( $source ) . '">';
 				echo '<header class="mtal-account-booking-row__suite-head">';
@@ -1391,7 +1392,7 @@ final class MTAL_My_Account_Bookings {
 				echo '</div></article>';
 			}
 
-			echo self::$admin_context ? '</tbody></table></div>' : '</div>';
+			echo $render_table ? '</tbody></table></div>' : '</div>';
 			echo '</section>';
 		}
 	}
@@ -1729,6 +1730,11 @@ final class MTAL_My_Account_Bookings {
 			self::render_admin_table( $orders, ! $has_external_records );
 		}
 		self::render_manager_external_records( $manual_records, $history_records );
+		if ( self::$admin_context && $has_external_records ) {
+			echo '<div class="mtal-admin-bookings-cards" hidden>';
+			self::render_manager_external_records( $manual_records, $history_records, true );
+			echo '</div>';
+		}
 
 		if ( $total_pages > 1 ) {
 			echo '<nav class="woocommerce-pagination mtal-account-bookings-pagination" aria-label="صفحه‌بندی رزروها">';
