@@ -2182,8 +2182,13 @@ $identity_operation_id
 		$search = strtr( $search, array( '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9' ) );
 		if ( '' !== trim( $search ) ) {
 			$like = '%' . $wpdb->esc_like( trim( $search ) ) . '%';
-			$where[] = '(c.phone LIKE %s OR c.first_name LIKE %s OR c.last_name LIKE %s OR b.check_in LIKE %s OR b.check_out LIKE %s OR CAST(b.id AS CHAR) LIKE %s)';
-			array_push( $args, $like, $like, $like, $like, $like, $like );
+			$reference_prefix = 'manual' === $source ? 'MAN' : 'HIS';
+			$reference_id = 0;
+			if ( preg_match( '/^' . $reference_prefix . '-0*(\\d+)$/i', trim( $search ), $reference_match ) ) {
+				$reference_id = absint( $reference_match[1] );
+			}
+			$where[] = '(c.phone LIKE %s OR c.first_name LIKE %s OR c.last_name LIKE %s OR b.check_in LIKE %s OR b.check_out LIKE %s OR CAST(b.id AS CHAR) LIKE %s OR b.id = %d)';
+			array_push( $args, $like, $like, $like, $like, $like, $like, $reference_id );
 		}
 		$where_sql = implode( ' AND ', $where );
 		$count_sql = $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $table . ' b LEFT JOIN ' . $customer_table . ' c ON c.id = b.customer_id WHERE ' . $where_sql, $args );
