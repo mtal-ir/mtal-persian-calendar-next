@@ -56,6 +56,7 @@ $legacy = array(
 	'mtal-suite-review-management',
 	'mtal-suite-source',
 	'mtal-identity-resolution-recovery',
+	'mtal-manual-bookings',
 );
 foreach ( $legacy as $slug ) {
 	add_submenu_page( 'mtal-booking', $slug, $slug, 'manage_options', $slug, 'mtal_legacy_callback' );
@@ -89,6 +90,8 @@ mtal_admin_nav_assert( false === strpos( $menu, 'remove_menu_page(' ), 'no top-l
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_submenu_page(' ), 'MTAL page registrations are not removed from WordPress menu metadata' );
 mtal_admin_nav_assert( false !== strpos( $menu, 'function render_section_tabs(' ), 'section tabs use a shared inline renderer' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_section_tab' => \$key" ), 'tab navigation retains the section page slug' );
+mtal_admin_nav_assert( false !== strpos( $menu, 'self::PAGE_SLUG, // The top-level MTAL Booking item already opens the dashboard.' ), 'duplicate Dashboard MTAL submenu is hidden while parent menu remains' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'mtal-manual-bookings', // Manual booking and history creation now live in Bookings section tabs." ), 'legacy manual bookings submenu is hidden while its route remains registered' );
 foreach ( array( 'رزروها', 'ایجاد رزرو دستی', 'ایجاد سابقه', 'بازیابی عملیات رزرو و سوابق', 'مدیریت نظرات', 'منبع سوئیت‌ها', 'بازیابی عملیات حل هویت مشتری' ) as $label ) {
 	mtal_admin_nav_assert( false !== strpos( $menu, $label ), 'section tab is present: ' . $label );
 }
