@@ -21,6 +21,27 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'sync_paid_manual_order' ), 30, 1 );
 		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'sync_paid_manual_order' ), 30, 1 );
 		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'sync_paid_manual_order' ), 30, 1 );
+		add_filter( 'woocommerce_my_account_my_orders_query', array( __CLASS__, 'exclude_bridge_orders_from_customer_orders' ) );
+	}
+
+	/**
+	 * Keep the internal payment adapter out of ordinary WooCommerce order lists.
+	 *
+	 * @param array $args WooCommerce customer-order query arguments.
+	 * @return array
+	 */
+	public static function exclude_bridge_orders_from_customer_orders( $args ) {
+		$args = is_array( $args ) ? $args : array();
+		$meta_query = array();
+		if ( ! empty( $args['meta_query'] ) && is_array( $args['meta_query'] ) ) {
+			$meta_query[] = $args['meta_query'];
+		}
+		$meta_query[] = array(
+			'key'     => self::META_MANUAL_BOOKING_ID,
+			'compare' => 'NOT EXISTS',
+		);
+		$args['meta_query'] = array_merge( array( 'relation' => 'AND' ), $meta_query );
+		return $args;
 	}
 
 	/**
