@@ -18,6 +18,7 @@ $script = file_get_contents( __DIR__ . '/../assets/js/mtal-my-account-bookings.j
 mtal_booking_list_assert( false === strpos( $menu, "\$_GET['mtal_booking_type'] = 'online'" ), 'Bookings section must not force the source filter to online.' );
 mtal_booking_list_assert( false !== strpos( $bookings, "array( 'all', 'online', 'manual', 'history' )" ), 'The source filter must retain all supported booking sources.' );
 mtal_booking_list_assert( false !== strpos( $bookings, "get_manager_records( 'manual'" ) && false !== strpos( $bookings, "get_manager_records( 'history'" ), 'Manual and historical repositories must remain connected to the list.' );
+mtal_booking_list_assert( false !== strpos( $bookings, 'render_admin_table( $orders, $manual_records, $history_records )' ), 'The admin table must receive all three record sources in one list.' );
 mtal_booking_list_assert( false !== strpos( $repository, '$reference_prefix' ) && false !== strpos( $repository, 'preg_match' ), 'Manual/history reference prefixes must be parsed for ID search.' );
 mtal_booking_list_assert( false !== strpos( $bookings, 'بازگردانی فیلترها' ), 'A non-mutating restore-filters control must be present.' );
 mtal_booking_list_assert( false !== strpos( $bookings, "'IRR' === \$currency" ) && false !== strpos( $bookings, '(float) $amount / 10' ), 'Legacy Rial amounts must be displayed as Toman without changing stored values.' );
