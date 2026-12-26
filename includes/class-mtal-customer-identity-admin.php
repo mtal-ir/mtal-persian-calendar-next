@@ -64,7 +64,7 @@ final class MTAL_Customer_Identity_Admin {
 		echo '<nav class="nav-tab-wrapper" aria-label="بخش‌های هویت مشتریان">';
 		foreach ( $tabs as $key => $label ) {
 			$url = add_query_arg(
-				array( 'page' => self::PAGE_SLUG, 'tab' => $key ),
+				array( 'page' => 'mtal-section-identity', 'mtal_section_tab' => 'customers', 'tab' => $key ),
 				admin_url( 'admin.php' )
 			);
 			$class = $active === $key ? ' nav-tab-active' : '';
