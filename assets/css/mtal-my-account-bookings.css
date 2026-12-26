@@ -2130,3 +2130,11 @@ body .mtal-account-booking-row__actions .mtal-account-booking-row__external-form
     border-color: #991b1b !important;
     color: #fff !important;
 }
+
+
+/* MTAL admin booking-list controls: clear reset action and transparent green back link. */
+.mtal-account-bookings-filter__actions{display:flex;justify-content:flex-start;gap:8px;margin:10px 0 16px;}
+.mtal-booking-filter-reset{color:#637426!important;}
+.mtal-account-booking-detail__topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;}
+.mtal-account-booking-detail__back{display:inline-flex;align-items:center;gap:7px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:#637426!important;text-decoration:none!important;font-weight:700;}
+.mtal-account-booking-detail__back:hover,.mtal-account-booking-detail__back:focus{background:transparent!important;color:#424e19!important;text-decoration:underline!important;}
