@@ -170,9 +170,14 @@ final class MTAL_Manual_Booking_Repository {
 	}
 
 	private static function get_management_page_url( $args = array() ) {
-		$url = self::$account_context && function_exists( 'wc_get_account_endpoint_url' )
-			? wc_get_account_endpoint_url( self::ACCOUNT_ENDPOINT )
-			: admin_url( 'admin.php?page=mtal-manual-bookings' );
+		if ( self::$account_context && function_exists( 'wc_get_account_endpoint_url' ) ) {
+			$url = wc_get_account_endpoint_url( self::ACCOUNT_ENDPOINT );
+		} elseif ( isset( $_GET['page'] ) && 'mtal-section-bookings' === sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+			$active_tab = isset( $_GET['mtal_section_tab'] ) ? sanitize_key( wp_unslash( $_GET['mtal_section_tab'] ) ) : 'manual';
+			$url = add_query_arg( array( 'page' => 'mtal-section-bookings', 'mtal_section_tab' => $active_tab ), admin_url( 'admin.php' ) );
+		} else {
+			$url = admin_url( 'admin.php?page=mtal-manual-bookings' );
+		}
 		return is_array( $args ) && $args ? add_query_arg( $args, $url ) : $url;
 	}
 
@@ -604,7 +609,7 @@ JS
 		$operation_id = isset( $_POST['operation_id'] ) ? strtolower( sanitize_text_field( wp_unslash( $_POST['operation_id'] ) ) ) : '';
 		check_admin_referer( 'mtal_reconcile_record_operation_' . $operation_id );
 		$result = self::reconcile_record_creation_operation( $operation_id );
-		$redirect = admin_url( 'admin.php?page=mtal-identity-recovery' );
+		$redirect = admin_url( 'admin.php?page=mtal-section-bookings&mtal_section_tab=recovery' );
 		if ( is_wp_error( $result ) ) {
 			$redirect = add_query_arg( 'recovery_error', $result->get_error_code(), $redirect );
 		} else {
@@ -807,6 +812,8 @@ JS
 		echo '<p>رزرو دستی از ابتدا تأییدشده و مستقل از سفارش‌های ووکامرس است. ثبت سابقه تاریخی هیچ تقویم یا چرخه اقامتی را تغییر نمی‌دهد.</p>';
 		echo '<div class="mtal-manual-bookings-grid">';
 
+		$section_tab = isset( $_GET['mtal_section_tab'] ) ? sanitize_key( wp_unslash( $_GET['mtal_section_tab'] ) ) : '';
+		if ( '' === $section_tab || 'manual' === $section_tab ) {
 		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--manual">';
 		echo '<div class="mtal-manual-bookings-card__heading"><span class="mtal-manual-bookings-card__eyebrow">ثبت اقامت جدید</span><h2>ایجاد رزرو دستی</h2><p>برای رزروهای تلفنی یا حضوری؛ پس از ثبت، تاریخ‌ها در تقویم عملیاتی مسدود می‌شوند.</p></div>';
 		echo '<form class="mtal-manual-bookings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="manual">';
@@ -830,7 +837,10 @@ JS
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت و تأیید رزرو دستی</button>';
 		echo '</form></section>';
+		}
 
+
+		if ( '' === $section_tab || 'history' === $section_tab ) {
 		echo '<section class="mtal-manual-bookings-card mtal-manual-bookings-card--history">';
 		echo '<div class="mtal-manual-bookings-card__heading"><span class="mtal-manual-bookings-card__eyebrow">ثبت اقامت گذشته</span><h2>ثبت سابقه تاریخی</h2><p>فقط برای اقامت‌هایی که تاریخ خروجشان گذشته است؛ این سابقه هیچ روزی را در تقویم عملیاتی مسدود نمی‌کند.</p></div>';
 		echo '<form class="mtal-manual-bookings-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-mtal-date-form="history">';
@@ -854,6 +864,8 @@ JS
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت سابقه تاریخی</button>';
 		echo '</form></section></div></div>';
+		}
+
 	}
 
 	public static function handle_manual_booking_submission() {
