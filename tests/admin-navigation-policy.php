@@ -89,14 +89,17 @@ mtal_admin_nav_assert( false === strpos( $menu, 'remove_menu_page(' ), 'no top-l
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_submenu_page(' ), 'MTAL page registrations are not removed from WordPress menu metadata' );
 mtal_admin_nav_assert( false !== strpos( $menu, 'function render_section_tabs(' ), 'section tabs use a shared inline renderer' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_section_tab' => \$key" ), 'tab navigation retains the section page slug' );
-foreach ( array( 'رزروهای دستی', 'سوابق تاریخی', 'مدیریت نظرات', 'منبع سوئیت‌ها', 'بازیابی عملیات حل هویت' ) as $label ) {
+foreach ( array( 'رزروها', 'ایجاد رزرو دستی', 'ایجاد سابقه', 'بازیابی عملیات رزرو و سوابق', 'مدیریت نظرات', 'منبع سوئیت‌ها', 'بازیابی عملیات حل هویت مشتری' ) as $label ) {
 	mtal_admin_nav_assert( false !== strpos( $menu, $label ), 'section tab is present: ' . $label );
 }
-foreach ( array( 'MTAL_Booking_Admin::render_page()', 'MTAL_Suite_Admin::render_page()', 'MTAL_Suite_Review_Management::render_admin_page()', 'MTAL_Suite_Setup::render_settings_page()', 'MTAL_Account_Email_Settings::render()', 'MTAL_Customer_Identity_Resolution_Recovery::render_page()' ) as $callback ) {
+foreach ( array( 'MTAL_Booking_Admin::render_page()', 'MTAL_Manual_Booking_Repository::render_admin_page()', 'MTAL_Manual_Booking_Repository::render_recovery_page()', 'MTAL_Suite_Admin::render_page()', 'MTAL_Suite_Review_Management::render_admin_page()', 'MTAL_Suite_Setup::render_settings_page()', 'MTAL_Account_Email_Settings::render()', 'MTAL_Customer_Identity_Resolution_Recovery::render_page()' ) as $callback ) {
 	mtal_admin_nav_assert( false !== strpos( $menu, $callback ), 'existing feature renderer is reused in place: ' . $callback );
 }
-mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_booking_type'] = 'manual'" ), 'manual booking tab selects the existing manual filter' );
-mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_booking_type'] = 'history'" ), 'history tab selects the existing history filter' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_section_tab' => 'recovery'" ), 'record recovery is a tab within the bookings section' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'mtal-identity-recovery'," ), 'legacy record-recovery submenu link is hidden' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'بازیابی عملیات حل هویت مشتری'" ), 'customer identity resolution recovery remains in identity section' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'ایجاد سابقه'" ), 'history creation has its own bookings tab' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'ایجاد رزرو دستی'" ), 'manual booking creation has its own bookings tab' );
 mtal_admin_nav_assert( false !== strpos( $menu, 'MTAL_Booking_Admin::current_user_can_manage_bookings()' ), 'booking and suite section access uses the existing MTAL capability gate' );
 
 $identity_admin = file_get_contents( __DIR__ . '/../includes/class-mtal-customer-identity-admin.php' );
