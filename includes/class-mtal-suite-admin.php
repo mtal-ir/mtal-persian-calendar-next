@@ -124,7 +124,7 @@ final class MTAL_Suite_Admin {
 	 * Load the WordPress media picker only on the suite management screen.
 	 */
 	public static function enqueue_suite_form_assets( $hook_suffix ) {
-		$is_admin_form = isset( $_GET['page'] ) && self::PAGE_SLUG === sanitize_key( wp_unslash( $_GET['page'] ) );
+		$is_admin_form = isset( $_GET['page'] ) && in_array( sanitize_key( wp_unslash( $_GET['page'] ) ), array( self::PAGE_SLUG, 'mtal-section-suites' ), true );
 		$is_account_form = isset( $_GET['mtal_suite_action'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['mtal_suite_action'] ) );
 		if ( ! $is_admin_form && ! $is_account_form ) {
 			return;
