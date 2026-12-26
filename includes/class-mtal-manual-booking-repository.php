@@ -863,9 +863,9 @@ JS
 		echo '<p><label>منبع رزرو<br><select name="source"><option value="jabameh">جاباما</option><option value="jajiga">جاجیگا</option><option value="otaghak">اتاقک</option><option value="shab">شب</option><option value="in_person">حضوری</option><option value="telephone">تلفنی</option><option value="website">وب‌سایت</option><option value="other_company">شرکت دیگر</option></select></label></p>';
 		echo '<p><label>یادداشت<br><textarea class="large-text" name="notes" rows="2"></textarea></label></p>';
 		echo '<button type="submit" class="mtal-manual-bookings-submit">ثبت سابقه تاریخی</button>';
-		echo '</form></section></div></div>';
+		echo '</form></section>';
 		}
-
+		echo '</div></div>';
 	}
 
 	public static function handle_manual_booking_submission() {
