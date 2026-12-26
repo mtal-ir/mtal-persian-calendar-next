@@ -130,7 +130,7 @@ final class MTAL_Suite_Review_Management {
 		$is_account_endpoint = function_exists( 'is_account_page' )
 			&& is_account_page()
 			&& false !== get_query_var( self::ENDPOINT, false );
-		$is_admin_page = is_admin() && false !== strpos( (string) $hook, 'mtal-suite-review-management' );
+		$is_admin_page = is_admin() && ( false !== strpos( (string) $hook, 'mtal-suite-review-management' ) || ( isset( $_GET['page'], $_GET['mtal_section_tab'] ) && 'mtal-section-suites' === sanitize_key( wp_unslash( $_GET['page'] ) ) && 'reviews' === sanitize_key( wp_unslash( $_GET['mtal_section_tab'] ) ) ) );
 		if ( ! $is_account_endpoint && ! $is_admin_page ) {
 			return;
 		}
