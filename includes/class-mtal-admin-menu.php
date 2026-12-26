@@ -109,6 +109,7 @@ final class MTAL_Admin_Menu {
 			'mtal-suite-review-management',
 			'mtal-suite-source',
 			'mtal-identity-resolution-recovery',
+			'mtal-identity-recovery',
 		);
 		echo '<style>';
 		foreach ( $legacy_slugs as $slug ) {
@@ -158,11 +159,12 @@ final class MTAL_Admin_Menu {
 			wp_die( esc_html__( 'شما اجازه مدیریت رزروها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		$tabs = array(
-			'online' => array( 'label' => 'رزروهای اینترنتی', 'capability' => 'read', 'render' => static function () { $_GET['mtal_booking_type'] = 'online'; MTAL_Booking_Admin::render_page(); } ),
-			'manual' => array( 'label' => 'رزروهای دستی', 'capability' => 'read', 'render' => static function () { $_GET['mtal_booking_type'] = 'manual'; MTAL_Booking_Admin::render_page(); } ),
-			'history' => array( 'label' => 'سوابق تاریخی', 'capability' => 'read', 'render' => static function () { $_GET['mtal_booking_type'] = 'history'; MTAL_Booking_Admin::render_page(); } ),
+			'online' => array( 'label' => 'رزروها', 'capability' => 'read', 'render' => static function () { $_GET['mtal_booking_type'] = 'online'; MTAL_Booking_Admin::render_page(); } ),
+			'manual' => array( 'label' => 'ایجاد رزرو دستی', 'capability' => 'read', 'render' => static function () { MTAL_Manual_Booking_Repository::render_admin_page(); } ),
+			'history' => array( 'label' => 'ایجاد سابقه', 'capability' => 'read', 'render' => static function () { MTAL_Manual_Booking_Repository::render_admin_page(); } ),
+			'recovery' => array( 'label' => 'بازیابی عملیات رزرو و سوابق', 'capability' => 'manage_options', 'render' => static function () { MTAL_Manual_Booking_Repository::render_recovery_page(); } ),
 		);
-		self::render_section_tabs( 'مدیریت رزروها', 'رزروهای اینترنتی، رزروهای دستی و سوابق تاریخی در همین صفحه قابل مشاهده و مدیریت هستند.', 'mtal-section-bookings', $tabs, 'online' );
+		self::render_section_tabs( 'مدیریت رزروها', 'رزروها، ایجاد رزرو دستی، ثبت سابقه تاریخی و بازیابی عملیات نیمه‌تمام در همین صفحه قرار دارند.', 'mtal-section-bookings', $tabs, 'online' );
 	}
 
 	public static function render_suites_section() {
@@ -197,9 +199,9 @@ final class MTAL_Admin_Menu {
 		$tabs = array(
 			'customers' => array( 'label' => 'هویت مشتریان', 'capability' => 'manage_options', 'render' => static function () { MTAL_Customer_Identity_Admin::render_page(); } ),
 			'login' => array( 'label' => 'ورود و OTP', 'capability' => 'manage_options', 'render' => static function () { MTAL_Account_Auth_Settings::render_page(); } ),
-			'recovery' => array( 'label' => 'بازیابی عملیات حل هویت', 'capability' => 'manage_options', 'render' => static function () { MTAL_Customer_Identity_Resolution_Recovery::render_page(); } ),
+			'recovery' => array( 'label' => 'بازیابی عملیات حل هویت مشتری', 'capability' => 'manage_options', 'render' => static function () { MTAL_Customer_Identity_Resolution_Recovery::render_page(); } ),
 		);
-		self::render_section_tabs( 'ورود، عضویت و هویت', 'مدیریت پرونده مشتریان، تنظیمات ورود و بازیابی عملیات هویت در همین صفحه انجام می‌شود.', 'mtal-section-identity', $tabs, 'customers' );
+		self::render_section_tabs( 'ورود، عضویت و هویت', 'مدیریت پرونده مشتریان، تنظیمات ورود و بازیابی عملیات حل هویت مشتری در همین صفحه انجام می‌شود.', 'mtal-section-identity', $tabs, 'customers' );
 	}
 
 	public static function render_system_section() {

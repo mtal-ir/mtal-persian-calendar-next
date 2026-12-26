@@ -17,6 +17,7 @@ on:
       - feature/mtal-admin-navigation-2026-12-25
       - fix/mtal-admin-navigation-routing-2026-12-26
       - feature/mtal-admin-inline-tabs-2026-12-26
+      - feature/mtal-bookings-recovery-tab-2026-12-26
 
 permissions:
   contents: read
