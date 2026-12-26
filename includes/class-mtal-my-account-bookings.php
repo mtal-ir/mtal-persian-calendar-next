@@ -1176,7 +1176,7 @@ final class MTAL_My_Account_Bookings {
 		}
 		echo '<div class="mtal-admin-bookings-table-wrap" data-mtal-bookings-table>';
 		echo '<table class="widefat fixed striped mtal-admin-bookings-table"><thead><tr>';
-		echo '<th>شماره سفارش</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت / مهلت</th><th>عملیات</th>';
+		echo '<th>شماره رزرو</th><th>نوع رزرو</th><th>مشتری و تماس</th><th>سوئیت</th><th>تاریخ اقامت</th><th>نفرات</th><th>مبلغ</th><th>وضعیت / مهلت</th><th>عملیات</th>';
 		echo '</tr></thead><tbody>';
 		$has_rows = false;
 		foreach ( (array) $orders as $order ) {
@@ -1213,6 +1213,7 @@ final class MTAL_My_Account_Bookings {
 				echo '<br><small>' . esc_html( class_exists( 'MTAL_Persian_Calendar' ) ? MTAL_Persian_Calendar::format_jalali_datetime( ( new DateTimeImmutable( '@' . $created->getTimestamp() ) )->setTimezone( wp_timezone() ) ) : wc_format_datetime( $created ) ) . '</small>';
 			}
 			echo '</td>';
+			echo '<td>رزرو اینترنتی</td>';
 			echo '<td>' . esc_html( $customer ) . '<br><small>' . esc_html( $phone ? $phone : '—' ) . '</small></td>';
 			echo '<td>' . esc_html( $suite_name ) . '</td>';
 			echo '<td>' . esc_html( ( $check_in ? $check_in : '—' ) . ' تا ' . ( $check_out ? $check_out : '—' ) ) . '</td>';
@@ -1250,6 +1251,7 @@ final class MTAL_My_Account_Bookings {
 					? add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_manual' => $record_id ), admin_url( 'admin.php' ) )
 					: add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_history' => $record_id ), admin_url( 'admin.php' ) );
 				echo '<tr><td><a href="' . esc_url( $edit_url ) . '">' . esc_html( self::format_booking_reference( $prefix, $record_id ) ) . '</a></td>';
+				echo '<td>' . esc_html( 'manual' === $source ? 'رزرو دستی' : 'سابقه تاریخی' ) . '</td>';
 				echo '<td>' . esc_html( $customer ) . '<br><small>' . esc_html( $record->phone ? $record->phone : '—' ) . '</small></td>';
 				echo '<td>' . esc_html( $suite_name ) . '</td>';
 				echo '<td>' . esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) . '</td>';
@@ -1775,11 +1777,6 @@ final class MTAL_My_Account_Bookings {
 
 		if ( self::$admin_context ) {
 			self::render_admin_table( $orders, $manual_records, $history_records );
-			if ( $has_external_records ) {
-				echo '<div class="mtal-admin-bookings-cards" hidden>';
-				self::render_manager_external_records( $manual_records, $history_records, true );
-				echo '</div>';
-			}
 		} else {
 			self::render_manager_external_records( $manual_records, $history_records );
 		}
