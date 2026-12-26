@@ -1651,7 +1651,6 @@ final class MTAL_My_Account_Bookings {
 		echo '<a class="button button-secondary mtal-booking-filter-reset" href="' . esc_url( $reset_url ) . '">بازگردانی فیلترها</a>';
 		echo '</div>';
 		echo '</div>';
-		echo '<p class="mtal-account-bookings-filter__help" id="mtal-booking-search-help">نوع رزرو، سوئیت و جست‌وجو روی منابع مربوط اعمال می‌شوند؛ فیلتر وضعیت فقط برای رزروهای اینترنتی فعال است.</p>';
 		echo '</div></details>';
 		echo '</form>'; // Keep booking action forms outside the GET filter form.
 
