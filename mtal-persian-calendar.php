@@ -890,6 +890,7 @@ require_once MTAL_PC_PATH . 'includes/class-mtal-booking-form.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-calendar-data.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-manual-booking-repository.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-lifecycle.php';
+require_once MTAL_PC_PATH . 'includes/class-mtal-manual-booking-lifecycle-bridge.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-edit-reservations.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-suite-reviews.php';
 require_once MTAL_PC_PATH . 'includes/class-mtal-booking-admin.php';
