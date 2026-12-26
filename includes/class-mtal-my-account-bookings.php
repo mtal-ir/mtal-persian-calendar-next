@@ -1170,7 +1170,7 @@ final class MTAL_My_Account_Bookings {
 		self::$admin_context = false;
 	}
 
-	public static function render_admin_table( $orders, $show_empty = true ) {
+	public static function render_admin_table( $orders, $manual_records = array(), $history_records = array() ) {
 		if ( ! self::$admin_context ) {
 			return;
 		}
@@ -1231,7 +1231,56 @@ final class MTAL_My_Account_Bookings {
 			}
 			echo '</td></tr>';
 		}
-		if ( ! $has_rows && $show_empty ) {
+		foreach ( array( 'manual' => (array) $manual_records, 'history' => (array) $history_records ) as $source => $records ) {
+			foreach ( $records as $record ) {
+				$suite_id = absint( $record->suite_id );
+				if ( ! class_exists( 'MTAL_Booking_Admin' ) || ! MTAL_Booking_Admin::current_user_can_manage_bookings( $suite_id ) ) {
+					continue;
+				}
+				$has_rows = true;
+				$record_id = absint( $record->id );
+				$prefix = 'manual' === $source ? 'MAN' : 'HIS';
+				$customer = trim( (string) $record->first_name . ' ' . (string) $record->last_name );
+				$customer = $customer ? $customer : 'مشتری';
+				$suite_name = self::get_suite_name( $suite_id );
+				$status_label = 'manual' === $source
+					? ( 'cancelled' === $record->status ? 'لغوشده' : 'تأییدشده' )
+					: 'سابقه تاریخی';
+				$edit_url = 'manual' === $source
+					? add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_manual' => $record_id ), admin_url( 'admin.php' ) )
+					: add_query_arg( array( 'page' => 'mtal-manual-bookings', 'edit_history' => $record_id ), admin_url( 'admin.php' ) );
+				echo '<tr><td><a href="' . esc_url( $edit_url ) . '">' . esc_html( self::format_booking_reference( $prefix, $record_id ) ) . '</a></td>';
+				echo '<td>' . esc_html( $customer ) . '<br><small>' . esc_html( $record->phone ? $record->phone : '—' ) . '</small></td>';
+				echo '<td>' . esc_html( $suite_name ) . '</td>';
+				echo '<td>' . esc_html( (string) $record->check_in . ' تا ' . (string) $record->check_out ) . '</td>';
+				echo '<td>' . esc_html( absint( $record->guests ) ) . '</td>';
+				echo '<td>' . wp_kses_post( self::format_booking_price_persian( absint( $record->total_amount ), 'IRT' ) ) . '</td>';
+				echo '<td>' . esc_html( $status_label ) . '</td><td>';
+				if ( 'manual' === $source && 'confirmed' === $record->status ) {
+					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;">';
+					echo '<input type="hidden" name="action" value="mtal_cancel_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $record_id ) . '"><input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
+					wp_nonce_field( 'mtal_cancel_manual_booking_' . $record_id );
+					echo '<button type="submit" class="button button-small" onclick="return confirm(\'این رزرو دستی لغو و تاریخ‌های آن آزاد شوند؟ وجهی به‌صورت خودکار مسترد نمی‌شود.\')">لغو رزرو</button></form>';
+				} elseif ( 'manual' === $source && 'cancelled' === $record->status ) {
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;"><input type="hidden" name="action" value="mtal_reactivate_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $record_id ) . '"><input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
+					wp_nonce_field( 'mtal_reactivate_manual_booking_' . $record_id );
+					echo '<button type="submit" class="button button-small">تأیید مجدد</button></form>';
+				} elseif ( 'history' === $source ) {
+					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;"><input type="hidden" name="action" value="mtal_delete_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( $record_id ) . '"><input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
+					wp_nonce_field( 'mtal_delete_stay_history_' . $record_id );
+					echo '<button type="submit" class="button button-small">حذف</button></form>';
+				} else {
+					echo '—';
+				}
+				echo '</td></tr>';
+			}
+		}
+		if ( ! $has_rows ) {
+			echo '<tr><td colspan="8">رزروی با این فیلتر پیدا نشد.</td></tr>';
+		}
+
 			echo '<tr><td colspan="8">رزروی با این فیلتر پیدا نشد.</td></tr>';
 		}
 		echo '</tbody></table></div>';
@@ -1726,10 +1775,16 @@ final class MTAL_My_Account_Bookings {
 			echo '</div></div>';
 		}
 
-		if ( self::$admin_context && ( ! empty( $orders ) || ! $has_external_records ) ) {
-			self::render_admin_table( $orders, ! $has_external_records );
+		if ( self::$admin_context ) {
+			self::render_admin_table( $orders, $manual_records, $history_records );
+			if ( $has_external_records ) {
+				echo '<div class="mtal-admin-bookings-cards" hidden>';
+				self::render_manager_external_records( $manual_records, $history_records, true );
+				echo '</div>';
+			}
+		} else {
+			self::render_manager_external_records( $manual_records, $history_records );
 		}
-		self::render_manager_external_records( $manual_records, $history_records );
 		if ( self::$admin_context && $has_external_records ) {
 			echo '<div class="mtal-admin-bookings-cards" hidden>';
 			self::render_manager_external_records( $manual_records, $history_records, true );
