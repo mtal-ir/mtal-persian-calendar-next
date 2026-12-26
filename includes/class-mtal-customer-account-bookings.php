@@ -87,9 +87,14 @@ final class MTAL_Customer_Account_Bookings {
 				'orderby'    => 'date',
 				'order'      => 'DESC',
 				'meta_query' => array(
+					'relation' => 'AND',
 					array(
 						'key'     => '_mtal_booking_suite_id',
 						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => '_mtal_manual_booking_id',
+						'compare' => 'NOT EXISTS',
 					),
 				),
 			)
