@@ -96,7 +96,9 @@ final class MTAL_Admin_Menu {
 	 */
 	public static function hide_legacy_navigation_links() {
 		$legacy_slugs = array(
+			self::PAGE_SLUG, // The top-level MTAL Booking item already opens the dashboard.
 			self::SETTINGS_SLUG,
+			'mtal-manual-bookings', // Manual booking and history creation now live in Bookings section tabs.
 			'mtal-diagnostics',
 			'mtal-suite-management',
 			'mtal-suite-content',
