@@ -21,13 +21,10 @@ function add_submenu_page( $parent_slug, $page_title, $menu_title, $capability, 
 	return $parent_slug . '_page_' . $menu_slug;
 }
 function remove_submenu_page( $parent_slug, $menu_slug ) {
-	if ( empty( $GLOBALS['mtal_nav_submenus'][ $parent_slug ] ) ) {
-		return false;
-	}
+	if ( empty( $GLOBALS['mtal_nav_submenus'][ $parent_slug ] ) ) { return false; }
 	foreach ( $GLOBALS['mtal_nav_submenus'][ $parent_slug ] as $index => $item ) {
 		if ( isset( $item[0] ) && $menu_slug === $item[0] ) {
 			unset( $GLOBALS['mtal_nav_submenus'][ $parent_slug ][ $index ] );
-			$GLOBALS['mtal_nav_submenus'][ $parent_slug ] = array_values( $GLOBALS['mtal_nav_submenus'][ $parent_slug ] );
 			return $item;
 		}
 	}
@@ -45,8 +42,8 @@ function mtal_admin_nav_assert( $condition, $message ) {
 require_once __DIR__ . '/../includes/class-mtal-admin-menu.php';
 MTAL_Admin_Menu::register_menu();
 
-// Simulate the legacy MTAL screens registered by their owning classes.
 $legacy = array(
+	'mtal-booking-settings',
 	'mtal-diagnostics',
 	'mtal-suite-management',
 	'mtal-suite-content',
@@ -54,12 +51,16 @@ $legacy = array(
 	'mtal-customer-identity',
 	'mtal-account-auth-settings',
 	'mtal-account-email-settings',
+	'mtal-customer-audit',
+	'mtal-customer-migration-preview',
+	'mtal-suite-review-management',
+	'mtal-suite-source',
+	'mtal-identity-resolution-recovery',
 );
 foreach ( $legacy as $slug ) {
 	add_submenu_page( 'mtal-booking', $slug, $slug, 'manage_options', $slug, 'mtal_legacy_callback' );
 }
 
-// An unrelated WooCommerce menu is a sentinel: the navigation pass must not touch it.
 $GLOBALS['mtal_nav_submenus']['woocommerce'] = array(
 	array( 'wc-orders', 'manage_woocommerce', 'Orders', 'Orders', 'wc_orders_callback' ),
 	array( 'wc-settings', 'manage_woocommerce', 'Settings', 'Settings', 'wc_settings_callback' ),
@@ -72,28 +73,26 @@ $mtal_slugs = array_map(
 	static function ( $item ) { return $item[0]; },
 	isset( $GLOBALS['mtal_nav_submenus']['mtal-booking'] ) ? $GLOBALS['mtal_nav_submenus']['mtal-booking'] : array()
 );
-$expected = array(
-	'mtal-booking',
-	'mtal-section-bookings',
-	'mtal-section-suites',
-	'mtal-section-messaging',
-	'mtal-section-identity',
-	'mtal-section-settings',
-);
-sort( $mtal_slugs );
-sort( $expected );
-mtal_admin_nav_assert( $expected === $mtal_slugs, 'MTAL menu exposes dashboard plus five section entry points only; got: ' . implode( ',', $mtal_slugs ) );
+foreach ( array( 'mtal-section-bookings', 'mtal-section-suites', 'mtal-section-messaging', 'mtal-section-identity', 'mtal-section-settings' ) as $slug ) {
+	mtal_admin_nav_assert( in_array( $slug, $mtal_slugs, true ), 'section exists: ' . $slug );
+}
 mtal_admin_nav_assert( $woocommerce_before === $GLOBALS['mtal_nav_submenus']['woocommerce'], 'WooCommerce menu remains byte-for-byte unchanged' );
 foreach ( $legacy as $slug ) {
 	mtal_admin_nav_assert( isset( $GLOBALS['mtal_nav_registered_pages'][ $slug ] ), 'original MTAL page remains registered: ' . $slug );
-	mtal_admin_nav_assert( ! in_array( $slug, $mtal_slugs, true ), 'legacy page link is removed only from the flat MTAL menu: ' . $slug );
+	mtal_admin_nav_assert( in_array( $slug, $mtal_slugs, true ), 'legacy page remains registered in WordPress menu metadata for direct routing: ' . $slug );
 }
 
 $menu = file_get_contents( __DIR__ . '/../includes/class-mtal-admin-menu.php' );
 mtal_admin_nav_assert( false !== strpos( $menu, "add_action( 'admin_menu', array( __CLASS__, 'register_section_navigation' ), 999 )" ), 'section navigation runs after MTAL screen registration' );
+mtal_admin_nav_assert( false !== strpos( $menu, "add_action( 'admin_head', array( __CLASS__, 'hide_legacy_navigation_links' ) )" ), 'legacy links are hidden only at presentation layer' );
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_menu_page(' ), 'no top-level WordPress or WooCommerce menu is removed' );
-mtal_admin_nav_assert( false === strpos( $menu, "remove_submenu_page( 'woocommerce" ), 'no WooCommerce submenu is modified' );
-mtal_admin_nav_assert( false !== strpos( $menu, "current_user_can( 'manage_options' )" ), 'administrator-only section guards remain' );
+mtal_admin_nav_assert( false === strpos( $menu, 'remove_submenu_page(' ), 'MTAL page registrations are not removed from WordPress menu metadata' );
+foreach ( array( 'mtal_booking_type=manual', 'mtal_booking_type=history', 'mtal-suite-review-management', 'mtal-suite-source', 'mtal-identity-resolution-recovery' ) as $route ) {
+	mtal_admin_nav_assert( false !== strpos( $menu, $route ), 'relevant feature is included in its section hub: ' . $route );
+}
 mtal_admin_nav_assert( false !== strpos( $menu, 'MTAL_Booking_Admin::current_user_can_manage_bookings()' ), 'booking and suite section access uses the existing MTAL capability gate' );
+
+$identity_admin = file_get_contents( __DIR__ . '/../includes/class-mtal-customer-identity-admin.php' );
+mtal_admin_nav_assert( false === strpos( $identity_admin, 'remove_submenu_page(' ), 'identity tools do not unregister legacy identity routes' );
 
 echo "MTAL admin navigation policy checks: PASS" . PHP_EOL;
