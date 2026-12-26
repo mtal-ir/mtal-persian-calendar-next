@@ -95,7 +95,7 @@ foreach ( array( 'رزروها', 'ایجاد رزرو دستی', 'ایجاد س�
 foreach ( array( 'MTAL_Booking_Admin::render_page()', 'MTAL_Manual_Booking_Repository::render_admin_page()', 'MTAL_Manual_Booking_Repository::render_recovery_page()', 'MTAL_Suite_Admin::render_page()', 'MTAL_Suite_Review_Management::render_admin_page()', 'MTAL_Suite_Setup::render_settings_page()', 'MTAL_Account_Email_Settings::render()', 'MTAL_Customer_Identity_Resolution_Recovery::render_page()' ) as $callback ) {
 	mtal_admin_nav_assert( false !== strpos( $menu, $callback ), 'existing feature renderer is reused in place: ' . $callback );
 }
-mtal_admin_nav_assert( false !== strpos( $menu, "'mtal_section_tab' => 'recovery'" ), 'record recovery is a tab within the bookings section' );
+mtal_admin_nav_assert( false !== strpos( $menu, "'recovery' => array( 'label' => 'بازیابی عملیات رزرو و سوابق'" ), 'record recovery is a tab within the bookings section' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'mtal-identity-recovery'," ), 'legacy record-recovery submenu link is hidden' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'بازیابی عملیات حل هویت مشتری'" ), 'customer identity resolution recovery remains in identity section' );
 mtal_admin_nav_assert( false !== strpos( $menu, "'label' => 'ایجاد سابقه'" ), 'history creation has its own bookings tab' );
