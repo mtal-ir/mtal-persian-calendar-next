@@ -24,7 +24,7 @@ mtal_booking_list_assert( false !== strpos( $bookings, 'بازگردانی فی�
 mtal_booking_list_assert( false !== strpos( $bookings, "'IRR' === \$currency" ) && false !== strpos( $bookings, '(float) $amount / 10' ), 'Legacy Rial amounts must be displayed as Toman without changing stored values.' );
 mtal_booking_list_assert( false !== strpos( $bookings, '$force_cards = false' ), 'Manual/history records must support the admin card view.' );
 mtal_booking_list_assert( false !== strpos( $bookings, "<th>شماره رزرو</th><th>نوع رزرو</th>" ), 'The unified admin table must expose a booking-type column.' );
-mtal_booking_list_assert( false !== strpos( $bookings, "'manual' === $source ? 'رزرو دستی' : 'سابقه تاریخی'" ), 'Manual and history table rows must expose their booking type.' );
+mtal_booking_list_assert( false !== strpos( $bookings, "'manual' === \$source ? 'رزرو دستی' : 'سابقه تاریخی'" ), 'Manual and history table rows must expose their booking type.' );
 mtal_booking_list_assert( 1 === substr_count( $bookings, 'render_manager_external_records( $manual_records, $history_records, true )' ), 'Admin manual/history cards must be rendered exactly once.' );
 mtal_booking_list_assert( false !== strpos( $admin, '$is_section_context' ), 'The section wrapper must avoid duplicate management headings.' );
 mtal_booking_list_assert( false !== strpos( $script, "querySelectorAll('[data-mtal-bookings-table]')" ) && false !== strpos( $script, "querySelectorAll('.mtal-admin-bookings-cards')" ), 'The view switch must toggle every source table and card container.' );
