@@ -137,7 +137,7 @@ final class MTAL_Booking_Admin {
 
 	/** Load shared booking-management assets only on the MTAL bookings admin screen. */
 	public static function enqueue_booking_assets( $hook_suffix ) {
-		if ( 'mtal-booking_page_mtal-booking-management' !== $hook_suffix || ! self::current_user_can_manage_bookings() ) {
+		if ( ! in_array( $hook_suffix, array( 'mtal-booking_page_mtal-booking-management', 'mtal-booking_page_mtal-section-bookings' ), true ) || ! self::current_user_can_manage_bookings() ) {
 			return;
 		}
 
