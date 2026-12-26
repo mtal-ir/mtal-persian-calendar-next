@@ -21,6 +21,7 @@ mtal_booking_list_assert( false !== strpos( $bookings, "get_manager_records( 'ma
 mtal_booking_list_assert( false !== strpos( $bookings, 'render_admin_table( $orders, $manual_records, $history_records )' ), 'The admin table must receive all three record sources in one list.' );
 mtal_booking_list_assert( false !== strpos( $repository, '$reference_prefix' ) && false !== strpos( $repository, 'preg_match' ), 'Manual/history reference prefixes must be parsed for ID search.' );
 mtal_booking_list_assert( false !== strpos( $bookings, 'بازگردانی فیلترها' ), 'A non-mutating restore-filters control must be present.' );
+mtal_booking_list_assert( false !== strpos( $bookings, 'mtal-account-bookings-filter__search-row' ) && strpos( $bookings, 'بازگردانی فیلترها' ) > strpos( $bookings, 'mtal_booking_search' ), 'The restore-filters control must be placed beside the booking search field.' );
 mtal_booking_list_assert( false !== strpos( $bookings, "'IRR' === \$currency" ) && false !== strpos( $bookings, '(float) $amount / 10' ), 'Legacy Rial amounts must be displayed as Toman without changing stored values.' );
 mtal_booking_list_assert( false !== strpos( $bookings, '$force_cards = false' ), 'Manual/history records must support the admin card view.' );
 mtal_booking_list_assert( false !== strpos( $bookings, "<th>شماره رزرو</th><th>نوع رزرو</th>" ), 'The unified admin table must expose a booking-type column.' );
