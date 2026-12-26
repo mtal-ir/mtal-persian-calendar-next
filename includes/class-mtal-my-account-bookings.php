@@ -222,9 +222,14 @@ final class MTAL_My_Account_Bookings {
 
 	private static function get_booking_meta_query( $suite_id = 0 ) {
 		$meta_query = array(
+			'relation' => 'AND',
 			array(
 				'key'     => '_mtal_booking_suite_id',
 				'compare' => 'EXISTS',
+			),
+			array(
+				'key'     => '_mtal_manual_booking_id',
+				'compare' => 'NOT EXISTS',
 			),
 		);
 		if ( ! current_user_can( 'manage_options' ) ) {
