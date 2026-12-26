@@ -1265,12 +1265,12 @@ final class MTAL_My_Account_Bookings {
 				} elseif ( 'manual' === $source && 'cancelled' === $record->status ) {
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;"><input type="hidden" name="action" value="mtal_reactivate_manual_booking"><input type="hidden" name="booking_id" value="' . esc_attr( $record_id ) . '"><input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
 					wp_nonce_field( 'mtal_reactivate_manual_booking_' . $record_id );
-					echo '<button type="submit" class="button button-small">تأیید مجدد</button></form>';
+					echo '<button type="submit" class="button button-small" onclick="return confirm(\\'رزرو دوباره تأیید شود؟ فقط در صورت آزاد بودن تمام تاریخ‌ها، رزرو به تقویم بازمی‌گردد.\\')">تأیید مجدد</button></form>';
 				} elseif ( 'history' === $source ) {
 					echo '<a class="button button-small" href="' . esc_url( $edit_url ) . '">ویرایش</a> ';
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:3px 0;"><input type="hidden" name="action" value="mtal_delete_stay_history"><input type="hidden" name="history_id" value="' . esc_attr( $record_id ) . '"><input type="hidden" name="return_url" value="' . esc_url( self::get_booking_list_url() ) . '">';
 					wp_nonce_field( 'mtal_delete_stay_history_' . $record_id );
-					echo '<button type="submit" class="button button-small">حذف</button></form>';
+					echo '<button type="submit" class="button button-small" onclick="return confirm(\\'این سابقه تاریخی برای همیشه حذف شود؟ این عملیات قابل بازگشت نیست.\\')">حذف</button></form>';
 				} else {
 					echo '—';
 				}
