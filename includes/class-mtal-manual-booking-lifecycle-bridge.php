@@ -205,6 +205,7 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 			self::redirect_back( 'failed', $order->get_error_message() );
 		}
 		if ( $order->is_paid() ) {
+			self::sync_paid_manual_order( $order->get_id() );
 			if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
 				MTAL_Booking_Lifecycle::initialize_paid_booking( $order->get_id() );
 			}
@@ -219,6 +220,16 @@ final class MTAL_Manual_Booking_Lifecycle_Bridge {
 		$allowed_methods = array( 'cash', 'card_to_card', 'bank_transfer' );
 		if ( ! in_array( $cash_method, $allowed_methods, true ) ) {
 			self::redirect_back( 'failed', 'روش دریافت وجه معتبر نیست.' );
+		}
+		$net_paid = 0;
+		global $wpdb;
+		$net_paid = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COALESCE(SUM(CASE WHEN entry_type = 'payment' THEN amount ELSE -amount END),0) FROM " . MTAL_Manual_Booking_Repository::payments_table_name() . " WHERE booking_id = %d",
+			$booking_id
+		) );
+		$remaining_due = max( 0, absint( $booking->agreed_total ) - $net_paid );
+		if ( $cash_amount > $remaining_due ) {
+			self::redirect_back( 'failed', 'مبلغ دریافت‌شده از مانده قابل پرداخت این رزرو بیشتر است.' );
 		}
 		if ( $cash_amount > 0 ) {
 			$payment_id = MTAL_Manual_Booking_Repository::record_payment(
