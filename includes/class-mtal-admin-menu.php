@@ -15,6 +15,7 @@ final class MTAL_Admin_Menu {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 5 );
 		// Reorganize only MTAL-owned submenu links after every MTAL screen is registered.
 		add_action( 'admin_menu', array( __CLASS__, 'register_section_navigation' ), 999 );
+		add_action( 'admin_head', array( __CLASS__, 'hide_legacy_navigation_links' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_dashboard_assets' ) );
 		add_action( 'admin_post_mtal_booking_save_lifecycle_settings', array( __CLASS__, 'save_lifecycle_settings' ) );
 		add_action( 'admin_post_mtal_booking_save_general_settings', array( __CLASS__, 'save_general_settings' ) );
@@ -83,9 +84,18 @@ final class MTAL_Admin_Menu {
 			);
 		}
 
-		// Remove only MTAL-owned links from the MTAL parent. The underlying
-		// pages remain registered and directly reachable at their original URLs.
-		$legacy_mtal_links = array(
+		// Do not unregister or remove legacy submenu entries: WordPress uses their
+		// registration metadata to authorize direct admin.php?page=... requests.
+		// Their visual links are hidden by hide_legacy_navigation_links() instead.
+	}
+
+
+	/**
+	 * Hide legacy MTAL submenu links visually while preserving their WordPress
+	 * page registration and direct-access routing metadata.
+	 */
+	public static function hide_legacy_navigation_links() {
+		$legacy_slugs = array(
 			self::SETTINGS_SLUG,
 			'mtal-diagnostics',
 			'mtal-suite-management',
@@ -96,10 +106,15 @@ final class MTAL_Admin_Menu {
 			'mtal-account-email-settings',
 			'mtal-customer-audit',
 			'mtal-customer-migration-preview',
+			'mtal-suite-review-management',
+			'mtal-suite-source',
+			'mtal-identity-resolution-recovery',
 		);
-		foreach ( $legacy_mtal_links as $slug ) {
-			remove_submenu_page( self::PAGE_SLUG, $slug );
+		echo '<style>';
+		foreach ( $legacy_slugs as $slug ) {
+			echo '#toplevel_page_' . esc_attr( self::PAGE_SLUG ) . ' .wp-submenu li:has(> a[href*="page=' . esc_attr( $slug ) . '"]) { display:none !important; }';
 		}
+		echo '</style>';
 	}
 
 	private static function render_section_hub( $title, $description, $links ) {
@@ -128,7 +143,9 @@ final class MTAL_Admin_Menu {
 			wp_die( esc_html__( 'شما اجازه مدیریت رزروها را ندارید.', 'mtal-persian-calendar' ), '', array( 'response' => 403 ) );
 		}
 		self::render_section_hub( 'مدیریت رزروها', 'درخواست‌های رزرو، رزروهای دستی و سوابق را از بخش مدیریتی MTAL پیگیری کنید.', array(
-			array( 'title' => 'فهرست و مدیریت رزروها', 'description' => 'مشاهده درخواست‌ها، وضعیت رزرو و عملیات مجاز.', 'url' => admin_url( 'admin.php?page=mtal-booking-management' ) ),
+			array( 'title' => 'رزروهای اینترنتی و مدیریت رزروها', 'description' => 'درخواست‌ها، وضعیت رزرو و عملیات مجاز.', 'url' => admin_url( 'admin.php?page=mtal-booking-management&mtal_booking_type=online' ) ),
+			array( 'title' => 'رزروهای دستی', 'description' => 'مشاهده و مدیریت رزروهای ثبت‌شده توسط مدیر.', 'url' => admin_url( 'admin.php?page=mtal-booking-management&mtal_booking_type=manual' ) ),
+			array( 'title' => 'سوابق تاریخی اقامت', 'description' => 'مشاهده سوابق آرشیوی اقامت‌ها.', 'url' => admin_url( 'admin.php?page=mtal-booking-management&mtal_booking_type=history' ) ),
 		) );
 	}
 
@@ -138,6 +155,8 @@ final class MTAL_Admin_Menu {
 		}
 		$links = array(
 			array( 'title' => 'مدیریت سوئیت‌ها', 'description' => 'فهرست سوئیت‌ها، مشخصات، ظرفیت و تنظیمات عملیاتی.', 'url' => admin_url( 'admin.php?page=mtal-suite-management' ) ),
+			array( 'title' => 'مدیریت نظرات', 'description' => 'بررسی و مدیریت دیدگاه‌های ثبت‌شده برای سوئیت‌ها.', 'url' => admin_url( 'admin.php?page=mtal-suite-review-management' ) ),
+			array( 'title' => 'منبع محتوایی سوئیت‌ها', 'description' => 'تنظیم منبع محتوای سوئیت‌ها و نوع نوشته متصل.', 'url' => admin_url( 'admin.php?page=mtal-suite-source' ), 'capability' => 'manage_options' ),
 		);
 		if ( class_exists( 'MTAL_Suite_Registry' ) && current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY )
 			&& class_exists( 'MTAL_Suite_Source_Settings' ) && 'native' === MTAL_Suite_Source_Settings::get_mode() ) {
@@ -165,6 +184,7 @@ final class MTAL_Admin_Menu {
 		self::render_section_hub( 'ورود، عضویت و هویت', 'تنظیمات ورود و ابزارهای مدیریت هویت MTAL در این بخش قرار دارند.', array(
 			array( 'title' => 'هویت مشتریان', 'description' => 'دفترچه مشتریان، حساب‌های متصل و گزارش رویدادهای هویتی.', 'url' => admin_url( 'admin.php?page=mtal-customer-identity' ) ),
 			array( 'title' => 'تنظیمات ورود و OTP', 'description' => 'روش‌های ورود و تنظیمات احراز هویت حساب.', 'url' => admin_url( 'admin.php?page=mtal-account-auth-settings' ) ),
+			array( 'title' => 'بازیابی عملیات حل هویت', 'description' => 'بررسی و بازیابی عملیات هویتی ناتمام یا نیازمند رسیدگی.', 'url' => admin_url( 'admin.php?page=mtal-identity-resolution-recovery' ) ),
 		) );
 	}
 
