@@ -1186,13 +1186,16 @@
         gap: 9px !important;
     }
     .mtal-account-bookings-filter__search-row {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 8px;
+        align-items: flex-end;
+        flex-direction: row;
+        gap: 6px;
         margin-top: 0;
     }
     .mtal-account-bookings-filter__search-row .mtal-booking-filter-reset {
-        align-self: flex-start;
+        align-self: flex-end;
+        padding: 6px 8px;
+        font-size: 12px;
+        white-space: nowrap;
     }
 }
 
