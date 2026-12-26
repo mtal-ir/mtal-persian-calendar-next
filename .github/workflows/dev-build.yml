@@ -19,6 +19,7 @@ on:
       - feature/mtal-admin-inline-tabs-2026-12-26
       - feature/mtal-bookings-recovery-tab-2026-12-26
       - fix/mtal-remove-duplicate-admin-links-2026-12-26
+      - fix/mtal-restore-suite-post-type-access-2026-12-26
 
 permissions:
   contents: read

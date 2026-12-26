@@ -178,7 +178,21 @@ final class MTAL_Admin_Menu {
 			'reviews' => array( 'label' => 'مدیریت نظرات', 'capability' => 'read', 'render' => static function () { MTAL_Suite_Review_Management::render_admin_page(); } ),
 			'source' => array( 'label' => 'منبع سوئیت‌ها', 'capability' => 'manage_options', 'render' => static function () { MTAL_Suite_Setup::render_settings_page(); } ),
 		);
-		self::render_section_tabs( 'مدیریت سوئیت‌ها', 'مدیریت سوئیت‌ها، نظرات و منبع محتوایی در همین صفحه انجام می‌شود.', 'mtal-section-suites', $tabs, 'management' );
+		// Native-mode suite content is a dedicated WordPress post type. Keep its
+		// editor reachable from the Suites section instead of restoring a flat
+		// legacy submenu entry.
+		if (
+			class_exists( 'MTAL_Suite_Source_Settings' ) &&
+			'native' === MTAL_Suite_Source_Settings::get_mode() &&
+			current_user_can( MTAL_Suite_Registry::CONTENT_CAPABILITY )
+		) {
+			$tabs['content'] = array(
+				'label' => 'محتوای سوئیت‌ها',
+				'capability' => MTAL_Suite_Registry::CONTENT_CAPABILITY,
+				'render' => static function () { MTAL_Suite_Admin::render_native_content_redirect_fallback(); },
+			);
+		}
+		self::render_section_tabs( 'مدیریت سوئیت‌ها', 'مدیریت سوئیت‌ها، محتوای پست‌تایپ سوئیت‌ها، نظرات و منبع محتوایی در همین صفحه انجام می‌شود.', 'mtal-section-suites', $tabs, 'management' );
 	}
 
 	public static function render_messaging_section() {
