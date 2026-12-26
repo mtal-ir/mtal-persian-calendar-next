@@ -1067,6 +1067,10 @@ JS
 		if ( ! $booking || 'confirmed' !== $booking->status || ! is_array( $args ) ) {
 			return new WP_Error( 'mtal_manual_booking_not_editable', 'این رزرو دستی قابل ویرایش نیست.' );
 		}
+		$linked_order = ! empty( $booking->wc_order_id ) && function_exists( 'wc_get_order' ) ? wc_get_order( absint( $booking->wc_order_id ) ) : false;
+		if ( $linked_order && ( $linked_order->is_paid() || ( class_exists( 'MTAL_Booking_Lifecycle' ) && MTAL_Booking_Lifecycle::get_status( $linked_order ) ) ) ) {
+			return new WP_Error( 'mtal_manual_booking_lifecycle_started', 'پس از آغاز چرخه رزرو، ویرایش تاریخ‌ها و مبلغ این رزرو مجاز نیست.' );
+		}
 		$new_suite_id = absint( $args['suite_id'] ?? 0 );
 		if ( ! $new_suite_id || ! self::manager_can_access_suite( $new_suite_id ) || ! class_exists( 'MTAL_Suite_Registry' ) || ! MTAL_Suite_Registry::is_suite( $new_suite_id ) ) {
 			return new WP_Error( 'mtal_manual_booking_suite_forbidden', 'به سوئیت انتخابی دسترسی ندارید.' );
@@ -1111,6 +1115,24 @@ JS
 				return new WP_Error( 'mtal_manual_booking_update_failed', 'ذخیره تغییرات رزرو انجام نشد.' );
 			}
 			self::refresh_financial_status( $booking_id );
+			if ( $linked_order ) {
+				$linked_order->update_meta_data( '_mtal_booking_suite_id', $new_suite_id );
+				$linked_order->update_meta_data( '_mtal_booking_check_in', self::canonical_jalali_date( $check_in ) );
+				$linked_order->update_meta_data( '_mtal_booking_check_out', self::canonical_jalali_date( $check_out ) );
+				$linked_order->update_meta_data( '_mtal_booking_guests', $guests );
+				$linked_order->update_meta_data( '_mtal_booking_total', $agreed_total );
+				foreach ( $linked_order->get_items( 'fee' ) as $item ) {
+					$item->set_name( 'رزرو دستی - ' . get_the_title( $new_suite_id ) );
+					$item->set_amount( (float) $agreed_total );
+					$item->set_total( (float) $agreed_total );
+					$item->save();
+				}
+				$linked_order->calculate_totals( false );
+				$linked_order->save();
+				if ( class_exists( 'MTAL_Booking_Lifecycle' ) ) {
+					MTAL_Booking_Lifecycle::clear_scheduled_events( $linked_order->get_id() );
+				}
+			}
 			return true;
 		} finally {
 			foreach ( array_reverse( $locks ) as $held_lock ) { MTAL_Calendar_Lock::release_suite( $held_lock ); }
@@ -1135,6 +1157,12 @@ JS
 			), array( 'id' => absint( $booking_id ), 'status' => 'confirmed' ), array( '%s','%s','%d','%s','%s' ), array( '%d','%s' ) );
 			if ( false === $updated || 0 === $updated ) {
 				return new WP_Error( 'mtal_manual_booking_cancel_failed', 'لغو رزرو انجام نشد.' );
+			}
+			if ( ! empty( $booking->wc_order_id ) && function_exists( 'wc_get_order' ) ) {
+				$linked_order = wc_get_order( absint( $booking->wc_order_id ) );
+				if ( $linked_order && ! in_array( $linked_order->get_status(), array( 'cancelled', 'refunded' ), true ) ) {
+					$linked_order->update_status( 'cancelled', 'رزرو دستی مرتبط توسط مدیر لغو شد؛ وجهی به‌صورت خودکار مسترد نشده است.' );
+				}
 			}
 			return true;
 		} finally {
@@ -1176,6 +1204,7 @@ JS
 				self::table_name(),
 				array(
 					'status' => 'confirmed',
+					'wc_order_id' => 0,
 					'reactivated_at' => current_time( 'mysql', true ),
 					'reactivated_by' => get_current_user_id(),
 					'updated_at' => current_time( 'mysql', true ),
