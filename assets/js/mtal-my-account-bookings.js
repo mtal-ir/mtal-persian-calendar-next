@@ -57,10 +57,12 @@
             if (!page.classList.contains('mtal-wp-admin-bookings')) return;
             const selected = view === 'cards' ? 'cards' : 'table';
             page.dataset.mtalBookingsView = selected;
-            const table = page.querySelector('[data-mtal-bookings-table]');
-            const cards = page.querySelector('.mtal-admin-bookings-cards');
-            if (table) table.hidden = selected !== 'table';
-            if (cards) cards.hidden = selected !== 'cards';
+            page.querySelectorAll('[data-mtal-bookings-table]').forEach((table) => {
+                table.hidden = selected !== 'table';
+            });
+            page.querySelectorAll('.mtal-admin-bookings-cards').forEach((cards) => {
+                cards.hidden = selected !== 'cards';
+            });
             page.querySelectorAll('[data-mtal-bookings-view-toggle]').forEach((button) => {
                 const active = button.dataset.mtalBookingsViewToggle === selected;
                 button.setAttribute('aria-pressed', active ? 'true' : 'false');
