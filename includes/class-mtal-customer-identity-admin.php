@@ -25,10 +25,6 @@ final class MTAL_Customer_Identity_Admin {
 			return;
 		}
 
-		// Replace the former standalone identity submenu entries with one hub.
-		remove_submenu_page( 'mtal-booking', 'mtal-customer-audit' );
-		remove_submenu_page( 'mtal-booking', 'mtal-customer-migration-preview' );
-
 		add_submenu_page(
 			'mtal-booking',
 			'هویت مشتریان',
