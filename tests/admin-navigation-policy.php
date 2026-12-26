@@ -87,7 +87,7 @@ mtal_admin_nav_assert( false !== strpos( $menu, "add_action( 'admin_menu', array
 mtal_admin_nav_assert( false !== strpos( $menu, "add_action( 'admin_head', array( __CLASS__, 'hide_legacy_navigation_links' ) )" ), 'legacy links are hidden only at presentation layer' );
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_menu_page(' ), 'no top-level WordPress or WooCommerce menu is removed' );
 mtal_admin_nav_assert( false === strpos( $menu, 'remove_submenu_page(' ), 'MTAL page registrations are not removed from WordPress menu metadata' );
-foreach ( array( 'mtal-booking_type=manual', 'mtal_booking_type=history', 'mtal-suite-review-management', 'mtal-suite-source', 'mtal-identity-resolution-recovery' ) as $route ) {
+foreach ( array( 'mtal_booking_type=manual', 'mtal_booking_type=history', 'mtal-suite-review-management', 'mtal-suite-source', 'mtal-identity-resolution-recovery' ) as $route ) {
 	mtal_admin_nav_assert( false !== strpos( $menu, $route ), 'relevant feature is included in its section hub: ' . $route );
 }
 mtal_admin_nav_assert( false !== strpos( $menu, 'MTAL_Booking_Admin::current_user_can_manage_bookings()' ), 'booking and suite section access uses the existing MTAL capability gate' );
